@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-29",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "ok": true,
+  "confirm": "aivideosugc-blog-furniture-2026-11-29",
+  "article": {
+    "slug": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands",
+    "author": {
+      "name": "Naruebet Nakphong",
+      "role": "Chief Executive Officer (CEO)"
+    },
+    "publishedAt": "2026-11-29",
+    "prev": {
+      "href": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+      "title": "The Creative Scaling Engine for E-Commerce: Turning Product URLs into UGC Video Ads"
+    },
+    "next": null,
+    "nextHash": "54f4821c45c96f607a9f2cf3e346db0549d316c58b6d7ddaff7edb7988959818"
+  },
+  "predecessor": {
+    "slug": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+    "baseHash": "73c74bb92c151ed16afd8ca3293ccb8274a89170a05994da7a4de4854b76c4ec",
+    "nextHash": "bd4a56396d706713c9117c65618ad6c2b5c51b640467063bde2997bb909bb5d5",
+    "patchedNext": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands"
+  },
+  "hub": {
+    "baseHash": "864549fa70ed049a80452e5694126779928374913c472b288dfe59a739eab750",
+    "nextHash": "4d0deb12a4e7c535dee7652278155647bb83007b3ce80a955388be6977fbe2b6"
+  },
+  "applied": true,
+  "note": "Content-only addition. Rollback: delete the new LivePage row, remove its hub card, and delete data.next from the predecessor."
+}
