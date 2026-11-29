@@ -86,13 +86,19 @@ export function homeComposerVideoOptions(catalog: WorkspaceCatalog | undefined, 
   // Default to the published pricing channel (Wan 2.6 1080p): its 15s=20cr
   // rate card matches the pricing page and it is the first-video trial
   // channel. Provider priority otherwise surfaces a 30cr/15s row first.
+  // 族视图开启时，规格取族内并集；具体通道由选中规格解析。
+  // 默认族优先于硬编码通道：开关打开后首屏展示的应是 defaultFamilyKey。
+  const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
+  const family = families.length ? familyForChannel(families, modelId) : undefined;
+  const defaultFamily = families.find((item) => item.key === catalog?.defaultFamilyKey) ?? families.find((item) => item.available);
+  const defaultFamilyChannel = defaultFamily
+    ? resolveFamilyChannel(catalog?.models ?? [], defaultFamily, {}, undefined)
+    : undefined;
   const model = (modelId ? catalog?.models.find((item) => item.id === modelId) : undefined)
+    ?? (defaultFamilyChannel ? catalog?.models.find((item) => item.id === defaultFamilyChannel) : undefined)
     ?? catalog?.models.find((item) => item.available && item.id === "aiprov_aivideosugc_wan1080")
     ?? catalog?.models.find((item) => item.available)
     ?? catalog?.models[0];
-  // 族视图开启时，规格取族内并集；具体通道由选中规格解析。
-  const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
-  const family = families.length ? familyForChannel(families, model?.id) : undefined;
   const aspects = family
     ? catalog!.aspects.filter((item) => family.aspects.includes(item))
     : catalog?.aspects.filter((item) => !model || model.aspects.includes(item)) ?? [];
@@ -174,7 +180,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const imageStyleOptions = imageStyles.map((style) => ({ value: style.id, label: style.label }));
   const imageAspectOptions = imageAspects.map((value) => ({ value, label: value }));
   const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
-  const modelOptions = families.length
+  const familyMode = Boolean(catalog?.familyPickerEnabled);
+  const modelOptions = familyMode
     ? families.map((item) => ({
         value: item.key,
         label: item.fromCredits !== undefined ? `${item.displayName} · 起 ${item.fromCredits} 学分` : item.displayName,
@@ -314,9 +321,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           <div className={`${styles.setting} ${styles.modelSetting}`}><Sparkles size={15} aria-hidden="true" /><WorkspaceSelect
             ariaLabel="Video model"
             disabled={disabled || !catalog?.models.length}
-            value={families.length ? family?.key ?? "" : model?.id ?? ""}
+            value={familyMode ? family?.key ?? "" : model?.id ?? ""}
             options={modelOptions}
-            onChange={families.length ? selectFamily : onModelChange}
+            onChange={familyMode ? selectFamily : onModelChange}
             bare
             buttonClassName={`${styles.settingSelect} ${styles.modelSelect}`}
             placeholder="No model connected"

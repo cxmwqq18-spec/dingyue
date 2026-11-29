@@ -2056,13 +2056,18 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
     }}><Icon size={21} strokeWidth={1.8} /><span>{item.title}</span>{item.status && <small className={`${styles.planned} ${item.status === "simulation" ? styles.simulation : ""}`}>{item.status === "simulation" ? "Simulation" : "Planned"}</small>}</a>;
   });
   const sceneOptions = (catalog?.scenes ?? []).map((item) => ({ value: item.id, label: item.name }));
-  const familyLabelFor = (modelId: string) => catalog?.familyPickerEnabled ? familyForChannel(catalog.families, modelId)?.displayName : undefined;
   const editorModelOptions = (() => {
     const models = catalog?.models ?? [];
-    // With families enabled the label is the family name (one entry per
-    // family). Without it, several providers can share a friendly name
-    // ("Seedance"), so an ambiguous label falls back to the provider label.
-    const displayLabels = models.map((model) => familyLabelFor(model.id) ?? displayModel(model.model));
+    if (catalog?.familyPickerEnabled && (catalog.families?.length ?? 0)) {
+      // One entry per family; the value is the channel this family resolves to
+      // for the current specs, so the picker never shows four raw labels of the
+      // same family.
+      return catalog.families!.map((family) => {
+        const channel = resolveFamilyChannel(models, family, { aspect: composerAspect, duration: composerDuration, resolution: composerResolution }, composerModel) ?? family.channels[0];
+        return { value: channel, label: family.displayName, disabled: !family.available || Boolean(scene?.needsActor && !family.nativeSpeech) };
+      });
+    }
+    const displayLabels = models.map((model) => displayModel(model.model));
     const labelCounts = displayLabels.reduce((counts, label) => counts.set(label, (counts.get(label) ?? 0) + 1), new Map<string, number>());
     return models.map((model, index) => ({
       value: model.id,

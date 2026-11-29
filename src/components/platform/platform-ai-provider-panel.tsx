@@ -782,7 +782,7 @@ function ProviderEditor({
                 <ErpField label="调用优先级" hint="数字越小越先调用；同类型通道按此值 fallback。"><ErpInput min={0} onChange={(event) => update("priority", normalizeProviderPriority(event.target.value))} type="number" value={form.priority} /></ErpField>
                 <ErpField label="通道状态"><ErpSelect onChange={(event) => { const enabled = event.target.value === "enabled"; update("enabled", enabled); if (!enabled) update("makeCurrent", false); }} value={form.enabled ? "enabled" : "disabled"}><option value="enabled">{form.providerType === "audio" ? "启用配置" : "启用，加入生成队列"}</option><option value="disabled">禁用，保留配置</option></ErpSelect></ErpField>
               </ErpFormGrid>
-              <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型组的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
+              <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型组的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.familyOverride} label="锁定归组（按规则重新归组时不移动本通道）" onChange={(value) => update("familyOverride", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
             </section>
           </div>
         </div>
@@ -992,12 +992,13 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     if (error) { setEditorMessage(error); return; }
     setSaving(true); setEditorMessage("正在保存供应商配置…");
     try {
-      const result = await request("/api/platform/ai-providers", { method: "PUT", body: JSON.stringify({ ...editorForm, apiKey: editorForm.apiKey.trim() || undefined, groupId: editorForm.groupId ?? null, variantLabel: editorForm.variantLabel.trim() || null, isDefaultVariant: editorForm.isDefaultVariant }) });
+      const result = await request("/api/platform/ai-providers", { method: "PUT", body: JSON.stringify({ ...editorForm, apiKey: editorForm.apiKey.trim() || undefined, groupId: editorForm.groupId ?? null, variantLabel: editorForm.variantLabel.trim() || null, isDefaultVariant: editorForm.isDefaultVariant, familyOverride: editorForm.familyOverride }) });
       setStatus(result);
       setMessage(editorForm.priceEnabled
         ? `${editorForm.label.trim()} 已保存，模型级价格已生效。`
         : `${editorForm.label.trim()} 已保存，供应商队列已更新。`);
       setEditorMode(null); setEditorForm(null); setKeyVisible(false); setEditorMessage("");
+      void loadGroups();
     } catch (error) { setEditorMessage(`保存失败：${error instanceof Error ? error.message : "unknown error"}`); }
     finally { setSaving(false); }
   }
@@ -1180,7 +1181,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
               <ErpField label="厂商"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, vendor: event.target.value } : current)} placeholder="ByteDance" value={groupEditor.vendor} /></ErpField>
               <ErpField label="副标题" hint="可选，前端展示的第二行说明。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, subtitle: event.target.value } : current)} value={groupEditor.subtitle} /></ErpField>
               <ErpField label="排序" hint="数字越小越靠前。"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, sortOrder: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.sortOrder} /></ErpField>
-              <ErpField label="价格策略" hint="默认继承通道单价。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup">统一加价</option><option value="fixed">固定组价</option></ErpSelect></ErpField>
+              <ErpField label="价格策略" hint="默认继承通道单价。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup" disabled>统一加价（暂未接入计价）</option><option value="fixed" disabled>固定组价（暂未接入计价）</option></ErpSelect></ErpField>
               {groupEditor.priceMode === "markup" ? <ErpField label="加价百分比"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMarkupPct: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.priceMarkupPct} /></ErpField> : null}
               {groupEditor.priceMode === "fixed" ? <ErpField label="固定组价（分）"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceCredits: event.target.value } : current)} type="number" value={groupEditor.priceCredits} /></ErpField> : null}
             </ErpFormGrid>
