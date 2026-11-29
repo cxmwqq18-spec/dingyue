@@ -19,7 +19,7 @@ import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-s
 import type { VideoModelFamily } from "@/lib/video-frame-config";
 import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, WORKSPACE_VIDEO_DURATIONS, assertWorkspaceSite, sceneSchema } from "./catalogs";
 import { compileShot, compileStoryboard, referencePool, resolveShotReferences, validateTaskInput } from "./pipeline";
-import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type VideoDuration, type WorkspaceCatalog, type WorkspaceTask } from "./types";
+import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type VideoDuration, type WorkspaceCatalog, type WorkspaceModelFamily, type WorkspaceTask } from "./types";
 import type { WorkspacePreset } from "./preset-contract";
 import { isKnownWorkspaceLanguage, modelSupportsWorkspaceDuration, toWorkspaceModelCapability, workspaceCapabilityError, workspaceOutputOptions } from "./capabilities";
 import { assertWorkspaceExternalOperation, isWorkspaceStabilityMockMode, mockStructuredDecision } from "./stability";
@@ -136,6 +136,63 @@ function workspaceDurationCredits(
   return credits;
 }
 
+/**
+ * 客户可见的模型族。只有后台已归组（groupId）且启用的族才出现；能力取族内
+ * 可用通道的并集，价格取最低可用价（仅展示，扣费仍按具体通道）。
+ */
+async function aidreamcapesModelFamilies(
+  providers: PlatformAiProvider[],
+  models: ModelCapability[]
+): Promise<{ families: WorkspaceModelFamily[]; defaultFamilyKey?: string }> {
+  const groups = await prisma.platformAiModelGroup
+    .findMany({ where: { providerType: "video", enabled: true }, orderBy: [{ sortOrder: "asc" }, { displayName: "asc" }] })
+    .catch(() => []);
+  const families: WorkspaceModelFamily[] = [];
+  for (const group of groups) {
+    const channels = providers
+      .filter((provider) => provider.groupId === group.id)
+      .sort((left, right) => {
+        if (left.preferred !== right.preferred) return left.preferred ? -1 : 1;
+        if (Boolean(left.isDefaultVariant) !== Boolean(right.isDefaultVariant)) return left.isDefaultVariant ? -1 : 1;
+        if (left.priority !== right.priority) return left.priority - right.priority;
+        return (left.priceCredits ?? 0) - (right.priceCredits ?? 0);
+      });
+    const capabilities = channels
+      .map((provider) => models.find((model) => model.id === provider.id))
+      .filter((model): model is ModelCapability => Boolean(model));
+    if (!capabilities.length) continue;
+    const availableCapabilities = capabilities.filter((model) => model.available);
+    const pool = availableCapabilities.length ? availableCapabilities : capabilities;
+    const union = <T,>(values: T[][]): T[] => [...new Set(values.flat())];
+    const priced = channels
+      .filter((provider) => provider.enabled && provider.priceEnabled && capabilities.some((model) => model.id === provider.id && model.available))
+      .map((provider) => Number(provider.priceCredits ?? 0));
+    const available = availableCapabilities.length > 0;
+    families.push({
+      key: group.key,
+      displayName: group.displayName,
+      vendor: group.vendor ?? undefined,
+      available,
+      ...(available ? {} : { reason: capabilities.find((model) => model.reason)?.reason ?? "workspace_family_unavailable" }),
+      durations: union(pool.map((model) => model.durations)),
+      aspects: union(pool.map((model) => model.aspects)),
+      resolutions: union(pool.map((model) => model.resolutions)),
+      nativeSpeech: pool.some((model) => model.nativeSpeech),
+      referenceImageMax: Math.max(0, ...pool.map((model) => model.referenceImageMax)),
+      videoReferenceMax: Math.max(0, ...pool.map((model) => model.videoReferenceMax)),
+      audioReferenceMax: Math.max(0, ...pool.map((model) => model.audioReferenceMax)),
+      ...(priced.length ? { fromCredits: Math.min(...priced) } : {}),
+      channels: capabilities.map((model) => model.id)
+    });
+  }
+  const defaultFamily = families.find((family) => {
+    const group = groups.find((candidate) => candidate.key === family.key);
+    if (!group) return false;
+    return providers.some((provider) => provider.groupId === group.id && provider.isDefaultVariant);
+  }) ?? families.find((family) => family.available) ?? families[0];
+  return { families, defaultFamilyKey: defaultFamily?.key };
+}
+
 /** 旧共享视频通道：保留原费率作为其他站点的平台回退价，本工作台不展示、不选择。 */
 const AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID = "aiprov_mvjo1842_gt4f4c";
 
@@ -181,11 +238,17 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
   ]);
   const models = providers.map((provider) => { const capability = modelCapability(provider); return app ? capability : { ...capability, available: false, reason: "workspace_generation_app_missing" }; });
   const outputOptions = workspaceOutputOptions(models);
+  // 族是展示层：只有后台已经归组（groupId）且启用的族才会出现在前端。
+  // 未归组通道保持原样，客户看不到；这也是"不出现脏模型名"的兜底。
+  const familyPickerEnabled = process.env.AI_MODEL_FAMILY_PICKER === "1";
+  const { families, defaultFamilyKey } = familyPickerEnabled ? await aidreamcapesModelFamilies(providers, models) : { families: [] as WorkspaceModelFamily[], defaultFamilyKey: undefined };
   const available = Boolean(app && models.some((model) => model.available) && process.env.AIVIDEOSUGC_PER_SHOT_BILLING_APPROVED === "1" && process.env.AIVIDEOSUGC_VIDEO_THEME_ID);
   const compositionAvailable = Boolean(imageApp && imageProviders.some((provider) => provider.enabled && provider.apiKey && provider.aiUrl && provider.maxImagesPerRequest >= 2));
   // 时长展示价：优先取模型通道价格（模型页维护），无模型价时回落到既有主题价口径。
   const durationCredits = workspaceDurationCredits(providers, outputOptions.durations);
-  return { scenes: structuredClone(SCENES), actors, models, languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
+  return { scenes: structuredClone(SCENES), actors, models,
+    ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
+    languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
     durations: outputOptions.durations.map((value) => ({ value, label: `${value}s`, credits: durationCredits.get(value) ?? null, generationAvailable: available, reason: available ? undefined : "workspace_billing_configuration_required" })),
     composition: { available: compositionAvailable, credits: imageApp?.creditCost ?? null, reason: compositionAvailable ? undefined : "workspace_composition_provider_unavailable" },
     subtitles: { available: subtitlesAvailable, reason: subtitlesAvailable ? undefined : process.env.AIVIDEOSUGC_ASR_PROVIDER_ID?.trim() ? "workspace_speech_timing_provider_unavailable" : "workspace_speech_timing_provider_required" },

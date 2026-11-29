@@ -1482,6 +1482,10 @@ export function toPlatformAiProvider(record: {
   priceVideoInputPerSecond?: number | null;
   priceAudioInput?: number | null;
   priceAudioInputPerSecond?: number | null;
+  groupId?: string | null;
+  variantLabel?: string | null;
+  isDefaultVariant?: boolean | null;
+  familyOverride?: boolean | null;
   createdAt: Date | string;
   updatedAt: Date | string;
   updatedBy?: string | null;
@@ -1529,6 +1533,10 @@ export function toPlatformAiProvider(record: {
     priceVideoInputPerSecond: Number.isFinite(Number(record.priceVideoInputPerSecond)) ? Math.max(0, Math.trunc(Number(record.priceVideoInputPerSecond))) : 0,
     priceAudioInput: Number.isFinite(Number(record.priceAudioInput)) ? Math.max(0, Math.trunc(Number(record.priceAudioInput))) : 0,
     priceAudioInputPerSecond: Number.isFinite(Number(record.priceAudioInputPerSecond)) ? Math.max(0, Math.trunc(Number(record.priceAudioInputPerSecond))) : 0,
+    groupId: record.groupId ?? undefined,
+    variantLabel: record.variantLabel ?? undefined,
+    isDefaultVariant: Boolean(record.isDefaultVariant),
+    familyOverride: Boolean(record.familyOverride),
     createdAt: toIsoString(record.createdAt) ?? new Date().toISOString(),
     updatedAt: toIsoString(record.updatedAt) ?? new Date().toISOString(),
     updatedBy: record.updatedBy ?? undefined
@@ -1590,4 +1598,46 @@ export async function addAuditLogRelational(
       metadata: entry.metadata
     });
   });
+}
+
+/** Public model family row. Capabilities and prices stay on the channels. */
+export function toPlatformAiModelGroup(record: {
+  id: string;
+  providerType?: string | null;
+  key: string;
+  displayName: string;
+  vendor?: string | null;
+  subtitle?: string | null;
+  sortOrder: number;
+  enabled?: boolean | null;
+  defaultAspect?: string | null;
+  defaultDuration?: number | null;
+  defaultResolution?: string | null;
+  priceMode?: string | null;
+  priceMarkupPct?: number | null;
+  priceCredits?: number | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}): import("@/lib/types").PlatformAiModelGroup {
+  return {
+    id: record.id,
+    providerType: normalizePlatformAiProviderType(
+      record.providerType,
+      record.providerType === "image" ? "image" : record.providerType === "text" ? "text" : record.providerType === "audio" ? "audio" : "video"
+    ),
+    key: record.key,
+    displayName: record.displayName,
+    vendor: record.vendor ?? undefined,
+    subtitle: record.subtitle ?? undefined,
+    sortOrder: Number.isFinite(Number(record.sortOrder)) ? Math.trunc(Number(record.sortOrder)) : 100,
+    enabled: record.enabled ?? true,
+    defaultAspect: record.defaultAspect ?? undefined,
+    defaultDuration: Number.isFinite(Number(record.defaultDuration)) ? Math.trunc(Number(record.defaultDuration)) : undefined,
+    defaultResolution: record.defaultResolution ?? undefined,
+    priceMode: record.priceMode === "markup" || record.priceMode === "fixed" ? record.priceMode : "inherit",
+    priceMarkupPct: Number.isFinite(Number(record.priceMarkupPct)) ? Math.max(0, Math.trunc(Number(record.priceMarkupPct))) : 0,
+    priceCredits: Number.isFinite(Number(record.priceCredits)) ? Math.max(0, Math.trunc(Number(record.priceCredits))) : undefined,
+    createdAt: toIsoString(record.createdAt) ?? new Date().toISOString(),
+    updatedAt: toIsoString(record.updatedAt) ?? new Date().toISOString()
+  };
 }

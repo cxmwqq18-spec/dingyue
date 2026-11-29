@@ -899,9 +899,37 @@ export interface PlatformAiProvider {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
+  /** 所属模型族；空值表示尚未归组（前端不展示）。 */
+  groupId?: string;
+  /** 族内标注（720p / fast / bukalian…），仅后台可见。 */
+  variantLabel?: string;
+  /** 族内同规格并列时的优先通道。 */
+  isDefaultVariant?: boolean;
+  /** 人工锁定归组，规则重跑时不覆盖。 */
+  familyOverride?: boolean;
   createdAt: string;
   updatedAt: string;
   updatedBy?: string;
+}
+
+/** 对客户展示的一个模型族；能力与价格仍来自族内通道。 */
+export interface PlatformAiModelGroup {
+  id: string;
+  providerType: PlatformAiProviderType;
+  key: string;
+  displayName: string;
+  vendor?: string;
+  subtitle?: string;
+  sortOrder: number;
+  enabled: boolean;
+  defaultAspect?: string;
+  defaultDuration?: number;
+  defaultResolution?: string;
+  priceMode: "inherit" | "markup" | "fixed";
+  priceMarkupPct: number;
+  priceCredits?: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PlatformAiRelay {

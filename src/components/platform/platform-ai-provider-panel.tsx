@@ -43,6 +43,7 @@ import {
 } from "@/lib/ai-provider-video-options";
 import { resolveAiProviderPrice } from "@/lib/ai-provider-pricing";
 import { groupProvidersByFamily } from "@/lib/ai-model-family";
+import type { PlatformAiModelGroup } from "@/lib/types";
 
 type AiProviderRow = {
   id: string;
@@ -72,6 +73,10 @@ type AiProviderRow = {
   videoAspectRatios?: string[];
   videoResolutions?: string[];
   videoNativeSpeech?: boolean | null;
+  groupId?: string | null;
+  variantLabel?: string | null;
+  isDefaultVariant?: boolean;
+  familyOverride?: boolean;
   priceEnabled?: boolean;
   priceCredits?: number;
   priceVideoDurations?: Record<string, number>;
@@ -95,6 +100,20 @@ type AiProviderRow = {
     modelType: string;
     protocol: string;
   };
+};
+
+type ModelGroupRow = PlatformAiModelGroup & {
+  channels: number;
+  enabledChannels: number;
+  runnableChannels: number;
+  fromCredits?: number;
+  toCredits?: number;
+};
+
+type ModelGroupsPayload = {
+  ok?: boolean;
+  groups?: ModelGroupRow[];
+  ungrouped?: Array<{ id: string; label: string; modelType: string; providerType: string }>;
 };
 
 type AiProviderPayload = {
@@ -162,6 +181,10 @@ type ProviderFormState = {
   priceVideoInputPerSecond: number;
   priceAudioInput: number;
   priceAudioInputPerSecond: number;
+  groupId: string | null;
+  variantLabel: string;
+  isDefaultVariant: boolean;
+  familyOverride: boolean;
 };
 
 type EditorMode = "create" | "edit";
@@ -190,6 +213,7 @@ function emptyProviderForm(providerType: PlatformAiProviderType, priority = 0): 
     makeCurrent: true, enabled: true, supportsGenerationN: false,
     supportsEditN: providerType === "image", maxImagesPerRequest: providerType === "image" ? 8 : 1,
     maxVideoInputs: 1, maxAudioInputs: 1,
+    groupId: null, variantLabel: "", isDefaultVariant: false, familyOverride: false,
     imageAspectRatio: "auto", imageResolution: "1K", imageQuality: "low", imageOutputFormat: "png",
     priceEnabled: false, priceCredits: 0,
     priceVideoDurations: {}, priceVideoResolutions: {}, priceImageQualities: {}, priceImageResolutions: {},
@@ -217,6 +241,10 @@ function providerForm(provider: AiProviderRow): ProviderFormState {
     maxImagesPerRequest: provider.maxImagesPerRequest || 1,
     maxVideoInputs: provider.maxVideoInputs ?? 1,
     maxAudioInputs: provider.maxAudioInputs ?? 1,
+    groupId: provider.groupId ?? null,
+    variantLabel: provider.variantLabel ?? "",
+    isDefaultVariant: Boolean(provider.isDefaultVariant),
+    familyOverride: Boolean(provider.familyOverride),
     imageAspectRatio: provider.imageAspectRatio ?? "auto",
     imageResolution: provider.imageResolution ?? "1K",
     imageQuality: provider.imageQuality ?? "low",
@@ -527,6 +555,7 @@ function ProviderEditor({
   form,
   setForm,
   modelTypes,
+  modelGroups,
   saving,
   testing,
   keyVisible,
@@ -541,6 +570,7 @@ function ProviderEditor({
   form: ProviderFormState;
   setForm: Dispatch<SetStateAction<ProviderFormState | null>>;
   modelTypes: string[];
+  modelGroups: ModelGroupRow[];
   saving: boolean;
   testing: boolean;
   keyVisible: boolean;
@@ -631,6 +661,8 @@ function ProviderEditor({
                 <ErpField label="模型 ID" hint="优先从已同步的中转模型中选择，也可直接填写供应商要求的 model 值。"><ErpSelect onChange={(event) => update("modelType", event.target.value)} value={modelTypes.includes(form.modelType) ? form.modelType : "__custom__"}>{modelTypes.map((model) => <option key={model} value={model}>{model}</option>)}<option value="__custom__">其他模型（手动填写）</option></ErpSelect></ErpField>
                 {modelTypes.includes(form.modelType) ? null : <ErpField label="自定义模型 ID" hint="填写供应商 API 要求的 model 值，例如 grok-imagine-video-1.5。"><ErpInput autoComplete="off" onChange={(event) => update("modelType", event.target.value)} placeholder={form.providerType === "video" ? "例如：grok-imagine-video-1.5" : form.providerType === "image" ? "例如：gpt-image-2" : form.providerType === "audio" ? "填写供应商音频模型 ID" : "例如：gpt-5.5"} value={form.modelType} /></ErpField>}
                 <ErpField label="接口协议" hint="自动模式保留旧通道的域名与模型识别规则。"><ErpSelect onChange={(event) => update("apiProtocol", event.target.value as AiProviderProtocolSetting)} value={form.apiProtocol}>{protocolOptions.map(([protocol, label]) => <option key={protocol} value={protocol}>{label}</option>)}</ErpSelect></ErpField>
+                <ErpField label="所属模型组" hint="客户只会看到模型组；通道留在组内，能力与价格仍按本行生效。"><ErpSelect onChange={(event) => update("groupId", event.target.value || null)} value={form.groupId ?? ""}><option value="">未归组（客户不可见）</option>{modelGroups.filter((group) => group.providerType === form.providerType).map((group) => <option key={group.id} value={group.id}>{group.displayName}</option>)}</ErpSelect></ErpField>
+                <ErpField label="变体名" hint="仅后台可见，例如 720p / fast / bukalian；客户看到的是模型组名。"><ErpInput autoComplete="off" onChange={(event) => update("variantLabel", event.target.value)} placeholder="720p" value={form.variantLabel} /></ErpField>
                 <ErpField label="API Base URL" hint="填写供应商的 API 根地址；适配器会负责拼接任务端点。" span="full"><ErpInput autoComplete="url" className="erp-input font-mono" onChange={(event) => update("aiUrl", event.target.value)} placeholder="https://api.example.com/v1" value={form.aiUrl} /></ErpField>
                 <ErpField label="API Key" hint={mode === "edit" ? "留空保留已保存的密钥；可通过显示按钮读取当前密钥。" : "密钥仅保存于服务端，列表只显示掩码。"} span="full">
                   <div className="flex gap-2"><ErpInput autoComplete="new-password" className="erp-input min-w-0 flex-1 font-mono" onChange={(event) => update("apiKey", event.target.value)} placeholder={mode === "edit" ? "留空保留当前 key" : "粘贴供应商 API Key"} type={keyVisible ? "text" : "password"} value={form.apiKey} /><button aria-label={keyVisible ? "隐藏 API Key" : "显示 API Key"} className="admin_btn inline-flex h-[38px] shrink-0 items-center gap-1 px-3" disabled={revealingKey || saving} onClick={onReveal} type="button">{keyVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{revealingKey ? "读取中" : keyVisible ? "隐藏" : "显示"}</button></div>
@@ -750,7 +782,7 @@ function ProviderEditor({
                 <ErpField label="调用优先级" hint="数字越小越先调用；同类型通道按此值 fallback。"><ErpInput min={0} onChange={(event) => update("priority", normalizeProviderPriority(event.target.value))} type="number" value={form.priority} /></ErpField>
                 <ErpField label="通道状态"><ErpSelect onChange={(event) => { const enabled = event.target.value === "enabled"; update("enabled", enabled); if (!enabled) update("makeCurrent", false); }} value={form.enabled ? "enabled" : "disabled"}><option value="enabled">{form.providerType === "audio" ? "启用配置" : "启用，加入生成队列"}</option><option value="disabled">禁用，保留配置</option></ErpSelect></ErpField>
               </ErpFormGrid>
-              <div className="mt-4"><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
+              <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型组的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
             </section>
           </div>
         </div>
@@ -773,6 +805,11 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [typeFilter, setTypeFilter] = useState<"all" | PlatformAiProviderType>("all");
   /** 按模型族分组是默认视图；全部通道保留为排障用的平铺表。 */
   const [viewMode, setViewMode] = useState<"families" | "all">("families");
+  const [groups, setGroups] = useState<ModelGroupRow[]>([]);
+  const [ungroupedProviders, setUngroupedProviders] = useState<NonNullable<ModelGroupsPayload["ungrouped"]>>([]);
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupMessage, setGroupMessage] = useState("");
+  const [groupEditor, setGroupEditor] = useState<{ mode: "create" | "edit"; id?: string; providerType: PlatformAiProviderType; displayName: string; vendor: string; subtitle: string; sortOrder: number; enabled: boolean; priceMode: "inherit" | "markup" | "fixed"; priceMarkupPct: number; priceCredits: string } | null>(null);
   const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [editorForm, setEditorForm] = useState<ProviderFormState | null>(null);
   const [message, setMessage] = useState("自动识别保留旧视频通道；新接入模型可填写模型 ID 并明确指定 API 协议。API Key 只显示掩码。");
@@ -799,7 +836,15 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
 
   // 分组只是把同一族的通道折叠起来；能力与价格仍来自每条通道，视图不改变任何配置。
   const families = useMemo(() => groupProvidersByFamily(filtered), [filtered]);
-  const unrecognizedFamilies = families.filter((family) => !family.recognized).length;
+  const visibleGroups = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    return groups.filter((group) => {
+      if (typeFilter !== "all" && group.providerType !== typeFilter) return false;
+      if (!normalized) return true;
+      const channels = status.providers.filter((provider) => provider.groupId === group.id);
+      return [group.displayName, group.key, group.vendor ?? "", group.subtitle ?? "", ...channels.map((channel) => `${channel.label} ${channel.modelType}`)].join(" ").toLowerCase().includes(normalized);
+    }).sort((left, right) => left.sortOrder - right.sortOrder || left.displayName.localeCompare(right.displayName));
+  }, [groups, query, status.providers, typeFilter]);
 
   async function request(endpoint: string, init: RequestInit) {
     const response = await fetch(endpoint, { ...init, credentials: "same-origin", headers: platformJsonHeaders(init.headers) });
@@ -809,6 +854,91 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       throw new Error(errorLabel(result.error));
     }
     return result;
+  }
+
+  async function loadGroups() {
+    try {
+      const response = await fetch("/api/platform/ai-model-groups", { credentials: "same-origin" });
+      if (!response.ok) return;
+      const payload = (await response.json().catch(() => ({}))) as ModelGroupsPayload;
+      setGroups(payload.groups ?? []);
+      setUngroupedProviders(payload.ungrouped ?? []);
+    } catch {
+      // 读取失败时保留上一次结果；分组只是展示层，不影响通道配置。
+    }
+  }
+
+  useEffect(() => { void loadGroups(); }, []);
+
+  async function reassignGroups() {
+    setGroupBusy(true);
+    setGroupMessage("正在按命名规则重新归组…");
+    try {
+      const result = await request("/api/platform/ai-model-groups", { method: "POST", body: JSON.stringify({ action: "reassign" }) }) as ModelGroupsPayload & { createdGroups?: number; assignedChannels?: number; skippedLocked?: number };
+      setGroups(result.groups ?? []);
+      setUngroupedProviders(result.ungrouped ?? []);
+      const fresh = await request("/api/platform/ai-providers", {});
+      setStatus(fresh);
+      setGroupMessage(`归组完成：新建 ${result.createdGroups ?? 0} 个模型组，归入 ${result.assignedChannels ?? 0} 条通道${result.skippedLocked ? `，跳过 ${result.skippedLocked} 条人工锁定` : ""}。`);
+    } catch (error) {
+      setGroupMessage(`归组失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setGroupBusy(false);
+    }
+  }
+
+  function openGroupEditor(group?: ModelGroupRow) {
+    setGroupEditor(group
+      ? { mode: "edit", id: group.id, providerType: group.providerType, displayName: group.displayName, vendor: group.vendor ?? "", subtitle: group.subtitle ?? "", sortOrder: group.sortOrder, enabled: group.enabled, priceMode: group.priceMode, priceMarkupPct: group.priceMarkupPct, priceCredits: group.priceCredits === undefined ? "" : String(group.priceCredits) }
+      : { mode: "create", providerType: typeFilter === "all" ? "video" : typeFilter, displayName: "", vendor: "", subtitle: "", sortOrder: 100, enabled: true, priceMode: "inherit", priceMarkupPct: 0, priceCredits: "" });
+  }
+
+  async function saveGroup() {
+    if (!groupEditor) return;
+    if (groupEditor.displayName.trim().length < 2) { setGroupMessage("模型组展示名至少 2 个字符。"); return; }
+    setGroupBusy(true);
+    try {
+      const result = await request("/api/platform/ai-model-groups", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "create",
+          id: groupEditor.id,
+          providerType: groupEditor.providerType,
+          displayName: groupEditor.displayName.trim(),
+          vendor: groupEditor.vendor.trim() || null,
+          subtitle: groupEditor.subtitle.trim() || null,
+          sortOrder: groupEditor.sortOrder,
+          enabled: groupEditor.enabled,
+          priceMode: groupEditor.priceMode,
+          priceMarkupPct: groupEditor.priceMarkupPct,
+          priceCredits: groupEditor.priceCredits.trim() === "" ? null : Number(groupEditor.priceCredits)
+        })
+      }) as ModelGroupsPayload;
+      setGroups(result.groups ?? []);
+      setUngroupedProviders(result.ungrouped ?? []);
+      setGroupMessage(`模型组「${groupEditor.displayName.trim()}」已保存。`);
+      setGroupEditor(null);
+    } catch (error) {
+      setGroupMessage(`保存失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setGroupBusy(false);
+    }
+  }
+
+  async function setGroupEnabled(group: ModelGroupRow, enabled: boolean) {
+    setGroupBusy(true);
+    try {
+      const result = await request("/api/platform/ai-model-groups", {
+        method: "POST",
+        body: JSON.stringify({ action: "create", id: group.id, providerType: group.providerType, key: group.key, displayName: group.displayName, enabled })
+      }) as ModelGroupsPayload;
+      setGroups(result.groups ?? []);
+      setGroupMessage(`模型组「${group.displayName}」已${enabled ? "启用" : "停用"}。`);
+    } catch (error) {
+      setGroupMessage(`${enabled ? "启用" : "停用"}失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setGroupBusy(false);
+    }
   }
 
   function closeEditor() {
@@ -862,7 +992,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     if (error) { setEditorMessage(error); return; }
     setSaving(true); setEditorMessage("正在保存供应商配置…");
     try {
-      const result = await request("/api/platform/ai-providers", { method: "PUT", body: JSON.stringify({ ...editorForm, apiKey: editorForm.apiKey.trim() || undefined }) });
+      const result = await request("/api/platform/ai-providers", { method: "PUT", body: JSON.stringify({ ...editorForm, apiKey: editorForm.apiKey.trim() || undefined, groupId: editorForm.groupId ?? null, variantLabel: editorForm.variantLabel.trim() || null, isDefaultVariant: editorForm.isDefaultVariant }) });
       setStatus(result);
       setMessage(editorForm.priceEnabled
         ? `${editorForm.label.trim()} 已保存，模型级价格已生效。`
@@ -965,8 +1095,40 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
           <div className="flex flex-wrap gap-2"><label className="relative min-w-[240px] flex-1 lg:max-w-[380px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商、模型 ID、协议或 URL" value={query} /></label><WorkbenchActionButton label="清除" onClick={() => { setQuery(""); setTypeFilter("all"); }} quiet /></div>
         </div>
         {viewMode === "families" ? <div className="grid gap-3">
-          <p className="text-[12px] leading-5 text-[#667085]">{`${families.length} 个模型族 · ${filtered.length} 条通道${unrecognizedFamilies ? ` · ${unrecognizedFamilies} 个模型名未识别，建议改名或手工归组` : ""}`}</p>
-          {families.length ? families.map((family) => <article className="rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[12px] leading-5 text-[#667085]">{groups.length
+              ? `${visibleGroups.length} 个模型组 · ${filtered.length} 条通道${ungroupedProviders.length ? ` · ${ungroupedProviders.length} 条未归组` : ""}`
+              : `模型组尚未写入数据库（预览 ${families.length} 个族${families.some((family) => !family.recognized) ? "，含未识别命名" : ""}，客户仍看到全部通道）`}</p>
+            <div className="flex flex-wrap gap-2">
+              <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => openGroupEditor()} type="button">新建模型组</button>
+              <button className="input_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => void reassignGroups()} type="button">{groupBusy ? "归组中…" : "按规则重新归组"}</button>
+            </div>
+          </div>
+          {groupMessage ? <p aria-live="polite" className="rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#475467]">{groupMessage}</p> : null}
+          {groups.length ? visibleGroups.map((group) => {
+            const channels = status.providers.filter((provider) => provider.groupId === group.id);
+            return <article className="rounded-xl border border-[#e5eaf1] bg-white" key={group.id}>
+              <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{group.displayName}</h4>
+                    {group.vendor ? <StatusPill label={group.vendor} tone="neutral" /> : null}
+                    <StatusPill label={group.enabled ? "启用" : "停用"} tone={group.enabled ? "good" : "warn"} />
+                    <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => openGroupEditor(group)} type="button">编辑组</button>
+                  <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setGroupEnabled(group, !group.enabled)} type="button">{group.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{group.enabled ? "停用" : "启用"}</button>
+                  <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => { setTypeFilter(group.providerType); setQuery(channels[0]?.modelType ?? group.key); setViewMode("all"); }} type="button">查看通道</button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 px-4 py-3">
+                {channels.length ? channels.map((channel) => <button className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${channel.enabled ? "border-[#d7e3f7] bg-[#f6f9ff] text-[#245bd3]" : "border-[#e5eaf1] bg-[#fafbfc] text-[#98a2b3]"}`} key={channel.id} onClick={() => { setQuery(channel.modelType); setViewMode("all"); }} title={`${channel.modelType} · ${channel.label}`} type="button"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${channel.enabled ? "bg-[#245bd3]" : "bg-[#cbd5e1]"}`} />{channel.variantLabel || "标准"}{channel.priceEnabled && typeof channel.priceCredits === "number" ? ` · ${channel.priceCredits} 分` : ""}{channel.isDefaultVariant ? " · 默认" : ""}</button>) : <span className="text-[11px] text-[#98a2b3]">该组还没有通道，点「全部通道」里编辑通道并选择本组。</span>}
+              </div>
+            </article>;
+          }) : families.length ? families.map((family) => <article className="rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
             <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -985,6 +1147,10 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
               {family.channels.map((channel) => <button className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${channel.enabled ? "border-[#d7e3f7] bg-[#f6f9ff] text-[#245bd3]" : "border-[#e5eaf1] bg-[#fafbfc] text-[#98a2b3]"}`} key={channel.id} onClick={() => { setQuery(channel.modelType ?? family.key); setViewMode("all"); }} title={channel.modelType ?? channel.label ?? ""} type="button"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${channel.enabled ? "bg-[#245bd3]" : "bg-[#cbd5e1]"}`} />{channel.variantLabel ?? "标准"}{channel.priceEnabled && typeof channel.priceCredits === "number" ? ` · ${channel.priceCredits} 分` : ""}</button>)}
             </div>
           </article>) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>}
+          {ungroupedProviders.length ? <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-[12px] font-semibold text-amber-900">{`${ungroupedProviders.length} 条通道尚未归组（客户不会看到）`}</p>
+            <p className="mt-1 text-[11px] leading-5 text-amber-800">点「按规则重新归组」，或在「全部通道」里编辑通道并选择所属模型组。未归组：{ungroupedProviders.map((provider) => provider.modelType || provider.label).join("、")}</p>
+          </div> : null}
         </div> : <WorkbenchTableShell>
           <WorkbenchTableHeader className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" columns={["模型 / 供应商", "类型 / 优先级", "API Base URL", "状态", "操作"]} />
           {filtered.length ? filtered.map((provider) => <WorkbenchTableRow className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" key={provider.id}>
@@ -998,7 +1164,55 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
       </ErpSection>
 
-      {editorMode && editorForm ? <ProviderEditor mode={editorMode} form={editorForm} setForm={setEditorForm} modelTypes={modelTypes} saving={saving} testing={testing} keyVisible={keyVisible} revealingKey={revealingKey} message={editorMessage} onClose={closeEditor} onSave={() => void saveProvider()} onTest={() => void testConnection()} onReveal={() => void revealApiKey()} /> : null}
+      {groupEditor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !groupBusy) setGroupEditor(null); }}>
+        <section aria-label="模型组设置" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
+          <header className="flex items-start justify-between gap-4 border-b border-[#e8edf4] px-5 py-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway</p>
+              <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">{groupEditor.mode === "create" ? "新建模型组" : "编辑模型组"}</h3>
+              <p className="mt-1 text-[11px] leading-5 text-[#667085]">客户只会看到这里的展示名；能力与价格仍按组内通道生效。</p>
+            </div>
+            <button aria-label="关闭" className="admin_btn inline-flex h-8 w-8 items-center justify-center p-0" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button"><X className="h-4 w-4" /></button>
+          </header>
+          <div className="grid gap-3 px-5 py-4">
+            <ErpFormGrid>
+              <ErpField label="展示名" hint="英文，例如 Seedance 2.0。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, displayName: event.target.value } : current)} value={groupEditor.displayName} /></ErpField>
+              <ErpField label="厂商"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, vendor: event.target.value } : current)} placeholder="ByteDance" value={groupEditor.vendor} /></ErpField>
+              <ErpField label="副标题" hint="可选，前端展示的第二行说明。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, subtitle: event.target.value } : current)} value={groupEditor.subtitle} /></ErpField>
+              <ErpField label="排序" hint="数字越小越靠前。"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, sortOrder: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.sortOrder} /></ErpField>
+              <ErpField label="价格策略" hint="默认继承通道单价。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup">统一加价</option><option value="fixed">固定组价</option></ErpSelect></ErpField>
+              {groupEditor.priceMode === "markup" ? <ErpField label="加价百分比"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMarkupPct: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.priceMarkupPct} /></ErpField> : null}
+              {groupEditor.priceMode === "fixed" ? <ErpField label="固定组价（分）"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceCredits: event.target.value } : current)} type="number" value={groupEditor.priceCredits} /></ErpField> : null}
+            </ErpFormGrid>
+            <ErpCheckboxRow checked={groupEditor.enabled} label="启用（客户可在工作台看到该模型）" onChange={(value) => setGroupEditor((current) => current ? { ...current, enabled: value } : current)} />
+            {groupEditor.mode === "edit" && groupEditor.id ? <div className="flex justify-end"><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318]" disabled={groupBusy} onClick={() => void (async () => {
+              if (!groupEditor.id) return;
+              if (!window.confirm(`删除模型组「${groupEditor.displayName}」？组内通道只会被解绑，不会被删除。`)) return;
+              setGroupBusy(true);
+              try {
+                const result = await request("/api/platform/ai-model-groups", { method: "DELETE", body: JSON.stringify({ id: groupEditor.id }) }) as ModelGroupsPayload;
+                setGroups(result.groups ?? []);
+                setUngroupedProviders(result.ungrouped ?? []);
+                setGroupMessage("模型组已删除，组内通道已解绑。");
+                setGroupEditor(null);
+              } catch (error) {
+                setGroupMessage(`删除失败：${error instanceof Error ? error.message : "unknown error"}`);
+              } finally {
+                setGroupBusy(false);
+              }
+            })()} type="button"><Trash2 className="h-3.5 w-3.5" />删除模型组</button></div> : null}
+          </div>
+          <footer className="flex items-center justify-between gap-3 border-t border-[#e8edf4] bg-[#fbfcfe] px-5 py-3">
+            <p className="text-[11px] leading-5 text-[#667085]">{groupMessage}</p>
+            <div className="flex gap-2">
+              <button className="admin_btn inline-flex h-[34px] items-center px-3" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button">取消</button>
+              <button className="input_btn inline-flex h-[34px] items-center gap-1 px-4" disabled={groupBusy} onClick={() => void saveGroup()} type="button"><Save className="h-3.5 w-3.5" />{groupBusy ? "保存中" : "保存模型组"}</button>
+            </div>
+          </footer>
+        </section>
+      </div> : null}
+
+      {editorMode && editorForm ? <ProviderEditor mode={editorMode} form={editorForm} setForm={setEditorForm} modelTypes={modelTypes} modelGroups={groups} saving={saving} testing={testing} keyVisible={keyVisible} revealingKey={revealingKey} message={editorMessage} onClose={closeEditor} onSave={() => void saveProvider()} onTest={() => void testConnection()} onReveal={() => void revealApiKey()} /> : null}
     </div>
   );
 }

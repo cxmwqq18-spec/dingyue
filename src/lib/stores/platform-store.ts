@@ -12,7 +12,7 @@ import {
   getPlatformAdminBySessionFromState,
   readPlatformState
 } from "@/lib/server-store";
-import type { AiGatewayGroup, AuditLogEntry, Order, PlatformAiProvider, PlatformCloudflareAccount, PlatformEmailConfig, PlatformEmailSettings, PlatformEmailTestResult, PublicSiteAdmin, Site, SiteDomain, SiteEmailConfigAssignment, Subscription } from "@/lib/types";
+import type { AiGatewayGroup, AuditLogEntry, Order, PlatformAiProvider, PlatformAiModelGroup, PlatformCloudflareAccount, PlatformEmailConfig, PlatformEmailSettings, PlatformEmailTestResult, PublicSiteAdmin, Site, SiteDomain, SiteEmailConfigAssignment, Subscription } from "@/lib/types";
 import { inferPlatformAiProviderType, normalizePlatformAiProviderType, platformAiProviderTypes, type PlatformAiProviderType } from "@/lib/ai-provider-type";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import {
@@ -36,6 +36,7 @@ import {
   RelationalStoreError,
   toPlatformSessionRelational,
   toPlatformAiProvider,
+  toPlatformAiModelGroup,
   toPlatformCloudflareAccount,
   toPlatformEmailConfig,
   toPlatformEmailSettings,
@@ -1796,6 +1797,10 @@ export async function upsertPlatformAiProviderRelational(params: {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
+  groupId?: string | null;
+  variantLabel?: string | null;
+  isDefaultVariant?: boolean;
+  familyOverride?: boolean;
   actor?: string;
 }): Promise<PlatformAiProvider> {
   const existing = params.id ? await prisma.platformAiProvider.findUnique({ where: { id: params.id } }) : null;
@@ -1859,6 +1864,10 @@ export async function upsertPlatformAiProviderRelational(params: {
             priceVideoInputPerSecond: normalizePriceCredits(params.priceVideoInputPerSecond ?? existing.priceVideoInputPerSecond),
             priceAudioInput: normalizePriceCredits(params.priceAudioInput ?? existing.priceAudioInput),
             priceAudioInputPerSecond: normalizePriceCredits(params.priceAudioInputPerSecond ?? existing.priceAudioInputPerSecond),
+            groupId: params.groupId === undefined ? existing.groupId : params.groupId,
+            variantLabel: params.variantLabel === undefined ? existing.variantLabel : params.variantLabel?.trim().slice(0, 40) || null,
+            isDefaultVariant: params.isDefaultVariant ?? existing.isDefaultVariant,
+            familyOverride: params.familyOverride ?? existing.familyOverride,
             updatedBy: params.actor
           }
         })
@@ -1899,6 +1908,10 @@ export async function upsertPlatformAiProviderRelational(params: {
             priceVideoInputPerSecond: normalizePriceCredits(params.priceVideoInputPerSecond),
             priceAudioInput: normalizePriceCredits(params.priceAudioInput),
             priceAudioInputPerSecond: normalizePriceCredits(params.priceAudioInputPerSecond),
+            groupId: params.groupId ?? null,
+            variantLabel: params.variantLabel?.trim().slice(0, 40) || null,
+            isDefaultVariant: params.isDefaultVariant ?? false,
+            familyOverride: params.familyOverride ?? false,
             updatedBy: params.actor
           }
         });
@@ -2031,4 +2044,157 @@ export async function deletePlatformAiProviderRelational(params: {
   const removed = toPlatformAiProvider(deleted);
   clearPlatformReadCache();
   return removed;
+}
+
+// ---------------------------------------------------------------------------
+// AI model families (public grouping above the provider channels)
+// ---------------------------------------------------------------------------
+
+function normalizeModelGroupKey(raw: unknown): string {
+  const value = String(raw ?? "").trim().toLowerCase();
+  return value.replace(/[^a-z0-9.+-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+
+export async function listPlatformAiModelGroupsRelational(): Promise<PlatformAiModelGroup[]> {
+  const records = await runPrismaReadWithReconnect(
+    () => prisma.platformAiModelGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { displayName: "asc" }] }),
+    { label: "platform AI model groups list" }
+  );
+  return records.map(toPlatformAiModelGroup);
+}
+
+export async function upsertPlatformAiModelGroupRelational(params: {
+  id?: string;
+  providerType?: PlatformAiProviderType;
+  key?: string;
+  displayName: string;
+  vendor?: string | null;
+  subtitle?: string | null;
+  sortOrder?: number;
+  enabled?: boolean;
+  defaultAspect?: string | null;
+  defaultDuration?: number | null;
+  defaultResolution?: string | null;
+  priceMode?: string;
+  priceMarkupPct?: number;
+  priceCredits?: number | null;
+  actor?: string;
+}): Promise<PlatformAiModelGroup> {
+  const displayName = params.displayName.trim().slice(0, 60);
+  if (displayName.length < 2) throw new RelationalStoreError("invalid_model_group_name", 400);
+  const existing = params.id ? await prisma.platformAiModelGroup.findUnique({ where: { id: params.id } }) : null;
+  if (params.id && !existing) throw new RelationalStoreError("model_group_not_found", 404);
+  const providerType = normalizePlatformAiProviderType(params.providerType, existing ? normalizePlatformAiProviderType(existing.providerType) : "video");
+  const key = normalizeModelGroupKey(params.key ?? existing?.key);
+  if (!key) throw new RelationalStoreError("invalid_model_group_key", 400);
+  const priceMode = params.priceMode === "markup" || params.priceMode === "fixed" ? params.priceMode : existing?.priceMode === "markup" || existing?.priceMode === "fixed" ? existing.priceMode : "inherit";
+  const record = await prisma.$transaction(async (tx) => {
+    const duplicate = await tx.platformAiModelGroup.findFirst({
+      where: { providerType, key, ...(existing ? { id: { not: existing.id } } : {}) },
+      select: { id: true }
+    });
+    if (duplicate) throw new RelationalStoreError("model_group_key_taken", 409);
+    const data = {
+      providerType,
+      key,
+      displayName,
+      vendor: params.vendor === undefined ? existing?.vendor ?? null : params.vendor?.trim() || null,
+      subtitle: params.subtitle === undefined ? existing?.subtitle ?? null : params.subtitle?.trim() || null,
+      sortOrder: Number.isFinite(Number(params.sortOrder ?? existing?.sortOrder)) ? Math.trunc(Number(params.sortOrder ?? existing?.sortOrder)) : 100,
+      enabled: params.enabled ?? existing?.enabled ?? true,
+      defaultAspect: params.defaultAspect === undefined ? existing?.defaultAspect ?? null : params.defaultAspect?.trim() || null,
+      defaultDuration: params.defaultDuration === undefined
+        ? existing?.defaultDuration ?? null
+        : Number.isFinite(Number(params.defaultDuration)) ? Math.trunc(Number(params.defaultDuration)) : null,
+      defaultResolution: params.defaultResolution === undefined ? existing?.defaultResolution ?? null : params.defaultResolution?.trim() || null,
+      priceMode,
+      priceMarkupPct: Number.isFinite(Number(params.priceMarkupPct ?? existing?.priceMarkupPct)) ? Math.max(0, Math.trunc(Number(params.priceMarkupPct ?? existing?.priceMarkupPct))) : 0,
+      priceCredits: params.priceCredits === undefined
+        ? existing?.priceCredits ?? null
+        : params.priceCredits === null ? null : Math.max(0, Math.trunc(Number(params.priceCredits)))
+    };
+    const saved = existing
+      ? await tx.platformAiModelGroup.update({ where: { id: existing.id }, data })
+      : await tx.platformAiModelGroup.create({ data: { id: relationalUid("mg"), ...data } });
+    await addAuditLogRelational(tx, {
+      actorType: "platform_admin",
+      actorId: params.actor ?? "platform",
+      action: existing ? "ai_model_group_updated" : "ai_model_group_created",
+      targetType: "platform_ai_model_group",
+      targetId: saved.id,
+      metadata: { key: saved.key, providerType: saved.providerType, displayName: saved.displayName }
+    });
+    return saved;
+  });
+  clearPlatformReadCache();
+  return toPlatformAiModelGroup(record);
+}
+
+export async function deletePlatformAiModelGroupRelational(params: { id: string; actor?: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.platformAiModelGroup.findUnique({ where: { id: params.id }, select: { id: true, key: true, providerType: true } });
+    if (!existing) throw new RelationalStoreError("model_group_not_found", 404);
+    // Channels are detached, never deleted: ON DELETE SET NULL keeps every
+    // capability and price row intact.
+    await tx.platformAiModelGroup.delete({ where: { id: params.id } });
+    await addAuditLogRelational(tx, {
+      actorType: "platform_admin",
+      actorId: params.actor ?? "platform",
+      action: "ai_model_group_deleted",
+      targetType: "platform_ai_model_group",
+      targetId: existing.id,
+      metadata: { key: existing.key, providerType: existing.providerType }
+    });
+  });
+  clearPlatformReadCache();
+}
+
+/** Move one channel into a group (or out of every group when groupId is null). */
+export async function setPlatformAiProviderGroupRelational(params: {
+  providerId: string;
+  groupId: string | null;
+  variantLabel?: string | null;
+  isDefaultVariant?: boolean;
+  familyOverride?: boolean;
+  actor?: string;
+}): Promise<PlatformAiProvider> {
+  const record = await prisma.$transaction(async (tx) => {
+    const provider = await tx.platformAiProvider.findUnique({ where: { id: params.providerId }, select: { id: true, providerType: true } });
+    if (!provider) throw new RelationalStoreError("ai_provider_not_found", 404);
+    if (params.groupId) {
+      const group = await tx.platformAiModelGroup.findUnique({ where: { id: params.groupId }, select: { providerType: true } });
+      if (!group) throw new RelationalStoreError("model_group_not_found", 404);
+      if (group.providerType !== normalizePlatformAiProviderType(provider.providerType)) {
+        throw new RelationalStoreError("model_group_type_mismatch", 400);
+      }
+    }
+    if (params.isDefaultVariant && params.groupId) {
+      // Exactly one default per (group, capability).
+      await tx.platformAiProvider.updateMany({
+        where: { groupId: params.groupId, id: { not: params.providerId } },
+        data: { isDefaultVariant: false }
+      });
+    }
+    const updated = await tx.platformAiProvider.update({
+      where: { id: params.providerId },
+      data: {
+        groupId: params.groupId,
+        variantLabel: params.variantLabel === undefined ? undefined : params.variantLabel?.trim().slice(0, 40) || null,
+        isDefaultVariant: params.isDefaultVariant ?? undefined,
+        familyOverride: params.familyOverride ?? undefined,
+        updatedBy: params.actor
+      }
+    });
+    await addAuditLogRelational(tx, {
+      actorType: "platform_admin",
+      actorId: params.actor ?? "platform",
+      action: "ai_provider_group_assigned",
+      targetType: "platform_ai_provider",
+      targetId: params.providerId,
+      metadata: { groupId: params.groupId ?? "", variantLabel: params.variantLabel ?? "" }
+    });
+    return updated;
+  });
+  clearPlatformReadCache();
+  return toPlatformAiProvider(record);
 }

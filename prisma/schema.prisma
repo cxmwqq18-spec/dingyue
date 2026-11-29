@@ -105,7 +105,8 @@ model PlatformCloudflareAccount {
 /// group never becomes a second source of truth for what a model can do.
 model PlatformAiModelGroup {
   id                String   @id
-  key               String   @unique
+  providerType      String   @default("video")
+  key               String
   displayName       String
   vendor            String?
   subtitle          String?
@@ -121,6 +122,7 @@ model PlatformAiModelGroup {
   updatedAt         DateTime @updatedAt
   providers         PlatformAiProvider[]
 
+  @@unique([providerType, key])
   @@index([enabled, sortOrder])
 }
 
@@ -166,6 +168,7 @@ model PlatformAiProvider {
   groupId             String?
   variantLabel        String?
   isDefaultVariant    Boolean  @default(false)
+  familyOverride      Boolean  @default(false)
   updatedBy           String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt

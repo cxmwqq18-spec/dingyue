@@ -2,6 +2,7 @@
 
 import { ArrowRight, BookOpen, Film, ImageIcon, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, Video, WandSparkles, X } from "lucide-react";
 import { useCallback } from "react";
+import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import type { TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { WAN30_VIDEO_TYPES } from "@/lib/wan30-video-prompt-types";
@@ -89,13 +90,20 @@ export function homeComposerVideoOptions(catalog: WorkspaceCatalog | undefined, 
     ?? catalog?.models.find((item) => item.available && item.id === "aiprov_aivideosugc_wan1080")
     ?? catalog?.models.find((item) => item.available)
     ?? catalog?.models[0];
-  const aspects = catalog?.aspects.filter((item) => !model || model.aspects.includes(item)) ?? [];
-  const durations = catalog?.durations.filter((item) => !model || model.durations.includes(item.value)) ?? [];
-  const resolutions = model?.resolutions ?? [];
+  // 族视图开启时，规格取族内并集；具体通道由选中规格解析。
+  const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
+  const family = families.length ? familyForChannel(families, model?.id) : undefined;
+  const aspects = family
+    ? catalog!.aspects.filter((item) => family.aspects.includes(item))
+    : catalog?.aspects.filter((item) => !model || model.aspects.includes(item)) ?? [];
+  const durations = family
+    ? catalog!.durations.filter((item) => family.durations.includes(item.value))
+    : catalog?.durations.filter((item) => !model || model.durations.includes(item.value)) ?? [];
+  const resolutions = family ? family.resolutions : model?.resolutions ?? [];
   const selectedAspect = aspects.includes(aspect) ? aspect : aspects[0];
   const selectedDuration = durations.some((item) => item.value === duration) ? duration : durations[0]?.value;
   const selectedResolution = resolution && resolutions.includes(resolution) ? resolution : resolutions[0];
-  return { model, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution };
+  return { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution };
 }
 
 function referenceMediaName(url: string, fallback: string): string {
@@ -155,7 +163,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
   const draftMode = activeTab === "AI Video Agent";
-  const { model, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
+  const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
   const tooManyReferences = videoMode && videoReferenceUrls.length > referenceLimit;
@@ -165,12 +173,46 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const imageAspects = WORKSPACE_ASPECTS;
   const imageStyleOptions = imageStyles.map((style) => ({ value: style.id, label: style.label }));
   const imageAspectOptions = imageAspects.map((value) => ({ value, label: value }));
-  const modelOptions = (catalog?.models ?? []).map((item) => ({
-    value: item.id,
-    label: item.label || item.model,
-    disabled: !item.available,
-    hint: item.available ? undefined : "Not connected yet"
-  }));
+  const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
+  const modelOptions = families.length
+    ? families.map((item) => ({
+        value: item.key,
+        label: item.fromCredits !== undefined ? `${item.displayName} · 起 ${item.fromCredits} 学分` : item.displayName,
+        disabled: !item.available,
+        hint: item.available ? item.vendor : item.reason ? "Unavailable" : undefined
+      }))
+    : (catalog?.models ?? []).map((item) => ({
+        value: item.id,
+        label: item.label || item.model,
+        disabled: !item.available,
+        hint: item.available ? undefined : "Not connected yet"
+      }));
+  /** 选族 → 解析到具体通道；选规格 → 保证当前通道支持该组合。 */
+  const selectFamily = (familyKey: string) => {
+    const target = families.find((item) => item.key === familyKey);
+    if (!target) return;
+    const channel = resolveFamilyChannel(catalog?.models ?? [], target, {
+      aspect: selectedAspect,
+      duration: selectedDuration,
+      resolution: selectedResolution
+    }, model?.id);
+    if (channel) onModelChange(channel);
+  };
+  const applySpec = (next: { aspect?: Aspect; duration?: Duration; resolution?: string }) => {
+    const aspectNext = next.aspect ?? selectedAspect;
+    const durationNext = next.duration ?? selectedDuration;
+    const resolutionNext = next.resolution ?? selectedResolution;
+    if (next.aspect) onAspectChange(aspectNext as Aspect);
+    if (next.duration) onDurationChange(durationNext as Duration);
+    if (next.resolution) onResolutionChange?.(resolutionNext);
+    if (!family) return;
+    const channel = resolveFamilyChannel(catalog?.models ?? [], family, {
+      aspect: aspectNext,
+      duration: durationNext,
+      resolution: resolutionNext
+    }, model?.id);
+    if (channel && channel !== model?.id) onModelChange(channel);
+  };
   const aspectOptions = aspects.map((value) => ({ value, label: value }));
   const durationOptions = durations.map((item) => ({ value: String(item.value), label: item.label }));
   const videoFileMax = model?.videoReferenceMax ?? 0;
@@ -272,9 +314,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           <div className={`${styles.setting} ${styles.modelSetting}`}><Sparkles size={15} aria-hidden="true" /><WorkspaceSelect
             ariaLabel="Video model"
             disabled={disabled || !catalog?.models.length}
-            value={model?.id ?? ""}
+            value={families.length ? family?.key ?? "" : model?.id ?? ""}
             options={modelOptions}
-            onChange={onModelChange}
+            onChange={families.length ? selectFamily : onModelChange}
             bare
             buttonClassName={`${styles.settingSelect} ${styles.modelSelect}`}
             placeholder="No model connected"
@@ -284,7 +326,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             disabled={disabled || !aspects.length}
             value={selectedAspect ?? ""}
             options={aspectOptions}
-            onChange={(value) => onAspectChange(value as Aspect)}
+            onChange={(value) => applySpec({ aspect: value as Aspect })}
             bare
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
@@ -294,7 +336,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             disabled={disabled || !durations.length}
             value={selectedDuration != null ? String(selectedDuration) : ""}
             options={durationOptions}
-            onChange={(value) => onDurationChange(Number(value) as Duration)}
+            onChange={(value) => applySpec({ duration: Number(value) as Duration })}
             bare
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
@@ -303,8 +345,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             ariaLabel="Video resolution"
             disabled={disabled || !resolutions.length}
             value={selectedResolution ?? ""}
-            options={resolutions.map((value) => ({ value, label: value }))}
-            onChange={(value) => onResolutionChange(value)}
+            options={resolutions.map((value: string) => ({ value, label: value }))}
+            onChange={(value) => applySpec({ resolution: value })}
             bare
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"

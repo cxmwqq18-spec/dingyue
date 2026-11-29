@@ -110,6 +110,10 @@ async function payload(extra: Record<string, unknown> = {}) {
       priceVideoInputPerSecond: provider.priceVideoInputPerSecond,
       priceAudioInput: provider.priceAudioInput,
       priceAudioInputPerSecond: provider.priceAudioInputPerSecond,
+      groupId: provider.groupId ?? null,
+      variantLabel: provider.variantLabel ?? null,
+      isDefaultVariant: Boolean(provider.isDefaultVariant),
+      familyOverride: Boolean(provider.familyOverride),
       createdAt: provider.createdAt,
       updatedAt: provider.updatedAt,
       updatedBy: provider.updatedBy,
@@ -186,6 +190,10 @@ export async function PUT(request: NextRequest) {
     priceAudioInput?: number;
     priceAudioInputPerSecond?: number;
     priority?: unknown;
+    groupId?: string | null;
+    variantLabel?: string | null;
+    isDefaultVariant?: boolean;
+    familyOverride?: boolean;
   };
   if (!body.label?.trim()) return NextResponse.json({ error: "missing_ai_provider_label" }, { status: 400 });
   if (!body.id && !body.aiUrl?.trim()) return NextResponse.json({ error: "missing_ai_provider_url" }, { status: 400 });
@@ -256,6 +264,10 @@ export async function PUT(request: NextRequest) {
     priceAudioInput: body.priceAudioInput,
     priceAudioInputPerSecond: body.priceAudioInputPerSecond,
     priority: body.priority,
+    groupId: body.groupId,
+    variantLabel: body.variantLabel,
+    isDefaultVariant: body.isDefaultVariant,
+    familyOverride: body.familyOverride,
     actor: permission.current.platformAdmin.id
   });
   return NextResponse.json(await payload());

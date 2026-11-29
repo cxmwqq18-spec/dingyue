@@ -176,8 +176,33 @@ export interface ModelCapability {
   firstFrame: boolean; lastFrame: boolean; multiReference: boolean;
   features: WorkspaceFeatureCapabilities;
 }
+/** 客户可见的模型族：一族一项，能力取族内可用通道的并集。 */
+export interface WorkspaceModelFamily {
+  key: string;
+  displayName: string;
+  vendor?: string;
+  available: boolean;
+  reason?: string;
+  durations: number[];
+  aspects: VideoAspect[];
+  resolutions: string[];
+  nativeSpeech: boolean;
+  referenceImageMax: number;
+  videoReferenceMax: number;
+  audioReferenceMax: number;
+  /** 展示用最低价；实际扣费以通道报价为准。 */
+  fromCredits?: number;
+  /** 族内通道（按优先/价格排序），仅供选择器解析，不直接渲染。 */
+  channels: string[];
+}
+
 export interface WorkspaceCatalog {
   scenes: SceneSchema[]; actors: ActorAsset[]; models: ModelCapability[];
+  /** 族视图；未开启开关或没有可用族时为空。 */
+  families?: WorkspaceModelFamily[];
+  /** 前端是否用族选择器（服务端开关）。 */
+  familyPickerEnabled?: boolean;
+  defaultFamilyKey?: string;
   languages: { value: VideoLanguage; label: string }[]; aspects: VideoAspect[];
   durations: { value: VideoDuration; label: string; credits: number | null; generationAvailable: boolean; reason?: string }[];
   limitations: string[];
