@@ -2709,9 +2709,9 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
         ...Object.entries(detailTask.input.images).filter(([field]) => field !== "productImages").flatMap(([, urls]) => (urls as string[]).map((url) => ({ url, label: "Reference" })))
       ];
       const description = String(detailTask.input.fields.description ?? detailTask.input.creativeDirection ?? Object.values(detailTask.input.fields).find((value) => typeof value === "string" && value.trim()) ?? "").trim();
-      const model = catalog?.familyPickerEnabled
+      const model = (catalog?.familyPickerEnabled
         ? familyForChannel(catalog.families, detailTask.input.modelId)?.displayName
-        : catalog?.models.find((entry) => entry.id === detailTask.input.modelId)?.label;
+        : undefined) ?? catalog?.models.find((entry) => entry.id === detailTask.input.modelId)?.label;
       const detailView = deriveTaskStatus(detailTask);
       const running = taskStatusInFlight(detailView);
       const failureCode = detailView.status === "failed" ? detailView.failureCode : undefined;

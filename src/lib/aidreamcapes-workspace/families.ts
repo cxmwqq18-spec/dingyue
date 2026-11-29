@@ -34,11 +34,13 @@ export function resolveFamilyChannel(
   return (fitting[0] ?? channels.find((model) => model.available) ?? channels[0])?.id;
 }
 
-/** The family a channel belongs to (used when only a stored modelId exists). */
+/** The family a channel belongs to (used when only a stored modelId exists).
+ * A channel outside every family (ungrouped) resolves to undefined: falling
+ * back to the first family would show, and then dispatch, a different model. */
 export function familyForChannel(
   families: ReadonlyArray<WorkspaceModelFamily> | undefined,
   channelId: string | null | undefined
 ): WorkspaceModelFamily | undefined {
   if (!channelId) return families?.find((family) => family.available) ?? families?.[0];
-  return families?.find((family) => family.channels.includes(channelId)) ?? families?.find((family) => family.available) ?? families?.[0];
+  return families?.find((family) => family.channels.includes(channelId));
 }
