@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-30",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "35fd063544c6eda6ea2d6f5f814f67e51adfc7e0e246ada6d5a6c3b576f5afa4",
+  "loop": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands"
+  },
+  "note": "Closes the previous/next loop. Rollback: delete data.prev on the first article and data.next on the last article."
+}
