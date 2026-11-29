@@ -21,6 +21,20 @@ type DocumentBlock =
   | { kind: "contact"; items: string[] }
   | { kind: "video"; src: string; poster: V2Image; alt?: string; href?: string; label?: string };
 
+export type BlogAuthor = {
+  name: string;
+  role: string;
+  bio: string;
+  photo: string;
+  width?: number;
+  height?: number;
+  photoAlt?: string;
+  linkedin?: string;
+  profileHref?: string;
+};
+
+export type DocumentNeighbor = { title: string; href: string };
+
 export type DocumentData = {
   variant: "press" | "knowledge";
   kicker?: string;
@@ -29,12 +43,29 @@ export type DocumentData = {
   cover?: V2Image;
   lead?: string;
   keyTakeaway?: string;
+  tags?: string[];
+  author?: BlogAuthor;
+  publishedAt?: string;
+  prev?: DocumentNeighbor;
+  next?: DocumentNeighbor;
   sections: { h2: string; blocks: DocumentBlock[] }[];
   faq?: { question: string; answer: string }[];
   facts?: string[];
   contacts?: string[];
   footerNote?: string;
 };
+
+const PUBLISHED_FORMAT = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC"
+});
+
+function publishedLabel(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : PUBLISHED_FORMAT.format(date);
+}
 
 function readingMinutes(data: DocumentData): number {
   const text = [
@@ -133,8 +164,23 @@ export function BlogDocumentPage({ data, r }: { data: DocumentData; r: V2Resolve
             {data.kicker ? <p className="bdoc-kicker"><i aria-hidden="true" />{data.kicker}</p> : null}
             <h1>{data.h1}</h1>
             {data.lead ? <p className="bdoc-lead"><RichText r={r} text={data.lead} /></p> : null}
+            {data.tags?.length ? (
+              <ul className="bdoc-tags" aria-label="Topics">
+                {data.tags.map((tag) => <li key={tag}>{tag}</li>)}
+              </ul>
+            ) : null}
             <div className="bdoc-meta">
-              {data.byline ? <span>{data.byline}</span> : null}
+              {data.author ? (
+                <span className="bdoc-meta-author">
+                  Author: <a href={r.href(data.author.profileHref ?? "/about-us")}>{data.author.name}</a>
+                </span>
+              ) : data.byline ? <span>{data.byline}</span> : null}
+              {data.publishedAt ? (
+                <>
+                  <span className="bdoc-dot" aria-hidden="true" />
+                  <span>Published: <time dateTime={data.publishedAt}>{publishedLabel(data.publishedAt)}</time></span>
+                </>
+              ) : null}
               <span className="bdoc-dot" aria-hidden="true" />
               <span>{minutes} min read</span>
               <BlogThemeToggle />
@@ -178,6 +224,50 @@ export function BlogDocumentPage({ data, r }: { data: DocumentData; r: V2Resolve
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {data.author ? (
+            <section className="bdoc-author" id="author" aria-label="About the author">
+              <p className="bdoc-author-label">Author</p>
+              <div className="bdoc-author-card">
+                <Img
+                  image={{
+                    src: data.author.photo,
+                    alt: data.author.photoAlt ?? `Portrait of ${data.author.name}.`,
+                    ...(data.author.width ? { width: data.author.width } : {}),
+                    ...(data.author.height ? { height: data.author.height } : {})
+                  }}
+                  r={r}
+                />
+                <div className="bdoc-author-copy">
+                  <p className="bdoc-author-name">{data.author.name}</p>
+                  <p className="bdoc-author-role">{data.author.role}</p>
+                  <p className="bdoc-author-bio"><RichText r={r} text={data.author.bio} /></p>
+                  {data.author.linkedin ? (
+                    <a className="bdoc-author-link" href={data.author.linkedin} rel="noopener noreferrer" target="_blank">
+                      LinkedIn <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {data.prev || data.next ? (
+            <nav className="bdoc-pager" aria-label="More articles">
+              {data.prev ? (
+                <a className="bdoc-pager-item" href={r.href(data.prev.href)}>
+                  <span>Previous article</span>
+                  <strong>{data.prev.title}</strong>
+                </a>
+              ) : <span aria-hidden="true" />}
+              {data.next ? (
+                <a className="bdoc-pager-item bdoc-pager-next" href={r.href(data.next.href)}>
+                  <span>Next article</span>
+                  <strong>{data.next.title}</strong>
+                </a>
+              ) : <span aria-hidden="true" />}
+            </nav>
           ) : null}
 
           {data.facts?.length ? (
@@ -252,6 +342,14 @@ html[data-blog-theme="paper"] .adc2 .bdoc{
 .adc2 .bdoc .bdoc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--bdoc-muted);font-size:12.5px;font-weight:600}
 .adc2 .bdoc .bdoc-meta .bdoc-theme{margin-left:auto}
 .adc2 .bdoc .bdoc-dot{width:4px;height:4px;border-radius:50%;background:var(--bdoc-line2);display:block}
+.adc2 .bdoc .bdoc-tags{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0}
+.adc2 .bdoc .bdoc-tags li{
+  padding:4px 10px;border-radius:999px;border:1px solid var(--bdoc-line);
+  background:var(--bdoc-surface);color:var(--bdoc-ink2);
+  font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+}
+.adc2 .bdoc .bdoc-meta-author a{color:var(--bdoc-ink);font-weight:800;border-bottom:1px solid var(--bdoc-line2)}
+.adc2 .bdoc .bdoc-meta-author a:hover{color:var(--bdoc-accent);border-bottom-color:var(--bdoc-accent)}
 .adc2 .bdoc-cover{
   margin:0;max-width:420px;justify-self:end;border-radius:26px;overflow:hidden;
   border:1px solid var(--bdoc-line2);background:var(--bdoc-surface);box-shadow:var(--bdoc-shadow);
@@ -354,6 +452,33 @@ html[data-blog-theme="paper"] .adc2 .bdoc{
 .adc2 .bdoc .bdoc-answer{padding:0 18px 18px 54px}
 .adc2 .bdoc .bdoc-answer p{margin:0;font-size:14.5px;line-height:1.75}
 
+/* author card + prev/next */
+.adc2 .bdoc .bdoc-author{margin:56px 0 0}
+.adc2 .bdoc .bdoc-author-label{margin:0 0 12px;font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--bdoc-muted)}
+.adc2 .bdoc .bdoc-author-card{
+  display:grid;grid-template-columns:96px minmax(0,1fr);gap:20px;align-items:start;
+  padding:22px;border:1px solid var(--bdoc-line);border-radius:20px;background:var(--bdoc-surface);
+}
+.adc2 .bdoc .bdoc-author-card img{
+  width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:center top;
+  border:1px solid var(--bdoc-line2);background:var(--bdoc-bg2);
+}
+.adc2 .bdoc .bdoc-author-copy p{margin:0}
+.adc2 .bdoc .bdoc-author-name{font-size:1.05rem;font-weight:800;color:var(--bdoc-ink)}
+.adc2 .bdoc .bdoc-author-role{margin-top:2px !important;font-size:13px;font-weight:700;color:var(--bdoc-accent)}
+.adc2 .bdoc .bdoc-author-bio{margin-top:8px !important;font-size:14px;line-height:1.7;color:var(--bdoc-muted)}
+.adc2 .bdoc .bdoc-author-link{display:inline-flex;gap:4px;align-items:center;margin-top:10px;font-size:12.5px;font-weight:800;border-bottom:0}
+.adc2 .bdoc .bdoc-pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 0}
+.adc2 .bdoc .bdoc-pager-item{
+  display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid var(--bdoc-line);
+  border-radius:16px;background:var(--bdoc-surface);
+  transition:border-color .2s ease,transform .2s ease;
+}
+.adc2 .bdoc .bdoc-pager-item:hover{border-color:color-mix(in srgb,var(--bdoc-accent) 40%,transparent);transform:translateY(-2px)}
+.adc2 .bdoc .bdoc-pager-item span{font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--bdoc-muted)}
+.adc2 .bdoc .bdoc-pager-item strong{font-size:14px;line-height:1.4;color:var(--bdoc-ink);font-weight:700}
+.adc2 .bdoc .bdoc-pager-next{text-align:right}
+
 @media (max-width:1020px){
   .adc2 .bdoc-hero{grid-template-columns:1fr;gap:30px}
   .adc2 .bdoc-cover{max-width:340px;justify-self:start;transform:none}
@@ -372,6 +497,10 @@ html[data-blog-theme="paper"] .adc2 .bdoc{
   .adc2 .bdoc h2{font-size:1.4rem}
   .adc2 .bdoc .bdoc-video video{max-height:none}
   .adc2 .bdoc .bdoc-answer{padding-left:18px}
+  .adc2 .bdoc .bdoc-author-card{grid-template-columns:64px minmax(0,1fr);gap:14px;padding:18px}
+  .adc2 .bdoc .bdoc-author-card img{width:64px;height:64px}
+  .adc2 .bdoc .bdoc-pager{grid-template-columns:1fr}
+  .adc2 .bdoc .bdoc-pager-next{text-align:left}
   .adc2 .bdoc .bdoc-body section:first-of-type > p:first-of-type::first-letter{font-size:2.7em}
 }
 @media print{
