@@ -1,0 +1,345 @@
+{
+  "date": "2026-11-29",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "6b3984b30314ed908e14c4ecfa457173204ba2ada428b419aef2c9ec3bf52e52",
+  "cards": 26,
+  "written": 1,
+  "entries": [
+    {
+      "slug": "/blog/aivideosugc-launches-ai-ugc-video-generator",
+      "before": {
+        "prev": {
+          "href": "/blog/how-aivideosugc-works-ai-ugc-video-ads-explained-by-blydeys-cto",
+          "title": "How AIVideosUGC Works: AI UGC Video Ads Explained by BLYDEY's CTO"
+        },
+        "next": {
+          "href": "/blog/aivideosugc-company-knowledge-base",
+          "title": "AIVideosUGC — Company Knowledge Base"
+        }
+      }
+    },
+    {
+      "slug": "/blog/aivideosugc-company-knowledge-base",
+      "before": {
+        "prev": {
+          "href": "/blog/aivideosugc-launches-ai-ugc-video-generator",
+          "title": "AIVideosUGC Launches AI UGC Video Generator"
+        },
+        "next": {
+          "href": "/blog/ai-actor-ads-generator-for-kids-and-toy-brands",
+          "title": "AI Actor Ads Generator: For Kids and Toy Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-actor-ads-generator-for-kids-and-toy-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/aivideosugc-company-knowledge-base",
+          "title": "AIVideosUGC — Company Knowledge Base"
+        },
+        "next": {
+          "href": "/blog/ai-generated-ugc-ads-platform-for-health-and-fitness",
+          "title": "AI Generated UGC Ads Platform: For Health and Fitness"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-generated-ugc-ads-platform-for-health-and-fitness",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-actor-ads-generator-for-kids-and-toy-brands",
+          "title": "AI Actor Ads Generator: For Kids and Toy Brands"
+        },
+        "next": {
+          "href": "/blog/ai-ugc-ad-generator-for-ecommerce-jewelry-and-accessories",
+          "title": "AI UGC Ad Generator for Ecommerce: Jewelry and Accessories"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-ugc-ad-generator-for-ecommerce-jewelry-and-accessories",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-generated-ugc-ads-platform-for-health-and-fitness",
+          "title": "AI Generated UGC Ads Platform: For Health and Fitness"
+        },
+        "next": {
+          "href": "/blog/ai-ugc-ad-generator-no-watermark-for-financial-services",
+          "title": "AI UGC Ad Generator No Watermark: For Financial Services"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-ugc-ad-generator-no-watermark-for-financial-services",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-ugc-ad-generator-for-ecommerce-jewelry-and-accessories",
+          "title": "AI UGC Ad Generator for Ecommerce: Jewelry and Accessories"
+        },
+        "next": {
+          "href": "/blog/ai-video-tools-for-ugc-ads-in-the-pet-industry",
+          "title": "AI Video Tools for UGC Ads: In the Pet Industry"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-video-tools-for-ugc-ads-in-the-pet-industry",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-ugc-ad-generator-no-watermark-for-financial-services",
+          "title": "AI UGC Ad Generator No Watermark: For Financial Services"
+        },
+        "next": {
+          "href": "/blog/ai-ugc-video-generator-free-for-apps-and-saas-developers",
+          "title": "AI UGC Video Generator Free: For Apps and SaaS Developers"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-ugc-video-generator-free-for-apps-and-saas-developers",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-video-tools-for-ugc-ads-in-the-pet-industry",
+          "title": "AI Video Tools for UGC Ads: In the Pet Industry"
+        },
+        "next": {
+          "href": "/blog/ai-ugc-video-ads-generator-for-tech-and-electronics",
+          "title": "AI UGC Video Ads Generator: For Tech and Electronics"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-ugc-video-ads-generator-for-tech-and-electronics",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-ugc-video-generator-free-for-apps-and-saas-developers",
+          "title": "AI UGC Video Generator Free: For Apps and SaaS Developers"
+        },
+        "next": {
+          "href": "/blog/ai-ugc-image-ads-generator-for-sports-and-gym-equipment",
+          "title": "AI UGC Image Ads Generator: For Sports and Gym Equipment"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ai-ugc-image-ads-generator-for-sports-and-gym-equipment",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-ugc-video-ads-generator-for-tech-and-electronics",
+          "title": "AI UGC Video Ads Generator: For Tech and Electronics"
+        },
+        "next": {
+          "href": "/blog/best-ai-ugc-generator-for-ads-for-clothing-and-apparel",
+          "title": "Best AI UGC Generator for Ads: For Clothing and Apparel"
+        }
+      }
+    },
+    {
+      "slug": "/blog/best-ai-ugc-generator-for-ads-for-clothing-and-apparel",
+      "before": {
+        "prev": {
+          "href": "/blog/ai-ugc-image-ads-generator-for-sports-and-gym-equipment",
+          "title": "AI UGC Image Ads Generator: For Sports and Gym Equipment"
+        },
+        "next": {
+          "href": "/blog/best-ai-ugc-tools-2026-for-beauty-and-personal-care",
+          "title": "Best AI UGC Tools 2026: For Beauty and Personal Care"
+        }
+      }
+    },
+    {
+      "slug": "/blog/best-ai-ugc-tools-2026-for-beauty-and-personal-care",
+      "before": {
+        "prev": {
+          "href": "/blog/best-ai-ugc-generator-for-ads-for-clothing-and-apparel",
+          "title": "Best AI UGC Generator for Ads: For Clothing and Apparel"
+        },
+        "next": {
+          "href": "/blog/ugc-ads-ai-tool-for-agencies-home-and-living-campaigns",
+          "title": "UGC Ads AI Tool for Agencies: Home and Living Campaigns"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ugc-ads-ai-tool-for-agencies-home-and-living-campaigns",
+      "before": {
+        "prev": {
+          "href": "/blog/best-ai-ugc-tools-2026-for-beauty-and-personal-care",
+          "title": "Best AI UGC Tools 2026: For Beauty and Personal Care"
+        },
+        "next": {
+          "href": "/blog/ugc-tools-for-ad-creative-food-and-beverage",
+          "title": "UGC Tools for Ad Creative: Food and Beverage"
+        }
+      }
+    },
+    {
+      "slug": "/blog/ugc-tools-for-ad-creative-food-and-beverage",
+      "before": {
+        "prev": {
+          "href": "/blog/ugc-ads-ai-tool-for-agencies-home-and-living-campaigns",
+          "title": "UGC Ads AI Tool for Agencies: Home and Living Campaigns"
+        },
+        "next": {
+          "href": "/blog/appetite-appeal-on-autopilot-ai-ugc-video-ads-for-food-and-beverage-brands",
+          "title": "Appetite Appeal on Autopilot: AI UGC Video Ads for Food and Beverage Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/appetite-appeal-on-autopilot-ai-ugc-video-ads-for-food-and-beverage-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/ugc-tools-for-ad-creative-food-and-beverage",
+          "title": "UGC Tools for Ad Creative: Food and Beverage"
+        },
+        "next": {
+          "href": "/blog/explaining-tech-without-a-film-crew-ai-ugc-video-ads-for-electronics-and-gadget-brands",
+          "title": "Explaining Tech Without a Film Crew: AI UGC Video Ads for Electronics and Gadget Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/explaining-tech-without-a-film-crew-ai-ugc-video-ads-for-electronics-and-gadget-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/appetite-appeal-on-autopilot-ai-ugc-video-ads-for-food-and-beverage-brands",
+          "title": "Appetite Appeal on Autopilot: AI UGC Video Ads for Food and Beverage Brands"
+        },
+        "next": {
+          "href": "/blog/from-product-page-to-viral-beauty-ad-the-ai-ugc-playbook-for-skincare-and-cosmetics-brands",
+          "title": "From Product Page to Viral Beauty Ad: The AI UGC Playbook for Skincare and Cosmetics Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/from-product-page-to-viral-beauty-ad-the-ai-ugc-playbook-for-skincare-and-cosmetics-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/explaining-tech-without-a-film-crew-ai-ugc-video-ads-for-electronics-and-gadget-brands",
+          "title": "Explaining Tech Without a Film Crew: AI UGC Video Ads for Electronics and Gadget Brands"
+        },
+        "next": {
+          "href": "/blog/from-supplement-tub-to-scroll-stopping-ad-ai-ugc-video-for-health-and-fitness-brands",
+          "title": "From Supplement Tub to Scroll-Stopping Ad: AI UGC Video for Health and Fitness Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/from-supplement-tub-to-scroll-stopping-ad-ai-ugc-video-for-health-and-fitness-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/from-product-page-to-viral-beauty-ad-the-ai-ugc-playbook-for-skincare-and-cosmetics-brands",
+          "title": "From Product Page to Viral Beauty Ad: The AI UGC Playbook for Skincare and Cosmetics Brands"
+        },
+        "next": {
+          "href": "/blog/making-jewelry-move-ai-ugc-video-ads-that-show-sparkle-craft-and-style",
+          "title": "Making Jewelry Move: AI UGC Video Ads That Show Sparkle, Craft, and Style"
+        }
+      }
+    },
+    {
+      "slug": "/blog/making-jewelry-move-ai-ugc-video-ads-that-show-sparkle-craft-and-style",
+      "before": {
+        "prev": {
+          "href": "/blog/from-supplement-tub-to-scroll-stopping-ad-ai-ugc-video-for-health-and-fitness-brands",
+          "title": "From Supplement Tub to Scroll-Stopping Ad: AI UGC Video for Health and Fitness Brands"
+        },
+        "next": {
+          "href": "/blog/performance-marketing-in-motion-ai-ugc-video-ads-for-sports-and-gym-equipment",
+          "title": "Performance Marketing in Motion: AI UGC Video Ads for Sports and Gym Equipment"
+        }
+      }
+    },
+    {
+      "slug": "/blog/performance-marketing-in-motion-ai-ugc-video-ads-for-sports-and-gym-equipment",
+      "before": {
+        "prev": {
+          "href": "/blog/making-jewelry-move-ai-ugc-video-ads-that-show-sparkle-craft-and-style",
+          "title": "Making Jewelry Move: AI UGC Video Ads That Show Sparkle, Craft, and Style"
+        },
+        "next": {
+          "href": "/blog/marketing-to-pet-parents-ai-ugc-video-ads-for-pet-food-toys-and-accessories",
+          "title": "Marketing to Pet Parents: AI UGC Video Ads for Pet Food, Toys, and Accessories"
+        }
+      }
+    },
+    {
+      "slug": "/blog/marketing-to-pet-parents-ai-ugc-video-ads-for-pet-food-toys-and-accessories",
+      "before": {
+        "prev": {
+          "href": "/blog/performance-marketing-in-motion-ai-ugc-video-ads-for-sports-and-gym-equipment",
+          "title": "Performance Marketing in Motion: AI UGC Video Ads for Sports and Gym Equipment"
+        },
+        "next": {
+          "href": "/blog/no-models-no-studio-how-clothing-brands-turn-product-links-into-ugc-style-video-ads",
+          "title": "No Models, No Studio: How Clothing Brands Turn Product Links into UGC-Style Video Ads"
+        }
+      }
+    },
+    {
+      "slug": "/blog/no-models-no-studio-how-clothing-brands-turn-product-links-into-ugc-style-video-ads",
+      "before": {
+        "prev": {
+          "href": "/blog/marketing-to-pet-parents-ai-ugc-video-ads-for-pet-food-toys-and-accessories",
+          "title": "Marketing to Pet Parents: AI UGC Video Ads for Pet Food, Toys, and Accessories"
+        },
+        "next": {
+          "href": "/blog/selling-play-ai-ugc-video-ads-for-toys-games-and-kids-brands",
+          "title": "Selling Play: AI UGC Video Ads for Toys, Games, and Kids Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/selling-play-ai-ugc-video-ads-for-toys-games-and-kids-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/no-models-no-studio-how-clothing-brands-turn-product-links-into-ugc-style-video-ads",
+          "title": "No Models, No Studio: How Clothing Brands Turn Product Links into UGC-Style Video Ads"
+        },
+        "next": {
+          "href": "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+          "title": "Step Into Motion: AI UGC Video Ads for Sneakers, Boots, and Performance Footwear"
+        }
+      }
+    },
+    {
+      "slug": "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+      "before": {
+        "prev": {
+          "href": "/blog/selling-play-ai-ugc-video-ads-for-toys-games-and-kids-brands",
+          "title": "Selling Play: AI UGC Video Ads for Toys, Games, and Kids Brands"
+        },
+        "next": {
+          "href": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+          "title": "The Creative Scaling Engine for E-Commerce: Turning Product URLs into UGC Video Ads"
+        }
+      }
+    },
+    {
+      "slug": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+      "before": {
+        "prev": {
+          "href": "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+          "title": "Step Into Motion: AI UGC Video Ads for Sneakers, Boots, and Performance Footwear"
+        },
+        "next": {
+          "href": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands",
+          "title": "Selling the Feeling of Home: AI UGC Video Ads for Furniture and Decor Brands"
+        }
+      }
+    },
+    {
+      "slug": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands",
+      "before": {
+        "prev": {
+          "href": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+          "title": "The Creative Scaling Engine for E-Commerce: Turning Product URLs into UGC Video Ads"
+        }
+      }
+    }
+  ]
+}
