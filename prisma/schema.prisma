@@ -99,6 +99,31 @@ model PlatformCloudflareAccount {
   @@index([accountId])
 }
 
+/// One public-facing model family (Seedance 2.0, Wan 3.0 …). The workspace
+/// lists families, never the individual provider rows; a family owns the
+/// channels below it. Capabilities and prices stay on the provider row, so a
+/// group never becomes a second source of truth for what a model can do.
+model PlatformAiModelGroup {
+  id                String   @id
+  key               String   @unique
+  displayName       String
+  vendor            String?
+  subtitle          String?
+  sortOrder         Int      @default(100)
+  enabled           Boolean  @default(true)
+  defaultAspect     String?
+  defaultDuration   Int?
+  defaultResolution String?
+  priceMode         String   @default("inherit")
+  priceMarkupPct    Int      @default(0)
+  priceCredits      Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  providers         PlatformAiProvider[]
+
+  @@index([enabled, sortOrder])
+}
+
 model PlatformAiProvider {
   id                  String   @id
   label               String
@@ -138,16 +163,21 @@ model PlatformAiProvider {
   priceVideoInputPerSecond Int @default(0)
   priceAudioInput       Int   @default(0)
   priceAudioInputPerSecond Int @default(0)
+  groupId             String?
+  variantLabel        String?
+  isDefaultVariant    Boolean  @default(false)
   updatedBy           String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
   relay PlatformAiRelay? @relation(fields: [relayId], references: [id], onDelete: SetNull)
+  group PlatformAiModelGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   @@index([preferred, priority])
   @@index([enabled, preferred, priority])
   @@index([providerType, preferred, priority])
   @@index([providerType, enabled, preferred, priority])
+  @@index([groupId, enabled])
   @@index([relayId, upstreamModelId])
   @@unique([relayId, upstreamModelId])
 }

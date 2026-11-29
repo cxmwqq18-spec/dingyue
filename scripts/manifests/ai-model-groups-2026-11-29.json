@@ -1,0 +1,353 @@
+{
+  "date": "2026-11-29",
+  "target": "production",
+  "mode": "plan",
+  "confirmName": "ai-model-groups-2026-11-29",
+  "rules": "src/lib/ai-model-family.ts",
+  "beforeHash": "f97a6352e999c7b57299a199054b698c12865ea0546bcf42be7067750dc133ac",
+  "changed": true,
+  "groups": [
+    {
+      "id": "mg_seedance_2_0",
+      "key": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "vendor": "ByteDance",
+      "sortOrder": 10,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 5,
+      "enabledChannels": 1,
+      "fromCredits": 20,
+      "toCredits": 20,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_seedance_2_5",
+      "key": "seedance-2.5",
+      "displayName": "Seedance 2.5",
+      "vendor": "ByteDance",
+      "sortOrder": 10,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 1,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_kling_omni_4_0",
+      "key": "kling-omni-4.0",
+      "displayName": "Kling Omni 4.0",
+      "vendor": "Kuaishou",
+      "sortOrder": 20,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 1,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_wan_3_0",
+      "key": "wan-3.0",
+      "displayName": "Wan 3.0",
+      "vendor": "Alibaba",
+      "sortOrder": 30,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 2,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_gpt_image_2",
+      "key": "gpt-image-2",
+      "displayName": "GPT Image 2",
+      "vendor": "OpenAI",
+      "sortOrder": 70,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 3,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_gpt_3_5",
+      "key": "gpt-3.5",
+      "displayName": "GPT 3.5",
+      "vendor": "OpenAI",
+      "sortOrder": 100,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 1,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_gpt_5_5",
+      "key": "gpt-5.5",
+      "displayName": "GPT 5.5",
+      "vendor": "OpenAI",
+      "sortOrder": 100,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 1,
+      "enabledChannels": 0,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    },
+    {
+      "id": "mg_gpt_5_6",
+      "key": "gpt-5.6",
+      "displayName": "GPT 5.6",
+      "vendor": "OpenAI",
+      "sortOrder": 100,
+      "enabled": true,
+      "priceMode": "inherit",
+      "priceMarkupPct": 0,
+      "priceCredits": null,
+      "channels": 1,
+      "enabledChannels": 1,
+      "fromCredits": null,
+      "toCredits": null,
+      "unrecognized": false
+    }
+  ],
+  "assignment": [
+    {
+      "providerId": "aiprov_mx1agv4e_fmlkct",
+      "modelType": "seedance-2.0-720p",
+      "label": "seedance-2.0-720p",
+      "familyKey": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "groupId": "mg_seedance_2_0",
+      "variantLabel": "720p",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwqo3hhs_z22brw",
+      "modelType": "seedance-2.0-fast",
+      "label": "seedance-2.0-fast",
+      "familyKey": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "groupId": "mg_seedance_2_0",
+      "variantLabel": "fast",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwxjwggi_el8v4y",
+      "modelType": "jimeng-seedance-2.0-fast",
+      "label": "jimeng-seedance-2.0-fast",
+      "familyKey": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "groupId": "mg_seedance_2_0",
+      "variantLabel": "fast",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mvjo183r_tr38h9",
+      "modelType": "seedance-2.0",
+      "label": "seedance-2.0",
+      "familyKey": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "groupId": "mg_seedance_2_0",
+      "variantLabel": "standard",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwouakzg_jfe9hn",
+      "modelType": "seedance-2.0-bukalian",
+      "label": "seedance-2.0-bukalian",
+      "familyKey": "seedance-2.0",
+      "displayName": "Seedance 2.0",
+      "groupId": "mg_seedance_2_0",
+      "variantLabel": "bukalian",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mvjo183y_gvnug2",
+      "modelType": "seedance-2.5",
+      "label": "seedance-2.5",
+      "familyKey": "seedance-2.5",
+      "displayName": "Seedance 2.5",
+      "groupId": "mg_seedance_2_5",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mvjo183u_7ada35",
+      "modelType": "kling-omni-4.0",
+      "label": "kling-omni-4.0",
+      "familyKey": "kling-omni-4.0",
+      "displayName": "Kling Omni 4.0",
+      "groupId": "mg_kling_omni_4_0",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwqfthop_c7fu3c",
+      "modelType": "wan-3.0",
+      "label": "wan-3.0",
+      "familyKey": "wan-3.0",
+      "displayName": "Wan 3.0",
+      "groupId": "mg_wan_3_0",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwoual09_ctmm4j",
+      "modelType": "wan-3.0-pro",
+      "label": "wan-3.0-pro",
+      "familyKey": "wan-3.0",
+      "displayName": "Wan 3.0",
+      "groupId": "mg_wan_3_0",
+      "variantLabel": "pro",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mrd4c9ib_5oxghr",
+      "modelType": "gpt-image-2",
+      "label": "image3",
+      "familyKey": "gpt-image-2",
+      "displayName": "GPT Image 2",
+      "groupId": "mg_gpt_image_2",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_image4_mysub2api",
+      "modelType": "gpt-image-2",
+      "label": "image4",
+      "familyKey": "gpt-image-2",
+      "displayName": "GPT Image 2",
+      "groupId": "mg_gpt_image_2",
+      "variantLabel": "standard",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mra8gcxq_xoohny",
+      "modelType": "gpt-image-2",
+      "label": "image2",
+      "familyKey": "gpt-image-2",
+      "displayName": "GPT Image 2",
+      "groupId": "mg_gpt_image_2",
+      "variantLabel": "standard",
+      "isDefaultVariant": false,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mwoual0d_4hq1k2",
+      "modelType": "gpt-3.5-turbo",
+      "label": "gpt-3.5-turbo",
+      "familyKey": "gpt-3.5",
+      "displayName": "GPT 3.5",
+      "groupId": "mg_gpt_3_5",
+      "variantLabel": "turbo",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_mqqgjg6q_cj0nnr",
+      "modelType": "gpt-5.5",
+      "label": "https://www.mysub2api.top",
+      "familyKey": "gpt-5.5",
+      "displayName": "GPT 5.5",
+      "groupId": "mg_gpt_5_5",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    },
+    {
+      "providerId": "aiprov_text_mysub2api_gpt56",
+      "modelType": "gpt-5.6",
+      "label": "MySub2API GPT-5.6 (storyboard)",
+      "familyKey": "gpt-5.6",
+      "displayName": "GPT 5.6",
+      "groupId": "mg_gpt_5_6",
+      "variantLabel": "standard",
+      "isDefaultVariant": true,
+      "before": {
+        "groupId": null,
+        "variantLabel": null
+      }
+    }
+  ],
+  "ungroupedChannels": [],
+  "note": "Only group rows and the three grouping columns change. Capabilities, prices, protocols, enablement and priority are untouched."
+}

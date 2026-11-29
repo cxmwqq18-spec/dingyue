@@ -42,6 +42,7 @@ import {
   AI_PROVIDER_VIDEO_RESOLUTION_OPTIONS
 } from "@/lib/ai-provider-video-options";
 import { resolveAiProviderPrice } from "@/lib/ai-provider-pricing";
+import { groupProvidersByFamily } from "@/lib/ai-model-family";
 
 type AiProviderRow = {
   id: string;
@@ -770,6 +771,8 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [status, setStatus] = useState(initialStatus);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | PlatformAiProviderType>("all");
+  /** 按模型族分组是默认视图；全部通道保留为排障用的平铺表。 */
+  const [viewMode, setViewMode] = useState<"families" | "all">("families");
   const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [editorForm, setEditorForm] = useState<ProviderFormState | null>(null);
   const [message, setMessage] = useState("自动识别保留旧视频通道；新接入模型可填写模型 ID 并明确指定 API 协议。API Key 只显示掩码。");
@@ -793,6 +796,10 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       return [provider.label, provider.aiUrl, provider.modelType, provider.providerType, platformAiProviderTypeLabel(provider.providerType), provider.status.apiKeyPreview, provider.status.protocol].join(" ").toLowerCase().includes(normalized);
     }).sort(compareProviderRows);
   }, [query, status.providers, typeFilter]);
+
+  // 分组只是把同一族的通道折叠起来；能力与价格仍来自每条通道，视图不改变任何配置。
+  const families = useMemo(() => groupProvidersByFamily(filtered), [filtered]);
+  const unrecognizedFamilies = families.filter((family) => !family.recognized).length;
 
   async function request(endpoint: string, init: RequestInit) {
     const response = await fetch(endpoint, { ...init, credentials: "same-origin", headers: platformJsonHeaders(init.headers) });
@@ -951,10 +958,34 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
 
       <ErpSection description="新增和编辑使用同一套配置流程。自动协议保持旧通道识别逻辑；明确选择协议后会按该适配器提交、轮询和恢复任务。" eyebrow="AI Gateway" title="模型与供应商">
         <div className="mb-4 flex flex-col gap-3 border-b border-[#edf1f6] pb-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{(["all", ...platformAiProviderTypes] as const).map((type) => <button aria-pressed={typeFilter === type} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${typeFilter === type ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={type} onClick={() => setTypeFilter(type)} type="button">{type === "all" ? "全部" : platformAiProviderTypeLabel(type)} <span className="ml-1 font-mono text-[10px] text-[#98a2b3]">{counts[type]}</span></button>)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{(["all", ...platformAiProviderTypes] as const).map((type) => <button aria-pressed={typeFilter === type} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${typeFilter === type ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={type} onClick={() => setTypeFilter(type)} type="button">{type === "all" ? "全部" : platformAiProviderTypeLabel(type)} <span className="ml-1 font-mono text-[10px] text-[#98a2b3]">{counts[type]}</span></button>)}</div>
+            <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{([["families", "按模型分组"], ["all", "全部通道"]] as const).map(([mode, label]) => <button aria-pressed={viewMode === mode} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${viewMode === mode ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={mode} onClick={() => setViewMode(mode)} type="button">{label}</button>)}</div>
+          </div>
           <div className="flex flex-wrap gap-2"><label className="relative min-w-[240px] flex-1 lg:max-w-[380px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商、模型 ID、协议或 URL" value={query} /></label><WorkbenchActionButton label="清除" onClick={() => { setQuery(""); setTypeFilter("all"); }} quiet /></div>
         </div>
-        <WorkbenchTableShell>
+        {viewMode === "families" ? <div className="grid gap-3">
+          <p className="text-[12px] leading-5 text-[#667085]">{`${families.length} 个模型族 · ${filtered.length} 条通道${unrecognizedFamilies ? ` · ${unrecognizedFamilies} 个模型名未识别，建议改名或手工归组` : ""}`}</p>
+          {families.length ? families.map((family) => <article className="rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
+            <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{family.displayName}</h4>
+                  {family.vendor ? <StatusPill label={family.vendor} tone="neutral" /> : null}
+                  {family.recognized ? null : <StatusPill label="未识别" tone="warn" />}
+                  <span className="font-mono text-[10px] text-[#98a2b3]">{family.key}</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${family.enabledChannels} 个启用 / 共 ${family.totalChannels} 条通道`}{typeof family.fromCredits === "number" ? ` · 起 ${family.fromCredits} 分${family.toCredits !== family.fromCredits ? `（最高 ${family.toCredits} 分）` : ""}` : " · 未定价"}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => { setTypeFilter((family.providerType ?? "all") as "all" | PlatformAiProviderType); setQuery(family.channels[0]?.modelType ?? family.key); setViewMode("all"); }} type="button">查看通道</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5 px-4 py-3">
+              {family.channels.map((channel) => <button className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${channel.enabled ? "border-[#d7e3f7] bg-[#f6f9ff] text-[#245bd3]" : "border-[#e5eaf1] bg-[#fafbfc] text-[#98a2b3]"}`} key={channel.id} onClick={() => { setQuery(channel.modelType ?? family.key); setViewMode("all"); }} title={channel.modelType ?? channel.label ?? ""} type="button"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${channel.enabled ? "bg-[#245bd3]" : "bg-[#cbd5e1]"}`} />{channel.variantLabel ?? "标准"}{channel.priceEnabled && typeof channel.priceCredits === "number" ? ` · ${channel.priceCredits} 分` : ""}</button>)}
+            </div>
+          </article>) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>}
+        </div> : <WorkbenchTableShell>
           <WorkbenchTableHeader className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" columns={["模型 / 供应商", "类型 / 优先级", "API Base URL", "状态", "操作"]} />
           {filtered.length ? filtered.map((provider) => <WorkbenchTableRow className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" key={provider.id}>
             <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div></div>
@@ -963,7 +994,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} />{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
             <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
           </WorkbenchTableRow>) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
-        </WorkbenchTableShell>
+        </WorkbenchTableShell>}
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
       </ErpSection>
 
