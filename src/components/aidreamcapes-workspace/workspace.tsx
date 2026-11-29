@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, FileVideo, Gift, Headphones, Home, ImageIcon, Layers3, Library, Lightbulb, Loader2, LockKeyhole, Menu, MessageSquare, Moon, PanelLeftClose, PhoneCall, Play, Plus, RotateCcw, Search, Sparkles, Sun, Trash2, UnlockKeyhole, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import type { ActorAsset, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
+import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { creditLabel } from "@/lib/format-credits";
 import { WORKSPACE_THEME_STORAGE_KEY } from "@/lib/aidreamcapes-workspace/login";
 import { customerJsonHeaders, csrfHeader } from "@/lib/client-csrf";
@@ -395,7 +396,13 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
       // Quote the model the composer actually displays (published pricing
       // channel first) — an empty modelId would fall back to the server's
       // priority default and show a rate the user isn't looking at.
+      const defaultFamilyChannel = catalog?.familyPickerEnabled
+        ? catalog.families?.find((family) => family.key === catalog.defaultFamilyKey)?.channels
+            .map((id) => catalog.models.find((model) => model.id === id))
+            .find((model) => model?.available)?.id
+        : undefined;
       const quotedModelId = composerModel
+        || defaultFamilyChannel
         || catalog?.models.find((model) => model.available && model.id === "aiprov_aivideosugc_wan1080")?.id
         || catalog?.models.find((model) => model.available)?.id
         || undefined;
@@ -1152,7 +1159,7 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
         {/* Same control row as the home composer's footer: the draft honours
         the shared composer state, so a choice made here carries everywhere. */}
         <div className={styles.parameterGrid} style={{ marginTop: 18 }}>
-          <div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={busy} value={composerModel || activeModel?.id || ""} options={editorModelOptions} onChange={(value) => setComposerModel(value)} placeholder="No model connected" /></div>
+          <div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={busy} value={composerModel || activeModel?.id || ""} options={editorModelOptions} onChange={selectEditorModel} placeholder="No model connected" /></div>
           <div className={styles.field}><span className={styles.fieldLabel}>Duration</span><WorkspaceSelect ariaLabel="Video duration" disabled={busy} value={String(composerDuration)} options={editorDurationOptions} onChange={(value) => setComposerDuration(Number(value) as TaskInput["options"]["duration"])} /></div>
           <div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={busy} value={composerAspect} options={editorAspectOptions} onChange={(value) => setComposerAspect(value as TaskInput["options"]["aspect"])} /></div>
           {composerModelResolutions.length > 0 && <div className={styles.field}><span className={styles.fieldLabel}>Resolution</span><WorkspaceSelect ariaLabel="Video resolution" disabled={busy} value={composerResolution || composerModelResolutions[0]} options={composerModelResolutions.map((value) => ({ value, label: value }))} onChange={(value) => setComposerResolution(value)} /></div>}
@@ -2049,19 +2056,25 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
     }}><Icon size={21} strokeWidth={1.8} /><span>{item.title}</span>{item.status && <small className={`${styles.planned} ${item.status === "simulation" ? styles.simulation : ""}`}>{item.status === "simulation" ? "Simulation" : "Planned"}</small>}</a>;
   });
   const sceneOptions = (catalog?.scenes ?? []).map((item) => ({ value: item.id, label: item.name }));
+  const familyLabelFor = (modelId: string) => catalog?.familyPickerEnabled ? familyForChannel(catalog.families, modelId)?.displayName : undefined;
   const editorModelOptions = (() => {
     const models = catalog?.models ?? [];
-    const displayLabels = models.map((model) => displayModel(model.model));
+    // With families enabled the label is the family name (one entry per
+    // family). Without it, several providers can share a friendly name
+    // ("Seedance"), so an ambiguous label falls back to the provider label.
+    const displayLabels = models.map((model) => familyLabelFor(model.id) ?? displayModel(model.model));
     const labelCounts = displayLabels.reduce((counts, label) => counts.set(label, (counts.get(label) ?? 0) + 1), new Map<string, number>());
-    // Several providers share a family label ("Seedance"). Show the exact
-    // provider label when the friendly name would be ambiguous, otherwise the
-    // customer cannot tell jimeng-seedance-2.0-fast from seedance-2.0-fast.
     return models.map((model, index) => ({
       value: model.id,
       label: (labelCounts.get(displayLabels[index]) ?? 0) > 1 ? model.label : displayLabels[index],
       disabled: !model.available || Boolean(scene?.needsActor && !model.nativeSpeech)
     }));
   })();
+  const selectEditorModel = (value: string) => {
+    const family = catalog?.familyPickerEnabled ? familyForChannel(catalog.families, value) : undefined;
+    const resolved = family ? resolveFamilyChannel(catalog!.models, family, { aspect: composerAspect, duration: composerDuration, resolution: composerResolution }, value) : undefined;
+    setComposerModel(resolved ?? value);
+  };
   const editorDurationOptions = (catalog?.durations ?? []).map((item) => ({ value: String(item.value), label: item.credits != null ? `${item.label} · ${creditLabel(item.credits)}` : item.label }));
   const editorAspectOptions = (catalog?.aspects ?? []).map((item) => ({ value: item, label: item }));
   const editorStyleOptions = (scene?.styleOptions ?? []).map((item) => ({ value: item.value, label: item.label }));
@@ -2234,8 +2247,11 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
           <div className={styles.quickPrompts}>{(catalog?.quickStarts ?? catalog?.scenes.map((item) => ({ label: item.name, sceneId: item.id, aspect: undefined, duration: undefined })) ?? []).map((item, index) => <button type="button" key={`${item.sceneId}-${index}`} className={styles.quick} disabled={working} onClick={() => fillQuickStart(item)}><Sparkles size={12} /><span>{item.label}</span></button>)}</div>
           {canBrowseTemplates && templatePickerCallout()}
           <section className={styles.section}><div className={styles.sectionHead}><h2>Tools</h2><button className={styles.linkButton} onClick={() => void navigate("tools")}><span>See All</span><ArrowRight size={15} /></button></div><WorkspaceTools disabled={working} onNavigate={(next) => void navigate(next)} /></section>
-          <section className={styles.section} id="aivideosugc-models"><div className={styles.sectionHead}><h2>AI Models</h2><button className={styles.linkButton} onClick={() => void navigate("agent")}><span>Create a video </span><ArrowRight size={15} /></button></div>{catalog?.models.some((model) => model.available) ? <div className={styles.models}>{catalog.models.filter((model) => model.available).map((model, index) => <div key={model.id} className={styles.model}><div className={styles.modelTop}>{Boolean(initialTemplateGallery?.options.length) && <img loading="lazy" decoding="async" src={initialTemplateGallery!.options[index % initialTemplateGallery!.options.length].previewUrl} alt="Product reference example" />}<span className={styles.modelExample}>REFERENCE EXAMPLE</span><div className={styles.modelOverlay}><h3>{displayModel(model.model)}</h3><span className={styles.badge}>{model.available ? "Available" : "Not available"}</span></div></div><p>{model.available ? `${model.durations.join(" / ")}s · ${model.aspects.join(" / ")}${model.nativeSpeech ? " · Native audio" : ""}` : humanError(model.reason) || "This model is not connected yet."}</p></div>)}</div> : <div className={styles.empty}><Clapperboard size={28} /><h3>{loading ? "Loading models…" : "No video model is connected"}</h3><p>You can save a draft once you log in. Generation needs an available model.</p></div>}</section>
-          {customer && tasks.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Recent videos</h2><button className={styles.linkButton} onClick={() => void navigate("library")}><span>View Library </span><ArrowRight size={15} /></button></div>{renderTaskCards(tasks.slice(0, 3))}</section>}
+          <section className={styles.section} id="aivideosugc-models"><div className={styles.sectionHead}><h2>AI Models</h2><button className={styles.linkButton} onClick={() => void navigate("agent")}><span>Create a video </span><ArrowRight size={15} /></button></div>{(catalog?.familyPickerEnabled && (catalog.families?.length ?? 0) ? catalog.families!.some((family) => family.available) : catalog?.models.some((model) => model.available)) ? <div className={styles.models}>{catalog?.familyPickerEnabled && (catalog.families?.length ?? 0)
+              ? catalog.families!.filter((family) => family.available).map((family, index) => <div key={family.key} className={styles.model}><div className={styles.modelTop}>{Boolean(initialTemplateGallery?.options.length) && <img loading="lazy" decoding="async" src={initialTemplateGallery!.options[index % initialTemplateGallery!.options.length].previewUrl} alt="Product reference example" />}<span className={styles.modelExample}>REFERENCE EXAMPLE</span><div className={styles.modelOverlay}><h3>{family.displayName}</h3><span className={styles.badge}>Available</span></div></div><p>{`${family.durations.join(" / ")}s · ${family.aspects.join(" / ")}${family.nativeSpeech ? " · Native audio" : ""}${family.fromCredits !== undefined ? ` · from ${family.fromCredits} credits` : ""}`}</p></div>)
+              : catalog!.models.filter((model) => model.available).map((model, index) => <div key={model.id} className={styles.model}><div className={styles.modelTop}>{Boolean(initialTemplateGallery?.options.length) && <img loading="lazy" decoding="async" src={initialTemplateGallery!.options[index % initialTemplateGallery!.options.length].previewUrl} alt="Product reference example" />}<span className={styles.modelExample}>REFERENCE EXAMPLE</span><div className={styles.modelOverlay}><h3>{displayModel(model.model)}</h3><span className={styles.badge}>{model.available ? "Available" : "Not available"}</span></div></div><p>{model.available ? `${model.durations.join(" / ")}s · ${model.aspects.join(" / ")}${model.nativeSpeech ? " · Native audio" : ""}` : humanError(model.reason) || "This model is not connected yet."}</p></div>)}</div> : <div className={styles.empty}><Clapperboard size={28} /><h3>{loading ? "Loading models…" : "No video model is connected"}</h3><p>You can save a draft once you log in. Generation needs an available model.</p></div>}</section>
+          
+{customer && tasks.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Recent videos</h2><button className={styles.linkButton} onClick={() => void navigate("library")}><span>View Library </span><ArrowRight size={15} /></button></div>{renderTaskCards(tasks.slice(0, 3))}</section>}
         </>}
 
         {view === "starterOffer" && (
@@ -2688,7 +2704,9 @@ export function AidreamcapesWorkspace({ siteId, basePath, customer, csrfToken, i
         ...Object.entries(detailTask.input.images).filter(([field]) => field !== "productImages").flatMap(([, urls]) => (urls as string[]).map((url) => ({ url, label: "Reference" })))
       ];
       const description = String(detailTask.input.fields.description ?? detailTask.input.creativeDirection ?? Object.values(detailTask.input.fields).find((value) => typeof value === "string" && value.trim()) ?? "").trim();
-      const model = catalog?.models.find((entry) => entry.id === detailTask.input.modelId)?.label;
+      const model = catalog?.familyPickerEnabled
+        ? familyForChannel(catalog.families, detailTask.input.modelId)?.displayName
+        : catalog?.models.find((entry) => entry.id === detailTask.input.modelId)?.label;
       const detailView = deriveTaskStatus(detailTask);
       const running = taskStatusInFlight(detailView);
       const failureCode = detailView.status === "failed" ? detailView.failureCode : undefined;

@@ -610,6 +610,14 @@ export async function quoteComposerGeneration(args: {
     ? models.find((model) => model.id === args.modelId)
     : models.find((model) => model.available && model.aspects.includes(args.aspect as VideoAspect) && modelSupportsWorkspaceDuration(model, args.duration as VideoDuration));
   if (!capability || !capability.available) return { available: false, reason: "workspace_video_provider_unavailable" };
+  // A family resolves to a channel that fits the chosen specs; a stale client
+  // (or a forged request) can still name a channel that does not. Reject the
+  // combination instead of quietly pricing the nearest tier.
+  if (args.modelId) {
+    if (!capability.aspects.includes(args.aspect as VideoAspect)) return { available: false, reason: "workspace_model_aspect_unsupported" };
+    if (!modelSupportsWorkspaceDuration(capability, args.duration as VideoDuration)) return { available: false, reason: "workspace_model_duration_unsupported" };
+    if (args.resolution && !capability.resolutions.includes(args.resolution)) return { available: false, reason: "workspace_model_resolution_unsupported" };
+  }
   const provider = providers.find((candidate) => candidate.id === capability.id);
   if (!provider) return { available: false, reason: "workspace_video_provider_unavailable" };
   const themeId = process.env.AIVIDEOSUGC_VIDEO_THEME_ID?.trim();
