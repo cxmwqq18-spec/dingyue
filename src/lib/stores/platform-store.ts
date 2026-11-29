@@ -2123,9 +2123,9 @@ export async function upsertPlatformAiModelGroupRelational(params: {
       targetType: "platform_ai_model_group",
       targetId: saved.id,
       metadata: { key: saved.key, providerType: saved.providerType, displayName: saved.displayName }
-    });
+    }, { syncPlatformState: false });
     return saved;
-  });
+  }, platformAiProviderTransactionOptions);
   clearPlatformReadCache();
   return toPlatformAiModelGroup(record);
 }
@@ -2144,8 +2144,8 @@ export async function deletePlatformAiModelGroupRelational(params: { id: string;
       targetType: "platform_ai_model_group",
       targetId: existing.id,
       metadata: { key: existing.key, providerType: existing.providerType }
-    });
-  });
+    }, { syncPlatformState: false });
+  }, platformAiProviderTransactionOptions);
   clearPlatformReadCache();
 }
 
@@ -2192,9 +2192,9 @@ export async function setPlatformAiProviderGroupRelational(params: {
       targetType: "platform_ai_provider",
       targetId: params.providerId,
       metadata: { groupId: params.groupId ?? "", variantLabel: params.variantLabel ?? "" }
-    });
+    }, { syncPlatformState: false });
     return updated;
-  });
+  }, platformAiProviderTransactionOptions);
   clearPlatformReadCache();
   return toPlatformAiProvider(record);
 }

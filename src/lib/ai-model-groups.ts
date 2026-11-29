@@ -173,6 +173,9 @@ export async function applyModelGroupAssignments(plan: ModelGroupPlan): Promise<
     for (const [groupId, providerId] of defaultsByGroup) {
       await tx.platformAiProvider.updateMany({ where: { id: providerId, groupId }, data: { isDefaultVariant: true } });
     }
+  }, {
+    maxWait: Number(process.env.PLATFORM_AI_PROVIDER_TX_MAX_WAIT_MS ?? 10_000),
+    timeout: Number(process.env.PLATFORM_AI_PROVIDER_TX_TIMEOUT_MS ?? 30_000)
   });
 
   const ungroupedAfter = await prisma.platformAiProvider.count({ where: { groupId: null, familyOverride: false } });
