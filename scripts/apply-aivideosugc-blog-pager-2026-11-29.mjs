@@ -37,20 +37,8 @@ const db = new PrismaClient();
 try {
   const hub = await db.livePage.findFirst({ where: { siteId, slug: BLOG_HUB_SLUG }, select: { contentJson: true } });
   assert(hub, "Blog hub is missing.");
-  const allCards = hub.contentJson.sections?.v2_main?.settings?.data?.articles;
-  assert(Array.isArray(allCards) && allCards.length >= 2, "Blog hub card list is missing.");
-
-  const allSlugs = allCards.map((card) => card.href);
-  const allRows = await db.livePage.findMany({
-    where: { siteId, slug: { in: allSlugs } },
-    select: { slug: true, contentJson: true }
-  });
-  const layoutBySlug = new Map(allRows.map((row) => [row.slug, row.contentJson?.sections?.v2_main?.settings?.layout]));
-  // The previous/next chain only covers the document article template. The
-  // tutorial, press-landing and engineering pages use separate templates that
-  // do not render the pager, so linking into them would dead-end.
-  const cards = allCards.filter((card) => layoutBySlug.get(card.href) === "blog-document");
-  assert.ok(cards.length >= 2, "No blog-document cards found.");
+  const cards = hub.contentJson.sections?.v2_main?.settings?.data?.articles;
+  assert(Array.isArray(cards) && cards.length >= 2, "Blog hub card list is missing.");
 
   const slugs = cards.map((card) => card.href);
   const rows = await db.livePage.findMany({

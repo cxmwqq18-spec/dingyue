@@ -1,5 +1,6 @@
 import type { V2Resolvers } from "./types";
 import { RichText } from "./parts";
+import { BlogNeighbors, type BlogNeighborLink } from "./blog-neighbors";
 
 /**
  * Landing-style blog article. The body follows the owner-provided source page
@@ -40,6 +41,8 @@ type LandingData = {
   sections: LandingSection[];
   founder: { name: string; initials: string; role: string; paras: string[] };
   final: { h2: string; lead: string; ctas: LandingCta[] };
+  prev?: BlogNeighborLink;
+  next?: BlogNeighborLink;
 };
 
 function Cta({ cta, r }: { cta: LandingCta; r: V2Resolvers }) {
@@ -239,6 +242,10 @@ export function BlogLandingPage({ data, r }: { data: LandingData; r: V2Resolvers
           </div>
         </div>
       </section>
+
+      <div className="blp-container">
+        <BlogNeighbors next={data.next} prev={data.prev} r={r} />
+      </div>
 
       <section className="blp-final">
         <div className="blp-container">

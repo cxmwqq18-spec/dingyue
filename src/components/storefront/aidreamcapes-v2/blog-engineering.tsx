@@ -1,5 +1,6 @@
 import type { V2Resolvers } from "./types";
 import { RichText } from "./parts";
+import { BlogNeighbors, type BlogNeighborLink } from "./blog-neighbors";
 
 /**
  * Engineering-notes blog article. The body follows the owner-provided source
@@ -34,6 +35,8 @@ export type EngineeringData = {
   faq: { title: string; items: { q: string; a: string }[] };
   author: { initials: string; name: string; role: string; paras: string[] };
   final?: { h2: string; lead: string; ctas: EngineeringCta[] };
+  prev?: BlogNeighborLink;
+  next?: BlogNeighborLink;
 };
 
 export function BlogEngineeringPage({ data, r }: { data: EngineeringData; r: V2Resolvers }) {
@@ -119,6 +122,8 @@ export function BlogEngineeringPage({ data, r }: { data: EngineeringData; r: V2R
             {data.author.paras.map((para) => <p key={para.slice(0, 48)}><RichText r={r} text={para} /></p>)}
           </div>
         </div>
+
+        <BlogNeighbors next={data.next} prev={data.prev} r={r} />
       </article>
 
       {data.final ? (

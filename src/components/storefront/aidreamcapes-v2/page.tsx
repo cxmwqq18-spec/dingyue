@@ -1,6 +1,7 @@
 import { ExampleDirectory, ExampleGallerySection, TemplateDirectory, TemplatesIndexPage, templateDetailResolvers, type ExampleGalleryState } from "./template-directory";
 import { BlogLandingPage } from "./blog-landing";
 import { BlogDocumentPage } from "./blog-document";
+import { BlogNeighbors, type BlogNeighborLink } from "./blog-neighbors";
 import { ContactPage } from "./contact-page";
 import { BlogEngineeringPage } from "./blog-engineering";
 import { PlatformDirectory } from "./platform-directory";
@@ -1146,6 +1147,7 @@ function ArticlePage({ data, r }: Props) {
               </div>
             </>
           ) : null}
+          <BlogNeighbors next={data.next as BlogNeighborLink | undefined} prev={data.prev as BlogNeighborLink | undefined} r={r} />
         </div>
       </article>
       <Faq items={data.faq} title="Questions" r={r} />
