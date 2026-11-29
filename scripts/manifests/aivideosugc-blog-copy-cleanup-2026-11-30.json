@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-30",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "c124c7cefb565dbbc3b645a0898eeb4da1288b89a71f740e9b7b1b79cd552366",
+  "entries": [
+    {
+      "slug": "/blog/performance-marketing-in-motion-ai-ugc-video-ads-for-sports-and-gym-equipment",
+      "edits": [
+        {
+          "where": "section",
+          "old": "By using the AI Video Generator, brands can choose specific scenes and assemble the perfect video for each scenario. This allows you to A/B test different contexts and see which one drives the highest conversion rate, all using a single [URL to video ad generator](/ai-video-generation/url-to-video).",
+          "new": "Put a home-gym angle next to a commercial-floor angle and compare them without booking another shoot. Whichever version holds attention past the third second is the one worth putting budget behind, all from the same [URL to video ad generator](/ai-video-generation/url-to-video)."
+        },
+        {
+          "where": "section",
+          "old": "The cost of a professional sports shoot can be prohibitive. AIVideosUGC delivers HD, watermark-free videos at a fraction of the cost.",
+          "new": "A crewed sports shoot means athletes, lighting, and a location that has to look like a working gym. AIVideosUGC returns HD, watermark-free clips for a fraction of that day rate."
+        },
+        {
+          "where": "faq",
+          "old": "No subscription is required. AIVideosUGC provides a highly cost-effective alternative to traditional video production.",
+          "new": "No subscription is required. You pay per video, so a fitness brand can test equipment angles without committing to a production retainer."
+        }
+      ]
+    },
+    {
+      "slug": "/blog/marketing-to-pet-parents-ai-ugc-video-ads-for-pet-food-toys-and-accessories",
+      "edits": [
+        {
+          "where": "section",
+          "old": "How does AI handle pet products? Let's look at the Image to Video workflow.",
+          "new": "How does AI handle pet products? Start with the Image to Video workflow."
+        }
+      ]
+    },
+    {
+      "slug": "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+      "edits": [
+        {
+          "where": "section",
+          "old": "Whether you sell on Shopify, Amazon, or your own website, video on the product page can significantly increase conversion rates. A [URL to video ad generator](/ai-video-generation/url-to-video) makes it affordable to create videos for your entire catalog. AIVideosUGC delivers HD, watermark-free videos at a fraction of traditional production costs, with no subscription required. It is a scalable, efficient solution for footwear brands looking to boost engagement and sales.",
+          "new": "Whether you sell on Shopify, Amazon, or your own website, video on the product page lifts conversion because it answers fit and movement questions a still cannot. A [URL to video ad generator](/ai-video-generation/url-to-video) makes it affordable to cover the whole catalogue. The clips are HD and watermark-free, priced per video rather than by retainer, which keeps a footwear line affordable to refresh every season."
+        },
+        {
+          "where": "faq",
+          "old": "Yes, the HD, watermark-free videos are optimized for all social media platforms, including Instagram Reels and TikTok.",
+          "new": "Yes. The clips are HD and watermark-free, and the vertical 9:16 output suits Reels, TikTok, and Shorts without re-editing."
+        },
+        {
+          "where": "faq",
+          "old": "Absolutely. You can generate multiple variants using different AI presenters, scripts, and scene descriptions to see what resonates best.",
+          "new": "Yes. Change the presenter, the surface, or the scene description and generate another cut from the same product page, then keep the version that holds attention."
+        }
+      ]
+    }
+  ]
+}

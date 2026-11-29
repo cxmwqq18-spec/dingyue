@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-30",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "c41107caa8c7350ef067002fe733830daa163db77b33a2d0d7916c79ddf62302",
+  "entries": [
+    {
+      "slug": "/blog/performance-marketing-in-motion-ai-ugc-video-ads-for-sports-and-gym-equipment",
+      "edits": [
+        {
+          "where": "section",
+          "old": "The AI generates the motion content, placing your product in a realistic, active scenario.",
+          "new": "The model builds the movement around your product, so the clip reads as a real training moment rather than a spinning catalogue shot."
+        }
+      ]
+    },
+    {
+      "slug": "/blog/making-jewelry-move-ai-ugc-video-ads-that-show-sparkle-craft-and-style",
+      "edits": [
+        {
+          "where": "faq",
+          "old": "No. AIVideosUGC is designed to be intuitive. You can simply input a URL or a basic text prompt without learning complex prompt engineering.",
+          "new": "No. The workflow starts from a product URL or a short scene description, and there is no prompt syntax to learn."
+        }
+      ]
+    }
+  ]
+}
