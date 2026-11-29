@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-29",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "plan",
+  "slugs": [
+    "/blog/selling-play-ai-ugc-video-ads-for-toys-games-and-kids-brands",
+    "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+    "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads"
+  ],
+  "hub": {
+    "slug": "/blog",
+    "action": "update",
+    "baseHash": "9960fc40f0a9786b274385a4916e2589aef1209c42a2ce781eb74e35cdec2729",
+    "nextHash": "864549fa70ed049a80452e5694126779928374913c472b288dfe59a739eab750"
+  },
+  "articles": [
+    {
+      "slug": "/blog/selling-play-ai-ugc-video-ads-for-toys-games-and-kids-brands",
+      "rowId": "aidreamcapes_v2_blog_selling_play_ai_ugc_video_ads_for_toys_games_and_kids_brands",
+      "author": {
+        "name": "LaMarcus Chatman",
+        "role": "Instagram & Facebook Marketing"
+      },
+      "publishedAt": "2026-11-29",
+      "prev": "No Models, No Studio: How Clothing Brands Turn Product Links into UGC-Style Video Ads",
+      "next": "Step Into Motion: AI UGC Video Ads for Sneakers, Boots, and Performance Footwear",
+      "nextHash": "c26f3729abc60eacec8e49f74be933319a5044d09390573dfd2ec75337d3e4ea"
+    },
+    {
+      "slug": "/blog/step-into-motion-ai-ugc-video-ads-for-sneakers-boots-and-performance-footwear",
+      "rowId": "aidreamcapes_v2_blog_step_into_motion_ai_ugc_video_ads_for_sneakers_boots_and_performance_footwear",
+      "author": {
+        "name": "Sophia",
+        "role": "Competitor Trends & Viral Traffic"
+      },
+      "publishedAt": "2026-11-29",
+      "prev": "Selling Play: AI UGC Video Ads for Toys, Games, and Kids Brands",
+      "next": "The Creative Scaling Engine for E-Commerce: Turning Product URLs into UGC Video Ads",
+      "nextHash": "84eb0e31cf0c9d83ac63c0cc2789a5bc63855e82ddb93b8ac493015108d95916"
+    },
+    {
+      "slug": "/blog/the-creative-scaling-engine-for-e-commerce-turning-product-urls-into-ugc-video-ads",
+      "rowId": "aidreamcapes_v2_blog_the_creative_scaling_engine_for_e_commerce_turning_product_urls_into_ugc_video_ads",
+      "author": {
+        "name": "Jim Doepker",
+        "role": "Chief Technology Officer (CTO)"
+      },
+      "publishedAt": "2026-11-29",
+      "prev": "Step Into Motion: AI UGC Video Ads for Sneakers, Boots, and Performance Footwear",
+      "nextHash": "73c74bb92c151ed16afd8ca3293ccb8274a89170a05994da7a4de4854b76c4ec"
+    }
+  ],
+  "note": "Content-only addition. Every article carries tags, the author, the publish date, the author card and previous/next links. Rollback: delete the three LivePage rows and remove their hub cards."
+}
