@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { normalizeAidreamcapesTemplateFilter } from "@/lib/aidreamcapes-template-filter";
 import aidreamcapesSiteV2Redirects from "@/lib/aidreamcapes-site-v2-redirects.json";
 import aidreamcapesSiteV2NearSlugs from "@/lib/aidreamcapes-site-v2-near-slugs.json";
+import aidreamcapesVideoPilot from "@/lib/aidreamcapes-video-pilot-2026-11-30.json";
 import { AIDREAMCAPES_RETIRED_MP4_308, AIDREAMCAPES_RETIRED_MP4_410 } from "@/lib/aivideosugc-retired-mp4";
 import { NextResponse } from "next/server";
 import { canonicalSpanishXbyCollectionSlug, isSpanishStorefrontRequestIdentity } from "@/lib/spanish-storefronts";
@@ -1055,6 +1056,31 @@ const AIDREAMCAPES_V2_BLOG_RENAMES = new Set<string>([
 // meant. The table only holds addresses that do not answer today.
 const AIDREAMCAPES_V2_NEAR_SLUGS = new Map<string, string>(aidreamcapesSiteV2NearSlugs as [string, string][]);
 
+// Temporary 20-page pilot for moving video detail pages under their primary
+// industry. The old detail URL answers 301 and the new category URL renders
+// through the existing detail route. Remove this map after the pilot.
+const AIDREAMCAPES_VIDEO_PILOT_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.redirects));
+const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));
+
+function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined {
+  const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  const match = /^(\/site\/(?:aidreamcapes|aivideosugc))?(\/.*)$/i.exec(pathname);
+  if (!match) return undefined;
+  const hostSlug = storefrontSlugForHost(request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+  if (hostSlug ? hostSlug !== "aidreamcapes" : !match[1]) return undefined;
+  const prefix = match[1] ?? "";
+  const publicPath = match[2] || "/";
+  const target = AIDREAMCAPES_VIDEO_PILOT_REDIRECTS.get(publicPath);
+  if (target) {
+    return NextResponse.redirect(publicRedirectUrlForRequest(request, `${prefix}${target}${request.nextUrl.search}`), 301);
+  }
+  const rewrite = AIDREAMCAPES_VIDEO_PILOT_REWRITES.get(publicPath);
+  if (rewrite) {
+    request.nextUrl.pathname = `${prefix}${rewrite}`;
+  }
+  return undefined;
+}
+
 function aidreamcapesV2Redirect(request: NextRequest): Response | undefined {
   const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
   const pathMatch = pathname.match(/^\/site\/aidreamcapes(\/.*)?$/i);
@@ -1199,6 +1225,8 @@ export async function middleware(request: NextRequest) {
   if (duplicateSlashResponse) return finalizeStorefrontResponse(duplicateSlashResponse, request);
   const aidreamcapesV2RedirectResponse = aidreamcapesV2Redirect(request);
   if (aidreamcapesV2RedirectResponse) return finalizeStorefrontResponse(aidreamcapesV2RedirectResponse, request);
+  const aidreamcapesVideoPilotResponse = aidreamcapesVideoPilotPath(request);
+  if (aidreamcapesVideoPilotResponse) return finalizeStorefrontResponse(aidreamcapesVideoPilotResponse, request);
   const retiredMp4Response = aidreamcapesRetiredMp4Response(request);
   if (retiredMp4Response) return finalizeStorefrontResponse(retiredMp4Response, request);
   // Listing identity lives in the path: `?page=`/`?kind=` 308 to `/pageN`
