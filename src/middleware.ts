@@ -1061,8 +1061,15 @@ const AIDREAMCAPES_V2_NEAR_SLUGS = new Map<string, string>(aidreamcapesSiteV2Nea
 // through the existing detail route. Remove this map after the pilot.
 const AIDREAMCAPES_VIDEO_PILOT_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.redirects));
 const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));
+const AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER = "x-aidreamcapes-video-pilot-internal";
+const AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS = new WeakSet<NextRequest>();
 
 function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined {
+  // The public category path is rewritten to the existing detail route. That
+  // detail route would otherwise match its own redirect entry on the internal
+  // request and bounce back to the category path. Mark the internal rewrite so
+  // only the public address performs the permanent redirect.
+  if (request.headers.get(AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER) === "1") return undefined;
   const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
   const match = /^(\/site\/(?:aidreamcapes|aivideosugc))?(\/.*)$/i.exec(pathname);
   if (!match) return undefined;
@@ -1077,6 +1084,7 @@ function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined 
   const rewrite = AIDREAMCAPES_VIDEO_PILOT_REWRITES.get(publicPath);
   if (rewrite) {
     request.nextUrl.pathname = `${prefix}${rewrite}`;
+    AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS.add(request);
   }
   return undefined;
 }
@@ -1278,6 +1286,9 @@ export async function middleware(request: NextRequest) {
   // route as GET; the HTML-rewrite path below is GET-only by design.
   if (request.method === "HEAD" && isListingHeadRewriteCandidate(request)) {
     const headHeaders = new Headers(request.headers);
+    if (AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS.has(request)) {
+      headHeaders.set(AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER, "1");
+    }
     headHeaders.set(REORDER_SKIP_HEADER, "1");
     return finalizeStorefrontResponse(
       NextResponse.rewrite(sameServerStorefrontUrl(request), { request: { headers: headHeaders } }),
@@ -1287,6 +1298,9 @@ export async function middleware(request: NextRequest) {
   if (!shouldRewriteStorefrontHtml(request)) return finalizeStorefrontResponse(nextWithPathname(request), request);
 
   const upstreamHeaders = new Headers(request.headers);
+  if (AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS.has(request)) {
+    upstreamHeaders.set(AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER, "1");
+  }
   upstreamHeaders.set(REORDER_SKIP_HEADER, "1");
   upstreamHeaders.set(
     "x-storefront-request-identity",
