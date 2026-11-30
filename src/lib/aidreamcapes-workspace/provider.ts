@@ -172,6 +172,8 @@ async function aidreamcapesModelFamilies(
       key: group.key,
       displayName: group.displayName,
       vendor: group.vendor ?? undefined,
+      logo: group.logo ?? undefined,
+      subtitle: group.subtitle ?? undefined,
       available,
       ...(available ? {} : { reason: capabilities.find((model) => model.reason)?.reason ?? "workspace_family_unavailable" }),
       durations: union(pool.map((model) => model.durations)),

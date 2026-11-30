@@ -36,6 +36,18 @@ export type ModelGroupPlan = {
   locked: Array<{ providerId: string; modelType: string; groupId: string | null }>;
 };
 
+/** Brand mark for a newly created family, derived from its vendor. */
+function logoForVendor(vendor?: string | null): string | undefined {
+  if (!vendor) return undefined;
+  if (vendor === "ByteDance") return "seedance";
+  if (vendor === "Kuaishou") return "kling";
+  if (vendor === "Alibaba") return "wan";
+  if (vendor === "OpenAI") return "openai";
+  if (vendor === "Google") return "gemini";
+  if (vendor === "MiniMax") return "minimax";
+  return undefined;
+}
+
 function groupIdFor(providerType: string, key: string): string {
   return `mg_${providerType}_${key.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
 }
@@ -133,6 +145,7 @@ export async function applyModelGroupAssignments(plan: ModelGroupPlan): Promise<
           key: group.key,
           displayName: group.displayName,
           vendor: group.vendor ?? null,
+          logo: logoForVendor(group.vendor) ?? null,
           sortOrder: group.sortOrder
         }
       });

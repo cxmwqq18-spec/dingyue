@@ -181,6 +181,9 @@ export interface WorkspaceModelFamily {
   key: string;
   displayName: string;
   vendor?: string;
+  /** Brand mark key (see components/model-logo.tsx). */
+  logo?: string;
+  subtitle?: string;
   available: boolean;
   reason?: string;
   durations: number[];

@@ -109,6 +109,8 @@ model PlatformAiModelGroup {
   key               String
   displayName       String
   vendor            String?
+  /** Brand mark key rendered by the workspace picker (see model-logo.tsx). */
+  logo              String?
   subtitle          String?
   sortOrder         Int      @default(100)
   enabled           Boolean  @default(true)

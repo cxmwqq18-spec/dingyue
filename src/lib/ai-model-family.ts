@@ -54,7 +54,9 @@ const VENDOR_PREFIXES: ReadonlyArray<[RegExp, string]> = [
 const VARIANT_SUFFIXES: ReadonlyArray<RegExp> = [
   /-?(480|540|720|768|1080|1440|2160)p$/i,
   /-?\d{3,4}p\d+$/i, // p10 / p20 preview renditions
-  /-(fast|speed|quick|turbo|pro|max|lite|plus|ultra|mini)$/i,
+  // `fast` and `mini` are sold as their own models in the market, so they stay
+  // part of the family name instead of collapsing into a variant label.
+  /-(speed|quick|turbo|pro|max|lite|plus|ultra)$/i,
   /-(快速|极速|高速)$/i,
   /-(bukalian|manju|special|official|stable)$/i,
   /-(特殊|特价|官方)$/i,

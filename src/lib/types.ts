@@ -919,6 +919,8 @@ export interface PlatformAiModelGroup {
   key: string;
   displayName: string;
   vendor?: string;
+  /** Brand mark key (see components/model-logo.tsx). */
+  logo?: string;
   subtitle?: string;
   sortOrder: number;
   enabled: boolean;

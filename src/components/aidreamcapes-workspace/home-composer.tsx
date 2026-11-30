@@ -3,6 +3,7 @@
 import { ArrowRight, BookOpen, Film, ImageIcon, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, Video, WandSparkles, X } from "lucide-react";
 import { useCallback } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
+import { ModelLogo } from "@/components/model-logo";
 import type { TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { WAN30_VIDEO_TYPES } from "@/lib/wan30-video-prompt-types";
@@ -186,7 +187,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         value: item.key,
         label: item.fromCredits !== undefined ? `${item.displayName} · 起 ${item.fromCredits} 学分` : item.displayName,
         disabled: !item.available,
-        hint: item.available ? item.vendor : item.reason ? "Unavailable" : undefined
+        hint: item.available ? item.subtitle ?? item.vendor : "Unavailable",
+        icon: <ModelLogo name={item.logo} size={18} />
       }))
     : (catalog?.models ?? []).map((item) => ({
         value: item.id,
@@ -318,7 +320,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={styles.settingSelect}
           /></div>
         </> : <>
-          <div className={`${styles.setting} ${styles.modelSetting}`}><Sparkles size={15} aria-hidden="true" /><WorkspaceSelect
+          <div className={`${styles.setting} ${styles.modelSetting}`}>{familyMode && family?.logo ? <ModelLogo name={family.logo} size={18} /> : <Sparkles size={15} aria-hidden="true" />}<WorkspaceSelect
             ariaLabel="Video model"
             disabled={disabled || !catalog?.models.length}
             value={familyMode ? family?.key ?? "" : model?.id ?? ""}

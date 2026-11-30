@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
     key?: string;
     displayName?: string;
     vendor?: string | null;
+    logo?: string | null;
     subtitle?: string | null;
     sortOrder?: number;
     enabled?: boolean;
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
       key: body.key,
       displayName: body.displayName,
       vendor: body.vendor,
+      logo: body.logo,
       subtitle: body.subtitle,
       sortOrder: body.sortOrder,
       enabled: body.enabled,

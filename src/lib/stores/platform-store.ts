@@ -2069,6 +2069,7 @@ export async function upsertPlatformAiModelGroupRelational(params: {
   key?: string;
   displayName: string;
   vendor?: string | null;
+  logo?: string | null;
   subtitle?: string | null;
   sortOrder?: number;
   enabled?: boolean;
@@ -2099,6 +2100,7 @@ export async function upsertPlatformAiModelGroupRelational(params: {
       key,
       displayName,
       vendor: params.vendor === undefined ? existing?.vendor ?? null : params.vendor?.trim() || null,
+      logo: params.logo === undefined ? existing?.logo ?? null : params.logo?.trim().slice(0, 40) || null,
       subtitle: params.subtitle === undefined ? existing?.subtitle ?? null : params.subtitle?.trim() || null,
       sortOrder: Number.isFinite(Number(params.sortOrder ?? existing?.sortOrder)) ? Math.trunc(Number(params.sortOrder ?? existing?.sortOrder)) : 100,
       enabled: params.enabled ?? existing?.enabled ?? true,

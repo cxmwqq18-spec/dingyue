@@ -1607,6 +1607,7 @@ export function toPlatformAiModelGroup(record: {
   key: string;
   displayName: string;
   vendor?: string | null;
+  logo?: string | null;
   subtitle?: string | null;
   sortOrder: number;
   enabled?: boolean | null;
@@ -1628,6 +1629,7 @@ export function toPlatformAiModelGroup(record: {
     key: record.key,
     displayName: record.displayName,
     vendor: record.vendor ?? undefined,
+    logo: record.logo ?? undefined,
     subtitle: record.subtitle ?? undefined,
     sortOrder: Number.isFinite(Number(record.sortOrder)) ? Math.trunc(Number(record.sortOrder)) : 100,
     enabled: record.enabled ?? true,

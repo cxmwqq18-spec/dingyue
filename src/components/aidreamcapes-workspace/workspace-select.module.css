@@ -119,6 +119,19 @@
   gap: 2px;
 }
 
+.optionIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink, #18212f);
+}
+
 .optionLabel {
   overflow: hidden;
   text-overflow: ellipsis;

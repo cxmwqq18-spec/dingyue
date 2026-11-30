@@ -10,6 +10,8 @@ export type WorkspaceSelectOption = {
   label: string;
   disabled?: boolean;
   hint?: string;
+  /** Optional brand mark or thumbnail rendered before the label. */
+  icon?: ReactNode;
 };
 
 type WorkspaceSelectProps = {
@@ -217,6 +219,7 @@ export function WorkspaceSelect({
             onClick={() => commit(index)}
           >
             <span className={styles.optionText}>
+              {option.icon ? <span aria-hidden="true" className={styles.optionIcon}>{option.icon}</span> : null}
               <span className={styles.optionLabel}>{option.label}</span>
               {option.hint ? <span className={styles.optionHint}>{option.hint}</span> : null}
             </span>

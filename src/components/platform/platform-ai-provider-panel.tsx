@@ -44,6 +44,7 @@ import {
 import { resolveAiProviderPrice } from "@/lib/ai-provider-pricing";
 import { groupProvidersByFamily } from "@/lib/ai-model-family";
 import type { PlatformAiModelGroup } from "@/lib/types";
+import { MODEL_LOGO_OPTIONS, ModelLogo } from "@/components/model-logo";
 
 type AiProviderRow = {
   id: string;
@@ -809,7 +810,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [ungroupedProviders, setUngroupedProviders] = useState<NonNullable<ModelGroupsPayload["ungrouped"]>>([]);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupMessage, setGroupMessage] = useState("");
-  const [groupEditor, setGroupEditor] = useState<{ mode: "create" | "edit"; id?: string; providerType: PlatformAiProviderType; displayName: string; vendor: string; subtitle: string; sortOrder: number; enabled: boolean; priceMode: "inherit" | "markup" | "fixed"; priceMarkupPct: number; priceCredits: string } | null>(null);
+  const [groupEditor, setGroupEditor] = useState<{ mode: "create" | "edit"; id?: string; providerType: PlatformAiProviderType; displayName: string; vendor: string; logo: string; subtitle: string; sortOrder: number; enabled: boolean; priceMode: "inherit" | "markup" | "fixed"; priceMarkupPct: number; priceCredits: string } | null>(null);
   const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [editorForm, setEditorForm] = useState<ProviderFormState | null>(null);
   const [message, setMessage] = useState("自动识别保留旧视频通道；新接入模型可填写模型 ID 并明确指定 API 协议。API Key 只显示掩码。");
@@ -889,8 +890,8 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
 
   function openGroupEditor(group?: ModelGroupRow) {
     setGroupEditor(group
-      ? { mode: "edit", id: group.id, providerType: group.providerType, displayName: group.displayName, vendor: group.vendor ?? "", subtitle: group.subtitle ?? "", sortOrder: group.sortOrder, enabled: group.enabled, priceMode: group.priceMode, priceMarkupPct: group.priceMarkupPct, priceCredits: group.priceCredits === undefined ? "" : String(group.priceCredits) }
-      : { mode: "create", providerType: typeFilter === "all" ? "video" : typeFilter, displayName: "", vendor: "", subtitle: "", sortOrder: 100, enabled: true, priceMode: "inherit", priceMarkupPct: 0, priceCredits: "" });
+      ? { mode: "edit", id: group.id, providerType: group.providerType, displayName: group.displayName, vendor: group.vendor ?? "", logo: group.logo ?? "generic", subtitle: group.subtitle ?? "", sortOrder: group.sortOrder, enabled: group.enabled, priceMode: group.priceMode, priceMarkupPct: group.priceMarkupPct, priceCredits: group.priceCredits === undefined ? "" : String(group.priceCredits) }
+      : { mode: "create", providerType: typeFilter === "all" ? "video" : typeFilter, displayName: "", vendor: "", logo: "generic", subtitle: "", sortOrder: 100, enabled: true, priceMode: "inherit", priceMarkupPct: 0, priceCredits: "" });
   }
 
   async function saveGroup() {
@@ -906,6 +907,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
           providerType: groupEditor.providerType,
           displayName: groupEditor.displayName.trim(),
           vendor: groupEditor.vendor.trim() || null,
+          logo: groupEditor.logo || null,
           subtitle: groupEditor.subtitle.trim() || null,
           sortOrder: groupEditor.sortOrder,
           enabled: groupEditor.enabled,
@@ -1112,6 +1114,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
               <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#f2f4f7] text-[#18212f]"><ModelLogo name={group.logo} size={18} /></span>
                     <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{group.displayName}</h4>
                     {group.vendor ? <StatusPill label={group.vendor} tone="neutral" /> : null}
                     <StatusPill label={group.enabled ? "启用" : "停用"} tone={group.enabled ? "good" : "warn"} />
@@ -1179,6 +1182,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <ErpFormGrid>
               <ErpField label="展示名" hint="英文，例如 Seedance 2.0。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, displayName: event.target.value } : current)} value={groupEditor.displayName} /></ErpField>
               <ErpField label="厂商"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, vendor: event.target.value } : current)} placeholder="ByteDance" value={groupEditor.vendor} /></ErpField>
+              <ErpField label="品牌图标" hint="工作台选择器里显示的标记。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, logo: event.target.value } : current)} value={groupEditor.logo}>{MODEL_LOGO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</ErpSelect></ErpField>
               <ErpField label="副标题" hint="可选，前端展示的第二行说明。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, subtitle: event.target.value } : current)} value={groupEditor.subtitle} /></ErpField>
               <ErpField label="排序" hint="数字越小越靠前。"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, sortOrder: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.sortOrder} /></ErpField>
               <ErpField label="价格策略" hint="默认继承通道单价。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup" disabled>统一加价（暂未接入计价）</option><option value="fixed" disabled>固定组价（暂未接入计价）</option></ErpSelect></ErpField>
