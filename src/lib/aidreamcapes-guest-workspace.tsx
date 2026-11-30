@@ -8,6 +8,7 @@ import { AIVIDEOSUGC_SITE_ID } from "@/lib/aidreamcapes-workspace/types";
 import { resolveWorkspacePublicScenePreset, resolveWorkspaceScenePreset, resolveWorkspaceLegacyTemplatePreset } from "@/lib/aidreamcapes-workspace/presets.server";
 import { workspaceMediaRoutePath } from "@/lib/aidreamcapes-workspace/preset-contract";
 import { MEDIA_DETAIL_PUBLIC_ORIGIN, mediaDetailDescription, mediaDetailTitle, mediaWatchPath, type MediaDetailKind } from "@/lib/aidreamcapes-workspace/media-detail";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { loadAidreamcapesChrome, resolveMediaDetail, retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
 import { getCurrentCustomerForSite } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
@@ -238,9 +239,9 @@ export async function aidreamcapesMediaWatchMetadata({ slug }: {
   };
 }
 
-/** Metadata for a public media detail page. Video cards canonicalise to their
- * one watch page; the detail layout remains the prompt/template entry and keeps
- * its own visible URL, but it must not compete with the watch page in search. */
+/** Metadata for a public media detail page. The migrated industry detail page
+ * is the prompt/template entry and is indexable on its own URL; the watch page
+ * remains the separate video index with the VideoObject. */
 export async function aidreamcapesMediaDetailMetadata({ kind, slug }: {
   kind: MediaDetailKind;
   slug: string;
@@ -252,17 +253,17 @@ export async function aidreamcapesMediaDetailMetadata({ kind, slug }: {
   const watchPath = kind === "video" && detail.card.video?.src
     ? mediaWatchPath("video", detail.slug)
     : undefined;
-  const canonical = `${MEDIA_DETAIL_PUBLIC_ORIGIN}${watchPath ?? detail.path}`;
+  const migratedDetailPath = aidreamcapesVideoPilotDetailHref(kind, detail.slug);
+  const canonical = `${MEDIA_DETAIL_PUBLIC_ORIGIN}${migratedDetailPath ?? watchPath ?? detail.path}`;
   return {
     title: `${title} | AIVideosUGC`,
     description: mediaDetailDescription(detail.card, detail.kind),
     alternates: { canonical },
     robots: { index: true, follow: true },
     openGraph: {
-      // The detail page is the template/prompt entry, not the watch page. The
-      // video.other claim lives on /watch/<slug>, where the player and
-      // VideoObject are. Video detail pages therefore point their canonical at
-      // the watch page and stop being a second indexable copy of that video.
+      // The detail page is the prompt/template entry. The VideoObject lives on
+      // /watch/<slug>; migrated detail pages are self-canonical and indexable
+      // alongside the unchanged watch page.
       type: "website",
       title,
       description: mediaDetailDescription(detail.card, detail.kind),

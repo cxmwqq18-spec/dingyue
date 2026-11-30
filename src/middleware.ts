@@ -1056,9 +1056,9 @@ const AIDREAMCAPES_V2_BLOG_RENAMES = new Set<string>([
 // meant. The table only holds addresses that do not answer today.
 const AIDREAMCAPES_V2_NEAR_SLUGS = new Map<string, string>(aidreamcapesSiteV2NearSlugs as [string, string][]);
 
-// Temporary 20-page pilot for moving video detail pages under their primary
-// industry. The old detail URL answers 301 and the new category URL renders
-// through the existing detail route. Remove this map after the pilot.
+// Migrated video detail map. The old detail URL answers 301 to the final
+// industry URL and the final URL renders through the existing detail route.
+// The map is kept in one place so URL, title and sitemap ownership stay aligned.
 const AIDREAMCAPES_VIDEO_PILOT_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.redirects));
 const AIDREAMCAPES_VIDEO_PILOT_ALIASES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.aliases));
 const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));

@@ -2,13 +2,14 @@ import pilot from "./aidreamcapes-video-pilot-2026-11-30.json";
 
 const OLD_PATH_TO_NEW_PATH = new Map<string, string>(Object.entries(pilot.redirects));
 
-/** Old detail addresses in the temporary 20-page pilot. */
+/** Migrated video detail addresses. */
 export const AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS = new Set<string>(OLD_PATH_TO_NEW_PATH.keys());
 
 /**
- * Public card/detail link for a pilot video. The old detail route still exists
- * for the internal rewrite, but public navigation points at the primary
- * industry address so the permanent redirect is only for inbound legacy links.
+ * Public detail link for a migrated video. The old detail route still exists
+ * for the internal rewrite, but public navigation points at the final
+ * title-based industry address so the permanent redirect is only for legacy
+ * inbound links.
  */
 export function aidreamcapesVideoPilotDetailHref(kind: "photo" | "video", slug: string | undefined): string | undefined {
   if (kind !== "video" || !slug) return undefined;

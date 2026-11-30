@@ -3,7 +3,7 @@ import { isListingPublicPath, templateKindPath } from "@/lib/listing-pagination"
 import { aidreamcapesV2ResponsivePosterSrc } from "./aidreamcapes-v2-responsive-images";
 import { listAidreamcapesMediaDetailEntries, listAidreamcapesExampleGalleryEntries } from "@/lib/aidreamcapes-workspace/media-cards.server";
 import { mediaDetailPath, mediaWatchPath } from "@/lib/aidreamcapes-workspace/media-detail";
-import { AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS } from "@/lib/aidreamcapes-video-pilot";
+import { AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS, aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
 import { readStorefrontPlatformStateFromDatabase, readStorefrontPublicIndexingStateByHostFromDatabase } from "@/lib/storefront-state";
 import fs from "node:fs";
@@ -2256,6 +2256,19 @@ export async function getStorefrontSitemapPayloadForHost(hosts: string | null | 
           },
           lastmod
         };
+        // The detail page is indexable on its migrated industry URL while the
+        // watch page remains the video index. Submit both, with distinct URLs.
+        const migratedDetailPath = aidreamcapesVideoPilotDetailHref(media.kind, media.slug);
+        if (migratedDetailPath) {
+          const migratedDetailLoc = `${AIDREAMCAPES_ORIGIN}${migratedDetailPath}`;
+          if (!entries.some((entry) => entry.loc === migratedDetailLoc)) {
+            entries.push({
+              loc: migratedDetailLoc,
+              images: [{ loc: thumbnailLoc, title: imageText, caption: imageText }],
+              lastmod
+            });
+          }
+        }
         // The watch page may already have a plain entry from an earlier pass.
         // Replace it so the sitemap always carries the VideoObject metadata.
         const watchIndex = entries.findIndex((entry) => entry.loc === watchLoc);
