@@ -2,6 +2,7 @@ import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-li
 import { aidreamcapesV2ResponsiveImageProps, aidreamcapesV2ResponsiveImagePropsFor, aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import { mediaCardHref } from "@/lib/aidreamcapes-workspace/media-detail";
 import { mediaCardCanonicalSlug } from "@/lib/aidreamcapes-workspace/media-card-canonical";
+import { aidreamcapesVideoPilotLegacyHref } from "@/lib/aidreamcapes-video-pilot";
 import { storefrontMeaningfulAlt } from "@/lib/storefront-media-alt";
 import type { CSSProperties, ReactNode } from "react";
 import { PosterSwapVideo } from "./poster-swap-video";
@@ -1278,14 +1279,15 @@ function ShowcaseWall({ block, items, r, id, videos }: { block: V2ReviewBlock; i
           const ad = item.alt && item.img ? { ...item.img, alt: item.alt } : item.img;
           const adVideo = item.video ? videos?.[item.video] : undefined;
           const seconds = item.length ?? 15;
+          const detailHref = aidreamcapesVideoPilotLegacyHref(item.detailHref) ?? item.detailHref;
           return <article className="v-show" key={`${item.who}-${item.t}`}>
             <div className="v-show-stage">
               {item.srcImg ? <figure className="v-show-src"><Img image={item.srcImg} r={r} /><figcaption>{copyLabel(r, "Their photo")}</figcaption></figure> : null}
               <span aria-hidden="true" className="v-show-arrow">→</span>
               {ad ? <figure className="v-show-ad">{adVideo ? <Adc2VideoPreview ariaLabel={item.alt ?? item.t} media={{ src: r.asset(adVideo.src), previewSrc: adVideo.previewSrc ? r.asset(adVideo.previewSrc) : undefined, poster: r.asset(aidreamcapesV2ResponsivePosterSrc(adVideo.poster?.src ?? "")), width: adVideo.width, height: adVideo.height, duration: adVideo.duration }} posterEager /> : <Img image={ad} r={r} />}<span className="v-show-tag">{copyLabel(r, "Ready-to-run ad")}</span><span className="v-show-time">00:{String(seconds).padStart(2, "0")}</span>{item.caption ? <span className="v-show-cap">{item.caption}</span> : null}</figure> : null}
             </div>
-            {item.detailHref
-              ? <a className="v-show-body" href={r.href(item.detailHref)}><span className="v-show-who">{item.who}</span><h3>{item.t}</h3><p><RichText r={r} text={item.d} /></p></a>
+            {detailHref
+              ? <a className="v-show-body" href={r.href(detailHref)}><span className="v-show-who">{item.who}</span><h3>{item.t}</h3><p><RichText r={r} text={item.d} /></p></a>
               : <div className="v-show-body"><span className="v-show-who">{item.who}</span><h3>{item.t}</h3><p><RichText r={r} text={item.d} /></p></div>}
           </article>;
         })}
