@@ -8,7 +8,7 @@
 // This module is client-safe: it contains route shapes and copy helpers only.
 
 import { workspaceEntryTarget, type WorkspaceEntryTransfer } from "./entry-transfer";
-import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
+import { aidreamcapesVideoPilotDetailHref, aidreamcapesVideoPilotLegacyHref } from "@/lib/aidreamcapes-video-pilot";
 
 export type MediaDetailKind = "photo" | "video";
 export const MEDIA_DETAIL_PUBLIC_ORIGIN = "https://www.aivideosugc.com";
@@ -96,7 +96,10 @@ export function mediaDetailWorkspaceEntry(detailPath: string): { href: string; e
 
 /** Plain, query-free href for a public media card. */
 export function mediaCardHref(kind: MediaDetailKind, slug: string | undefined, fallback: string): string {
-  return aidreamcapesVideoPilotDetailHref(kind, slug) ?? mediaDetailPath(kind, slug) ?? fallback;
+  return aidreamcapesVideoPilotDetailHref(kind, slug)
+    ?? aidreamcapesVideoPilotLegacyHref(fallback)
+    ?? mediaDetailPath(kind, slug)
+    ?? fallback;
 }
 
 export function mediaDetailTitle(card: Pick<MediaDetailCard, "label">): string {

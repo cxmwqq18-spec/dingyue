@@ -14,3 +14,8 @@ export function aidreamcapesVideoPilotDetailHref(kind: "photo" | "video", slug: 
   if (kind !== "video" || !slug) return undefined;
   return OLD_PATH_TO_NEW_PATH.get(`/ai-video-generation/${slug}`);
 }
+
+/** Map an already-built legacy detail path (used when a card has no slug field). */
+export function aidreamcapesVideoPilotLegacyHref(path: string | undefined): string | undefined {
+  return path ? OLD_PATH_TO_NEW_PATH.get(path) : undefined;
+}
