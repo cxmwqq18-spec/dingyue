@@ -3,6 +3,7 @@ import { isListingPublicPath, templateKindPath } from "@/lib/listing-pagination"
 import { aidreamcapesV2ResponsivePosterSrc } from "./aidreamcapes-v2-responsive-images";
 import { listAidreamcapesMediaDetailEntries, listAidreamcapesExampleGalleryEntries } from "@/lib/aidreamcapes-workspace/media-cards.server";
 import { mediaDetailPath, mediaWatchPath } from "@/lib/aidreamcapes-workspace/media-detail";
+import { AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS } from "@/lib/aidreamcapes-video-pilot";
 import { retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
 import { readStorefrontPlatformStateFromDatabase, readStorefrontPublicIndexingStateByHostFromDatabase } from "@/lib/storefront-state";
 import fs from "node:fs";
@@ -2271,6 +2272,15 @@ export async function getStorefrontSitemapPayloadForHost(hosts: string | null | 
     }
     for (let index = entries.length - 1; index >= 0; index -= 1) {
       if (videoDetailLocations.has(entries[index].loc)) entries.splice(index, 1);
+    }
+    // The temporary 20-page pilot makes these old video detail addresses
+    // permanent redirects to their primary industry pages. Their /watch page
+    // remains the indexable video URL, so never submit the redirected detail.
+    for (let index = entries.length - 1; index >= 0; index -= 1) {
+      const loc = entries[index].loc;
+      if (!loc.startsWith(AIDREAMCAPES_ORIGIN)) continue;
+      const pathname = loc.slice(AIDREAMCAPES_ORIGIN.length).split(/[?#]/, 1)[0] || "/";
+      if (AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS.has(pathname)) entries.splice(index, 1);
     }
   }
   if (!site) return { entries, resolved: false };

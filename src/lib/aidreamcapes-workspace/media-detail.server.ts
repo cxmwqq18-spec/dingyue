@@ -20,6 +20,7 @@ import {
 } from "./media-detail";
 import { cardsFromContent, templateDefinitionFrom, toDetailCard, type OwnerTemplate } from "./media-cards.server";
 import { mediaCardCanonicalSlug } from "./media-card-canonical";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { mediaAliasTarget } from "./media-alias.server";
 import { presetFromCard, presetGenerationIdentity } from "./presets.server";
 
@@ -212,11 +213,12 @@ export async function resolveMediaDetail(kind: MediaDetailKind, slug: string, fo
       // A shortcut card keeps its own slug so old inbound links keep
       // resolving. Link to the card it stands for, so a visitor does not pay
       // for a redirect.
-      const href = mediaDetailPath(kind, mediaCardCanonicalSlug({
+      const canonicalSlug = mediaCardCanonicalSlug({
         publicSlug: card.publicSlug,
         detailAliasOf: str((raw as { detailAliasOf?: unknown } | undefined)?.detailAliasOf),
         sceneSlug: str((raw as { sceneSlug?: unknown } | undefined)?.sceneSlug)
-      }));
+      });
+      const href = aidreamcapesVideoPilotDetailHref(kind, canonicalSlug) ?? mediaDetailPath(kind, canonicalSlug);
       if (!href) return [];
       return [{
         slug: card.publicSlug!,

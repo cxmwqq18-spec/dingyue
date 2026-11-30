@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { AIVIDEOSUGC_SITE_ID } from "./types";
 import type { MediaDetailCard, MediaDetailKind } from "./media-detail";
 import { mediaDetailDescription, mediaDetailPath } from "./media-detail";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { placementValues } from "./media-placement";
 import { presetFromCard, presetGenerationIdentity } from "./presets.server";
 
@@ -469,7 +470,7 @@ export const listAidreamcapesExampleGalleryEntries = cache(async (): Promise<Med
       kind,
       slug,
       label: card.label,
-      href: mediaDetailPath(kind, slug) ?? `/ai-${kind === "photo" ? "image" : "video"}-generation/${slug}`,
+      href: aidreamcapesVideoPilotDetailHref(kind, slug) ?? mediaDetailPath(kind, slug) ?? `/ai-${kind === "photo" ? "image" : "video"}-generation/${slug}`,
       image: card.image,
       ...(card.video?.src ? { video: card.video } : {}),
       ...(card.duration !== undefined ? { duration: Number(card.duration) || undefined } : {}),

@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { AIVIDEOSUGC_SITE_ID } from "./types";
 import { mediaDetailPath } from "./media-detail";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import type { MediaDetail } from "./media-detail.server";
 import { cardsFromContent, templateDefinitionFrom, toDetailCard } from "./media-cards.server";
 import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
@@ -312,7 +313,7 @@ export const resolveDirectoryMedia = cache(async (directorySlug: string): Promis
       // A template card already appears in the template grid; never duplicate it.
       if (templateCardSlug && card.publicSlug === templateCardSlug) continue;
       const identity = productIdentityOfDetailCard(card);
-      const href = mediaDetailPath(card.kind, card.publicSlug);
+      const href = aidreamcapesVideoPilotDetailHref(card.kind, card.publicSlug) ?? mediaDetailPath(card.kind, card.publicSlug);
       if (!identity || !href) continue;
       const rank = `${page.slug === "/" ? "0" : page.slug.startsWith("/templates") ? "1" : "2"}|${String(card.publicSlug.length).padStart(3, "0")}|${page.slug}|${card.publicSlug}`;
       const existing = groups.get(identity.key);
