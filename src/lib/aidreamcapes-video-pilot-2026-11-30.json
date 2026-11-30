@@ -1,9 +1,9 @@
 {
   "redirects": {
-    "/ai-video-generation/terrace-rooftop-greeting": "/industries/home-living/terrace-rooftop-greeting",
-    "/ai-video-generation/outdoor-walkway-update": "/industries/fashion-clothing/outdoor-walkway-update",
-    "/ai-video-generation/studio-creator-intro": "/industries/jewelry-accessories/studio-creator-intro",
-    "/ai-video-generation/indoor-entryway-greeting": "/industries/jewelry-accessories/indoor-entryway-greeting",
+    "/ai-video-generation/terrace-rooftop-greeting": "/industries/home-living/insulated-bottle-rooftop-greeting",
+    "/ai-video-generation/outdoor-walkway-update": "/industries/fashion-clothing/camel-knit-sweater-walkway-update",
+    "/ai-video-generation/studio-creator-intro": "/industries/jewelry-accessories/gold-pendant-necklace-creator-intro",
+    "/ai-video-generation/indoor-entryway-greeting": "/industries/jewelry-accessories/canvas-tote-entryway-greeting",
     "/ai-video-generation/black-friday-video": "/industries/beauty-skincare/black-friday-video",
     "/ai-video-generation/launch-promo": "/industries/fashion-clothing/launch-promo",
     "/ai-video-generation/supplement-creator-demo": "/industries/health-wellness/supplement-creator-demo",
@@ -21,10 +21,10 @@
     "/ai-video-generation/mint-speaker-tile-steam-session": "/industries/electronics/mint-speaker-tile-steam-session"
   },
   "rewrites": {
-    "/industries/home-living/terrace-rooftop-greeting": "/ai-video-generation/terrace-rooftop-greeting",
-    "/industries/fashion-clothing/outdoor-walkway-update": "/ai-video-generation/outdoor-walkway-update",
-    "/industries/jewelry-accessories/studio-creator-intro": "/ai-video-generation/studio-creator-intro",
-    "/industries/jewelry-accessories/indoor-entryway-greeting": "/ai-video-generation/indoor-entryway-greeting",
+    "/industries/home-living/insulated-bottle-rooftop-greeting": "/ai-video-generation/terrace-rooftop-greeting",
+    "/industries/fashion-clothing/camel-knit-sweater-walkway-update": "/ai-video-generation/outdoor-walkway-update",
+    "/industries/jewelry-accessories/gold-pendant-necklace-creator-intro": "/ai-video-generation/studio-creator-intro",
+    "/industries/jewelry-accessories/canvas-tote-entryway-greeting": "/ai-video-generation/indoor-entryway-greeting",
     "/industries/beauty-skincare/black-friday-video": "/ai-video-generation/black-friday-video",
     "/industries/fashion-clothing/launch-promo": "/ai-video-generation/launch-promo",
     "/industries/health-wellness/supplement-creator-demo": "/ai-video-generation/supplement-creator-demo",
@@ -40,5 +40,11 @@
     "/industries/financial-services/realtor-walkthrough-home": "/ai-video-generation/realtor-walkthrough-home",
     "/industries/electronics/mint-shower-speaker-bathroom-concert": "/ai-video-generation/mint-shower-speaker-bathroom-concert",
     "/industries/electronics/mint-speaker-tile-steam-session": "/ai-video-generation/mint-speaker-tile-steam-session"
+  },
+  "aliases": {
+    "/industries/home-living/terrace-rooftop-greeting": "/industries/home-living/insulated-bottle-rooftop-greeting",
+    "/industries/fashion-clothing/outdoor-walkway-update": "/industries/fashion-clothing/camel-knit-sweater-walkway-update",
+    "/industries/jewelry-accessories/studio-creator-intro": "/industries/jewelry-accessories/gold-pendant-necklace-creator-intro",
+    "/industries/jewelry-accessories/indoor-entryway-greeting": "/industries/jewelry-accessories/canvas-tote-entryway-greeting"
   }
 }

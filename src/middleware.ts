@@ -1060,6 +1060,7 @@ const AIDREAMCAPES_V2_NEAR_SLUGS = new Map<string, string>(aidreamcapesSiteV2Nea
 // industry. The old detail URL answers 301 and the new category URL renders
 // through the existing detail route. Remove this map after the pilot.
 const AIDREAMCAPES_VIDEO_PILOT_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.redirects));
+const AIDREAMCAPES_VIDEO_PILOT_ALIASES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.aliases));
 const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));
 const AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER = "x-aidreamcapes-video-pilot-internal";
 const AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS = new WeakSet<NextRequest>();
@@ -1077,7 +1078,8 @@ function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined 
   if (hostSlug ? hostSlug !== "aidreamcapes" : !match[1]) return undefined;
   const prefix = match[1] ?? "";
   const publicPath = match[2] || "/";
-  const target = AIDREAMCAPES_VIDEO_PILOT_REDIRECTS.get(publicPath);
+  const target = AIDREAMCAPES_VIDEO_PILOT_REDIRECTS.get(publicPath)
+    ?? AIDREAMCAPES_VIDEO_PILOT_ALIASES.get(publicPath);
   if (target) {
     return NextResponse.redirect(publicRedirectUrlForRequest(request, `${prefix}${target}${request.nextUrl.search}`), 301);
   }
