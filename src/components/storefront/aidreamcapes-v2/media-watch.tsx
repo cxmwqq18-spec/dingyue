@@ -3,6 +3,7 @@ import { StorefrontJsonLd } from "@/components/storefront/storefront-json-ld";
 import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-link";
 import { WorkspaceEntryBehavior } from "@/components/aidreamcapes-workspace/entry-behavior";
 import type { MediaDetail } from "@/lib/aidreamcapes-workspace/media-detail.server";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import {
   MEDIA_DETAIL_PUBLIC_ORIGIN,
   mediaDetailDescription,
@@ -62,7 +63,7 @@ export function AidreamcapesMediaWatchPage({
   const { card } = detail;
   if (!card.video?.src) return null;
   const watchUrl = watchUrlFor(detail);
-  const detailHref = r.href(detail.path);
+  const detailHref = r.href(aidreamcapesVideoPilotDetailHref("video", detail.slug) ?? detail.path);
   const contentUrl = absoluteAsset(card.video.src) ?? card.video.src;
   const thumbnailUrl = absoluteAsset(card.video.poster?.src ?? card.image.src);
   const duration = isoDuration(Number(card.duration) || undefined);

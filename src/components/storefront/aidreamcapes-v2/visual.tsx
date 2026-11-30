@@ -325,7 +325,7 @@ export function VisualPicker({ visual, r, pageId, sourcePage, eyebrow, relatedGr
           ))}
         </div>
         {paginated && paginateWith && pagination ? <DiscretePager page={pagination.page} totalPages={pagination.totalPages} basePath={pagination.basePath} r={r} ariaLabel="Browse more tools by page" /> : null}
-        {pagination && cards.length ? <ListingItemListJsonLd items={cards.map(card => ({ name: card.label, url: card.href }))} startPosition={(pagination.page - 1) * MEDIA_PAGE_SIZE + 1} /> : null}
+        {pagination && cards.length ? <ListingItemListJsonLd items={cards.map(card => ({ name: card.label, url: mediaCardHref(card.kind, mediaCardCanonicalSlug(card), card.href) }))} startPosition={(pagination.page - 1) * MEDIA_PAGE_SIZE + 1} /> : null}
         {relatedGroups.length ? <div className="v-related-groups"><RelatedLinkGroups groups={relatedGroups} r={r} /></div> : null}
         <div className="v-picker-action"><WorkspaceEntryLink className="btn btn-grad" href={r.href(picker.href)}>{picker.button} →</WorkspaceEntryLink></div>
       </div>

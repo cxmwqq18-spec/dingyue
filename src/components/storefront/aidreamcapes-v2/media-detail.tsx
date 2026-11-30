@@ -3,6 +3,7 @@ import { StorefrontJsonLd } from "@/components/storefront/storefront-json-ld";
 import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-link";
 import { WorkspaceEntryBehavior } from "@/components/aidreamcapes-workspace/entry-behavior";
 import type { MediaDetail } from "@/lib/aidreamcapes-workspace/media-detail.server";
+import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import type { MediaPlacementGroup } from "@/lib/aidreamcapes-workspace/media-placement";
 import {
   MEDIA_DETAIL_PUBLIC_ORIGIN,
@@ -178,15 +179,16 @@ export function AidreamcapesMediaDetailPage({ detail, navigation, r, company, ar
   const intro = mediaDetailIntro(card);
   const prompt = mediaDetailPrompt(card);
   const crumbs = mediaDetailCrumbs(card);
+  const publicDetailPath = aidreamcapesVideoPilotDetailHref(detail.kind, detail.slug) ?? detail.path;
   const graph = {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "BreadcrumbList", itemListElement: crumbs.map((crumb, index) => ({
         "@type": "ListItem", position: index + 1, name: crumb.label,
-        item: new URL(crumb.href || detail.path, MEDIA_DETAIL_PUBLIC_ORIGIN).href,
+        item: new URL(crumb.href || publicDetailPath, MEDIA_DETAIL_PUBLIC_ORIGIN).href,
       })) },
       { "@type": "ImageObject", name: card.label, contentUrl: new URL(card.image.src, MEDIA_DETAIL_PUBLIC_ORIGIN).href,
-        url: `${MEDIA_DETAIL_PUBLIC_ORIGIN}${detail.path}` },
+        url: `${MEDIA_DETAIL_PUBLIC_ORIGIN}${publicDetailPath}` },
       // VideoObject lives on /watch/<slug>. This page is the template/prompt
       // entry, and declaring a video here is what produced the GSC "video not
       // on a watch page" report.
