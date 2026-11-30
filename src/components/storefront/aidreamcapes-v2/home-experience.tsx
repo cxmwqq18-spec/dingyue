@@ -3,6 +3,7 @@ import { Adc2VideoPreview } from "./video-preview-card";
 import { PosterSwapVideo } from "./poster-swap-video";
 import { SeoPosterVideo } from "./seo-poster-video";
 import { aidreamcapesV2ResponsiveImageProps, aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
+import { aidreamcapesVideoPilotLegacyHref } from "@/lib/aidreamcapes-video-pilot";
 import type { ReactNode } from "react";
 import { Img } from "./parts";
 import { AIDREAMCAPES_V2_HOME_PHONE_SIZES, AIDREAMCAPES_V2_HOME_PRODUCT_SIZES } from "./image-sizes";
@@ -88,11 +89,12 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
             <div className="hx-filters">{(block.presentation?.sceneTabsV3 ?? [["all", "t016"], ["beauty", "t017"], ["clothing", "t018"], ["tech", "t019"], ["home", "t020"]].map(([key, text]) => ({ key, label: c[text] }))).map((tab, index) => <button type="button" aria-pressed={index === 0} className={index === 0 ? "is-selected" : undefined} data-home-local={`filter-${tab.key}`} data-hx-filter={tab.key} key={tab.key}>{tab.label}</button>)}</div>
             <div className="hx-scene-grid">{(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], category: (block.presentation?.sceneCategories?.[key] ?? []).join(" "), publicSlug: "", image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map((card, index) => {
               const className = `hx-scene-card${index === 0 ? " is-selected" : ""}`;
+              const detailHref = aidreamcapesVideoPilotLegacyHref(card.detailHref) ?? card.detailHref;
               const body = <><span className="photo">{card.video ? <PosterSwapVideo alt={card.title} poster={r.asset(card.video.poster?.src ?? card.image.src)} src={r.asset(card.video.src)} /> : <Img image={card.image} r={r} />}{card.category ? <span className="hx-scene-chip">{card.category}</span> : null}</span><b>{card.title}</b></>;
               // A card with a live detail slug is a plain SSR link; the legacy
               // select-and-preview button stays only for cards without one.
-              return card.detailHref
-                ? <a className={className} href={r.href(card.detailHref)} data-hx-filter-tags={card.category} key={card.key}>{body}</a>
+              return detailHref
+                ? <a className={className} href={r.href(detailHref)} data-hx-filter-tags={card.category} key={card.key}>{body}</a>
                 : <button type="button" className={className} data-home-local={card.key} data-hx-filter-tags={card.category} data-hx-select-group="scene" data-hx-select-value={card.key} aria-pressed={index === 0} key={card.key}>{body}</button>;
             })}</div>
             {(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], publicSlug: "", image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map((card, index) => <div className="hx-selector-footer" data-hx-panel-group="scene" data-hx-panel-value={card.key} hidden={index !== 0} key={card.key}>
@@ -101,11 +103,14 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
             </div>)}
           </div>
         </div>
-        {(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map(card => <Preview id={previewId(card.key)} title={card.title} close={c.uiClose} images={card.video ? [] : [card.image]} r={r} key={card.key}>
+        {(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map(card => {
+          const detailHref = aidreamcapesVideoPilotLegacyHref(card.detailHref) ?? card.detailHref;
+          return <Preview id={previewId(card.key)} title={card.title} close={c.uiClose} images={card.video ? [] : [card.image]} r={r} key={card.key}>
           {card.video ? <SeoPosterVideo alt={card.title} className="hx-dialog-video" muted poster={card.video.poster ? r.asset(card.video.poster.src) : undefined} src={r.asset(card.video.src)} /> : null}
           <p>{c.t028}</p>
-          {card.detailHref ? <WorkspaceEntryLink className="hx-detail-link" href={r.href(card.detailHref)}>Open the video detail page <span aria-hidden="true">→</span></WorkspaceEntryLink> : null}
-        </Preview>)}
+          {detailHref ? <WorkspaceEntryLink className="hx-detail-link" href={r.href(detailHref)}>Open the video detail page <span aria-hidden="true">→</span></WorkspaceEntryLink> : null}
+        </Preview>;
+        })}
       </section>
     );
     case "steps": {
