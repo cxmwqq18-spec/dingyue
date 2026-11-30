@@ -161,7 +161,7 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
                     <div className="hx-flow-slot">
                       <div className="hx-flow-shot hx-flow-shot-video">
                         <span className="hx-flow-num" aria-hidden="true">3</span>
-                        {video ? <a className="hx-flow-video" href={`/ai-video-generation/${video.src.split("/").pop()?.replace(/\.mp4$/, "") ?? ""}`} aria-label={video.name ?? c[presenter.tab]}>
+                        {video ? <a className="hx-flow-video" href={aidreamcapesVideoPilotLegacyHref(`/ai-video-generation/${video.src.split("/").pop()?.replace(/\.mp4$/, "") ?? ""}`) ?? `/ai-video-generation/${video.src.split("/").pop()?.replace(/\.mp4$/, "") ?? ""}`} aria-label={video.name ?? c[presenter.tab]}>
                           <PosterSwapVideo
                             alt={video.name ?? c[presenter.tab]}
                             eager={index === 0}
