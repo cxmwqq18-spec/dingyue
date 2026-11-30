@@ -185,9 +185,11 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const modelOptions = familyMode
     ? families.map((item) => ({
         value: item.key,
-        label: item.fromCredits !== undefined ? `${item.displayName} · 起 ${item.fromCredits} 学分` : item.displayName,
+        label: item.displayName,
         disabled: !item.available,
-        hint: item.available ? item.subtitle ?? item.vendor : "Unavailable",
+        hint: item.available
+          ? [item.subtitle, item.fromCredits !== undefined ? `From ${item.fromCredits} credits` : undefined].filter(Boolean).join(" · ")
+          : "Unavailable",
         icon: <ModelLogo name={item.logo} size={18} />
       }))
     : (catalog?.models ?? []).map((item) => ({
