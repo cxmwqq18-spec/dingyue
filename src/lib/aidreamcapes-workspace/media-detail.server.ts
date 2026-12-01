@@ -20,7 +20,7 @@ import {
 } from "./media-detail";
 import { cardsFromContent, templateDefinitionFrom, toDetailCard, type OwnerTemplate } from "./media-cards.server";
 import { mediaCardCanonicalSlug } from "./media-card-canonical";
-import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
+import { aidreamcapesVideoPilotDetailHref, aidreamcapesVideoRemediationTitle } from "@/lib/aidreamcapes-video-pilot";
 import { mediaAliasTarget } from "./media-alias.server";
 import { presetFromCard, presetGenerationIdentity } from "./presets.server";
 
@@ -233,6 +233,7 @@ export async function resolveMediaDetail(kind: MediaDetailKind, slug: string, fo
     // same address, so the duplicate is dropped here.
     .filter((item, index, list) => list.findIndex((other) => other.href === item.href) === index);
 
+  const displayTitle = aidreamcapesVideoRemediationTitle(slug);
   return {
     kind,
     slug,
@@ -244,7 +245,7 @@ export async function resolveMediaDetail(kind: MediaDetailKind, slug: string, fo
     ...(ownerCard.video?.watchContent ? { watchContent: ownerCard.video.watchContent } : {}),
     ...(pageLabel(owner.contentJson) ? { ownerLabel: pageLabel(owner.contentJson) } : {}),
     ...(ownerTemplate ? { ownerTemplate } : {}),
-    card: ownerCard,
+    card: displayTitle ? { ...ownerCard, label: displayTitle } : ownerCard,
     canonicalPath: path,
     cta: mediaDetailWorkspaceEntry(path),
     related,

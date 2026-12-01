@@ -16,6 +16,13 @@ export function aidreamcapesVideoPilotDetailHref(kind: "photo" | "video", slug: 
   return OLD_PATH_TO_NEW_PATH.get(`/ai-video-generation/${slug}`);
 }
 
+const PUBLIC_TITLES = new Map<string, string>(Object.entries(pilot.publicTitles ?? {}));
+
+/** Reviewed visible-title copy for the remediation batch. */
+export function aidreamcapesVideoRemediationTitle(slug: string | undefined): string | undefined {
+  return slug ? PUBLIC_TITLES.get(slug) : undefined;
+}
+
 /** Map an already-built legacy detail path (used when a card has no slug field). */
 export function aidreamcapesVideoPilotLegacyHref(path: string | undefined): string | undefined {
   return path ? OLD_PATH_TO_NEW_PATH.get(path) : undefined;
