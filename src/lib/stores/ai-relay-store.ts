@@ -413,6 +413,10 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               updatedBy: params.actor
             }
           });
+          if (matched.providerType !== entry.providerType) {
+            // 能力类型纠正后（例如 wan 被登记成 text）重新归组，避免通道与组类型错位。
+            await assignFamily(matched.id, entry.providerType, entry.upstreamModelId);
+          }
           if (renamedHere) {
             await tx.platformAiChannelAlias.create({
               data: { id: relationalUid("aialias"), providerId: matched.id, relayId: params.relayId, modelId: matched.upstreamModelId ?? "" }
