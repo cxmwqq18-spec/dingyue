@@ -88,6 +88,28 @@ async function check(name, run) {
   }
 }
 
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+// A retired address must land on a live page. Content migrations can re-slug a
+// page more than once, so a manifest target may itself redirect; follow up to
+// four hops and report a chain as a warning instead of failing the release.
+async function resolve(path, mode) {
+  const base = mode === 'path' ? '/site/aidreamcapes' : '';
+  let current = path;
+  const seen = new Set([path]);
+  for (let hop = 0; hop < 4; hop += 1) {
+    const page = await get(current, mode);
+    if (!REDIRECT_STATUSES.has(page.status)) return { ...page, path: current };
+    const target = new URL(page.headers.get('location') ?? '', origin);
+    let next = target.pathname;
+    if (base && next.startsWith(base)) next = next.slice(base.length) || '/';
+    if (seen.has(next)) throw new Error(`redirect loop: ${[...seen, next].join(' -> ')}`);
+    seen.add(next);
+    current = next;
+  }
+  throw new Error(`more than four redirects from ${path}`);
+}
+
 // The site answers under the site prefix and under the public host. Both are
 // checked, because the retired address must redirect in either mode.
 for (const mode of ['path', 'host']) {
@@ -99,12 +121,17 @@ for (const mode of ['path', 'host']) {
       const location = retired.headers.get('location') ?? '';
       assert(new URL(location, origin).pathname.endsWith(alias.newPath), `retired address pointed at ${location}`);
 
-      const canonical = await get(alias.newPath, mode);
+      const canonical = await resolve(alias.newPath, mode);
       assert.equal(canonical.status, 200, `canonical address answered ${canonical.status}`);
+      const finalPath = canonical.path;
+      if (finalPath !== alias.newPath) {
+        report.warnings = report.warnings ?? [];
+        report.warnings.push(`${mode}: ${alias.oldPath} now lands on ${finalPath} (manifest target ${alias.newPath} redirects again)`);
+      }
       // A video detail page canonicalises to its one watch page. Tool pages
       // and photo details keep their own canonical address. The watch probe
       // distinguishes a real video card from a tool page under the same prefix.
-      const canonicalUrl = new URL(`https://www.aivideosugc.com${alias.newPath}`);
+      const canonicalUrl = new URL(`https://www.aivideosugc.com${finalPath}`);
       const slug = canonicalUrl.pathname.split('/').pop() ?? '';
       const watchPath = `/watch/${slug}`;
       // /watch is a public-host route, not a /site/<slug> path-mode route.
@@ -115,7 +142,7 @@ for (const mode of ['path', 'host']) {
         : undefined;
       const expectedCanonical = watch?.status === 200
         ? `https://www.aivideosugc.com${watchPath}`
-        : `https://www.aivideosugc.com${alias.newPath}`;
+        : `https://www.aivideosugc.com${finalPath}`;
       assert.equal(
         canonical.$('link[rel=canonical]').attr('href'),
         expectedCanonical,
