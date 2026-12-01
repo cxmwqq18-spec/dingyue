@@ -4,6 +4,7 @@ import { prisma, runPrismaReadWithReconnect } from "@/lib/prisma";
 import { maskAiProviderKey } from "@/lib/ai-provider-config";
 import type { RelayModelClassification } from "@/lib/relay-model-catalog";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
+import { logoForVendor, modelFamilyFor } from "@/lib/ai-model-family";
 import { addAuditLogRelational, relationalUid, toPlatformAiProvider } from "./prisma-mappers";
 import type { PlatformAiProvider, PlatformAiRelay } from "@/lib/types";
 import { clearPlatformReadCache } from "./platform-store";
@@ -178,12 +179,16 @@ export async function planPlatformAiRelaySyncRelational(params: {
   if (!relay) throw new Error("ai_relay_not_found");
   const existing = await prisma.platformAiProvider.findMany({ where: { relayId: params.relayId } });
   const existingByModelId = new Map(existing.map((provider) => [provider.upstreamModelId ?? "", provider]));
+  // 改名后的 model id 通过别名表指回原通道，预览里就不会显示成"新增 + 下线"。
+  const aliases = await prisma.platformAiChannelAlias.findMany({ where: { relayId: params.relayId }, select: { modelId: true, providerId: true } });
+  const aliasByModelId = new Map(aliases.map((alias) => [alias.modelId, alias.providerId]));
   const seen = new Set<string>();
   const entries: RelaySyncPlanEntry[] = [];
 
   for (const model of params.models) {
     seen.add(model.modelId);
-    const matched = existingByModelId.get(model.modelId);
+    const matched = existingByModelId.get(model.modelId)
+      ?? (aliasByModelId.get(model.modelId) ? existing.find((provider) => provider.id === aliasByModelId.get(model.modelId)) : undefined);
     if (matched) {
       // 中转是凭据的权威来源：通道 key 与中转当前 key 不一致即视为需要更新，
       // 保证换 key 后一次同步即可全线统一。中转没有 key 时不回写，避免清空通道凭据。
@@ -249,6 +254,7 @@ export type RelaySyncApplyResult = {
   created: number;
   updated: number;
   removed: number;
+  renamed: number;
   unchanged: number;
   providerIds: string[];
   /** 本次同步删除的通道（上游下线或隐藏变体），用于审计与界面提示。 */
@@ -260,6 +266,17 @@ export type RelaySyncApplyResult = {
  * 语义：新建/更新只覆盖同步拥有的字段（模型 ID、能力类型、协议、模型族、连接地址与密钥）；
  * 人工维护的调度与能力字段（优先级、优先标记、启用状态、时长画幅、参考图上限）一律保留。
  * 上游下线的通道只停用并标记，不删除，避免丢失人工配置与审计线索。
+ * 新增模型按命名规则自动归组；改名通过别名表复用原通道。
+ */
+/**
+ * 把同步计划写入关系数据（渠道频繁更替下的安全语义）。
+ *
+ * - 上游下线：标记 `upstream_removed` 并停用，**不删除行**（保留归组、价格、优先级）；
+ * - 上游新增：建档（默认停用）+ 按命名规则自动归组，人工只需确认启用；
+ * - 上游改名：命中别名表、或同一族的"下线 + 新增"成对出现时，视为同一通道改名，
+ *   更新 modelType 并写入别名，归组与价格原样保留；
+ * - 人工直连通道（relayId 不同）永远不在同步范围内；
+ * - 每次变化写 `PlatformAiChannelEvent`，后台收件箱据此展示。
  */
 export async function syncPlatformAiRelayModelsRelational(params: {
   relayId: string;
@@ -272,71 +289,177 @@ export async function syncPlatformAiRelayModelsRelational(params: {
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.platformAiProvider.findMany({ where: { relayId: params.relayId } });
     const existingByModelId = new Map(existing.map((provider) => [provider.upstreamModelId ?? "", provider]));
+    const aliases = await tx.platformAiChannelAlias.findMany({ where: { relayId: params.relayId }, select: { modelId: true, providerId: true } });
+    const aliasByModelId = new Map(aliases.map((alias) => [alias.modelId, alias.providerId]));
     const created: string[] = [];
+    const renamed: Array<{ providerId: string; from: string; to: string }> = [];
     const removed: Array<{ id: string; modelId: string; providerType: string }> = [];
     let updatedCount = 0;
     let unchangedCount = 0;
 
+    // 同一族里"下线 A + 新增 B"成对出现时按改名处理，避免每换一次名字就丢配置。
+    // 配对必须在循环前算好：否则 create 可能先于 remove 执行，先建出重复行。
+    const creatorByFamily = new Map<string, RelaySyncPlanEntry>();
+    for (const entry of params.entries) {
+      if (entry.action !== "create") continue;
+      const familyKey = modelFamilyFor({ modelType: entry.upstreamModelId }).key;
+      if (!creatorByFamily.has(familyKey)) creatorByFamily.set(familyKey, entry);
+    }
+    const renameSourceByProviderId = new Map<string, RelaySyncPlanEntry>();
+    const consumedRenames = new Set<string>();
+    for (const entry of params.entries) {
+      if (entry.action !== "remove" || !entry.providerId) continue;
+      const familyKey = modelFamilyFor({ modelType: entry.upstreamModelId }).key;
+      const creator = creatorByFamily.get(familyKey);
+      if (!creator || consumedRenames.has(creator.upstreamModelId)) continue;
+      consumedRenames.add(creator.upstreamModelId);
+      renameSourceByProviderId.set(entry.providerId, creator);
+    }
+
+    const assignFamily = async (providerId: string, providerType: string, modelType: string) => {
+      const family = modelFamilyFor({ modelType });
+      let group = await tx.platformAiModelGroup.findFirst({ where: { providerType, key: family.key }, select: { id: true } });
+      if (!group) {
+        group = await tx.platformAiModelGroup.create({
+          data: {
+            id: relationalUid("mg"),
+            providerType,
+            key: family.key,
+            displayName: family.displayName,
+            vendor: family.vendor ?? null,
+            logo: logoForVendor(family.vendor) ?? null,
+            sortOrder: family.sortOrder
+          },
+          select: { id: true }
+        });
+      }
+      const members = await tx.platformAiProvider.count({ where: { groupId: group.id } });
+      await tx.platformAiProvider.update({
+        where: { id: providerId },
+        data: { groupId: group.id, variantLabel: family.variantLabel ?? "standard", isDefaultVariant: members === 0 }
+      });
+      return group.id;
+    };
+
+    const recordEvent = async (kind: string, providerId: string | null, detail: Record<string, string | null | undefined>) => {
+      await tx.platformAiChannelEvent.create({
+        data: { id: relationalUid("aicev"), providerId, relayId: params.relayId, kind, detail: detail as never }
+      });
+    };
+
     for (const entry of params.entries) {
       if (entry.action === "remove") {
-        const matched = existingByModelId.get(entry.upstreamModelId);
+        const matched = (entry.providerId ? existing.find((provider) => provider.id === entry.providerId) : undefined)
+          ?? existingByModelId.get(entry.upstreamModelId);
         if (!matched) continue;
-        // 上游已下线或属于隐藏变体：通道不再出现在平台目录里，直接删除。
-        // 人工维护的优先级/档位等配置随行删除；审计日志保留这次删除记录。
-        await tx.platformAiProvider.delete({ where: { id: matched.id } });
+        const creator = renameSourceByProviderId.get(matched.id);
+        if (creator) {
+          await tx.platformAiProvider.update({
+            where: { id: matched.id },
+            data: {
+              label: matched.label,
+              modelType: creator.upstreamModelId,
+              upstreamModelId: creator.upstreamModelId,
+              providerType: creator.providerType,
+              apiProtocol: creator.apiProtocol,
+              videoModelFamily: creator.providerType === "video" ? creator.videoModelFamily : matched.videoModelFamily,
+              aiUrl: relay.baseUrl,
+              apiKey: relay.apiKey?.trim() || matched.apiKey,
+              syncState: "synced",
+              lastSeenAt: new Date(),
+              updatedBy: params.actor
+            }
+          });
+          await tx.platformAiChannelAlias.create({
+            data: { id: relationalUid("aialias"), providerId: matched.id, relayId: params.relayId, modelId: matched.upstreamModelId ?? "" }
+          }).catch(() => undefined);
+          renamed.push({ providerId: matched.id, from: matched.upstreamModelId ?? "", to: creator.upstreamModelId });
+          await recordEvent("renamed", matched.id, { from: matched.upstreamModelId, to: creator.upstreamModelId });
+          continue;
+        }
+        await tx.platformAiProvider.update({
+          where: { id: matched.id },
+          data: { enabled: false, syncState: "upstream_removed", updatedBy: params.actor }
+        });
         removed.push({ id: matched.id, modelId: entry.upstreamModelId, providerType: matched.providerType });
+        await recordEvent("removed", matched.id, { modelId: entry.upstreamModelId });
         continue;
       }
 
       if (entry.action === "unchanged") {
         unchangedCount += 1;
+        const matched = existingByModelId.get(entry.upstreamModelId);
+        if (matched) await tx.platformAiProvider.update({ where: { id: matched.id }, data: { lastSeenAt: new Date(), syncState: "synced" } });
         continue;
       }
 
-      const matched = existingByModelId.get(entry.upstreamModelId);
-      if (matched) {
-        await tx.platformAiProvider.update({
-          where: { id: matched.id },
+      if (entry.action === "update") {
+        const matched = (entry.providerId ? existing.find((provider) => provider.id === entry.providerId) : undefined)
+          ?? existingByModelId.get(entry.upstreamModelId)
+          ?? (aliasByModelId.get(entry.upstreamModelId) ? existing.find((provider) => provider.id === aliasByModelId.get(entry.upstreamModelId)) : undefined);
+        if (matched) {
+          const renamedHere = (matched.upstreamModelId ?? "") !== entry.upstreamModelId;
+          await tx.platformAiProvider.update({
+            where: { id: matched.id },
+            data: {
+              ...(renamedHere ? { modelType: entry.upstreamModelId, upstreamModelId: entry.upstreamModelId } : {}),
+              providerType: entry.providerType,
+              apiProtocol: entry.apiProtocol,
+              videoModelFamily: entry.providerType === "video" ? entry.videoModelFamily : matched.videoModelFamily,
+              aiUrl: relay.baseUrl,
+              apiKey: relay.apiKey?.trim() || matched.apiKey,
+              syncState: "synced",
+              lastSeenAt: new Date(),
+              updatedBy: params.actor
+            }
+          });
+          if (renamedHere) {
+            await tx.platformAiChannelAlias.create({
+              data: { id: relationalUid("aialias"), providerId: matched.id, relayId: params.relayId, modelId: matched.upstreamModelId ?? "" }
+            }).catch(() => undefined);
+            renamed.push({ providerId: matched.id, from: matched.upstreamModelId ?? "", to: entry.upstreamModelId });
+            await recordEvent("renamed", matched.id, { from: matched.upstreamModelId, to: entry.upstreamModelId });
+          }
+          updatedCount += 1;
+          continue;
+        }
+      }
+
+      if (entry.action === "create") {
+        if (consumedRenames.has(entry.upstreamModelId)) {
+          updatedCount += 1;
+          continue;
+        }
+        const createdProvider = await tx.platformAiProvider.create({
           data: {
-            providerType: entry.providerType,
-            apiProtocol: entry.apiProtocol,
-            videoModelFamily: entry.providerType === "video" ? entry.videoModelFamily : matched.videoModelFamily,
+            id: relationalUid("aiprov"),
+            label: entry.label,
             aiUrl: relay.baseUrl,
-            apiKey: relay.apiKey?.trim() || matched.apiKey,
+            apiKey: relay.apiKey?.trim() || undefined,
+            modelType: entry.upstreamModelId,
+            providerType: entry.providerType,
+            priority: 0,
+            preferred: false,
+            enabled: false,
+            supportsGenerationN: false,
+            supportsEditN: false,
+            maxImagesPerRequest: 1,
+            apiProtocol: entry.apiProtocol,
+            videoModelFamily: entry.providerType === "video" ? entry.videoModelFamily : "auto",
+            videoDurations: [6, 10, 15],
+            videoAspectRatios: ["9:16", "1:1", "16:9"],
+            videoNativeSpeech: null,
+            relayId: relay.id,
+            upstreamModelId: entry.upstreamModelId,
             syncState: "synced",
+            lastSeenAt: new Date(),
             updatedBy: params.actor
           }
         });
-        updatedCount += 1;
-        continue;
+        await assignFamily(createdProvider.id, entry.providerType, entry.upstreamModelId);
+        await recordEvent("discovered", createdProvider.id, { modelId: entry.upstreamModelId });
+        created.push(createdProvider.id);
       }
-
-      const createdProvider = await tx.platformAiProvider.create({
-        data: {
-          id: relationalUid("aiprov"),
-          label: entry.label,
-          aiUrl: relay.baseUrl,
-          apiKey: relay.apiKey?.trim() || undefined,
-          modelType: entry.upstreamModelId,
-          providerType: entry.providerType,
-          priority: 0,
-          preferred: false,
-          enabled: false,
-          supportsGenerationN: false,
-          supportsEditN: false,
-          maxImagesPerRequest: entry.providerType === "image" ? 1 : 1,
-          apiProtocol: entry.apiProtocol,
-          videoModelFamily: entry.providerType === "video" ? entry.videoModelFamily : "auto",
-          videoDurations: [6, 10, 15],
-          videoAspectRatios: ["9:16", "1:1", "16:9"],
-          videoNativeSpeech: null,
-          relayId: relay.id,
-          upstreamModelId: entry.upstreamModelId,
-          syncState: "synced",
-          updatedBy: params.actor
-        }
-      });
-      created.push(createdProvider.id);
     }
 
     await tx.platformAiRelay.update({
@@ -350,44 +473,23 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       }
     });
 
-    // 删除的通道可能仍留在站点的域名 AI 使用范围数组里：同步清理，避免悬空引用。
+    // 下线/停用的通道如果原本是优先通道，补选一个可用通道，避免队列空转。
     if (removed.length) {
-      const removedIds = removed.map((item) => item.id);
-      const domains = await tx.siteDomain.findMany({
-        where: { allowedAiProviderIds: { hasSome: removedIds } },
-        select: { id: true, allowedAiProviderIds: true }
-      });
-      for (const domain of domains) {
-        await tx.siteDomain.update({
-          where: { id: domain.id },
-          data: { allowedAiProviderIds: domain.allowedAiProviderIds.filter((id) => !removedIds.includes(id)) }
-        });
-      }
-      // 被删掉的通道如果是该类型的优先通道，按原有规则补选一个可用通道。
       const affectedTypes = Array.from(new Set(removed.map((item) => item.providerType)));
       for (const providerType of affectedTypes) {
-        const preferred = await tx.platformAiProvider.findFirst({
-          where: { providerType, enabled: true, preferred: true },
-          select: { id: true }
-        });
+        const preferred = await tx.platformAiProvider.findFirst({ where: { providerType, enabled: true, preferred: true }, select: { id: true } });
         if (preferred) continue;
         const fallback = await tx.platformAiProvider.findFirst({
           where: { providerType, enabled: true },
           orderBy: [{ priority: "asc" }, { createdAt: "asc" }]
         });
         if (!fallback) continue;
-        await tx.platformAiProvider.updateMany({
-          where: { providerType, id: { not: fallback.id } },
-          data: { preferred: false }
-        });
-        await tx.platformAiProvider.update({
-          where: { id: fallback.id },
-          data: { preferred: true, enabled: true, priority: 0, updatedBy: params.actor }
-        });
+        await tx.platformAiProvider.updateMany({ where: { providerType, id: { not: fallback.id } }, data: { preferred: false } });
+        await tx.platformAiProvider.update({ where: { id: fallback.id }, data: { preferred: true, priority: 0, updatedBy: params.actor } });
       }
     }
 
-    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, providerIds: created, removedProviders: removed };
+    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, providerIds: created, removedProviders: removed };
   }, relayTransactionOptions);
 
   await addAuditLogRelational(prisma, {
@@ -402,6 +504,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       created: result.created,
       updated: result.updated,
       removed: result.removed,
+      renamed: result.renamed,
       unchanged: result.unchanged,
       removedModels: (result.removedProviders ?? []).map((item) => item.modelId).join(", ")
     }

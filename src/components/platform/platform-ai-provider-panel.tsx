@@ -808,6 +808,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [viewMode, setViewMode] = useState<"families" | "all">("families");
   const [groups, setGroups] = useState<ModelGroupRow[]>([]);
   const [ungroupedProviders, setUngroupedProviders] = useState<NonNullable<ModelGroupsPayload["ungrouped"]>>([]);
+  const [channelEvents, setChannelEvents] = useState<Array<{ id: string; kind: string; modelType?: string | null; createdAt: string; detail?: unknown }>>([]);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupMessage, setGroupMessage] = useState("");
   const [groupEditor, setGroupEditor] = useState<{ mode: "create" | "edit"; id?: string; providerType: PlatformAiProviderType; displayName: string; vendor: string; logo: string; subtitle: string; sortOrder: number; enabled: boolean; priceMode: "inherit" | "markup" | "fixed"; priceMarkupPct: number; priceCredits: string } | null>(null);
@@ -864,6 +865,11 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       const payload = (await response.json().catch(() => ({}))) as ModelGroupsPayload;
       setGroups(payload.groups ?? []);
       setUngroupedProviders(payload.ungrouped ?? []);
+      const eventsResponse = await fetch("/api/platform/ai-channel-events", { credentials: "same-origin" });
+      if (eventsResponse.ok) {
+        const eventsPayload = (await eventsResponse.json().catch(() => ({}))) as { events?: typeof channelEvents };
+        setChannelEvents(eventsPayload.events ?? []);
+      }
     } catch {
       // 读取失败时保留上一次结果；分组只是展示层，不影响通道配置。
     }
@@ -1108,6 +1114,20 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             </div>
           </div>
           {groupMessage ? <p aria-live="polite" className="rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#475467]">{groupMessage}</p> : null}
+          {channelEvents.length ? <details className="rounded-xl border border-[#e5eaf1] bg-white">
+            <summary className="cursor-pointer px-4 py-3 text-[12px] font-semibold text-[#344054]">{`渠道变化（最近 ${channelEvents.length} 条）`}</summary>
+            <ul className="grid gap-1.5 border-t border-[#edf1f6] px-4 py-3">
+              {channelEvents.slice(0, 12).map((event) => {
+                const label = event.kind === "discovered" ? "新增模型" : event.kind === "removed" ? "上游下线（已停用）" : event.kind === "renamed" ? "上游改名（沿用原通道）" : event.kind;
+                const when = new Date(event.createdAt).toLocaleString("zh-CN", { hour12: false });
+                return <li className="flex flex-wrap items-center gap-2 text-[12px] text-[#475467]" key={event.id}>
+                  <StatusPill label={label} tone={event.kind === "removed" ? "warn" : "good"} />
+                  <span className="font-mono text-[11px] text-[#667085]">{event.modelType ?? "-"}</span>
+                  <span className="text-[11px] text-[#98a2b3]">{when}</span>
+                </li>;
+              })}
+            </ul>
+          </details> : null}
           {groups.length ? visibleGroups.map((group) => {
             const channels = status.providers.filter((provider) => provider.groupId === group.id);
             return <article className="rounded-xl border border-[#e5eaf1] bg-white" key={group.id}>

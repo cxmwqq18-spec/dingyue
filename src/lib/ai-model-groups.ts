@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { groupProvidersByFamily, modelFamilyFor } from "./ai-model-family";
+import { groupProvidersByFamily, logoForVendor, modelFamilyFor } from "./ai-model-family";
 
 /**
  * Re-grouping for the AI gateway.
@@ -35,18 +35,6 @@ export type ModelGroupPlan = {
   assignments: ModelGroupAssignment[];
   locked: Array<{ providerId: string; modelType: string; groupId: string | null }>;
 };
-
-/** Brand mark for a newly created family, derived from its vendor. */
-function logoForVendor(vendor?: string | null): string | undefined {
-  if (!vendor) return undefined;
-  if (vendor === "ByteDance") return "seedance";
-  if (vendor === "Kuaishou") return "kling";
-  if (vendor === "Alibaba") return "wan";
-  if (vendor === "OpenAI") return "openai";
-  if (vendor === "Google") return "gemini";
-  if (vendor === "MiniMax") return "minimax";
-  return undefined;
-}
 
 function groupIdFor(providerType: string, key: string): string {
   return `mg_${providerType}_${key.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;

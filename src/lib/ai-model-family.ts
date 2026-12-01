@@ -39,6 +39,9 @@ const ALIASES: Readonly<Record<string, string>> = {
   "可灵-omni": "kling-omni"
 };
 
+/** Wrappers a relay puts around a model it resells; the name stays a variant. */
+const WRAPPER_PREFIXES: ReadonlyArray<[RegExp, string]> = [[/^dola-/, "dola"]];
+
 /** Prefixes that name the vendor rather than the model. */
 const VENDOR_PREFIXES: ReadonlyArray<[RegExp, string]> = [
   [/^doubao-/, ""],
@@ -60,6 +63,8 @@ const VARIANT_SUFFIXES: ReadonlyArray<RegExp> = [
   /-(快速|极速|高速)$/i,
   /-(bukalian|manju|special|official|stable)$/i,
   /-(特殊|特价|官方)$/i,
+  /-\d{1,3}s$/i, // duration tiers such as -15s / -30s
+  /-workflow$/i, // relay workflow wrappers, e.g. seedance-2.5-workflow
   /-v\d+$/i // reseller revision tags such as -v2
 ];
 
@@ -135,9 +140,14 @@ export function modelFamilyFor(input: { modelType?: string | null; label?: strin
     return { key: "unspecified", displayName: "Unspecified", recognized: false, sortOrder: 999 };
   }
   const aliased = ALIASES[lowered] ?? lowered;
-  const normalized = separateVendorVersion(normalizeVersionDashes(stripVendorPrefix(aliased)));
-
   const removed: string[] = [];
+  let working = stripVendorPrefix(aliased);
+  for (const [pattern, token] of WRAPPER_PREFIXES) {
+    if (!pattern.test(working)) continue;
+    removed.unshift(token);
+    working = working.replace(pattern, "");
+  }
+  const normalized = separateVendorVersion(normalizeVersionDashes(working));
   let key = normalized;
   // Strip repeatedly: "-720p-fast" carries two suffixes.
   for (let pass = 0; pass < 4; pass += 1) {
@@ -157,6 +167,7 @@ export function modelFamilyFor(input: { modelType?: string | null; label?: strin
     key = domainNoun.key;
   }
   key = key.replace(/[-_.]+$/, "");
+  if (key === "wan") key = "wan-3.0";
   if (!key) key = normalized;
 
   const vendor = VENDORS.find(([pattern]) => pattern.test(key))?.[1];
@@ -170,6 +181,18 @@ export function modelFamilyFor(input: { modelType?: string | null; label?: strin
     recognized: Boolean(vendor),
     sortOrder: rank
   };
+}
+
+/** Brand mark key for a vendor name; used when a family is created on the fly. */
+export function logoForVendor(vendor?: string | null): string | undefined {
+  if (!vendor) return undefined;
+  if (vendor === "ByteDance") return "seedance";
+  if (vendor === "Kuaishou") return "kling";
+  if (vendor === "Alibaba") return "wan";
+  if (vendor === "OpenAI") return "openai";
+  if (vendor === "Google") return "gemini";
+  if (vendor === "MiniMax") return "minimax";
+  return undefined;
 }
 
 export type ModelFamilyChannel = {
