@@ -913,6 +913,7 @@ export interface PlatformAiProvider {
   cooldownUntil?: string;
   lastProbeAt?: string;
   lastProbeError?: string;
+  priceReviewedAt?: string;
   createdAt: string;
   updatedAt: string;
   updatedBy?: string;

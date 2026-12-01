@@ -207,6 +207,8 @@ model PlatformAiProvider {
   cooldownUntil       DateTime?
   lastProbeAt         DateTime?
   lastProbeError      String?
+  /// Last time a human confirmed the price. Older than 30 days -> inbox nag.
+  priceReviewedAt     DateTime?
   updatedBy           String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt

@@ -83,6 +83,8 @@ type AiProviderRow = {
   cooldownUntil?: string | null;
   lastProbeAt?: string | null;
   lastProbeError?: string | null;
+  priceReviewedAt?: string | null;
+  syncState?: "manual" | "synced" | "upstream_removed";
   priceEnabled?: boolean;
   priceCredits?: number;
   priceVideoDurations?: Record<string, number>;
@@ -813,6 +815,8 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [viewMode, setViewMode] = useState<"families" | "all">("families");
   const [groups, setGroups] = useState<ModelGroupRow[]>([]);
   const [ungroupedProviders, setUngroupedProviders] = useState<NonNullable<ModelGroupsPayload["ungrouped"]>>([]);
+  const [replaceFor, setReplaceFor] = useState<AiProviderRow | null>(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
   const [channelEvents, setChannelEvents] = useState<Array<{ id: string; kind: string; modelType?: string | null; createdAt: string; detail?: unknown }>>([]);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupMessage, setGroupMessage] = useState("");
@@ -1084,6 +1088,22 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     }
   }
 
+  async function replaceProvider(successorId: string) {
+    if (!replaceFor) return;
+    setReplaceBusy(true);
+    try {
+      const result = await request("/api/platform/ai-providers", { method: "POST", body: JSON.stringify({ action: "replace", providerId: replaceFor.id, successorProviderId: successorId }) });
+      setStatus(result);
+      setMessage(`「${replaceFor.label}」已由新通道接替，旧通道已停用（价格与归组保留）。`);
+      setReplaceFor(null);
+      void loadGroups();
+    } catch (error) {
+      setMessage(`接替失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setReplaceBusy(false);
+    }
+  }
+
   async function deleteProvider(provider: AiProviderRow) {
     if (status.providers.length <= 1) { setMessage("至少需要保留一个 AI 供应商。"); return; }
     if (!window.confirm(`确定删除 AI 供应商「${provider.label}」吗？删除后站点会使用剩余通道。`)) return;
@@ -1199,12 +1219,29 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div></div>
             <div className="flex flex-wrap items-center gap-2"><StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} /><span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span></div>
             <div className="truncate font-mono text-[12px] text-[#667085]" title={provider.aiUrl}>{provider.aiUrl || "未配置"}</div>
-            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
-            <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => void probeProvider(provider)} type="button">检测</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
+            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
+            <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => void probeProvider(provider)} type="button">检测</button>{provider.syncState === "upstream_removed" || provider.healthState === "down" ? <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setReplaceFor(provider)} type="button">接替</button> : null}<button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
           </WorkbenchTableRow>) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
         </WorkbenchTableShell>}
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
       </ErpSection>
+
+      {replaceFor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !replaceBusy) setReplaceFor(null); }}>
+        <section aria-label="接替通道" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
+          <header className="border-b border-[#e8edf4] px-5 py-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway</p>
+            <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">为「{replaceFor.label}」选择接替通道</h3>
+            <p className="mt-1 text-[11px] leading-5 text-[#667085]">接替通道会继承模型组、变体名与优先级；价格保持各自的设置，不会静默改价。旧通道会被停用并保留记录。</p>
+          </header>
+          <div className="grid gap-2 px-5 py-4">
+            {status.providers.filter((provider) => provider.id !== replaceFor.id && provider.providerType === replaceFor.providerType && provider.enabled).map((provider) => <button className="flex items-center justify-between rounded-lg border border-[#e5eaf1] px-3 py-2 text-left text-[12px] hover:border-[#245bd3]" disabled={replaceBusy} key={provider.id} onClick={() => void replaceProvider(provider.id)} type="button"><span className="font-mono text-[11px] text-[#475467]">{provider.modelType}</span><span className="text-[11px] text-[#667085]">{provider.priceEnabled ? `${provider.priceCredits} 分` : "沿用主题价"} · {provider.healthState === "healthy" ? "健康" : "未验证"}</span></button>)}
+            {status.providers.filter((provider) => provider.id !== replaceFor.id && provider.providerType === replaceFor.providerType && provider.enabled).length === 0 ? <p className="text-[12px] text-[#b42318]">该类型下没有其他启用通道，请先启用或新建一条。</p> : null}
+          </div>
+          <footer className="flex justify-end border-t border-[#e8edf4] bg-[#fbfcfe] px-5 py-3">
+            <button className="admin_btn inline-flex h-[34px] items-center px-3" disabled={replaceBusy} onClick={() => setReplaceFor(null)} type="button">取消</button>
+          </footer>
+        </section>
+      </div> : null}
 
       {groupEditor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !groupBusy) setGroupEditor(null); }}>
         <section aria-label="模型组设置" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">

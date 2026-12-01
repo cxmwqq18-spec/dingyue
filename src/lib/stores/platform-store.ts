@@ -1864,6 +1864,7 @@ export async function upsertPlatformAiProviderRelational(params: {
             priceVideoInputPerSecond: normalizePriceCredits(params.priceVideoInputPerSecond ?? existing.priceVideoInputPerSecond),
             priceAudioInput: normalizePriceCredits(params.priceAudioInput ?? existing.priceAudioInput),
             priceAudioInputPerSecond: normalizePriceCredits(params.priceAudioInputPerSecond ?? existing.priceAudioInputPerSecond),
+            priceReviewedAt: params.priceEnabled === undefined && params.priceCredits === undefined ? existing.priceReviewedAt : new Date(),
             groupId: params.groupId === undefined ? existing.groupId : params.groupId,
             variantLabel: params.variantLabel === undefined ? existing.variantLabel : params.variantLabel?.trim().slice(0, 40) || null,
             isDefaultVariant: params.isDefaultVariant ?? existing.isDefaultVariant,
@@ -1908,6 +1909,7 @@ export async function upsertPlatformAiProviderRelational(params: {
             priceVideoInputPerSecond: normalizePriceCredits(params.priceVideoInputPerSecond),
             priceAudioInput: normalizePriceCredits(params.priceAudioInput),
             priceAudioInputPerSecond: normalizePriceCredits(params.priceAudioInputPerSecond),
+            priceReviewedAt: params.priceEnabled === undefined && params.priceCredits === undefined ? null : new Date(),
             groupId: params.groupId ?? null,
             variantLabel: params.variantLabel?.trim().slice(0, 40) || null,
             isDefaultVariant: params.isDefaultVariant ?? false,
@@ -2301,4 +2303,57 @@ export async function probePlatformAiProviderRelational(params: { providerId: st
   });
   clearPlatformReadCache();
   return { ok: false, message };
+}
+
+/** Retire a channel and hand its role (group, variant, priority, default flag)
+ * to a successor in the same family. The price stays with each channel so a
+ * replacement never changes what the customer pays. */
+export async function replacePlatformAiProviderRelational(params: {
+  retiredProviderId: string;
+  successorProviderId: string;
+  actor?: string;
+}): Promise<{ retired: PlatformAiProvider; successor: PlatformAiProvider }> {
+  const result = await prisma.$transaction(async (tx) => {
+    const retired = await tx.platformAiProvider.findUnique({ where: { id: params.retiredProviderId } });
+    const successor = await tx.platformAiProvider.findUnique({ where: { id: params.successorProviderId } });
+    if (!retired || !successor) throw new RelationalStoreError("ai_provider_not_found", 404);
+    if (retired.id === successor.id) throw new RelationalStoreError("ai_provider_replace_same", 400);
+    if (retired.providerType !== successor.providerType) throw new RelationalStoreError("ai_provider_replace_type_mismatch", 400);
+    if (!successor.enabled) throw new RelationalStoreError("ai_provider_replace_successor_disabled", 400);
+    if (!successor.apiKey || !successor.aiUrl) throw new RelationalStoreError("ai_provider_replace_successor_incomplete", 400);
+    const updatedSuccessor = await tx.platformAiProvider.update({
+      where: { id: successor.id },
+      data: {
+        groupId: retired.groupId ?? successor.groupId,
+        variantLabel: retired.variantLabel ?? successor.variantLabel,
+        isDefaultVariant: retired.isDefaultVariant || successor.isDefaultVariant,
+        priority: Math.min(retired.priority, successor.priority),
+        familyOverride: true,
+        updatedBy: params.actor
+      }
+    });
+    const updatedRetired = await tx.platformAiProvider.update({
+      where: { id: retired.id },
+      data: { enabled: false, isDefaultVariant: false, lastProbeError: `replaced_by:${successor.id}`, updatedBy: params.actor }
+    });
+    await tx.platformAiChannelEvent.create({
+      data: {
+        id: relationalUid("aicev"),
+        providerId: successor.id,
+        kind: "replaced",
+        detail: { from: retired.id, to: successor.id, model: retired.modelType } as never
+      }
+    });
+    await addAuditLogRelational(tx, {
+      actorType: "platform_admin",
+      actorId: params.actor ?? "platform",
+      action: "ai_provider_replaced",
+      targetType: "platform_ai_provider",
+      targetId: successor.id,
+      metadata: { retired: retired.id, successor: successor.id }
+    });
+    return { retired: toPlatformAiProvider(updatedRetired), successor: toPlatformAiProvider(updatedSuccessor) };
+  }, platformAiProviderTransactionOptions);
+  clearPlatformReadCache();
+  return result;
 }

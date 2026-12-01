@@ -8,6 +8,7 @@ import {
   deletePlatformAiProviderRelational,
   getPlatformAiProviderRelational,
   probePlatformAiProviderRelational,
+  replacePlatformAiProviderRelational,
   listPlatformAiProvidersRelational,
   setCurrentPlatformAiProviderRelational,
   setPlatformAiProviderEnabledRelational,
@@ -120,6 +121,8 @@ async function payload(extra: Record<string, unknown> = {}) {
       cooldownUntil: provider.cooldownUntil ?? null,
       lastProbeAt: provider.lastProbeAt ?? null,
       lastProbeError: provider.lastProbeError ?? null,
+      priceReviewedAt: provider.priceReviewedAt ?? null,
+      syncState: provider.syncState ?? "manual",
       createdAt: provider.createdAt,
       updatedAt: provider.updatedAt,
       updatedBy: provider.updatedBy,
@@ -284,7 +287,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -293,6 +296,7 @@ export async function POST(request: NextRequest) {
     modelType?: string;
     providerType?: string;
     apiProtocol?: string;
+    successorProviderId?: string;
   };
   try {
     if (body.action === "reveal") {
@@ -324,6 +328,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(toAsyncJobAcceptedPayload(job), { status: 202 });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
+    if (body.action === "replace") {
+      const successorId = body.successorProviderId?.trim();
+      if (!successorId) return NextResponse.json({ error: "missing_successor_provider" }, { status: 400 });
+      const swapped = await replacePlatformAiProviderRelational({
+        retiredProviderId: body.providerId,
+        successorProviderId: successorId,
+        actor: permission.current.platformAdmin.id
+      });
+      return NextResponse.json({ ...(await payload()), ok: true, replaced: { retired: swapped.retired.id, successor: swapped.successor.id } });
+    }
     if (body.action === "probe") {
       const probe = await probePlatformAiProviderRelational({ providerId: body.providerId, actor: permission.current.platformAdmin.id });
       return NextResponse.json({ ...(await payload()), ok: true, probe });

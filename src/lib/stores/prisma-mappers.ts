@@ -1491,6 +1491,7 @@ export function toPlatformAiProvider(record: {
   cooldownUntil?: Date | string | null;
   lastProbeAt?: Date | string | null;
   lastProbeError?: string | null;
+  priceReviewedAt?: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
   updatedBy?: string | null;
@@ -1547,6 +1548,7 @@ export function toPlatformAiProvider(record: {
     cooldownUntil: toIsoString(record.cooldownUntil) ?? undefined,
     lastProbeAt: toIsoString(record.lastProbeAt) ?? undefined,
     lastProbeError: record.lastProbeError ?? undefined,
+    priceReviewedAt: toIsoString(record.priceReviewedAt) ?? undefined,
     createdAt: toIsoString(record.createdAt) ?? new Date().toISOString(),
     updatedAt: toIsoString(record.updatedAt) ?? new Date().toISOString(),
     updatedBy: record.updatedBy ?? undefined
