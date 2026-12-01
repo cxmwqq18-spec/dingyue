@@ -2351,7 +2351,7 @@ export async function replacePlatformAiProviderRelational(params: {
       targetType: "platform_ai_provider",
       targetId: successor.id,
       metadata: { retired: retired.id, successor: successor.id }
-    });
+    }, { syncPlatformState: false });
     return { retired: toPlatformAiProvider(updatedRetired), successor: toPlatformAiProvider(updatedSuccessor) };
   }, platformAiProviderTransactionOptions);
   clearPlatformReadCache();
