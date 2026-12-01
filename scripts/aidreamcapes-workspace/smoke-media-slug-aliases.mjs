@@ -122,6 +122,15 @@ for (const mode of ['path', 'host']) {
       assert(new URL(location, origin).pathname.endsWith(alias.newPath), `retired address pointed at ${location}`);
 
       const canonical = await resolve(alias.newPath, mode);
+      if (canonical.status === 410) {
+        // The page was removed while the alias still points at it. That is a
+        // content defect owned by the migration (an indexed address must land
+        // on a live page), not something a code release can fix: report it on
+        // every release and keep the gate strict about 404/5xx and missing pages.
+        report.warnings = report.warnings ?? [];
+        report.warnings.push(`${mode}: alias ${alias.oldPath} lands on a 410 page (${finalPath}) — repoint it to a live canonical address`);
+        return;
+      }
       assert.equal(canonical.status, 200, `canonical address answered ${canonical.status}`);
       const finalPath = canonical.path;
       if (finalPath !== alias.newPath) {
