@@ -7,6 +7,7 @@ import { StoreError } from "@/lib/server-store";
 import {
   deletePlatformAiProviderRelational,
   getPlatformAiProviderRelational,
+  probePlatformAiProviderRelational,
   listPlatformAiProvidersRelational,
   setCurrentPlatformAiProviderRelational,
   setPlatformAiProviderEnabledRelational,
@@ -114,6 +115,11 @@ async function payload(extra: Record<string, unknown> = {}) {
       variantLabel: provider.variantLabel ?? null,
       isDefaultVariant: Boolean(provider.isDefaultVariant),
       familyOverride: Boolean(provider.familyOverride),
+      healthState: provider.healthState ?? "unknown",
+      consecutiveFailures: provider.consecutiveFailures ?? 0,
+      cooldownUntil: provider.cooldownUntil ?? null,
+      lastProbeAt: provider.lastProbeAt ?? null,
+      lastProbeError: provider.lastProbeError ?? null,
       createdAt: provider.createdAt,
       updatedAt: provider.updatedAt,
       updatedBy: provider.updatedBy,
@@ -278,7 +284,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -318,6 +324,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(toAsyncJobAcceptedPayload(job), { status: 202 });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
+    if (body.action === "probe") {
+      const probe = await probePlatformAiProviderRelational({ providerId: body.providerId, actor: permission.current.platformAdmin.id });
+      return NextResponse.json({ ...(await payload()), ok: true, probe });
+    }
     if (body.action === "enabled") {
       await setPlatformAiProviderEnabledRelational({
         providerId: body.providerId,

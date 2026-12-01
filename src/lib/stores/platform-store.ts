@@ -2200,3 +2200,105 @@ export async function setPlatformAiProviderGroupRelational(params: {
   clearPlatformReadCache();
   return toPlatformAiProvider(record);
 }
+
+// ---------------------------------------------------------------------------
+// Channel health
+// ---------------------------------------------------------------------------
+
+/** Failure classes that mean "this channel cannot serve right now". */
+function healthImpact(errorCode: string | undefined): { down: boolean; cooldownMinutes: number } {
+  const code = (errorCode ?? "").toLowerCase();
+  if (code.includes("401") || code.includes("403") || code.includes("unauthorized") || code.includes("invalid_api_key") || code.includes("insufficient")) {
+    return { down: true, cooldownMinutes: 30 };
+  }
+  if (code.includes("404") || code.includes("model_not_found") || code.includes("not found")) {
+    return { down: true, cooldownMinutes: 60 };
+  }
+  return { down: false, cooldownMinutes: 15 };
+}
+
+/** Record a real dispatch outcome. Success clears the cooldown; repeated
+ * retryable failures degrade the channel and eventually cool it down. */
+export async function recordPlatformAiProviderOutcomeRelational(params: {
+  providerId: string;
+  ok: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+}): Promise<void> {
+  const provider = await prisma.platformAiProvider.findUnique({
+    where: { id: params.providerId },
+    select: { id: true, consecutiveFailures: true, healthState: true }
+  });
+  if (!provider) return;
+  if (params.ok) {
+    if (provider.healthState === "healthy" && provider.consecutiveFailures === 0) return;
+    await prisma.platformAiProvider.update({
+      where: { id: params.providerId },
+      data: { healthState: "healthy", consecutiveFailures: 0, cooldownUntil: null, lastProbeError: null }
+    });
+    clearPlatformReadCache();
+    return;
+  }
+  const impact = healthImpact(params.errorCode ?? params.errorMessage);
+  const failures = provider.consecutiveFailures + 1;
+  const down = impact.down || failures >= 6;
+  const degraded = !down && failures >= 3;
+  await prisma.platformAiProvider.update({
+    where: { id: params.providerId },
+    data: {
+      consecutiveFailures: failures,
+      healthState: down ? "down" : degraded ? "degraded" : provider.healthState === "down" ? "degraded" : provider.healthState,
+      cooldownUntil: down ? new Date(Date.now() + impact.cooldownMinutes * 60_000) : null,
+      lastProbeError: (params.errorCode ?? params.errorMessage ?? "").slice(0, 240) || null
+    }
+  });
+  clearPlatformReadCache();
+}
+
+/** Cheap active probe: the relay answers the model catalogue for this key and
+ * lists the channel's model id. Costs no generation credits. */
+export async function probePlatformAiProviderRelational(params: { providerId: string; actor?: string }): Promise<{ ok: boolean; message: string }> {
+  const provider = await prisma.platformAiProvider.findUnique({
+    where: { id: params.providerId },
+    select: { id: true, aiUrl: true, apiKey: true, modelType: true, relay: { select: { baseUrl: true, apiKey: true } } }
+  });
+  if (!provider) return { ok: false, message: "ai_provider_not_found" };
+  const baseUrl = (provider.relay?.baseUrl ?? provider.aiUrl ?? "").replace(/\/+$/, "");
+  const apiKey = provider.relay?.apiKey?.trim() || provider.apiKey?.trim() || "";
+  if (!baseUrl || !apiKey) {
+    await prisma.platformAiProvider.update({
+      where: { id: provider.id },
+      data: { healthState: "down", lastProbeAt: new Date(), lastProbeError: "missing_credentials", cooldownUntil: new Date(Date.now() + 30 * 60_000) }
+    });
+    clearPlatformReadCache();
+    return { ok: false, message: "missing_credentials" };
+  }
+  const endpoints = baseUrl.endsWith("/v1") ? [`${baseUrl}/models`] : [`${baseUrl}/v1/models`, `${baseUrl}/models`];
+  let message = "";
+  for (const url of endpoints) {
+    try {
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+      if (!response.ok) { message = `HTTP ${response.status}`; continue; }
+      const payload = await response.json().catch(() => ({})) as { data?: Array<{ id?: string }> };
+      const models = new Set((payload.data ?? []).map((entry) => entry.id).filter((id): id is string => Boolean(id)));
+      if (!models.size) { message = "empty_model_list"; continue; }
+      const present = models.has(provider.modelType);
+      await prisma.platformAiProvider.update({
+        where: { id: provider.id },
+        data: present
+          ? { healthState: "healthy", consecutiveFailures: 0, cooldownUntil: null, lastProbeAt: new Date(), lastProbeError: null }
+          : { healthState: "down", lastProbeAt: new Date(), lastProbeError: "model_missing_upstream", cooldownUntil: new Date(Date.now() + 60 * 60_000) }
+      });
+      clearPlatformReadCache();
+      return { ok: present, message: present ? "model_listed" : "model_missing_upstream" };
+    } catch (error) {
+      message = String(error).slice(0, 120);
+    }
+  }
+  await prisma.platformAiProvider.update({
+    where: { id: provider.id },
+    data: { healthState: "down", lastProbeAt: new Date(), lastProbeError: message.slice(0, 240), cooldownUntil: new Date(Date.now() + 15 * 60_000) }
+  });
+  clearPlatformReadCache();
+  return { ok: false, message };
+}

@@ -1486,6 +1486,11 @@ export function toPlatformAiProvider(record: {
   variantLabel?: string | null;
   isDefaultVariant?: boolean | null;
   familyOverride?: boolean | null;
+  healthState?: string | null;
+  consecutiveFailures?: number | null;
+  cooldownUntil?: Date | string | null;
+  lastProbeAt?: Date | string | null;
+  lastProbeError?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
   updatedBy?: string | null;
@@ -1537,6 +1542,11 @@ export function toPlatformAiProvider(record: {
     variantLabel: record.variantLabel ?? undefined,
     isDefaultVariant: Boolean(record.isDefaultVariant),
     familyOverride: Boolean(record.familyOverride),
+    healthState: record.healthState === "healthy" || record.healthState === "degraded" || record.healthState === "down" ? record.healthState : "unknown",
+    consecutiveFailures: Number.isFinite(Number(record.consecutiveFailures)) ? Math.max(0, Math.trunc(Number(record.consecutiveFailures))) : 0,
+    cooldownUntil: toIsoString(record.cooldownUntil) ?? undefined,
+    lastProbeAt: toIsoString(record.lastProbeAt) ?? undefined,
+    lastProbeError: record.lastProbeError ?? undefined,
     createdAt: toIsoString(record.createdAt) ?? new Date().toISOString(),
     updatedAt: toIsoString(record.updatedAt) ?? new Date().toISOString(),
     updatedBy: record.updatedBy ?? undefined

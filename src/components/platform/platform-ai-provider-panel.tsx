@@ -78,6 +78,11 @@ type AiProviderRow = {
   variantLabel?: string | null;
   isDefaultVariant?: boolean;
   familyOverride?: boolean;
+  healthState?: "unknown" | "healthy" | "degraded" | "down";
+  consecutiveFailures?: number;
+  cooldownUntil?: string | null;
+  lastProbeAt?: string | null;
+  lastProbeError?: string | null;
   priceEnabled?: boolean;
   priceCredits?: number;
   priceVideoDurations?: Record<string, number>;
@@ -1066,6 +1071,19 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     catch (error) { if (actionSeq !== providerActionSeqRef.current) return; setStatus(previous); setMessage(`${enabled ? "启用" : "禁用"}失败：${error instanceof Error ? error.message : "unknown error"}`); }
   }
 
+  async function probeProvider(provider: AiProviderRow) {
+    setMessage(`正在检测通道「${provider.label}」…`);
+    try {
+      const result = await request("/api/platform/ai-providers", { method: "POST", body: JSON.stringify({ action: "probe", providerId: provider.id }) });
+      setStatus(result);
+      const probe = (result as { probe?: { ok?: boolean; message?: string } }).probe;
+      setMessage(probe?.ok ? `「${provider.label}」检测通过（模型已在中转清单中）。` : `「${provider.label}」检测失败：${probe?.message ?? "unknown"}`);
+      void loadGroups();
+    } catch (error) {
+      setMessage(`检测失败：${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  }
+
   async function deleteProvider(provider: AiProviderRow) {
     if (status.providers.length <= 1) { setMessage("至少需要保留一个 AI 供应商。"); return; }
     if (!window.confirm(`确定删除 AI 供应商「${provider.label}」吗？删除后站点会使用剩余通道。`)) return;
@@ -1140,7 +1158,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     <StatusPill label={group.enabled ? "启用" : "停用"} tone={group.enabled ? "good" : "warn"} />
                     <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${channels.filter((channel) => channel.healthState === "healthy").length} 健康 · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => openGroupEditor(group)} type="button">编辑组</button>
@@ -1181,8 +1199,8 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div></div>
             <div className="flex flex-wrap items-center gap-2"><StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} /><span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span></div>
             <div className="truncate font-mono text-[12px] text-[#667085]" title={provider.aiUrl}>{provider.aiUrl || "未配置"}</div>
-            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} />{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
-            <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
+            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
+            <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => void probeProvider(provider)} type="button">检测</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
           </WorkbenchTableRow>) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
         </WorkbenchTableShell>}
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>

@@ -238,7 +238,15 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     workspaceAsrAvailable(),
     getWorkspaceActors(siteId),
   ]);
-  const models = providers.map((provider) => { const capability = modelCapability(provider); return app ? capability : { ...capability, available: false, reason: "workspace_generation_app_missing" }; });
+  const models = providers.map((provider) => {
+    const capability = modelCapability(provider);
+    if (!app) return { ...capability, available: false, reason: "workspace_generation_app_missing" };
+    // A channel in cooldown after repeated failures must not be offered; the
+    // family keeps its other channels, so the picker narrows instead of lying.
+    const cooling = (provider.healthState === "down" || provider.healthState === "degraded")
+      && Boolean(provider.cooldownUntil && new Date(provider.cooldownUntil).getTime() > Date.now());
+    return cooling ? { ...capability, available: false, reason: "workspace_provider_cooling_down" } : capability;
+  });
   const outputOptions = workspaceOutputOptions(models);
   // 族是展示层：只有后台已经归组（groupId）且启用的族才会出现在前端。
   // 未归组通道保持原样，客户看不到；这也是"不出现脏模型名"的兜底。

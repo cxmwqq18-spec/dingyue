@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { publishCustomerJobEventForJob } from "@/lib/customer-job-events";
 import { StoreError } from "@/lib/server-store";
 import { settleGenerationJobRelational } from "@/lib/stores/job-store";
+import { recordPlatformAiProviderOutcomeRelational } from "@/lib/stores/platform-store";
 import { verifyWorkerCallbackSignature, resolveWorkerBaseUrls, type WorkerResultPayload } from "@/lib/worker";
 
 export const runtime = "nodejs";
@@ -105,6 +106,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
       error: body.error,
       timing: recordTiming(result.job.resultJson?.timing) ?? body.timing
     });
+    // Passive health: a real dispatch outcome is the cheapest signal that a
+    // channel works (or does not), so availability follows it without probes.
+    if (!result.alreadyProcessed) {
+      const requestJson = (result.job.requestJson ?? {}) as Record<string, unknown>;
+      const workspace = (requestJson.workspace ?? {}) as Record<string, unknown>;
+      const selection = (requestJson.providerSelection ?? {}) as Record<string, unknown>;
+      const providerId = typeof workspace.providerId === "string" ? workspace.providerId
+        : typeof selection.providerId === "string" ? selection.providerId : undefined;
+      if (providerId) {
+        const failure = body.providerFailure as { code?: string; message?: string } | undefined;
+        void recordPlatformAiProviderOutcomeRelational({
+          providerId,
+          ok: body.status === "succeeded",
+          errorCode: failure?.code ?? body.error,
+          errorMessage: failure?.message
+        }).catch(() => undefined);
+      }
+    }
     scheduleWorkspaceDirectContinuation(body.siteId, body.status, result.alreadyProcessed, result.job);
     scheduleWorkspaceMediaPrewarm(body.siteId, body.status, result.alreadyProcessed, body.outputs);
     return NextResponse.json({

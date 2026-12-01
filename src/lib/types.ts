@@ -907,6 +907,12 @@ export interface PlatformAiProvider {
   isDefaultVariant?: boolean;
   /** 人工锁定归组，规则重跑时不覆盖。 */
   familyOverride?: boolean;
+  /** unknown | healthy | degraded | down（由真实派发结果与探针维护）。 */
+  healthState?: "unknown" | "healthy" | "degraded" | "down";
+  consecutiveFailures?: number;
+  cooldownUntil?: string;
+  lastProbeAt?: string;
+  lastProbeError?: string;
   createdAt: string;
   updatedAt: string;
   updatedBy?: string;

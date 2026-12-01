@@ -201,6 +201,12 @@ model PlatformAiProvider {
   familyOverride      Boolean  @default(false)
   /// Last time the relay catalogue listed this model id.
   lastSeenAt          DateTime?
+  /// Passive health from real dispatches plus manual/periodic probes.
+  healthState         String    @default("unknown") // unknown | healthy | degraded | down
+  consecutiveFailures Int       @default(0)
+  cooldownUntil       DateTime?
+  lastProbeAt         DateTime?
+  lastProbeError      String?
   updatedBy           String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
