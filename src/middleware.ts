@@ -1369,7 +1369,25 @@ export async function middleware(request: NextRequest) {
   }
   if (upstreamResponse.status >= 300 && upstreamResponse.status < 400) {
     const location = upstreamResponse.headers.get("location");
-    if (location) return finalizeStorefrontResponse(NextResponse.redirect(publicRedirectUrlForRequest(request, location), upstreamResponse.status), request);
+    if (location) {
+      let redirectedPath = location;
+      try {
+        redirectedPath = new URL(location, request.url).pathname;
+      } catch {
+        // Keep the original location string if it is not a parseable URL.
+      }
+      const publicRedirectPath = redirectedPath.replace(/^\/site\/(?:aidreamcapes|aivideosugc)(?=\/|$)/i, "") || "/";
+      if (AIDREAMCAPES_RETIRED_VIDEO_PATHS.has(publicRedirectPath)) {
+        return finalizeStorefrontResponse(new NextResponse(null, {
+          status: 410,
+          headers: {
+            "cache-control": "public, max-age=60",
+            "x-robots-tag": "noindex"
+          }
+        }), request);
+      }
+      return finalizeStorefrontResponse(NextResponse.redirect(publicRedirectUrlForRequest(request, location), upstreamResponse.status), request);
+    }
   }
   if (!upstreamResponse.ok || !contentType.includes("text/html")) return applyGrownstrideNoindex(upstreamResponse, request);
 
