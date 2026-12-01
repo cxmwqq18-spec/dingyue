@@ -52,8 +52,11 @@ const AIDREAMCAPES_HIDE_TOOL_VIDEO_IDS = new Set([
   "url-to-video",
   "video-ads",
   "product-video",
+  "product-videos",
   "before-after-video",
+  "before-after-videos",
   "spokesperson-video",
+  "spokesperson-videos",
   "text-to-video",
   "ai-twin"
 ]);
