@@ -47,6 +47,17 @@ import { AboutCompanyPage, type AboutCompanyData } from "./about-company";
 
 export const AIDREAMCAPES_V2_SECTION_TYPE = "aidreamcapes_v2_page";
 
+const AIDREAMCAPES_HIDE_TOOL_VIDEO_IDS = new Set([
+  "image-to-video",
+  "url-to-video",
+  "video-ads",
+  "product-video",
+  "before-after-video",
+  "spokesperson-video",
+  "text-to-video",
+  "ai-twin"
+]);
+
 export function isAidreamcapesV2Section(section: SectionInstance | undefined): boolean {
   return section?.type === AIDREAMCAPES_V2_SECTION_TYPE;
 }
@@ -412,6 +423,7 @@ function ToolPage({ data, r }: Props) {
   const relatedLinks = list<{ label: string; href: string }>(data.relatedLinks);
   const video = data.group === "video";
   const photoHub = data.id === "photo-hub";
+  const hideToolVideos = AIDREAMCAPES_HIDE_TOOL_VIDEO_IDS.has(data.id);
   const actorScenePicker = data.actorScenePicker as V2ActorScenePicker | undefined;
   const sellerScenarios = data.sellerScenarios as V2SellerScenarioBlock | undefined;
   const photoExamples = photoHub ? splitPhotoHubExamples(data.examples as V2Examples | undefined) : undefined;
@@ -443,7 +455,7 @@ function ToolPage({ data, r }: Props) {
     ])}</>;
     return <>{orderedBlocks(data, r, [
       ["hero", heroBlock], definition, actorScript,
-      ["picker", <VisualPicker paginateWith={pickerSourcePage(data)} pageId={data.id} sourcePage={pickerSourcePage(data)} pagination={data.pickerPagination as V2PickerPagination | undefined} visual={visual} r={r} />],
+      ["picker", hideToolVideos ? null : <VisualPicker paginateWith={pickerSourcePage(data)} pageId={data.id} sourcePage={pickerSourcePage(data)} pagination={data.pickerPagination as V2PickerPagination | undefined} visual={visual} r={r} />],
       ["strip", <VisualStrip visual={visual} r={r} />],
       ["examples", gallery?.images.length ? <Section eyebrow="Examples" title={visual.titles?.gallery?.h2 ?? `What ${data.label} looks like`}><Gallery images={gallery.images} r={r} />{pairs.length ? null : <MoreExamples r={r} />}</Section> : null],
       ["examples", pairs.length ? <Section eyebrow="Before and after" title={visual.titles?.beforeAfter?.h2 ?? "Your photo, then the result"}><PairGrid pairs={pairs} r={r} /><MoreExamples r={r} /></Section> : null],
@@ -458,7 +470,7 @@ function ToolPage({ data, r }: Props) {
       ["uses", <VisualUses visual={visual} r={r} />],
       ["after", <VisualAfter visual={visual} r={r} />],
       ["limitations", <VisualLimitations visual={visual} />],
-      ["examples", <ExampleGallery examples={data.examples as V2Examples | undefined} lead={visual.titles?.examples?.lead} r={r} title={visual.titles?.examples?.h2} />],
+      ["examples", hideToolVideos ? null : <ExampleGallery examples={data.examples as V2Examples | undefined} lead={visual.titles?.examples?.lead} r={r} title={visual.titles?.examples?.h2} />],
       siblings, scenarios, ...pageOwnBlocks(data, r), faq, ...tail
     ])}</>;
   }
@@ -493,7 +505,7 @@ function ToolPage({ data, r }: Props) {
           <TemplateGrid cards={list<V2Card>(data.templates)} r={r} />
         </Section>
       ) : null}
-      <ExampleGallery examples={data.examples as V2Examples | undefined} r={r} />
+      {hideToolVideos ? null : <ExampleGallery examples={data.examples as V2Examples | undefined} r={r} />}
       <EnrichmentBlockSection block={data.afterDownload as never} eyebrow="After download" r={r} />
       {sellerScenarios ? <SellerScenarioSection scenarios={sellerScenarios} r={r} /> : null}
       <Faq guideLink={faqGuideLink(data.guideLink)} items={data.faq} title={`Questions about ${data.label}`} r={r} />
