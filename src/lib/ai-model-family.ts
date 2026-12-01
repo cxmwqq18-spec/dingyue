@@ -192,6 +192,7 @@ export function logoForVendor(vendor?: string | null): string | undefined {
   if (vendor === "OpenAI") return "openai";
   if (vendor === "Google") return "gemini";
   if (vendor === "MiniMax") return "minimax";
+  if (vendor === "xAI" || vendor === "xai") return "xai";
   return undefined;
 }
 

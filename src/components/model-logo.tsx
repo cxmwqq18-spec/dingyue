@@ -7,7 +7,7 @@
  * brand without a mark falls back to a monogram tile.
  */
 export type ModelLogoKey =
-  | "seedance" | "kling" | "openai" | "gemini" | "google" | "wan" | "minimax" | "generic";
+  | "seedance" | "kling" | "openai" | "gemini" | "google" | "wan" | "minimax" | "xai" | "generic";
 
 type BrandMark = { label: string; title: string; path?: string; monogram?: string; color?: string };
 
@@ -49,6 +49,12 @@ const BRANDS: Record<string, BrandMark> = {
     title: "MiniMax",
     path: "M11.43 3.92a.86.86 0 1 0-1.718 0v14.236a1.999 1.999 0 0 1-3.997 0V9.022a.86.86 0 1 0-1.718 0v3.87a1.999 1.999 0 0 1-3.997 0V11.49a.57.57 0 0 1 1.139 0v1.404a.86.86 0 0 0 1.719 0V9.022a1.999 1.999 0 0 1 3.997 0v9.134a.86.86 0 0 0 1.719 0V3.92a1.998 1.998 0 1 1 3.996 0v11.788a.57.57 0 1 1-1.139 0zm10.572 3.105a2 2 0 0 0-1.999 1.997v7.63a.86.86 0 0 1-1.718 0V3.923a1.999 1.999 0 0 0-3.997 0v16.16a.86.86 0 0 1-1.719 0V18.08a.57.57 0 1 0-1.138 0v2a1.998 1.998 0 0 0 3.996 0V3.92a.86.86 0 0 1 1.719 0v12.73a1.999 1.999 0 0 0 3.996 0V9.023a.86.86 0 1 1 1.72 0v6.686a.57.57 0 0 0 1.138 0V9.022a2 2 0 0 0-1.998-1.997"
   },
+  // xAI / Grok: the X wordmark glyph shipped by Simple Icons.
+  xai: {
+    label: "xAI",
+    title: "xAI",
+    path: "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"
+  },
   generic: { label: "Generic", title: "Model", monogram: "M", color: "#667085" }
 };
 
@@ -61,6 +67,7 @@ export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> =
   { value: "google", label: "Google / Nano Banana" },
   { value: "gemini", label: "Gemini" },
   { value: "wan", label: "Wan / Alibaba" },
+  { value: "xai", label: "xAI / Grok" },
   { value: "generic", label: "通用（字母占位）" }
 ];
 
