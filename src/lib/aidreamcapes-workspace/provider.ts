@@ -19,6 +19,7 @@ import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-s
 import type { VideoModelFamily } from "@/lib/video-frame-config";
 import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, WORKSPACE_VIDEO_DURATIONS, assertWorkspaceSite, sceneSchema } from "./catalogs";
 import { compileShot, compileStoryboard, referencePool, resolveShotReferences, validateTaskInput } from "./pipeline";
+import { pickFallbackProvider, recordChannelFallback } from "@/lib/ai-channel-fallback";
 import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type VideoDuration, type WorkspaceCatalog, type WorkspaceModelFamily, type WorkspaceTask } from "./types";
 import type { WorkspacePreset } from "./preset-contract";
 import { isKnownWorkspaceLanguage, modelSupportsWorkspaceDuration, toWorkspaceModelCapability, workspaceCapabilityError, workspaceOutputOptions } from "./capabilities";
@@ -471,11 +472,26 @@ export async function submitShotGeneration(args: {
   const capabilityError = workspaceCapabilityError({ sceneId, input: args.input, models: modelCapabilities, shotDuration: args.shot.duration, requireAvailable: true });
   if (capabilityError) throw new WorkspaceError(capabilityError, capabilityError === "workspace_video_provider_unavailable" ? 503 : 422);
   validateTaskInput(sceneId, args.input, args.actors, false, modelCapabilities);
-  const capability = args.input.modelId
+  let capability = args.input.modelId
     ? modelCapabilities.find((model) => model.id === args.input.modelId)!
     : modelCapabilities.find((model) => model.available && (!sceneSchema(sceneId).needsActor || (model.nativeSpeech && model.audioReference && model.referenceImageMax > 0)) && model.aspects.includes(args.input.options.aspect) && modelSupportsWorkspaceDuration(model, args.input.options.duration, args.shot.duration))!;
-  const provider = providers.find((candidate) => candidate.id === capability.id);
+  let provider = providers.find((candidate) => candidate.id === capability.id);
   if (!provider) throw new WorkspaceError("workspace_video_provider_unavailable", 503);
+  // 报价时选中的通道如果在冷却中（或刚被禁用），在同族、同规格、同价的兄弟通道上派发，
+  // 而不是让客户直接失败；不同价绝不静默替换。
+  if (process.env.AI_CHANNEL_FALLBACK !== "0") {
+    const fallback = pickFallbackProvider(providers, provider, {
+      aspect: args.input.options.aspect,
+      duration: args.input.options.duration,
+      resolution: args.input.options.resolution
+    });
+    if (fallback) {
+      await recordChannelFallback({ fromProviderId: provider.id, toProviderId: fallback.id });
+      provider = fallback;
+      const fallbackCapability = modelCapabilities.find((model) => model.id === fallback.id);
+      if (fallbackCapability) capability = fallbackCapability;
+    }
+  }
   if (sceneSchema(sceneId).needsActor && args.input.options.subtitle) await workspaceAsrProvider();
   if (args.shot.firstFrame || args.shot.lastFrame) throw new WorkspaceError("workspace_keyframe_transport_unsupported", 422);
   // Direct presenter tasks ship the actor portrait and the product photos as
