@@ -120,11 +120,10 @@ export function classifyRelayModels(modelIds: string[]): RelayModelClassificatio
  * 规则只匹配明确的变体后缀/前缀，避免误伤正式模型；命中时同步会跳过并计入
  * “跳过”计数，预览差异里逐条列出原因。
  */
+// 2026-12-01：owner 决定把 15s / workflow / dola / wan-1080p 作为同一模型族的
+// 变体并入平台（客户只看族名），因此它们不再被同步跳过。这里只保留真正不该
+// 出现在平台目录里的内部变体。
 const hiddenModelPatterns: Array<[RegExp, string]> = [
-  [/-15s$/, "15 秒隐藏变体"],
-  [/^dola-/, "Dola 内部别名"],
-  [/workflow/, "工作流别名"],
-  [/^wan-1080p$/, "内部 1080p 通道"],
   [/-special$/, "专用隐藏变体"]
 ];
 
