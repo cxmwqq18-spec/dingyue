@@ -1061,6 +1061,8 @@ const AIDREAMCAPES_V2_NEAR_SLUGS = new Map<string, string>(aidreamcapesSiteV2Nea
 // The map is kept in one place so URL, title and sitemap ownership stay aligned.
 const AIDREAMCAPES_VIDEO_PILOT_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.redirects));
 const AIDREAMCAPES_VIDEO_PILOT_ALIASES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.aliases));
+const AIDREAMCAPES_VIDEO_TEMPLATE_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.templateRedirects));
+const AIDREAMCAPES_VIDEO_TEMPLATE_HOLDS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.templateHolds));
 const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));
 const AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER = "x-aidreamcapes-video-pilot-internal";
 const AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS = new WeakSet<NextRequest>();
@@ -1082,6 +1084,14 @@ function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined 
     ?? AIDREAMCAPES_VIDEO_PILOT_ALIASES.get(publicPath);
   if (target) {
     return NextResponse.redirect(publicRedirectUrlForRequest(request, `${prefix}${target}${request.nextUrl.search}`), 301);
+  }
+  const templateRedirect = AIDREAMCAPES_VIDEO_TEMPLATE_REDIRECTS.get(publicPath);
+  if (templateRedirect) {
+    return NextResponse.redirect(publicRedirectUrlForRequest(request, `${prefix}${templateRedirect}${request.nextUrl.search}`), 301);
+  }
+  const templateHold = AIDREAMCAPES_VIDEO_TEMPLATE_HOLDS.get(publicPath);
+  if (templateHold) {
+    return NextResponse.redirect(publicRedirectUrlForRequest(request, `${prefix}${templateHold}${request.nextUrl.search}`), 308);
   }
   const rewrite = AIDREAMCAPES_VIDEO_PILOT_REWRITES.get(publicPath);
   if (rewrite) {
