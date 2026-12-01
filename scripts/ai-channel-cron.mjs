@@ -73,8 +73,11 @@ function csrfSecret() {
     // 3. Alert when a customer-visible family has no healthy channel.
     const groups = await db.platformAiModelGroup.findMany({ where: { enabled: true, providerType: "video" }, include: { providers: { select: { enabled: true, healthState: true, cooldownUntil: true } } } });
     for (const group of groups) {
-      if (!group.providers.length) continue;
-      const healthy = group.providers.filter((provider) => provider.enabled && provider.healthState !== "down").length;
+      // Only families that are actually on sale can be "broken": a family whose
+      // channels are all disabled is simply not offered yet, not failing.
+      const active = group.providers.filter((provider) => provider.enabled);
+      if (!active.length) continue;
+      const healthy = active.filter((provider) => provider.healthState !== "down").length;
       if (healthy > 0) continue;
       summary.alerts.push(group.key);
       const recent = await db.platformAiChannelEvent.findFirst({ where: { kind: "alert", detail: { path: ["group"], equals: group.key } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
