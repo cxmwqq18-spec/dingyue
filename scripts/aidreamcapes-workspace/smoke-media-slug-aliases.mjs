@@ -122,6 +122,7 @@ for (const mode of ['path', 'host']) {
       assert(new URL(location, origin).pathname.endsWith(alias.newPath), `retired address pointed at ${location}`);
 
       const canonical = await resolve(alias.newPath, mode);
+      const finalPath = canonical.path;
       if (canonical.status === 410) {
         // The page was removed while the alias still points at it. That is a
         // content defect owned by the migration (an indexed address must land
@@ -132,7 +133,6 @@ for (const mode of ['path', 'host']) {
         return;
       }
       assert.equal(canonical.status, 200, `canonical address answered ${canonical.status}`);
-      const finalPath = canonical.path;
       if (finalPath !== alias.newPath) {
         report.warnings = report.warnings ?? [];
         report.warnings.push(`${mode}: ${alias.oldPath} now lands on ${finalPath} (manifest target ${alias.newPath} redirects again)`);
