@@ -4,6 +4,8 @@ const OLD_PATH_TO_NEW_PATH = new Map<string, string>(Object.entries(pilot.redire
 
 /** Migrated video detail addresses. */
 export const AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS = new Set<string>(OLD_PATH_TO_NEW_PATH.keys());
+/** Permanently retired video detail/watch addresses; these must answer 410. */
+export const AIDREAMCAPES_VIDEO_RETIRED_PATHS = new Set<string>(Array.isArray(pilot.retired) ? pilot.retired : []);
 
 /**
  * Public detail link for a migrated video. The old detail route still exists

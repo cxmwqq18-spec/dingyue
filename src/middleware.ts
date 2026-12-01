@@ -1064,8 +1064,22 @@ const AIDREAMCAPES_VIDEO_PILOT_ALIASES = new Map<string, string>(Object.entries(
 const AIDREAMCAPES_VIDEO_TEMPLATE_REDIRECTS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.templateRedirects));
 const AIDREAMCAPES_VIDEO_TEMPLATE_HOLDS = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.templateHolds));
 const AIDREAMCAPES_VIDEO_PILOT_REWRITES = new Map<string, string>(Object.entries(aidreamcapesVideoPilot.rewrites));
+const AIDREAMCAPES_RETIRED_VIDEO_PATHS = new Set<string>(Array.isArray(aidreamcapesVideoPilot.retired) ? aidreamcapesVideoPilot.retired : []);
 const AIDREAMCAPES_VIDEO_PILOT_INTERNAL_HEADER = "x-aidreamcapes-video-pilot-internal";
 const AIDREAMCAPES_VIDEO_PILOT_REWRITTEN_REQUESTS = new WeakSet<NextRequest>();
+
+function aidreamcapesRetiredVideoPath(request: NextRequest): Response | undefined {
+  const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  const publicPath = pathname.replace(/^\/site\/(?:aidreamcapes|aivideosugc)(?=\/|$)/i, "") || "/";
+  if (!AIDREAMCAPES_RETIRED_VIDEO_PATHS.has(publicPath)) return undefined;
+  return new NextResponse(null, {
+    status: 410,
+    headers: {
+      "cache-control": "public, max-age=60",
+      "x-robots-tag": "noindex"
+    }
+  });
+}
 
 function aidreamcapesVideoPilotPath(request: NextRequest): Response | undefined {
   // The public category path is rewritten to the existing detail route. That
@@ -1243,6 +1257,8 @@ export async function middleware(request: NextRequest) {
   if (canonicalHostResponse) return finalizeStorefrontResponse(canonicalHostResponse, request);
   const duplicateSlashResponse = aidreamcapesDuplicateSlashRedirect(request);
   if (duplicateSlashResponse) return finalizeStorefrontResponse(duplicateSlashResponse, request);
+  const retiredVideoResponse = aidreamcapesRetiredVideoPath(request);
+  if (retiredVideoResponse) return finalizeStorefrontResponse(retiredVideoResponse, request);
   const aidreamcapesV2RedirectResponse = aidreamcapesV2Redirect(request);
   if (aidreamcapesV2RedirectResponse) return finalizeStorefrontResponse(aidreamcapesV2RedirectResponse, request);
   const aidreamcapesVideoPilotResponse = aidreamcapesVideoPilotPath(request);

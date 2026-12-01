@@ -3,7 +3,7 @@ import { isListingPublicPath, templateKindPath } from "@/lib/listing-pagination"
 import { aidreamcapesV2ResponsivePosterSrc } from "./aidreamcapes-v2-responsive-images";
 import { listAidreamcapesMediaDetailEntries, listAidreamcapesExampleGalleryEntries } from "@/lib/aidreamcapes-workspace/media-cards.server";
 import { mediaDetailPath, mediaWatchPath } from "@/lib/aidreamcapes-workspace/media-detail";
-import { AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS, aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
+import { AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS, AIDREAMCAPES_VIDEO_RETIRED_PATHS, aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
 import { readStorefrontPlatformStateFromDatabase, readStorefrontPublicIndexingStateByHostFromDatabase } from "@/lib/storefront-state";
 import fs from "node:fs";
@@ -2294,6 +2294,7 @@ export async function getStorefrontSitemapPayloadForHost(hosts: string | null | 
       if (!loc.startsWith(AIDREAMCAPES_ORIGIN)) continue;
       const pathname = loc.slice(AIDREAMCAPES_ORIGIN.length).split(/[?#]/, 1)[0] || "/";
       if (AIDREAMCAPES_VIDEO_PILOT_OLD_DETAIL_PATHS.has(pathname)) entries.splice(index, 1);
+      else if (AIDREAMCAPES_VIDEO_RETIRED_PATHS.has(pathname)) entries.splice(index, 1);
     }
   }
   if (!site) return { entries, resolved: false };
