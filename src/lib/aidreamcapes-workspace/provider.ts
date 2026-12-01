@@ -196,6 +196,14 @@ async function aidreamcapesModelFamilies(
   return { families, defaultFamilyKey: defaultFamily?.key };
 }
 
+/** A channel that belongs to a disabled family must never be dispatched: the
+ * admin开关 controls what customers can buy, not just what they see. */
+async function assertFamilyEnabled(provider: PlatformAiProvider): Promise<string | undefined> {
+  if (!provider.groupId) return undefined;
+  const group = await prisma.platformAiModelGroup.findUnique({ where: { id: provider.groupId }, select: { enabled: true } });
+  return group && !group.enabled ? "workspace_model_family_disabled" : undefined;
+}
+
 /** 旧共享视频通道：保留原费率作为其他站点的平台回退价，本工作台不展示、不选择。 */
 const AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID = "aiprov_mvjo1842_gt4f4c";
 
@@ -492,6 +500,8 @@ export async function submitShotGeneration(args: {
       if (fallbackCapability) capability = fallbackCapability;
     }
   }
+  const familyDisabled = await assertFamilyEnabled(provider);
+  if (familyDisabled) throw new WorkspaceError(familyDisabled, 422);
   if (sceneSchema(sceneId).needsActor && args.input.options.subtitle) await workspaceAsrProvider();
   if (args.shot.firstFrame || args.shot.lastFrame) throw new WorkspaceError("workspace_keyframe_transport_unsupported", 422);
   // Direct presenter tasks ship the actor portrait and the product photos as
@@ -646,6 +656,8 @@ export async function quoteComposerGeneration(args: {
   }
   const provider = providers.find((candidate) => candidate.id === capability.id);
   if (!provider) return { available: false, reason: "workspace_video_provider_unavailable" };
+  const familyDisabled = await assertFamilyEnabled(provider);
+  if (familyDisabled) return { available: false, reason: familyDisabled };
   const themeId = process.env.AIVIDEOSUGC_VIDEO_THEME_ID?.trim();
   const theme = themeId
     ? await prisma.videoTheme.findFirst({ where: { id: themeId, siteId: args.siteId, status: "active" }, select: { id: true, creditCost: true, modelPricing: true } })

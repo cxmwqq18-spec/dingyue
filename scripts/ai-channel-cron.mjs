@@ -85,6 +85,19 @@ function csrfSecret() {
       await db.platformAiChannelEvent.create({ data: { id: `aicev_${crypto.randomUUID()}`, kind: "alert", detail: { group: group.key, healthy: 0 } } });
     }
 
+    // Optional webhook: one message per run, only when something needs eyes.
+    const webhook = process.env.AI_ALERT_WEBHOOK_URL?.trim();
+    if (webhook && (summary.alerts.length || summary.probeFailed)) {
+      try {
+        await fetch(webhook, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: `AIVideosUGC 渠道告警：${summary.alerts.length} 个族无健康通道，${summary.probeFailed} 条探活失败`, detail: summary })
+        });
+      } catch (error) {
+        console.error("alert webhook failed", String(error).slice(0, 160));
+      }
+    }
     console.log(JSON.stringify({ ok: true, at: new Date().toISOString(), ...summary }));
   } finally {
     await db.platformSession.deleteMany({ where: { id: sessionId } });
