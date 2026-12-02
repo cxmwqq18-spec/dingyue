@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "565594af238d5921e949a02c2d184034cf5e280ba79304489ca66ad5253e9fad",
+  "slugs": [
+    "/blog/the-flaws-of-ai-ugc-in-jewelry-marketing",
+    "/blog/the-hidden-costs-of-ai-ugc-for-e-commerce-brands",
+    "/blog/the-hidden-flaws-of-ai-ugc-for-footwear-brands",
+    "/blog/the-limitations-of-ai-ugc-for-home-and-living-brands"
+  ],
+  "loopBefore": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/selling-the-feeling-of-home-ai-ugc-video-ads-for-furniture-and-decor-brands"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the previous last article's next and the first article's prev."
+}
