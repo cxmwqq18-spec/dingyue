@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-02",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "70fb2d80652b4ee845827c5316af45a924dbd19c589fa985b0448ff70ee21546",
+  "slug": "/blog/the-limitations-of-ai-ugc-for-home-and-living-brands",
+  "edits": [
+    {
+      "from": "You use it as a rapid prototyping engine for your creative campaigns.",
+      "to": "Treat it as a fast sketchpad for room concepts before any set is built."
+    },
+    {
+      "from": "AIVideosUGC allows you to generate HD, watermark-free videos in minutes.",
+      "to": "The output is HD and watermark-free, so it can go straight into a listing or a paid placement."
+    }
+  ],
+  "note": "Rollback restores the two original sentences."
+}

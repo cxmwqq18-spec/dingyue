@@ -99,7 +99,7 @@ export const ARTICLES = [
           "blocks": [
             {
               "kind": "p",
-              "text": "So, how do you use AI without cheapening your brand? You use it as a rapid prototyping engine for your creative campaigns."
+              "text": "So, how do you use AI without cheapening your brand? Treat it as a fast sketchpad for room concepts before any set is built."
             },
             {
               "kind": "list",
@@ -117,7 +117,7 @@ export const ARTICLES = [
           "blocks": [
             {
               "kind": "p",
-              "text": "If you want to test new concepts without spending thousands on a studio shoot, a [URL to video ad generator](/ai-video-generation/url-to-video) is an indispensable tool. AIVideosUGC allows you to generate HD, watermark-free videos in minutes. Use AI to find the perfect creative angle, and use humans to deliver the luxury experience."
+              "text": "If you want to test new concepts without spending thousands on a studio shoot, a [URL to video ad generator](/ai-video-generation/url-to-video) is an indispensable tool. The output is HD and watermark-free, so it can go straight into a listing or a paid placement. Use AI to find the perfect creative angle, and use humans to deliver the luxury experience."
             }
           ]
         }
@@ -563,7 +563,7 @@ export const ARTICLES = [
           "blocks": [
             {
               "kind": "p",
-              "text": "So, how do you use AI without losing the warmth? You use it as a rapid prototyping engine for your creative campaigns."
+              "text": "So, how do you use AI without losing the warmth? Treat it as a fast sketchpad for room concepts before any set is built."
             },
             {
               "kind": "list",
@@ -581,7 +581,7 @@ export const ARTICLES = [
           "blocks": [
             {
               "kind": "p",
-              "text": "If you want to test new lifestyle concepts without spending thousands on set design, a [URL to video ad generator](/ai-video-generation/url-to-video) is essential. AIVideosUGC allows you to generate HD, watermark-free videos in minutes. Use AI to find the perfect angle, and use humans to deliver the authentic home experience."
+              "text": "If you want to test new lifestyle concepts without spending thousands on set design, a [URL to video ad generator](/ai-video-generation/url-to-video) is essential. The output is HD and watermark-free, so it can go straight into a listing or a paid placement. Use AI to find the perfect angle, and use humans to deliver the authentic home experience."
             }
           ]
         }
