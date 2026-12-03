@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-03",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "08d5041e2d4fb60a1cc0bfece821791ee0d2f3f13083d60430f83fbf7f6ef8fd",
+  "from": "AIVideosUGC allows you to generate HD, watermark-free videos in minutes.",
+  "edits": [
+    {
+      "slug": "/blog/the-limits-of-ai-ugc-for-edtech-and-e-learning-brands",
+      "to": "The output is HD and watermark-free, so a course promo can go straight into an enrollment campaign."
+    },
+    {
+      "slug": "/blog/the-limits-of-ai-ugc-for-sports-and-gym-equipment",
+      "to": "Clips come back HD and watermark-free, ready for a product page or a paid placement."
+    },
+    {
+      "slug": "/blog/the-limits-of-ai-ugc-in-professional-services",
+      "to": "The files are HD and watermark-free, so a firm can publish them without a cleanup pass."
+    },
+    {
+      "slug": "/blog/the-limits-of-ai-ugc-in-real-estate-marketing",
+      "to": "The result is HD and watermark-free, usable in a listing or a paid placement."
+    }
+  ]
+}

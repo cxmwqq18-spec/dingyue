@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-03",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "95468aebb6e18980c8629e54ab873598abab972a5b6d4f23d0a5b088071fde98",
+  "slugs": [
+    "/blog/the-limits-of-ai-ugc-for-edtech-and-e-learning-brands",
+    "/blog/the-limits-of-ai-ugc-for-sports-and-gym-equipment",
+    "/blog/the-limits-of-ai-ugc-in-professional-services",
+    "/blog/the-limits-of-ai-ugc-in-real-estate-marketing"
+  ],
+  "loopBefore": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/the-limitations-of-ai-ugc-for-home-and-living-brands"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the previous last article's next and the first article's prev."
+}
