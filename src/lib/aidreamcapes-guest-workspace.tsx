@@ -9,6 +9,7 @@ import { resolveWorkspacePublicScenePreset, resolveWorkspaceScenePreset, resolve
 import { workspaceMediaRoutePath } from "@/lib/aidreamcapes-workspace/preset-contract";
 import { MEDIA_DETAIL_PUBLIC_ORIGIN, mediaDetailDescription, mediaDetailTitle, mediaWatchPath, type MediaDetailKind } from "@/lib/aidreamcapes-workspace/media-detail";
 import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
+import { canonicalizeAidreamcapesLegacyMediaHref } from "@/lib/aidreamcapes-v2-legacy-links";
 import { loadAidreamcapesChrome, resolveMediaDetail, retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
 import { getCurrentCustomerForSite } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
@@ -23,6 +24,7 @@ function publicResolvers(basePath: string) {
   const prefix = basePath === "/" ? "" : basePath;
   const href = (value: string) => {
     if (!value) return prefix || "/";
+    value = canonicalizeAidreamcapesLegacyMediaHref(value);
     if (/^(?:[a-z]+:|\/\/)/i.test(value) || value.startsWith("#")) return value;
     if (prefix && value.startsWith(`${prefix}/`)) return value;
     return value.startsWith("/") ? `${prefix}${value}` : value;
