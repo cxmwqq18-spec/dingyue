@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-04",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "feed168e03f3e163a049062391587c224666c68e6209c7737d6699785c0c6dc3",
+  "slugs": [
+    "/blog/the-truth-about-ai-ugc-for-food-and-beverage-brands",
+    "/blog/the-truth-about-ai-ugc-for-tech-and-electronics-brands",
+    "/blog/why-ai-ugc-fails-for-b2b-saas-marketing",
+    "/blog/why-ai-ugc-fails-for-financial-services-marketing"
+  ],
+  "loopBefore": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/the-limits-of-ai-ugc-in-real-estate-marketing"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the previous last article's next and the first article's prev."
+}
