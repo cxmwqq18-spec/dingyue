@@ -39,7 +39,10 @@ const siteId = "site_aidreamcapes";
 const requestTimeout = Number(process.env.AIDREAMCAPES_AUDIT_TIMEOUT || 60000);
 
 const MEDIA_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,119}$/i;
-const DETAIL_HREF_RE = /^\/(ai-image-generation|ai-video-generation)\/([a-z0-9][a-z0-9-]{0,119})$/i;
+// Current detail pages may live under the migrated industry path as well as
+// the legacy media roots. Both are public, canonical media detail routes; the
+// gate follows the link and checks the final status below.
+const DETAIL_HREF_RE = /^\/(?:(?:ai-image-generation|ai-video-generation)\/[a-z0-9][a-z0-9-]{0,119}|industries\/[a-z0-9][a-z0-9-]{0,119}\/[a-z0-9][a-z0-9-]{0,119})$/i;
 const ACTOR_HREF_RE = /^\/ai-actors\/([a-z0-9][a-z0-9-]{0,79})$/i;
 const WORKSPACE_PREFIX = "/app/create";
 // Cards that cannot reach a truthful detail route yet: they carry no
@@ -401,7 +404,7 @@ try {
         }
         return;
       }
-      const canonical = `/${match[1]}/${match[2]}`;
+      const canonical = parsed.pathname;
       if (!knownSlugs.has(canonical)) {
         // Template cards point at their template page, which is a published
         // page rather than a media card row. Accept any address the server
