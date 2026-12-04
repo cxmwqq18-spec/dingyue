@@ -1,4 +1,5 @@
 import { normalizeListingHref } from "@/lib/listing-pagination";
+import { canonicalizeAidreamcapesLegacyMediaHref } from "@/lib/aidreamcapes-v2-legacy-links";
 import NextImage from "next/image";
 import { Fragment } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -363,7 +364,7 @@ function ThemeRendererBody({
     const v2PolicyPage = !v2Entry && isAidreamcapesV2PolicyPage(v2PageSections, normalizedPath);
     // Content-authored links may still carry the old query identity; project
     // them onto the canonical path form at render time.
-    const v2Href = (value: string) => hrefFor(routedSite, normalizeListingHref(value));
+    const v2Href = (value: string) => hrefFor(routedSite, normalizeListingHref(canonicalizeAidreamcapesLegacyMediaHref(value)));
     const v2Resolvers = {
       href: v2Href,
       asset: (value: string) => mediaAssetUrl(routedSite, value),

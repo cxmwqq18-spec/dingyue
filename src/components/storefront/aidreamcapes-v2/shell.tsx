@@ -4,6 +4,7 @@ import { StorefrontSpeculationRules } from "@/components/storefront/speculation-
 import { CreditCard } from "lucide-react";
 import { isValidElement, type ReactNode } from "react";
 import { aidreamcapesV2ResponsiveImagePropsFor } from "@/lib/aidreamcapes-v2-responsive-images";
+import { aidreamcapesV2IntrinsicImageSize } from "@/lib/aidreamcapes-v2-image-dimensions";
 import type { AidreamcapesPartnerBadge, AidreamcapesV2Navigation, ThemeNavLink, SectionInstance } from "@/lib/types";
 import { AidreamcapesV2MenuBehavior } from "./behavior";
 import type { V2Company } from "./company";
@@ -101,7 +102,16 @@ export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCusto
                       <div className="popc">
                         {menu.popular.map((item) => (
                           <WorkspaceEntryLink href={r.href(item.href)} key={item.href}>
-                            {item.image ? <img alt={item.alt ?? item.label} decoding="async" loading="lazy" src={r.asset(item.image)} /> : null}
+                            {item.image ? (
+                              <img
+                                alt={item.alt ?? item.label}
+                                decoding="async"
+                                height={aidreamcapesV2IntrinsicImageSize(item.image)?.height}
+                                loading="lazy"
+                                src={r.asset(item.image)}
+                                width={aidreamcapesV2IntrinsicImageSize(item.image)?.width}
+                              />
+                            ) : null}
                             {item.label}
                           </WorkspaceEntryLink>
                         ))}
