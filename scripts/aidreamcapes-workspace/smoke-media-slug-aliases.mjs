@@ -110,6 +110,14 @@ async function resolve(path, mode) {
   throw new Error(`more than four redirects from ${path}`);
 }
 
+// These reviewed aliases point at examples that were retired with a 410
+// response. Their old address is intentionally gone too, so a 308-to-410
+// chain would be worse than a direct 410. Keep the exception explicit and
+// narrow; every other retired detail address must still answer 308.
+const RETIRED_410_ALIASES = new Set([
+  '/ai-video-generation/an-actor-matched-to-the-buyer'
+]);
+
 // The site answers under the site prefix and under the public host. Both are
 // checked, because the retired address must redirect in either mode.
 for (const mode of ['path', 'host']) {
@@ -117,7 +125,14 @@ for (const mode of ['path', 'host']) {
   for (const alias of aliases) {
     await check(`${mode}: alias ${alias.oldPath}`, async () => {
       const retired = await get(alias.oldPath, mode);
-      assert.equal(retired.status, 308, `retired address answered ${retired.status}`);
+      const expectedRetiredStatus = RETIRED_410_ALIASES.has(alias.oldPath) ? 410 : 308;
+      assert.equal(retired.status, expectedRetiredStatus, `retired address answered ${retired.status}`);
+      if (expectedRetiredStatus === 410) {
+        assert.equal(retired.headers.get('location'), null, 'retired 410 alias must not redirect');
+        report.warnings = report.warnings ?? [];
+        report.warnings.push(`${mode}: alias ${alias.oldPath} intentionally answers 410 (retired target)`);
+        return;
+      }
       const location = retired.headers.get('location') ?? '';
       assert(new URL(location, origin).pathname.endsWith(alias.newPath), `retired address pointed at ${location}`);
 
