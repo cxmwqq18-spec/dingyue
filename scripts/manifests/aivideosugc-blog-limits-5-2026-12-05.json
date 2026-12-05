@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-05",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "3e26e9f7095ceb3dc33a20588958102186db82822e3fdb9c97e829e8d3758af3",
+  "slugs": [
+    "/blog/why-ai-ugc-falls-short-for-travel-brands",
+    "/blog/why-ai-ugc-is-risky-for-toys-and-kids-brands",
+    "/blog/why-ai-ugc-struggles-with-automotive-marketing",
+    "/blog/why-ai-ugc-tools-are-essential-for-beauty-brands-and-their-limits"
+  ],
+  "loopBefore": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/why-ai-ugc-fails-to-sell-pet-products-and-what-works"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the previous last article's next and the first article's prev."
+}
