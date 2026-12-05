@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-05",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "259919a2adfd8b56f5c6dd043bdf383e1bc612bcf60222a441fc0e75ef53a7f0",
+  "entries": [
+    {
+      "slug": "/blog/the-limits-of-ai-ugc-for-edtech-and-e-learning-brands",
+      "edits": [
+        [
+          "Yes, AIVideosUGC generates high-quality, watermark-free videos ready for social media ads.",
+          "Yes. Videos come back HD and watermark-free, ready for an enrollment campaign or a social placement."
+        ]
+      ]
+    },
+    {
+      "slug": "/blog/why-ai-ugc-fails-to-sell-pet-products-and-what-works",
+      "edits": [
+        [
+          "Yes, AIVideosUGC generates high-quality, watermark-free videos ready for social media.",
+          "Yes. The clips come back HD and watermark-free, ready for a product listing or a social placement."
+        ]
+      ]
+    }
+  ]
+}

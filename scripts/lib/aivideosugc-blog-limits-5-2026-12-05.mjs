@@ -300,7 +300,7 @@ export const ARTICLES = [
         },
         {
           "question": "Are the videos HD and watermark-free?",
-          "answer": "Yes, AIVideosUGC generates high-quality, watermark-free videos ready for social media."
+          "answer": "Yes. The clips come back HD and watermark-free, ready for a product listing or a social placement."
         },
         {
           "question": "Does AIVideosUGC require a subscription?",
