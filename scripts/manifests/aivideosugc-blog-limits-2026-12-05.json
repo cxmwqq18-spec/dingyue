@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-05",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "c6af48db30f69bb5a53aaf62bfd08f8fe49e4c6327f5c363a988f3d265311aa9",
+  "slugs": [
+    "/blog/why-ai-ugc-fails-for-health-and-fitness-brands",
+    "/blog/why-ai-ugc-fails-for-mobile-app-marketing",
+    "/blog/why-ai-ugc-fails-in-fashion-and-how-to-fix-it",
+    "/blog/why-ai-ugc-fails-to-sell-pet-products-and-what-works"
+  ],
+  "loopBefore": {
+    "first": "/blog/ai-image-generator-tutorial-product-photos-from-one-shot",
+    "last": "/blog/why-ai-ugc-fails-for-financial-services-marketing"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the previous last article's next and the first article's prev."
+}
