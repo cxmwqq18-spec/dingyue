@@ -233,7 +233,7 @@ export const ARTICLES = [
             },
             {
               "kind": "p",
-              "text": "AI video generators are not built to recreate complex software interfaces. If you ask an AI to generate a person looking at your app, the screen will likely be a blur of garbled text and distorted buttons. For a digital product, if the UI looks fake, the user assumes the app is broken."
+              "text": "AI video cannot recreate a working interface, so screens, buttons, and navigation states come out wrong. If you ask an AI to generate a person looking at your app, the screen will likely be a blur of garbled text and distorted buttons. For a digital product, if the UI looks fake, the user assumes the app is broken."
             },
             {
               "kind": "p",
@@ -524,7 +524,7 @@ export const ARTICLES = [
             },
             {
               "kind": "p",
-              "text": "However, producing authentic pet UGC is a logistical nightmare. Animals are unpredictable. They don't take direction, they get distracted, and capturing that perfect moment of \"excited eating\" can take hours on a traditional shoot. This is why brands are experimenting with a [URL to video AI tool](/). But if you generate a fully AI-made pet video, you hit a major roadblock."
+              "text": "However, producing authentic pet UGC is a logistical nightmare. Animals are unpredictable. They don't take direction, they get distracted, and capturing that perfect moment of \"excited eating\" can take hours on a traditional shoot. That is why pet brands are testing a [URL to video AI tool](/) before booking another shoot. But if you generate a fully AI-made pet video, you hit a major roadblock."
             }
           ]
         },

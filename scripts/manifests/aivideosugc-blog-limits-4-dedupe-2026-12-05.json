@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-05",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "96d2aab4d99e2bd76b4e0c11e88d3d6d0bbb99561f3a06275f315244a21887ff",
+  "entries": [
+    {
+      "slug": "/blog/why-ai-ugc-fails-to-sell-pet-products-and-what-works",
+      "edits": [
+        {
+          "from": "This is why brands are experimenting with a [URL to video AI tool](/).",
+          "to": "That is why pet brands are testing a [URL to video AI tool](/) before booking another shoot."
+        }
+      ]
+    },
+    {
+      "slug": "/blog/why-ai-ugc-fails-for-mobile-app-marketing",
+      "edits": [
+        {
+          "from": "AI video generators are not built to recreate complex software interfaces.",
+          "to": "AI video cannot recreate a working interface, so screens, buttons, and navigation states come out wrong."
+        }
+      ]
+    }
+  ]
+}
