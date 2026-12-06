@@ -134,7 +134,7 @@ function Block({ block, r }: { block: DocumentBlock; r: V2Resolvers }) {
           height={block.poster.height}
           playsInline
           poster={r.asset(block.poster.src)}
-          preload="metadata"
+          preload="none"
           width={block.poster.width}
         >
           <source src={r.asset(block.src)} type="video/mp4" />
