@@ -293,7 +293,7 @@
 
 | 类型 | 文件 | 内容 |
 |---|---|---|
-| 新增 | `src/components/storefront/aidreamcapes-v2/blog-index.ts` | 文章/作者投影；兼容 `article`、`blog-document`、`blog-engineering`、`blog-landing`；排除重定向源与作者页；按 `publishedAt ?? updatedAt ?? createdAt` 倒序；默认 50 条上限，支持 `data.articlesLimit` |
+| 新增 | `src/components/storefront/aidreamcapes-v2/blog-index.ts` | 文章/作者投影；兼容 `article`、`blog-document`、`blog-engineering`、`blog-landing`；排除重定向源与作者页；按 `publishedAt ?? createdAt ?? updatedAt` 倒序（最后编辑时间不能压过更新的发布日）；默认 50 条上限，支持 `data.articlesLimit` |
 | 新增 | `src/components/storefront/aidreamcapes-v2/blog-authors.tsx` | 服务端作者目录 + 作者归档 hero + 独立 CSS（`.adc2` 作用域） |
 | 修改 | `.../aidreamcapes-v2/page.tsx` | 作者目录渲染、作者 hero、卡片作者/日期、`articlesHeading`；无封面时不留空图位 |
 | 修改 | `src/components/theme-renderer.tsx` | 仅 `site_aidreamcapes`：`/blog` 注入派生列表与作者目录；`/blog/author/*` 注入该作者全部文章；`blog-document` 的已有作者链接改指归档（无归档时保持原链接） |

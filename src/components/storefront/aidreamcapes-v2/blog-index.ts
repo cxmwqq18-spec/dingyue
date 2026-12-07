@@ -379,7 +379,10 @@ export function buildBlogIndex(pages: readonly BlogLivePageLike[]): BlogIndex {
       authorPhoto: profile?.photo ?? author.photo,
       publishedAt,
       publishedLabel: blogPublishedLabel(publishedAt),
-      sortTime: timestamp(publishedAt) || timestamp(page.updatedAt) || timestamp(page.createdAt)
+      // Publication date first; for pages without one, the row creation time is
+      // the closest available publication signal. Last-edit time is only a
+      // fallback, because a later edit must not outrank a newer published post.
+      sortTime: timestamp(publishedAt) || timestamp(page.createdAt) || timestamp(page.updatedAt)
     });
   }
 
