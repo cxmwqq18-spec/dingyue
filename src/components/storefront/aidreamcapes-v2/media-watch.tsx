@@ -39,6 +39,35 @@ function isoDuration(seconds: number | undefined): string | undefined {
   return `PT${Math.round(seconds)}S`;
 }
 
+function RelatedVideos({ detail, r }: { detail: MediaDetail; r: V2Resolvers }) {
+  const items = detail.related.filter((item) => item.kind === "video").slice(0, 4);
+  if (!items.length) return null;
+  return (
+    <section className="v-watch-related" aria-labelledby="v-watch-related-title">
+      <div className="v-watch-related-head">
+        <p className="v-watch-related-eyebrow">More examples</p>
+        <h2 id="v-watch-related-title">More videos like this</h2>
+      </div>
+      <div className="v-watch-related-grid">
+        {items.map((item) => {
+          const watchHref = mediaWatchPath("video", item.slug);
+          return (
+            <article className="v-watch-related-card" key={item.href}>
+              <a className="v-watch-related-media" href={r.href(watchHref ?? item.href)}>
+                <img alt={item.image.alt || item.label} decoding="async" loading="lazy" src={r.asset(item.image.src)} />
+              </a>
+              <div className="v-watch-related-copy">
+                <h3><a href={r.href(watchHref ?? item.href)}>{item.label}</a></h3>
+                <a className="v-watch-related-detail" href={r.href(item.href)}>Open template</a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function AidreamcapesMediaWatchPage({
   detail,
   navigation,
@@ -150,7 +179,20 @@ export function AidreamcapesMediaWatchPage({
 #media-watch .v-watch-prompt summary{cursor:pointer;padding:13px 0;font-weight:700;font-size:.92rem}
 #media-watch .v-watch-prompt pre{margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 ui-monospace,Menlo,monospace;color:var(--ink-2)}
 #media-watch .v-watch-note{margin:14px 0 0;font-size:.86rem;opacity:.65}
-@media (max-width:640px){#media-watch .v-watch{padding:18px 16px 4px}}
+#media-watch .v-watch-related{max-width:1080px;margin:30px auto 0;padding:22px 20px 30px;border-top:1px solid var(--line)}
+#media-watch .v-watch-related-head{margin:0 0 16px}
+#media-watch .v-watch-related-eyebrow{margin:0 0 4px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--purple)}
+#media-watch .v-watch-related-head h2{margin:0;font-size:clamp(1.25rem,2.2vw,1.7rem)}
+#media-watch .v-watch-related-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#media-watch .v-watch-related-card{min-width:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+#media-watch .v-watch-related-media{display:block;aspect-ratio:9/16;overflow:hidden;background:#0d1220}
+#media-watch .v-watch-related-media img{display:block;width:100%;height:100%;object-fit:cover}
+#media-watch .v-watch-related-copy{padding:10px 11px 12px}
+#media-watch .v-watch-related-copy h3{margin:0;font-size:13px;line-height:1.35}
+#media-watch .v-watch-related-copy h3 a{color:var(--ink)}
+#media-watch .v-watch-related-detail{display:inline-block;margin-top:5px;font-size:11px;font-weight:700;color:var(--purple)}
+@media (max-width:760px){#media-watch .v-watch-related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){#media-watch .v-watch{padding:18px 16px 4px}#media-watch .v-watch-related{padding:18px 16px 26px}}
 ` }} />
       <article className="v-watch">
         <nav aria-label="Breadcrumb">
@@ -218,6 +260,7 @@ export function AidreamcapesMediaWatchPage({
         </div>
         <p className="v-watch-note">The workspace opens with this template already selected. You can change the product, format and length.</p>
       </article>
+      <RelatedVideos detail={detail} r={r} />
     </AidreamcapesV2Shell>
   );
 }

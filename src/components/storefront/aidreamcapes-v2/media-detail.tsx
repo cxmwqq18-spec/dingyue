@@ -139,6 +139,9 @@ function RelatedGrid({ detail, r }: { detail: MediaDetail; r: V2Resolvers }) {
               </div>
               <div className="tb">
                 <h3><a className="card-title" href={r.href(item.href)}>{item.label}</a></h3>
+                {item.kind === "video" && mediaWatchPath("video", item.slug) ? (
+                  <a className="related-watch" href={r.href(mediaWatchPath("video", item.slug)!)}>Watch video</a>
+                ) : null}
               </div>
             </article>
           ))}
@@ -237,6 +240,8 @@ export function AidreamcapesMediaDetailPage({ detail, navigation, r, company, ar
 #media-detail .v-detail-specs dd{margin:2px 0 0;font-weight:600}
 #media-detail .v-detail-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #media-detail .v-detail-note{margin:14px 0 0;font-size:.86rem;opacity:.65}
+#media-detail .related-watch{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--purple)}
+#media-detail .related-watch:hover{text-decoration:underline;text-underline-offset:3px}
 #media-detail .v-detail-prompt{margin:26px 0 0;padding:18px 20px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 #media-detail .v-detail-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 #media-detail .v-detail-prompt-head h2{margin:0;font-size:13px;font-weight:600;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}

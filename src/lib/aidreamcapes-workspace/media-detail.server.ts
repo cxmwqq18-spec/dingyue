@@ -18,7 +18,7 @@ import {
   type MediaDetailCard,
   type MediaDetailKind
 } from "./media-detail";
-import { cardsFromContent, templateDefinitionFrom, toDetailCard, type OwnerTemplate } from "./media-cards.server";
+import { cardsFromContent, listAidreamcapesInspirationEntries, templateDefinitionFrom, toDetailCard, type OwnerTemplate } from "./media-cards.server";
 import { mediaCardCanonicalSlug } from "./media-card-canonical";
 import { aidreamcapesVideoPilotDetailHref, aidreamcapesVideoRemediationTitle } from "@/lib/aidreamcapes-video-pilot";
 import { mediaAliasTarget } from "./media-alias.server";
@@ -58,6 +58,57 @@ const RETIRED_HUB_EXAMPLE_ADDRESSES: Readonly<Record<string, string>> = {
 /** Living page a retired address still redirects to, if any. */
 export function retiredMediaPageRedirect(kind: MediaDetailKind, slug: string): string | undefined {
   return kind === "video" ? RETIRED_HUB_EXAMPLE_ADDRESSES[slug] : undefined;
+}
+
+type RelatedMediaLink = {
+  slug: string;
+  label: string;
+  kind: MediaDetailKind;
+  image: { src: string; alt?: string };
+  href: string;
+};
+
+function industryPathForDetail(path: string): string | undefined {
+  const parts = path.split("/").filter(Boolean);
+  return parts[0] === "industries" && parts[1] ? `/industries/${parts[1]}` : undefined;
+}
+
+/**
+ * Cross-owner related examples for the detail/watch modules. The owner row
+ * only carries a handful of cards, so using it alone leaves most watch pages
+ * with a single inbound path. This resolver reads the current media index and
+ * selects same-placement cards; it never falls back to a redirect or an alias.
+ */
+async function resolveCrossOwnerRelated(
+  kind: MediaDetailKind,
+  slug: string,
+  placements: readonly string[],
+  path: string
+): Promise<RelatedMediaLink[]> {
+  const currentPlacements = new Set(placements);
+  const industryPath = industryPathForDetail(path);
+  const entries = await listAidreamcapesInspirationEntries();
+  return entries
+    .filter((entry) => entry.kind === kind && entry.publicSlug !== slug)
+    .map((entry) => {
+      const shared = entry.placement.filter((placement) => currentPlacements.has(placement)).length;
+      const sameIndustry = industryPath && entry.placement.includes(industryPath) ? 1 : 0;
+      return { entry, score: shared * 10 + sameIndustry };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || b.entry.updatedAt.getTime() - a.entry.updatedAt.getTime())
+    .slice(0, 4)
+    .flatMap(({ entry }) => {
+      const href = aidreamcapesVideoPilotDetailHref(kind, entry.publicSlug) ?? mediaDetailPath(kind, entry.publicSlug);
+      if (!href) return [];
+      return [{
+        slug: entry.publicSlug,
+        label: entry.label,
+        kind,
+        image: entry.image,
+        href
+      }];
+    });
 }
 
 // Server-side resolution for public media detail pages. Every field is read
@@ -233,6 +284,11 @@ export async function resolveMediaDetail(kind: MediaDetailKind, slug: string, fo
     // same address, so the duplicate is dropped here.
     .filter((item, index, list) => list.findIndex((other) => other.href === item.href) === index);
 
+  const crossOwnerRelated = await resolveCrossOwnerRelated(kind, slug, ownerCard.placement ?? [], path);
+  const relatedMerged = [...related.slice(0, 2), ...crossOwnerRelated, ...related.slice(2)]
+    .filter((item, index, list) => list.findIndex((other) => other.href === item.href) === index)
+    .slice(0, 6);
+
   const displayTitle = aidreamcapesVideoRemediationTitle(slug);
   return {
     kind,
@@ -248,7 +304,7 @@ export async function resolveMediaDetail(kind: MediaDetailKind, slug: string, fo
     card: displayTitle ? { ...ownerCard, label: displayTitle } : ownerCard,
     canonicalPath: path,
     cta: mediaDetailWorkspaceEntry(path),
-    related,
+    related: relatedMerged,
   };
 }
 
