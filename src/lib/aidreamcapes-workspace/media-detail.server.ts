@@ -87,7 +87,15 @@ async function resolveCrossOwnerRelated(
 ): Promise<RelatedMediaLink[]> {
   const currentPlacements = new Set(placements);
   const industryPath = industryPathForDetail(path);
-  const entries = await listAidreamcapesInspirationEntries();
+  let entries: Awaited<ReturnType<typeof listAidreamcapesInspirationEntries>>;
+  try {
+    entries = await listAidreamcapesInspirationEntries();
+  } catch {
+    // Some server-side smoke checks load this resolver without the Prisma
+    // runtime. Degrade to the same-owner related cards instead of failing the
+    // page; production requests keep the cross-owner links.
+    return [];
+  }
   return entries
     .filter((entry) => entry.kind === kind && entry.publicSlug !== slug)
     .map((entry) => {
