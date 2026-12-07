@@ -405,7 +405,7 @@ sitemap 的 href 收集发现不了。`seo-indexing.ts` 现在对 `site_aidreamc
 | 项目 | 值 |
 |---|---|
 | 发布分支 | `main` |
-| 代码提交 | `00732f39c`（功能）→ `10c38d6df`（排序修正）→ 本次补 `createdAt` 选择 |
+| 代码提交 | `00732f39c`（功能）→ `10c38d6df`（排序修正）→ `f3477b4d5`（补 `createdAt` 选择，最终线上） |
 | 发布方式 | `deploy-aidreamcapes-release.mjs` 服务器侧构建（未使用 build window；EU 站点当时已停） |
 | 部署目标 | `/www/wwwroot/aidreamcapes.com/releases/<commit>-seo`，`aidreamcapes.service` |
 | 内容发布 | 生产库 `--target=production --apply --confirm=aivideosugc-blog-authors-2026-12-08`，8 个作者页 + hub 字段 |
@@ -423,8 +423,8 @@ sitemap 的 href 收集发现不了。`seo-indexing.ts` 现在对 `site_aidreamc
 | 未知作者 | 404 |
 | sitemap | 820 条 URL（原 812），`/blog*` 62 条（原 54），作者页 8 条；无重复 |
 | robots.txt | 未变，`/blog/author/*` 允许抓取 |
-| 回归 | 首页、`/guides`、`/pricing`、`/about-us`、`mydreamshoots.com/blog` 均 200 |
-| 部署网关 | candidate + origin 路由冒烟、媒体别名、链身份、卡片入口全部通过；`edge_purge=ok` |
+| 回归 | 首页、`/guides`、`/pricing`、`/about-us`、`/faq`、`mydreamshoots.com/blog` 均 200；sitemap 820 条 loc 唯一 |
+| 部署网关 | candidate + origin 路由冒烟、媒体别名、链身份、卡片入口全部通过；`edge_purge=ok`；最终 `deployed_commit=f3477b4d5` |
 
 ### 11.3 验收中发现并修正的两个排序问题
 
@@ -439,3 +439,4 @@ sitemap 的 href 收集发现不了。`seo-indexing.ts` 现在对 `site_aidreamc
 
 - `BLYDEYUS INC` 与 About Us 的法律主体 `BLYDEY INC` 命名是否统一，仍待站主确认；当前按既有 byline 显示并匹配两个别名。
 - Google 收录需在 GSC 提交/等待抓取，sitemap 已包含 8 个作者 URL。
+- 完整 `smoke-aidreamcapes-seo-contract.mjs` 在“former host”断言处失败：`aidreamcapes.com/pricing` 返回 410 而非 301。该域名为已退役地址，属于既有主机层配置，与本次博客改动无关；部署候选冒烟使用的是默认路由契约，已通过。
