@@ -395,3 +395,47 @@ sitemap 的 href 收集发现不了。`seo-indexing.ts` 现在对 `site_aidreamc
 - 8 个作者页的真实篇数与映射（本地只有 6 篇文章）。
 - 50 条截断后的具体文章集合。
 - 生产 sitemap 条目数、Google 抓取与收录状态（需上线后）。
+
+---
+
+## 11. 线上发布与验收（2026-12-08）
+
+### 11.1 发布记录
+
+| 项目 | 值 |
+|---|---|
+| 发布分支 | `main` |
+| 代码提交 | `00732f39c`（功能）→ `10c38d6df`（排序修正）→ 本次补 `createdAt` 选择 |
+| 发布方式 | `deploy-aidreamcapes-release.mjs` 服务器侧构建（未使用 build window；EU 站点当时已停） |
+| 部署目标 | `/www/wwwroot/aidreamcapes.com/releases/<commit>-seo`，`aidreamcapes.service` |
+| 内容发布 | 生产库 `--target=production --apply --confirm=aivideosugc-blog-authors-2026-12-08`，8 个作者页 + hub 字段 |
+| 边缘缓存 | 代码切换与内容写入后均执行 purge，sitemap/auth 页面已回源 |
+
+### 11.2 线上验收结果
+
+| 检查 | 结果 |
+|---|---|
+| `/blog` | 200，50 张卡片，`50 Articles`，8 个作者入口，50 条 `By 作者` |
+| 作者归档 | 8 页全部 200：25 / 5 / 5 / 4 / 4 / 4 / 4 / 2，合计 53 篇 |
+| 作者页元数据 | 单 `<h1>`、canonical 自指、`index, follow`、Person + CollectionPage + ItemList |
+| 未进首页的 3 篇 | 通过作者页可达（53 篇全集 = 首页 50 + 作者页补齐 3） |
+| 文章 byline | `Author → /blog/author/lewis-jones` 等，仅已存在链接改目标 |
+| 未知作者 | 404 |
+| sitemap | 820 条 URL（原 812），`/blog*` 62 条（原 54），作者页 8 条；无重复 |
+| robots.txt | 未变，`/blog/author/*` 允许抓取 |
+| 回归 | 首页、`/guides`、`/pricing`、`/about-us`、`mydreamshoots.com/blog` 均 200 |
+| 部署网关 | candidate + origin 路由冒烟、媒体别名、链身份、卡片入口全部通过；`edge_purge=ok` |
+
+### 11.3 验收中发现并修正的两个排序问题
+
+1. 第一版用 `publishedAt ?? updatedAt ?? createdAt`：3 篇 11-29 有发布日的文章被"无日期但更新更晚"的旧文挤出 50 条。
+   改为 `publishedAt ?? createdAt ?? updatedAt`，最后编辑时间不再压过更新的发布日。
+2. 运行时 LivePage 查询未取 `createdAt`，导致第 1 条修正实际回退到 `updatedAt`；已在
+   `site-store.ts` 的公共运行时/元数据 select 补上 `createdAt`。
+   修正后：首页显示 24 条日期（24 篇有发布日全部进入前 50），被排除的 3 篇为最早创建的
+   company knowledge base、press release、kids/toy 行业稿。
+
+### 11.4 遗留
+
+- `BLYDEYUS INC` 与 About Us 的法律主体 `BLYDEY INC` 命名是否统一，仍待站主确认；当前按既有 byline 显示并匹配两个别名。
+- Google 收录需在 GSC 提交/等待抓取，sitemap 已包含 8 个作者 URL。

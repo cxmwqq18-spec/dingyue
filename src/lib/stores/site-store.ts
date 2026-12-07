@@ -501,6 +501,7 @@ const collectionDetailSiteSelect = {
       slug: true,
       title: true,
       contentJson: true,
+      createdAt: true,
       updatedAt: true
     }
   },
@@ -550,6 +551,7 @@ const publicRuntimeSiteSelect = {
       slug: true,
       title: true,
       contentJson: true,
+      createdAt: true,
       updatedAt: true
     }
   },
@@ -600,6 +602,7 @@ const customerRuntimeSiteSelect = {
       slug: true,
       title: true,
       contentJson: true,
+      createdAt: true,
       updatedAt: true
     }
   },
@@ -679,7 +682,8 @@ const publicMetadataSiteSelect = {
       templateKey: true,
       slug: true,
       title: true,
-      contentJson: true
+      contentJson: true,
+      createdAt: true
     }
   },
   connect: {
