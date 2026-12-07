@@ -2,6 +2,7 @@ import { ExampleDirectory, ExampleGallerySection, TemplateDirectory, TemplatesIn
 import { BlogLandingPage } from "./blog-landing";
 import { BlogDocumentPage } from "./blog-document";
 import { BlogNeighbors, type BlogNeighborLink } from "./blog-neighbors";
+import { BlogAuthorDirectory, BlogAuthorHero, BlogIndexStyles, type BlogAuthorCardView, type BlogAuthorHeroView } from "./blog-authors";
 import { ContactPage } from "./contact-page";
 import { BlogEngineeringPage } from "./blog-engineering";
 import { PlatformDirectory } from "./platform-directory";
@@ -682,7 +683,28 @@ function IndexPage({ data, r }: Props) {
   const cards = list<V2Card>(data.cards);
   const filters = data.filters as { types: [string, string][]; industries: [string, string][]; platforms: [string, string][] } | undefined;
   const items = list<{ label: string; href: string; text: string; image: V2Image; filterTags?: string[] }>(data.items);
-  const articles = list<{ title: string; summary: string; minutes: number; href: string; image: V2Image; kind?: string }>(data.articles);
+  const articles = list<{
+    title: string;
+    summary: string;
+    minutes: number;
+    href: string;
+    image?: V2Image;
+    kind?: string;
+    authorName?: string;
+    authorHref?: string;
+    publishedAt?: string;
+    publishedLabel?: string;
+  }>(data.articles);
+  const authorCards = list<BlogAuthorCardView>(data.authors);
+  const authorProfileValue = record(data.authorProfile);
+  const authorProfile = text(authorProfileValue.name)
+    ? (authorProfileValue as unknown as BlogAuthorHeroView)
+    : undefined;
+  const authorDirectory = record(data.authorDirectory);
+  const directoryTitle = text(authorDirectory.title) || (authorProfile ? text(data.authorsHeading) || "Other authors" : "");
+  const directoryLead = text(authorDirectory.lead);
+  const articlesHeading = text(data.articlesHeading)
+    || (data.id === "guides" ? "All Guides" : data.id === "blog" ? "All Articles" : "");
   const articleCounts = {
     articles: articles.length,
     tutorials: articles.filter((article) => article.kind === "tutorial").length
@@ -746,12 +768,19 @@ function IndexPage({ data, r }: Props) {
   }
   return (
     <>
+      <BlogIndexStyles />
       <Crumbs items={data.breadcrumbs} r={r} />
-      <PageHero eyebrow={hubCopy(data.eyebrow)} lead={hubCopy(data.lead)} title={data.h1} />
-      <section style={{ paddingBottom: 30 }}><div className="wrap"><Intro paras={list<string>(data.intro).map(hubCopy)} r={r} /></div></section>
-      <BenefitsSection data={data} fallbackTitle="Why sellers make content here" r={r} />
-      {list<V2Item>(data.steps).length ? <Section eyebrow="How it works" lead={text(data.stepsLead)} title={stepsTitle(data, undefined)}><Steps items={list<V2Item>(data.steps)} /></Section> : null}
-      <MoreSections r={r} sections={data.more_sections as never} />
+      {authorProfile ? (
+        <BlogAuthorHero profile={authorProfile} title={data.h1} r={r} />
+      ) : (
+        <>
+          <PageHero eyebrow={hubCopy(data.eyebrow)} lead={hubCopy(data.lead)} title={data.h1} />
+          <section style={{ paddingBottom: 30 }}><div className="wrap"><Intro paras={list<string>(data.intro).map(hubCopy)} r={r} /></div></section>
+          <BenefitsSection data={data} fallbackTitle="Why sellers make content here" r={r} />
+          {list<V2Item>(data.steps).length ? <Section eyebrow="How it works" lead={text(data.stepsLead)} title={stepsTitle(data, undefined)}><Steps items={list<V2Item>(data.steps)} /></Section> : null}
+          <MoreSections r={r} sections={data.more_sections as never} />
+        </>
+      )}
       {cards.length && filters ? (
         <section style={{ paddingBottom: 88 }}>
           <div className="wrap">
@@ -780,14 +809,38 @@ function IndexPage({ data, r }: Props) {
           </div>
         </section>
       ) : null}
+      {authorCards.length ? (
+        <BlogAuthorDirectory
+          authors={authorCards}
+          excludeSlug={authorProfile?.slug}
+          lead={directoryLead}
+          r={r}
+          title={directoryTitle}
+        />
+      ) : null}
       {articles.length ? (
         <section style={{ paddingBottom: 88 }}>
           <div className="wrap articles">
-            {data.id === "guides" ? <h2>All Guides</h2> : data.id === "blog" ? <h2>All Articles</h2> : null}
+            {articlesHeading ? <h2>{articlesHeading}</h2> : null}
             {articles.map((article) => (
               <WorkspaceEntryLink className="art" href={r.href(article.href)} key={article.href}>
-                <Img fallbackAlt={article.title} image={article.image} r={r} />
-                <div><small>{article.minutes} min read</small><h3>{article.title}</h3><p>{article.summary}</p></div>
+                {article.image
+                  ? <Img fallbackAlt={article.title} image={article.image} r={r} />
+                  : <div aria-hidden="true" className="art-noimg" />}
+                <div>
+                  <div className="art-meta">
+                    <span>{article.minutes} min read</span>
+                    {article.publishedLabel ? (
+                      <>
+                        <span aria-hidden="true">/</span>
+                        <time dateTime={article.publishedAt}>{article.publishedLabel}</time>
+                      </>
+                    ) : null}
+                  </div>
+                  <h3>{article.title}</h3>
+                  <p>{article.summary}</p>
+                  {article.authorName ? <span className="art-author">By {article.authorName}</span> : null}
+                </div>
               </WorkspaceEntryLink>
             ))}
           </div>

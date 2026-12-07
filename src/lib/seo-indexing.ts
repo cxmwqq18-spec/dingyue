@@ -1074,6 +1074,25 @@ export async function sitemapEntriesForSite(state: PlatformState, site: Site): P
         }
       }
     }
+    // Author archives are render-time projections: their links live only in
+    // the rendered hub, never in a stored content JSON, so href collection
+    // cannot discover them. Submit every published archive explicitly; the
+    // effective route still has to render and stay sitemap-eligible.
+    for (const page of snapshot.pages) {
+      if (page.pageType !== "blog-author") continue;
+      const effective = resolveEffectivePublishedPage(snapshot, page.slug);
+      if (effective.routeDisposition.kind !== "render" || !effective.indexability.sitemapEligible) continue;
+      const path = effective.context.seo.canonicalPath;
+      const loc = effective.context.seo.canonicalUrl;
+      if (!path || !loc || entries.has(loc)) continue;
+      entries.set(loc, {
+        loc,
+        images: [],
+        lastmod: sitemapLastModifiedForPath(state, site, snapshot, path, page),
+        changefreq: sitemapChangeFrequencyForPath(path),
+        priority: sitemapPriorityForPath(path)
+      });
+    }
     // Paginated listing views are deliberately absent from the sitemap: pages
     // 2..N are the same result set sliced again, so they answer `noindex,follow`
     // and every card stays reachable through the pager anchors. Page 1 (and the

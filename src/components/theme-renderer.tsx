@@ -27,6 +27,13 @@ import { ClickMegaMenu } from "@/components/storefront/click-mega-menu";
 import { AidreamcapesZipDesktopNavigation, AidreamcapesZipMobileNavigation, aidreamcapesZipFooterItems } from "@/components/storefront/aidreamcapes-zip-navigation";
 import { aidreamcapesV2Company } from "@/components/storefront/aidreamcapes-v2/company";
 import { aidreamcapesLatestArticlesHeading, latestAidreamcapesArticles } from "@/components/storefront/aidreamcapes-v2/latest-articles";
+import {
+  buildBlogAuthorData,
+  buildBlogHubData,
+  blogAuthorSlugFromPath,
+  withBlogAuthorProfileHref,
+  type BlogLivePageLike
+} from "@/components/storefront/aidreamcapes-v2/blog-index";
 import { AidreamcapesV2Shell } from "@/components/storefront/aidreamcapes-v2/shell";
 import { AidreamcapesV2Page, isAidreamcapesV2Section } from "@/components/storefront/aidreamcapes-v2/page";
 import { AidreamcapesV2PolicyPage, isAidreamcapesV2PolicyPage } from "@/components/storefront/aidreamcapes-v2/policy";
@@ -360,6 +367,9 @@ function ThemeRendererBody({
     : undefined;
   if (aidreamcapesV2Navigation?.version === 2) {
     const v2Entry = getSectionEntries(displayPage).find(([, section]) => isAidreamcapesV2Section(section));
+    const v2Section = v2Entry && displaySite.id === "site_aidreamcapes"
+      ? withAidreamcapesBlogProjection(v2Entry[1], displaySite.pages, normalizedPath)
+      : v2Entry?.[1];
     const v2PageSections = entries.map(([, section]) => section);
     const v2PolicyPage = !v2Entry && isAidreamcapesV2PolicyPage(v2PageSections, normalizedPath);
     // Content-authored links may still carry the old query identity; project
@@ -389,7 +399,7 @@ function ThemeRendererBody({
       <StorefrontLinkPrefetchProvider disabled={disableStorefrontPrefetch}>
         <AidreamcapesV2Shell articles={aidreamcapesFooterArticles} articlesTitle={aidreamcapesFooterArticlesTitle} company={v2Company} headerAccount={headerAccount} headerCustomer={headerCustomer} legacyPublicPage={!v2Entry && !v2PolicyPage} mainId={mainContentId} navigation={aidreamcapesV2Navigation} r={v2Resolvers} siteId={displaySite.id}>
           {v2Entry ? (
-            <AidreamcapesV2Page query={query} company={v2Company} homeKeywords={aidreamcapesHomeKeywords} r={v2Resolvers} section={v2Entry[1]} />
+            <AidreamcapesV2Page query={query} company={v2Company} homeKeywords={aidreamcapesHomeKeywords} r={v2Resolvers} section={v2Section ?? v2Entry[1]} />
           ) : v2PolicyPage ? (
             <AidreamcapesV2PolicyPage company={v2Company} pagePath={normalizedPath} r={v2Resolvers} sections={v2PageSections} supportEmail={storefrontContext?.profile?.identity.supportEmail} />
           ) : (
@@ -1086,6 +1096,47 @@ function isAidreamcapesComPublicRedesignPath(pagePath: string): boolean {
     pagePath === "/content" ||
     pagePath === "/cookies" ||
     pagePath.startsWith("/blog/");
+}
+
+/**
+ * The AIVideosUGC blog hub and its author archives derive their article list
+ * from the current LivePage rows instead of the stored `data.articles` copy.
+ * Stored cards still supply curated display text (merged inside the builder),
+ * so the hub never needs a content script to stay in sync. Scoped to
+ * site_aidreamcapes only.
+ */
+function withAidreamcapesBlogProjection(
+  section: SectionInstance,
+  pages: readonly unknown[],
+  pagePath: string
+): SectionInstance {
+  if (section.type !== "aidreamcapes_v2_page") return section;
+  const settings = section.settings as unknown as Record<string, unknown>;
+  const rawData = settings.data;
+  const data = rawData && typeof rawData === "object" && !Array.isArray(rawData)
+    ? rawData as Record<string, unknown>
+    : undefined;
+  if (!data) return section;
+  const livePages = pages as readonly BlogLivePageLike[];
+  const layout = typeof settings.layout === "string" ? settings.layout : "";
+
+  if (layout === "blog-document") {
+    const next = withBlogAuthorProfileHref(layout, data, livePages);
+    return next === data ? section : { ...section, settings: { ...settings, data: next } as unknown as SectionInstance["settings"] };
+  }
+  if (layout !== "index") return section;
+
+  if (pagePath === "/blog" && data.id === "blog") {
+    const next = buildBlogHubData(data, livePages);
+    return { ...section, settings: { ...settings, data: next } as unknown as SectionInstance["settings"] };
+  }
+
+  const authorSlug = blogAuthorSlugFromPath(pagePath);
+  if (authorSlug) {
+    const next = buildBlogAuthorData(data, livePages, authorSlug);
+    if (next) return { ...section, settings: { ...settings, data: next } as unknown as SectionInstance["settings"] };
+  }
+  return section;
 }
 
 function previewSelectedAttrs(previewSelection: { sectionId?: string; blockId?: string } | undefined, sectionId: string) {

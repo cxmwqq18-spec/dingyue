@@ -570,7 +570,7 @@ export function Reading({ items, r }: { items: V2Article[]; r: V2Resolvers }) {
 }
 
 export function Faq({ items, title = "Questions", r, guideLink }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string } }) {
-  if (!items.length) return null;
+  if (!items?.length) return null;
   return (
     <section className="sec" id="faq">
       <div className="wrap">
