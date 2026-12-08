@@ -1,4 +1,5 @@
 import "server-only";
+import { existsSync } from "node:fs";
 import { sceneSchema, WORKSPACE_LANGUAGES } from "./catalogs";
 import { validateCaptionLines } from "./captions";
 import { compileVideoEdit, removeEditedRender, renderEditedVideo } from "./editor";
@@ -76,6 +77,19 @@ export function assertSubtitleOpTask(task: StoredTask, args: { siteId: string; c
   }
   if (task.operation?.state === "pending" || task.operation?.state === "run") {
     throw new WorkspaceError("task_busy", 409);
+  }
+  // Guard: a task row can carry a renderId while the rendered file is gone
+  // (seeded demo rows, cleaned render roots). Subtitle work would then call the
+  // model with no audio and fail later with an opaque caption error, so refuse
+  // up front with the "not ready" message instead.
+  let renderPath = "";
+  try {
+    renderPath = resolveTaskRenderFile(task, "video").path;
+  } catch {
+    renderPath = "";
+  }
+  if (!renderPath || !existsSync(renderPath)) {
+    throw new WorkspaceError("workspace_subtitle_op_not_ready", 409);
   }
 }
 
