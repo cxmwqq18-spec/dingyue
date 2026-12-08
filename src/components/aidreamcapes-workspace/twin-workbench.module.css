@@ -79,3 +79,81 @@
 .profileRow button { flex-shrink: 0; }
 @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } .heading { align-items: flex-start; } .badge { font-size: 10px; padding: 6px 9px; } }
 @media (max-width: 420px) { .panel, .card, .guest { padding: 18px; } .explanation { padding: 18px; gap: 12px; } .mark { width: 36px; height: 40px; font-size: 28px; } .toolbar { align-items: flex-start; } .heading p { font-size: 13px; } .metadata { grid-template-columns: 1fr; gap: 0; } .mediaGrid, .audioGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Dark workspace: the Twin workbench was authored on a paper palette. */
+:global([class*="workspace_dark"]) .workbench { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .heading p,
+:global([class*="workspace_dark"]) .explanation p,
+:global([class*="workspace_dark"]) .guest p,
+:global([class*="workspace_dark"]) .toolbar p,
+:global([class*="workspace_dark"]) .empty p,
+:global([class*="workspace_dark"]) .help,
+:global([class*="workspace_dark"]) .preview p,
+:global([class*="workspace_dark"]) .count,
+:global([class*="workspace_dark"]) .card time { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .eyebrow { color: #c9bfff; }
+:global([class*="workspace_dark"]) .badge {
+  background: color-mix(in srgb, var(--purple, #a394ff) 16%, transparent);
+  border-color: color-mix(in srgb, var(--purple, #a394ff) 34%, transparent);
+  color: #ddd6ff;
+}
+:global([class*="workspace_dark"]) .explanation,
+:global([class*="workspace_dark"]) .panel,
+:global([class*="workspace_dark"]) .card,
+:global([class*="workspace_dark"]) .guest,
+:global([class*="workspace_dark"]) .empty {
+  background: var(--surface, #171a20);
+  border-color: var(--line, #2a2f3a);
+}
+:global([class*="workspace_dark"]) .field input,
+:global([class*="workspace_dark"]) .field select {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .field input::placeholder { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .mediaAsset,
+:global([class*="workspace_dark"]) .audioAsset,
+:global([class*="workspace_dark"]) .mediaUpload,
+:global([class*="workspace_dark"]) .upload {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .mediaAsset img { background: var(--surface, #171a20); }
+:global([class*="workspace_dark"]) .mediaAssetSelected {
+  border-color: var(--purple, #a394ff);
+  background: color-mix(in srgb, var(--purple, #a394ff) 12%, transparent);
+}
+:global([class*="workspace_dark"]) .mediaAsset:hover:not(:disabled),
+:global([class*="workspace_dark"]) .audioAsset:hover:not(:disabled) {
+  border-color: var(--purple, #a394ff);
+  background: color-mix(in srgb, var(--purple, #a394ff) 10%, transparent);
+}
+:global([class*="workspace_dark"]) .button {
+  color: var(--ink, #e9ecf2);
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+}
+:global([class*="workspace_dark"]) .danger {
+  color: #fca5a5;
+  background: color-mix(in srgb, #f87171 10%, transparent);
+  border-color: color-mix(in srgb, #f87171 30%, transparent);
+}
+:global([class*="workspace_dark"]) .status {
+  color: #c9bfff;
+  background: color-mix(in srgb, var(--purple, #a394ff) 14%, transparent);
+}
+:global([class*="workspace_dark"]) .error {
+  background: color-mix(in srgb, #f87171 12%, transparent);
+  border-color: color-mix(in srgb, #f87171 32%, transparent);
+  color: #fca5a5;
+}
+:global([class*="workspace_dark"]) .notice {
+  background: color-mix(in srgb, var(--purple, #a394ff) 10%, transparent);
+  border-color: color-mix(in srgb, var(--purple, #a394ff) 28%, transparent);
+  color: #d8d2ff;
+}
+:global([class*="workspace_dark"]) .profiles { border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .preview { border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .check { color: var(--muted, #9aa1ad); }

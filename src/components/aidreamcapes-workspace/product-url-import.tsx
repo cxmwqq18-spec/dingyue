@@ -219,9 +219,9 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
     }
 
     setBusy("preview");
-    setStatus("Reading the product page for your review…");
+    setStatus("Opening the product page…");
     try {
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief`, {
+      const accepted = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief`, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
@@ -229,17 +229,39 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
           ...customerJsonHeaders(siteId),
           ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
         },
-        body: JSON.stringify({ url: parsed.toString() }),
+        body: JSON.stringify({ url: parsed.toString(), async: true }),
       });
-      const result = (await response.json().catch(() => ({}))) as PreviewResponse;
-      const parsedPreview = parsePreview(result.preview);
-      if (!response.ok || result.ok !== true || !parsedPreview) {
-        setError(errorMessage(result.error, response.status));
+      const acceptedBody = (await accepted.json().catch(() => ({}))) as { jobId?: string; error?: string };
+      if (!accepted.ok || !acceptedBody.jobId) {
+        setError(errorMessage(acceptedBody.error, accepted.status));
         setStatus("");
         return;
       }
-      setPreview(parsedPreview);
-      setSelectedImages(parsedPreview.draft.detectedImages.map((image) => image.value).slice(0, 8));
+      const stageCopy: Record<string, string> = {
+        fetching: "Opening the product page…",
+        extracting: "Reading product facts…",
+        ready: "Preparing the preview…"
+      };
+      const deadline = Date.now() + 45_000;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        const poll = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief?jobId=${encodeURIComponent(acceptedBody.jobId)}`, { credentials: "same-origin", cache: "no-store" });
+        const state = (await poll.json().catch(() => ({}))) as { status?: string; stage?: string; preview?: unknown; error?: string };
+        if (state.stage) setStatus(stageCopy[state.stage] ?? "Reading the product page…");
+        if (state.status === "failed") {
+          setError(errorMessage(state.error, poll.status));
+          setStatus("");
+          return;
+        }
+        if (state.status === "done") {
+          const parsedPreview = parsePreview(state.preview);
+          if (!parsedPreview) { setError(errorMessage("product_page_unsupported", poll.status)); setStatus(""); return; }
+          setPreview(parsedPreview);
+          setStatus("");
+          return;
+        }
+      }
+      setError("Reading the product page took too long. Try again or upload a photo instead.");
       setStatus("");
     } catch {
       setStatus("");

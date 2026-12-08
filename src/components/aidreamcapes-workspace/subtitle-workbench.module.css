@@ -132,3 +132,85 @@
   .list, .previewPane, .editor { grid-column: 1; grid-row: auto; }
   .cards { max-height: 300px; }
 }
+
+/* Dark workspace: the workbench uses an intentionally light editorial palette,
+   so re-map surfaces and text to the shared dark tokens instead of leaving
+   white cards and inputs inside the dark shell. */
+:global([class*="workspace_dark"]) .list,
+:global([class*="workspace_dark"]) .editor,
+:global([class*="workspace_dark"]) .previewPane {
+  border-color: var(--line, #2a2f3a);
+  background: var(--surface, #171a20);
+}
+:global([class*="workspace_dark"]) .listHead h2,
+:global([class*="workspace_dark"]) .paneHead h2,
+:global([class*="workspace_dark"]) .cardTitle,
+:global([class*="workspace_dark"]) .chipMain,
+:global([class*="workspace_dark"]) .opLabel,
+:global([class*="workspace_dark"]) .opPickLabel,
+:global([class*="workspace_dark"]) .placeholder h2 {
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .listHead span,
+:global([class*="workspace_dark"]) .paneHead p,
+:global([class*="workspace_dark"]) .cardMeta,
+:global([class*="workspace_dark"]) .listStatus,
+:global([class*="workspace_dark"]) .empty,
+:global([class*="workspace_dark"]) .settingName,
+:global([class*="workspace_dark"]) .chipSub,
+:global([class*="workspace_dark"]) .settingNote,
+:global([class*="workspace_dark"]) .hint,
+:global([class*="workspace_dark"]) .opSummary,
+:global([class*="workspace_dark"]) .opPickSummary,
+:global([class*="workspace_dark"]) .versionTab,
+:global([class*="workspace_dark"]) .placeholder p {
+  color: var(--muted, #9aa1ad);
+}
+:global([class*="workspace_dark"]) .searchBox,
+:global([class*="workspace_dark"]) .textArea {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+  color: var(--muted, #9aa1ad);
+}
+:global([class*="workspace_dark"]) .searchBox input,
+:global([class*="workspace_dark"]) .textArea {
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .searchBox input::placeholder,
+:global([class*="workspace_dark"]) .textArea::placeholder {
+  color: var(--muted, #9aa1ad);
+}
+:global([class*="workspace_dark"]) .card,
+:global([class*="workspace_dark"]) .chip,
+:global([class*="workspace_dark"]) .op,
+:global([class*="workspace_dark"]) .opPick {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+}
+:global([class*="workspace_dark"]) .card:hover,
+:global([class*="workspace_dark"]) .chip:hover,
+:global([class*="workspace_dark"]) .op:hover:not(:disabled),
+:global([class*="workspace_dark"]) .opPick:hover {
+  border-color: var(--muted, #9aa1ad);
+  background: color-mix(in srgb, var(--ink, #e9ecf2) 6%, transparent);
+}
+:global([class*="workspace_dark"]) .chipActive,
+:global([class*="workspace_dark"]) .opPickActive {
+  border-color: var(--accent, #a394ff);
+  background: color-mix(in srgb, var(--accent, #a394ff) 18%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent, #a394ff);
+}
+:global([class*="workspace_dark"]) .cardActive,
+:global([class*="workspace_dark"]) .cardActive:hover {
+  border-color: var(--accent, #a394ff);
+  box-shadow: 0 0 0 1px var(--accent, #a394ff);
+}
+:global([class*="workspace_dark"]) .versionTabs { border-bottom-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .versionTab:hover { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .versionTabActive,
+:global([class*="workspace_dark"]) .versionTabActive:hover { color: var(--accent, #a394ff); border-bottom-color: var(--accent, #a394ff); }
+:global([class*="workspace_dark"]) .error {
+  border-color: color-mix(in srgb, #f87171 35%, transparent);
+  background: color-mix(in srgb, #f87171 12%, transparent);
+  color: #fca5a5;
+}

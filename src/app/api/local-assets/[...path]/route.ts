@@ -476,13 +476,9 @@ async function resolveAsset(request: Request, params: Promise<{ path: string[] }
           // Fall through to the placeholder so broken remote assets do not crash the workspace.
         }
       }
-      return {
-        filePath: undefined,
-        size: missingAssetPlaceholder.length,
-        contentType: "image/svg+xml",
-        bytes: missingAssetPlaceholder,
-        placeholder: true
-      };
+      // A missing file is a real 404: the client shows a neutral fallback
+      // instead of an animated placeholder that never resolves.
+      return { error: "asset_not_found", status: 404 as const };
     }
     return { error: "asset_not_found", status: 404 as const };
   }

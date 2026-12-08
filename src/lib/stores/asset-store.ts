@@ -1,6 +1,6 @@
 import "server-only";
 import fs from "fs";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   customerAssetFileExists,
   customerAssetFilePath,
@@ -212,23 +212,110 @@ export async function pruneCustomerInputAssetsRelational(
   return { deletedCount: staleAssets.length };
 }
 
+export type CustomerAssetCursor = { createdAt: string; id: string };
+
 export async function getCustomerAssetsRelational(
-  params: { siteId: string; customerId: string; includeDeleted?: boolean; take?: number; roles?: AssetUpload["role"][] },
+  params: {
+    siteId: string;
+    customerId: string;
+    includeDeleted?: boolean;
+    take?: number;
+    roles?: AssetUpload["role"][];
+    /** Only assets whose stored mime type starts with `<kind>/`. */
+    kind?: "image" | "video" | "audio";
+    /** Only assets carrying this tag. */
+    tag?: string;
+    /** Case-insensitive label/tag search. */
+    q?: string;
+    /** Keyset cursor from a previous page (`nextCursor`). */
+    cursor?: CustomerAssetCursor;
+  },
   client: DbClient = prisma
-): Promise<{ assets: AssetUpload[] }> {
-  const take = params.take === undefined ? undefined : Math.min(Math.max(Math.trunc(params.take), 1), 500);
+): Promise<{ assets: AssetUpload[]; nextCursor?: CustomerAssetCursor }> {
+  const requestedTake = params.take === undefined || !Number.isFinite(params.take) ? undefined : Math.min(Math.max(Math.trunc(params.take), 1), 200);
   const roles = params.roles?.filter((role) => role === "input" || role === "output" || role === "training_input");
-  const assets = await client.assetUpload.findMany({
+  const cursorDate = params.cursor ? new Date(params.cursor.createdAt) : undefined;
+  // `OR` cannot appear twice at the same level, so the search and the keyset
+  // cursor are combined under one AND list.
+  const conditions: Prisma.AssetUploadWhereInput[] = [];
+  if (params.q) {
+    conditions.push({ OR: [
+      { label: { contains: params.q, mode: "insensitive" } },
+      { tags: { has: params.q } }
+    ] });
+  }
+  if (cursorDate && params.cursor) {
+    conditions.push({ OR: [
+      { createdAt: { lt: cursorDate } },
+      { AND: [{ createdAt: cursorDate }, { id: { lt: params.cursor.id } }] }
+    ] });
+  }
+  const rows = await client.assetUpload.findMany({
     where: compactObject({
       siteId: params.siteId,
       customerId: params.customerId,
       role: roles?.length ? { in: roles } : undefined,
-      deletedAt: params.includeDeleted ? undefined : null
+      mimeType: params.kind ? { startsWith: `${params.kind}/` } : undefined,
+      tags: params.tag ? { has: params.tag } : undefined,
+      deletedAt: params.includeDeleted ? undefined : null,
+      AND: conditions.length ? conditions : undefined
     }),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take
+    // Fetch one extra row to know whether another page exists.
+    take: requestedTake === undefined ? undefined : requestedTake + 1
   });
-  return { assets: assets.map((asset) => toAssetUploadRelational(asset as unknown as Record<string, unknown>)) };
+  const hasMore = requestedTake !== undefined && rows.length > requestedTake;
+  const page = hasMore ? rows.slice(0, requestedTake) : rows;
+  const assets = page.map((asset) => toAssetUploadRelational(asset as unknown as Record<string, unknown>));
+  const last = assets[assets.length - 1];
+  return { assets, ...(hasMore && last ? { nextCursor: { createdAt: last.createdAt, id: last.id } } : {}) };
+}
+
+/** Distinct tags on the customer's image assets, for the Assets filter row. */
+export async function listCustomerAssetTagsRelational(
+  params: { siteId: string; customerId: string },
+  client: DbClient = prisma
+): Promise<string[]> {
+  const rows = await client.$queryRaw<Array<{ tag: string | null }>>`
+    SELECT DISTINCT unnest("tags") AS tag
+    FROM "AssetUpload"
+    WHERE "siteId" = ${params.siteId}
+      AND "customerId" = ${params.customerId}
+      AND "deletedAt" IS NULL
+      AND "mimeType" LIKE 'image/%'
+    ORDER BY tag
+    LIMIT 200
+  `;
+  return rows.map((row) => row.tag).filter((tag): tag is string => Boolean(tag));
+}
+
+export async function updateCustomerAssetLabelRelational(
+  params: { siteId: string; customerId: string; assetId: string; label: string },
+  client: DbClient = prisma
+): Promise<{ asset: AssetUpload }> {
+  const label = params.label.trim().slice(0, 160);
+  if (!label) throw new StoreError("asset_label_required", 400);
+  const asset = await client.assetUpload.findFirst({
+    where: { id: params.assetId, siteId: params.siteId, customerId: params.customerId, deletedAt: null }
+  });
+  if (!asset) throw new StoreError("asset_not_found_for_customer", 404);
+  const updated = await client.assetUpload.update({ where: { id: params.assetId }, data: { label } });
+  return { asset: toAssetUploadRelational(updated as unknown as Record<string, unknown>) };
+}
+
+export async function updateCustomerAssetTagsRelational(
+  params: { siteId: string; customerId: string; assetId: string; tags: string[] },
+  client: DbClient = prisma
+): Promise<{ asset: AssetUpload }> {
+  const asset = await client.assetUpload.findFirst({
+    where: { id: params.assetId, siteId: params.siteId, customerId: params.customerId, deletedAt: null }
+  });
+  if (!asset) throw new StoreError("asset_not_found_for_customer", 404);
+  const updated = await client.assetUpload.update({
+    where: { id: params.assetId },
+    data: { tags: params.tags }
+  });
+  return { asset: toAssetUploadRelational(updated as unknown as Record<string, unknown>) };
 }
 
 export function customerAssetHasReadableFile(asset: Pick<AssetUpload, "storageKey">): boolean {
@@ -402,6 +489,7 @@ export function toThemeRuntimeAssetRelational(asset: AssetUpload): ThemeRuntimeA
     reviewStatus: asset.reviewStatus,
     isFavorite: asset.isFavorite,
     favoriteAt: asset.favoriteAt,
+    tags: asset.tags ?? [],
     createdAt: asset.createdAt
   };
 }

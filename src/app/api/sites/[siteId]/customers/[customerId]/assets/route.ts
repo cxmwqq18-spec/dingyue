@@ -17,6 +17,7 @@ import {
   deleteAssetUploadsRelational,
   getCustomerAssetRelational,
   getCustomerAssetsRelational,
+  listCustomerAssetTagsRelational,
   readCustomerAssetFileByStorageKey,
   pruneCustomerInputAssetsRelational,
   toThemeRuntimeAssetRelational
@@ -141,17 +142,52 @@ function assetRolesFromParam(value: string | null): Array<"input" | "output" | "
   return roles.length ? roles : undefined;
 }
 
+function assetKindFromParam(value: string | null): "image" | "video" | "audio" | undefined {
+  return value === "image" || value === "video" || value === "audio" ? value : undefined;
+}
+
+function assetTagFromParam(value: string | null): string | undefined {
+  const tag = value?.trim();
+  return tag && tag.length <= 32 ? tag : undefined;
+}
+
+/** `createdAt|id`, URL-encoded by the client. Malformed cursors are ignored. */
+function assetCursorFromParam(value: string | null): { createdAt: string; id: string } | undefined {
+  if (!value) return undefined;
+  const [createdAt, id] = value.split("|");
+  if (!createdAt || !id || Number.isNaN(Date.parse(createdAt))) return undefined;
+  return { createdAt, id };
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ siteId: string; customerId: string }> }) {
   const { siteId, customerId } = await params;
   if (!(await hasCustomerSession(siteId, customerId))) {
     return NextResponse.json({ error: "customer_login_required" }, { status: 401 });
   }
   const url = new URL(_request.url);
-  const requestedLimit = Number(url.searchParams.get("limit") ?? "100");
-  const result = await getCustomerAssetsRelational({ siteId, customerId, roles: assetRolesFromParam(url.searchParams.get("role")), take: requestedLimit });
+  const rawLimit = Number(url.searchParams.get("limit") ?? "100");
+  const requestedLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 100;
+  const kind = assetKindFromParam(url.searchParams.get("kind"));
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80) || undefined;
+  const result = await getCustomerAssetsRelational({
+    siteId,
+    customerId,
+    roles: assetRolesFromParam(url.searchParams.get("role")),
+    take: requestedLimit,
+    kind,
+    tag: assetTagFromParam(url.searchParams.get("tag")),
+    q,
+    cursor: assetCursorFromParam(url.searchParams.get("cursor"))
+  });
+  // The filter row needs every tag once; later pages reuse the first response.
+  const tags = kind === "image" && url.searchParams.get("tags") === "1"
+    ? await listCustomerAssetTagsRelational({ siteId, customerId })
+    : undefined;
   return NextResponse.json({
     ok: true,
-    assets: result.assets.map(toThemeRuntimeAssetRelational)
+    assets: result.assets.map(toThemeRuntimeAssetRelational),
+    ...(result.nextCursor ? { nextCursor: `${result.nextCursor.createdAt}|${result.nextCursor.id}` } : {}),
+    ...(tags ? { tags } : {})
   });
 }
 

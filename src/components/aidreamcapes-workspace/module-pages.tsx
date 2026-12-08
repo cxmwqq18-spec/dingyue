@@ -1,13 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowRight, Captions, ImageIcon, Link2, MessageSquare, Package, Sparkles, UserRound, Video, X } from "lucide-react";
+import { ArrowRight, BarChart3, Captions, Clapperboard, ImageIcon, Lightbulb, Link2, MessageSquare, Package, Sparkles, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { WORKSPACE_MODULES, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { ProductUrlImport, type ConfirmedProductBrief, type ProductUrlImportProps } from "./product-url-import";
 import productStyles from "./product-url-import.module.css";
 import styles from "./workspace.module.css";
 
-export const workspaceModuleIcons = { agent: Sparkles, video: Video, images: ImageIcon, videoLink: Link2, product: Package, actors: UserRound, chat: MessageSquare, subtitles: Captions };
+export const workspaceModuleIcons = { agent: Sparkles, video: Video, images: ImageIcon, videoLink: Link2, product: Package, actors: UserRound, chat: MessageSquare, subtitles: Captions, twin: WandSparkles, clone: Clapperboard, inspirations: Lightbulb, analytics: BarChart3 };
 
 export type ProductImportRecord = {
   id: string;
@@ -32,11 +32,13 @@ export type ProductInlineRun = {
   soft?: boolean;
 };
 
-export function WorkspaceTools({ all = false, disabled, onNavigate }: { all?: boolean; disabled: boolean; onNavigate: (view: WorkspaceView) => void }) {
-  const modules = WORKSPACE_MODULES.filter((item) => item.group === "create" && (all || ["product", "actors", "images"].includes(item.id)));
+export function WorkspaceTools({ all = false, views, featured = false, disabled, onNavigate }: { all?: boolean; views?: readonly WorkspaceView[]; featured?: boolean; disabled: boolean; onNavigate: (view: WorkspaceView) => void }) {
+  const modules = views
+    ? views.map((id) => WORKSPACE_MODULES.find((item) => item.id === id)).filter((item): item is (typeof WORKSPACE_MODULES)[number] => Boolean(item))
+    : WORKSPACE_MODULES.filter((item) => item.group === "create" && (all || ["product", "actors", "images"].includes(item.id)));
   return <div className={styles.tools}>{modules.map((item) => {
     const Icon = workspaceModuleIcons[item.id as keyof typeof workspaceModuleIcons];
-    return <button key={item.id} className={styles.tool} disabled={disabled} onClick={() => onNavigate(item.id)}><span className={`${styles.toolIcon} ${item.id === "images" ? styles.violet : ""}`}><Icon size={30} /></span><span><h3>{item.title}</h3><p>{item.summary}</p></span></button>;
+    return <button key={item.id} className={styles.tool} disabled={disabled} onClick={() => onNavigate(item.id)}><span className={`${styles.toolIcon} ${featured || item.id === "images" ? styles.violet : ""}`}><Icon size={30} /></span><span><h3>{item.title}</h3><p>{item.summary}</p></span></button>;
   })}</div>;
 }
 

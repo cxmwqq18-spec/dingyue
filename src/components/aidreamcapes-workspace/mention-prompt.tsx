@@ -1,0 +1,329 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { ImageIcon, Music, Video } from "lucide-react";
+import styles from "./mention-prompt.module.css";
+
+export type MentionKind = "image" | "video" | "audio";
+export type MentionReference = { index: number; label: string; url: string; kind?: MentionKind; status?: "uploading" };
+
+type MentionPromptProps = {
+  /** Serialized prompt. Chips round-trip as `@img1`, `@img2`, … so drafts and the API keep a plain string. */
+  value: string;
+  onChange: (next: string) => void;
+  /** Images that can be referenced. Only references already attached to this draft are listed. */
+  references: MentionReference[];
+  placeholder: string;
+  ariaLabel: string;
+  maxLength: number;
+  disabled?: boolean;
+  tall?: boolean;
+  onPasteFiles?: (event: ClipboardEvent<HTMLDivElement>) => void;
+  onRequestUpload?: () => void;
+  /** Text-to-Video has no reference slot, so the @ menu must stay closed. */
+  mentionEnabled?: boolean;
+};
+
+const TOKEN_PATTERN = /@(img|vid|aud)(\d{1,3})/g;
+
+function kindToken(kind: MentionKind | undefined): string {
+  return kind === "video" ? "vid" : kind === "audio" ? "aud" : "img";
+}
+
+function kindFromToken(token: string): MentionKind {
+  return token === "vid" ? "video" : token === "aud" ? "audio" : "image";
+}
+
+function chipMeta(node: Node): { index: number; kind: MentionKind } | null {
+  if (!(node instanceof HTMLElement)) return null;
+  const raw = node.dataset.mentionIndex;
+  if (!raw) return null;
+  const index = Number(raw);
+  if (!Number.isFinite(index) || index <= 0) return null;
+  return { index, kind: (node.dataset.mentionKind as MentionKind) || "image" };
+}
+
+/** Read the editor back as plain text, turning chips into their `@imgN` token. */
+export function serializeMentionPrompt(root: HTMLElement): string {
+  let out = "";
+  root.childNodes.forEach((node) => {
+    const meta = chipMeta(node);
+    if (meta) { out += `@${kindToken(meta.kind)}${meta.index}`; return; }
+    if (node.nodeName === "BR") { out += "\n"; return; }
+    out += node.textContent ?? "";
+  });
+  return out;
+}
+
+function createChip(reference: MentionReference): HTMLElement {
+  const chip = document.createElement("span");
+  chip.className = styles.chip;
+  chip.contentEditable = "false";
+  chip.dataset.mentionIndex = String(reference.index);
+  chip.dataset.mentionKind = reference.kind ?? "image";
+  chip.title = reference.label;
+  const image = document.createElement("img");
+  image.src = reference.url;
+  image.alt = "";
+  const label = document.createElement("span");
+  label.textContent = `@${kindToken(reference.kind)}${reference.index}`;
+  chip.append(image, label);
+  return chip;
+}
+
+/**
+ * Rebuild the editor DOM from a serialized value: `@imgN` becomes a chip when
+ * that reference is still attached, and stays plain text when it is not.
+ */
+function buildNodes(value: string, references: MentionReference[]): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  const byKey = new Map(references.map((reference) => [`${reference.kind ?? "image"}:${reference.index}`, reference]));
+  let cursor = 0;
+  value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string, offset: number) => {
+    if (offset > cursor) fragment.append(document.createTextNode(value.slice(cursor, offset)));
+    const reference = byKey.get(`${kindFromToken(token)}:${Number(rawIndex)}`);
+    fragment.append(reference ? createChip(reference) : document.createTextNode(match));
+    cursor = offset + match.length;
+    return match;
+  });
+  if (cursor < value.length) fragment.append(document.createTextNode(value.slice(cursor)));
+  return fragment;
+}
+
+function caretRect(): DOMRect | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  return range.getClientRects()[0] ?? null;
+}
+
+function placeCaretAtEnd(root: HTMLElement) {
+  const range = document.createRange();
+  range.selectNodeContents(root);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** Text between the last `@` and the caret in the current text node, if any. */
+function mentionQueryAtCaret(root: HTMLElement): string | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return null;
+  const { startContainer, startOffset } = selection.getRangeAt(0);
+  if (!root.contains(startContainer) || startContainer.nodeType !== Node.TEXT_NODE) return null;
+  const before = (startContainer.textContent ?? "").slice(0, startOffset);
+  const match = before.match(/@([^\s@]{0,24})$/);
+  return match ? match[1] : null;
+}
+
+export function MentionPrompt({ value, onChange, references, placeholder, ariaLabel, maxLength, disabled = false, tall = false, onPasteFiles, onRequestUpload, mentionEnabled = true }: MentionPromptProps) {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const composingRef = useRef(false);
+  const [query, setQuery] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
+  const referenceKey = useMemo(() => references.map((reference) => `${reference.index}:${reference.url}`).join("|"), [references]);
+
+  const filtered = useMemo(() => {
+    if (query === null) return [];
+    const needle = query.toLowerCase();
+    return references.filter((reference) => !needle || reference.label.toLowerCase().includes(needle) || `${kindToken(reference.kind)}${reference.index}`.includes(needle));
+  }, [query, references]);
+
+  const emit = useCallback((next: string) => {
+    const clipped = next.slice(0, maxLength);
+    onChange(clipped);
+    return clipped;
+  }, [maxLength, onChange]);
+
+  const syncFromDom = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    emit(serializeMentionPrompt(editor));
+  }, [emit]);
+
+  const closeMenu = useCallback(() => { setQuery(null); setAnchor(null); }, []);
+
+  const openMenuForCaret = useCallback(() => {
+    if (!mentionEnabled) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    const nextQuery = mentionQueryAtCaret(editor);
+    if (nextQuery === null) { closeMenu(); return; }
+    // With no references we still show the menu once, so the empty state can
+    // explain that photos have to be added before they can be referenced.
+    // Keep the panel inside the viewport and inside the composer: clamping
+    // prevents the panel from being pushed off-screen on narrow layouts.
+    const anchorFor = (rect: DOMRect) => ({
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - 296)),
+      top: Math.min(rect.bottom + 8, window.innerHeight - 72)
+    });
+    const rect = caretRect();
+    setQuery(nextQuery);
+    setActiveIndex(0);
+    if (rect) setAnchor(anchorFor(rect));
+    // Chrome can report the previous line box for a click below the last line
+    // (the caret is re-seated by the input); re-measure once it has settled.
+    window.requestAnimationFrame(() => {
+      const settled = caretRect();
+      if (settled) setAnchor(anchorFor(settled));
+    });
+  }, [closeMenu, mentionEnabled]);
+
+  /** Insert a chip for `reference`, replacing the `@query` text that triggered the menu. */
+  const insertReference = useCallback((reference: MentionReference) => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    const node = range.startContainer;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      const at = text.lastIndexOf("@", range.startOffset - 1);
+      if (at >= 0) {
+        const removal = document.createRange();
+        removal.setStart(node, at);
+        removal.setEnd(node, range.startOffset);
+        removal.deleteContents();
+        selection.removeAllRanges();
+        selection.addRange(removal);
+      }
+    }
+    const chip = createChip(reference);
+    const space = document.createTextNode(" ");
+    const target = selection.getRangeAt(0);
+    target.deleteContents();
+    target.insertNode(space);
+    target.insertNode(chip);
+    // Put the caret inside the trailing space text node: an element-boundary
+    // caret makes the next keystroke jump lines and leaves the chip selected.
+    const after = document.createRange();
+    after.setStart(space, 1);
+    after.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(after);
+    editor.focus();
+    closeMenu();
+    syncFromDom();
+  }, [closeMenu, syncFromDom]);
+
+  // Keep the DOM in sync with externally changed values (draft restore, optimize, login handoff)
+  // and downgrade chips whose reference was removed.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const domValue = serializeMentionPrompt(editor);
+    const dangling = [...editor.querySelectorAll<HTMLElement>(`.${styles.chip}`)]
+      .some((chip) => !references.some((reference) => String(reference.index) === chip.dataset.mentionIndex));
+    if (domValue === value && !dangling) return;
+    const active = document.activeElement === editor;
+    editor.replaceChildren(buildNodes(value, references));
+    if (active) placeCaretAtEnd(editor);
+  }, [value, references, referenceKey]);
+
+  useEffect(() => {
+    if (!anchor) return;
+    const onScroll = () => closeMenu();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", onScroll); };
+  }, [anchor, closeMenu]);
+
+  const handleInput = useCallback(() => {
+    if (composingRef.current) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    syncFromDom();
+    openMenuForCaret();
+  }, [openMenuForCaret, syncFromDom]);
+
+  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    if (query !== null && filtered.length) {
+      if (event.key === "ArrowDown") { event.preventDefault(); setActiveIndex((index) => (index + 1) % filtered.length); return; }
+      if (event.key === "ArrowUp") { event.preventDefault(); setActiveIndex((index) => (index - 1 + filtered.length) % filtered.length); return; }
+      if (event.key === "Enter") { event.preventDefault(); insertReference(filtered[Math.min(activeIndex, filtered.length - 1)]); return; }
+      if (event.key === "Escape") { event.preventDefault(); closeMenu(); return; }
+    }
+    if (event.key === "Escape" && query !== null) { closeMenu(); return; }
+    if (event.key === "Enter") {
+      // Keep line breaks as plain text (<br> or \n both serialize to "\n").
+      event.preventDefault();
+      const inserted = document.execCommand("insertLineBreak");
+      if (!inserted) document.execCommand("insertText", false, "\n");
+      syncFromDom();
+    }
+  }, [activeIndex, closeMenu, filtered, insertReference, query, syncFromDom]);
+
+  const handlePaste = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
+    onPasteFiles?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    if (!text) return;
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    syncFromDom();
+  }, [onPasteFiles, syncFromDom]);
+
+  const isEmpty = value.length === 0;
+
+  return (
+    <div className={styles.wrapper}>
+      {/* A real text node (not a CSS ::before) so browser translation can
+          translate the hint. It is always mounted and only toggled with a
+          class: Google Translate may wrap its text, and unmounting a wrapper
+          it owns is what makes React throw removeChild. */}
+      <span className={`${styles.placeholder} ${tall ? styles.placeholderTall : ""} ${isEmpty && !disabled ? "" : styles.placeholderHidden}`} aria-hidden="true">{placeholder}</span>
+      <div
+        ref={editorRef}
+        className={`${styles.editor} ${tall ? styles.editorTall : ""} ${disabled ? styles.editorDisabled : ""}`}
+        contentEditable={!disabled}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={ariaLabel}
+        aria-disabled={disabled}
+        data-empty={isEmpty ? "true" : "false"}
+        spellCheck
+        onInput={handleInput}
+        onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
+        onCompositionStart={() => { composingRef.current = true; }}
+        onCompositionEnd={() => { composingRef.current = false; handleInput(); }}
+        onBlur={() => { closeMenu(); }}
+      />
+      {query !== null && (
+        <div className={styles.menu} style={anchor ? { left: anchor.left, top: anchor.top } : undefined} role="listbox" aria-label="Reference an image">
+          {filtered.length ? filtered.map((reference, index) => {
+            const used = value.split(`@img${reference.index}`).length - 1;
+            return (
+              <button key={`${reference.kind ?? "image"}:${reference.index}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }}>
+                {reference.kind === "audio"
+                  ? <span className={styles.optionIcon}><Music size={14} aria-hidden="true" /></span>
+                  : reference.kind === "video"
+                    ? <span className={styles.optionIcon}><Video size={14} aria-hidden="true" /></span>
+                    : <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={reference.url} alt="" width={24} height={24} />
+                    </>}
+                <span className={styles.optionCopy}><span>@{kindToken(reference.kind)}{reference.index}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+              </button>
+            );
+          }) : <div className={styles.menuEmpty}>
+            <span>No media to reference yet. Video and audio appear after their upload finishes.</span>
+            {onRequestUpload && <button type="button" onMouseDown={(event) => { event.preventDefault(); closeMenu(); onRequestUpload(); }}>Add media</button>}
+          </div>}
+        </div>
+      )}
+    </div>
+  );
+}

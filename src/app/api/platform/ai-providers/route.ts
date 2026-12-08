@@ -287,7 +287,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -326,6 +326,38 @@ export async function POST(request: NextRequest) {
         run: async () => testAiProviderConnection(provider)
       });
       return NextResponse.json(toAsyncJobAcceptedPayload(job), { status: 202 });
+    }
+    if (body.action === "apply_standard_price") {
+      // House standard: 15s = 20 credits, 30s = 40, other durations linear.
+      const providers = await listPlatformAiProvidersRelational();
+      const targets = providers.filter((provider) => provider.providerType === "video" && provider.enabled && (!provider.priceEnabled || !provider.priceCredits));
+      let standardPriceUpdated = 0;
+      for (const provider of targets) {
+        const durations = [...new Set([...(provider.videoDurations ?? []), 15, 30])].sort((left, right) => left - right);
+        const tiers = Object.fromEntries(durations.map((seconds) => [String(seconds), Math.max(1, Math.round(seconds * 20 / 15))]));
+        await upsertPlatformAiProviderRelational({
+          id: provider.id,
+          label: provider.label,
+          aiUrl: provider.aiUrl,
+          modelType: provider.modelType,
+          providerType: "video",
+          enabled: provider.enabled,
+          priority: provider.priority,
+          videoDurations: provider.videoDurations,
+          videoAspectRatios: provider.videoAspectRatios,
+          videoResolutions: provider.videoResolutions,
+          videoNativeSpeech: provider.videoNativeSpeech,
+          priceEnabled: true,
+          priceCredits: tiers["15"],
+          priceVideoDurations: tiers,
+          groupId: provider.groupId ?? null,
+          variantLabel: provider.variantLabel ?? null,
+          isDefaultVariant: provider.isDefaultVariant,
+          actor: permission.current.platformAdmin.id
+        });
+        standardPriceUpdated += 1;
+      }
+      return NextResponse.json({ ...(await payload()), ok: true, standardPriceUpdated });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
     if (body.action === "replace") {

@@ -30,3 +30,33 @@
 .secretPanel{position:relative;z-index:2;display:grid;gap:13px;margin-top:16px;padding:23px;background:#f4fbf2;border:2px solid #5bab8d;border-radius:9px}.secretPanel h2{margin:5px 0;font-family:Georgia,serif;font-size:23px;font-weight:400}.secretPanel p{margin:0;color:#44665b;font-size:13px}.secretPanel .eyebrow{color:var(--accent)}.secretValue{display:block;padding:13px;background:#fff;border:1px solid #b7d9c5;border-radius:6px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px;overflow-wrap:anywhere;user-select:all}.secretPanel button{justify-self:start}
 @media(max-width:820px){.grid{grid-template-columns:1fr}.hero{padding:30px}.panel{padding:24px}}
 @media(max-width:480px){.shell{padding:12px}.hero{padding:26px 23px}.panel{padding:19px}.row{align-items:flex-start}.rowActions{gap:9px}.info{padding:20px}.sectionHead h2{font-size:27px}}
+
+/* Dark workspace: map the paper/ink palette onto the shared dark tokens. */
+:global([class*="workspace_dark"]) .shell {
+  --ink: #e9ecf2;
+  --muted: #9aa1ad;
+  --line: #2a2f3a;
+  --paper: #171a20;
+  --accent: #6ee7c8;
+  --danger: #f87171;
+  color: var(--ink);
+}
+:global([class*="workspace_dark"]) .panel { background: var(--paper); border-color: var(--line); box-shadow: none; }
+:global([class*="workspace_dark"]) .sectionHead,
+:global([class*="workspace_dark"]) .listHead,
+:global([class*="workspace_dark"]) .row { border-color: var(--line); }
+:global([class*="workspace_dark"]) .form input:not([type=checkbox]) { background: #0f1115; border-color: #2a2f3a; color: var(--ink); }
+:global([class*="workspace_dark"]) .form input::placeholder { color: #6f7784; }
+:global([class*="workspace_dark"]) .secondaryButton { color: var(--accent); }
+:global([class*="workspace_dark"]) .secondaryButton:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+:global([class*="workspace_dark"]) .rowMain code { color: #8ce0cb; }
+:global([class*="workspace_dark"]) .history { background: #12151b; border: 1px solid var(--line); }
+:global([class*="workspace_dark"]) .eventCard { background: #12151b; border-left-color: var(--accent); }
+:global([class*="workspace_dark"]) .info { background: #12151b; border: 1px solid var(--line); }
+:global([class*="workspace_dark"]) .info p { color: var(--muted); }
+:global([class*="workspace_dark"]) .info code,
+:global([class*="workspace_dark"]) .secretValue { background: #0f1115; border-color: var(--line); }
+:global([class*="workspace_dark"]) .secretPanel { background: #12151b; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+:global([class*="workspace_dark"]) .secretPanel p { color: var(--muted); }
+:global([class*="workspace_dark"]) .error { background: color-mix(in srgb, #f87171 12%, transparent); color: #fca5a5; border-color: color-mix(in srgb, #f87171 32%, transparent); }
+:global([class*="workspace_dark"]) .notice { background: color-mix(in srgb, #6ee7c8 10%, transparent); color: #9ff0dc; border-color: color-mix(in srgb, #6ee7c8 28%, transparent); }

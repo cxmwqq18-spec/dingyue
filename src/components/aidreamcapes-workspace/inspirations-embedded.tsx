@@ -8,8 +8,15 @@ import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-li
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clapperboard, Image as ImageIcon, Loader2, Search, Sparkles, X } from "lucide-react";
 import styles from "./inspirations-embedded.module.css";
+import { MediaFallback } from "@/components/aidreamcapes-workspace/media-fallback";
 
 import { INSPIRATIONS_PAGE_SIZE, type InspirationExample, type InspirationPage } from "@/lib/aidreamcapes-inspirations-types";
+
+function InspirationImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <MediaFallback kind="image" label={alt || "Preview unavailable"} className={className} />;
+  return <img alt={alt} className={className} decoding="async" loading="lazy" src={src} onError={() => setFailed(true)} />;
+}
 
 export type EmbeddedInspiration = InspirationExample;
 
@@ -160,8 +167,7 @@ function CardModal({ card, position, total, onClose, onPrevious, onNext }: {
               src={card.video.src}
             />
           ) : (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img alt={card.imageAlt} src={card.imageSrc} />
+            <InspirationImage alt={card.imageAlt} src={card.imageSrc} />
           )}
         </div>
         <div className={styles.detailBody}>
@@ -253,8 +259,7 @@ function InspirationCardItem({ card, onOpen }: { card: EmbeddedInspiration; onOp
       type="button"
     >
       <span className={styles.cardImage}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img alt={card.imageAlt} decoding="async" loading="lazy" src={card.imageSrc} />
+        <InspirationImage alt={card.imageAlt} src={card.imageSrc} />
         {card.video ? (
           <video
             aria-hidden="true"

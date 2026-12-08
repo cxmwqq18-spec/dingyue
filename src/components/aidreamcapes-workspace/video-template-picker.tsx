@@ -1,0 +1,119 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { ReactElement } from "react";
+import { Check, X } from "lucide-react";
+import { WORKSPACE_VIDEO_TEMPLATES, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
+import styles from "./video-template-picker.module.css";
+
+export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelect }: {
+  open: boolean;
+  /** When set, published templates are loaded from the site and the bundled
+   *  list is only used as a fallback (offline or empty table). */
+  siteId?: string;
+  selectedId?: string;
+  onClose: () => void;
+  onSelect: (template: WorkspaceVideoTemplate) => void;
+}): ReactElement | null {
+  const firstCardRef = useRef<HTMLButtonElement>(null);
+  // Start empty so the bundled list never flashes before the site's published
+  // rows arrive; the bundled list is only a network-failure fallback.
+  const [templates, setTemplates] = useState<WorkspaceVideoTemplate[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || !siteId) return;
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/video-templates`, { credentials: "same-origin", cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload: { templates?: unknown } | null) => {
+        if (cancelled) return;
+        if (!Array.isArray(payload?.templates)) { setTemplates(WORKSPACE_VIDEO_TEMPLATES); return; }
+        setTemplates((payload.templates as WorkspaceVideoTemplate[]).filter((row) => row && typeof row.id === "string" && typeof row.prompt === "string" && typeof row.cover === "string"));
+      })
+      .catch(() => { if (!cancelled) setTemplates(WORKSPACE_VIDEO_TEMPLATES); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, siteId]);
+
+  useEffect(() => {
+    if (!open || loading || !templates.length) return;
+    const frame = requestAnimationFrame(() => firstCardRef.current?.focus());
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [loading, onClose, open, templates.length]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className={styles.overlay}
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="Choose a video template">
+        <div className={styles.head}>
+          <div>
+            <h2>Choose a video template</h2>
+            <p>Start from a ready prompt, then adjust it to your product.</p>
+          </div>
+          <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        {loading && templates.length === 0 ? <p className={styles.headingNote}>Loading templates…</p> : null}
+        <div className={styles.grid}>
+          {templates.map((template, index) => {
+            const selected = selectedId === template.id;
+            return (
+              <button
+                key={template.id}
+                ref={index === 0 ? firstCardRef : undefined}
+                type="button"
+                className={`${styles.card} ${selected ? styles.selected : ""}`}
+                aria-pressed={selected}
+                onClick={() => onSelect(template)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={styles.cover} src={template.cover} alt="" loading="lazy" decoding="async" />
+                <span className={styles.copy}>
+                  <span className={styles.title}>{template.title}</span>
+                  <span className={styles.summary}>{template.summary}</span>
+                  <span className={styles.tags}>
+                    {template.tags.map((tag) => (
+                      <span className={styles.tag} key={tag}>{tag}</span>
+                    ))}
+                  </span>
+                  <span className={styles.action}>
+                    {selected ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        Selected
+                      </>
+                    ) : (
+                      "Use this template"
+                    )}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

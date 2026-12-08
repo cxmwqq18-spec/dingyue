@@ -1,0 +1,1 @@
+ALTER TABLE "WorkspaceCuratedVideo" ADD COLUMN IF NOT EXISTS "referenceFrames" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

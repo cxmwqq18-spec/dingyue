@@ -1,6 +1,6 @@
 .composer {
   --composer-accent: var(--purple, #6035ff);
-  border: 2px solid color-mix(in srgb, var(--composer-accent) 86%, #1b53d6);
+  border: 1px solid color-mix(in srgb, var(--composer-accent) 26%, var(--line, #e3e6ec));
   border-radius: 18px;
   color: var(--ink, #101623);
   background: var(--surface, #fff);
@@ -41,7 +41,7 @@
 .uploadFull { border-style: solid; background: var(--canvas, #f4f4f6); cursor: default; }
 .remove { position: absolute; top: 5px; right: 5px; width: 23px; height: 23px; border: 1px solid #ffffff90; border-radius: 50%; color: #2d3340; background: #ffffffed; display: grid; place-items: center; padding: 0; box-shadow: 0 1px 5px #0002; cursor: pointer; }
 .remove:disabled { cursor: wait; opacity: .55; }
-.upload { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 10px; background: var(--surface, #fff); border: 1px dashed #bbc0cf; cursor: pointer; color: var(--muted, #73777d); }
+.upload { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 4px; font-size: 10px; background: var(--surface, #fff); border: 1px dashed #bbc0cf; cursor: pointer; color: var(--muted, #73777d); }
 .upload input { position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; cursor: pointer; }
 .upload:focus-within { outline: 3px solid var(--composer-accent); outline-offset: 3px; }
 .uploadDisabled { opacity: .55; cursor: not-allowed; }
@@ -73,8 +73,8 @@
 
 @media (max-width: 760px) {
   .tabs { min-height: 51px; padding: 0 5px; }
-  .tab { min-width: 0; flex: 1; gap: 6px; padding: 0 7px; font-size: 12px; }
-  .tab svg { width: 15px; }
+  .tab { min-width: 0; flex: 1; gap: 5px; padding: 0 5px; font-size: 11px; }
+  .tab svg { width: 15px; flex: none; }
   .promptField { padding: 15px 13px 8px; }
   .promptField textarea { min-height: 120px; font-size: 14px; }
   .imagePromptField { padding-top: 17px; }
@@ -82,6 +82,7 @@
   .references { padding: 0 0 12px; }
   .referenceUploadColumn { width: 66px; flex-basis: 66px; }
   .thumbnail, .upload { width: 66px; height: 66px; }
+  .upload > span { font-size: 9px; white-space: nowrap; }
   .footer { align-items: flex-end; padding: 9px; }
   .controls { gap: 6px; }
   .controlButton, .setting { min-height: 36px; gap: 5px; padding: 6px 7px; font-size: 11px; }
@@ -94,11 +95,23 @@
 }
 
 @media (max-width: 420px) {
-  .tab { gap: 4px; font-size: 11px; }
-  .tab svg { width: 14px; }
-  .footer { align-items: stretch; flex-direction: column; }
+  /* Narrow phones: tighten the step bar, tabs and tiles so the composer keeps
+     a single-line header and the prompt stays above the fold. */
+  .tabs { min-height: 42px; padding: 0 3px; }
+  .tab { gap: 3px; padding: 0 4px; font-size: 10.5px; }
+  .tab svg { width: 13px; }
+  .guide { gap: 3px; padding: 8px 12px 0; font-size: 10px; }
+  .guideStep { gap: 4px; }
+  .guideStep > span:first-child { width: 16px; height: 16px; font-size: 9px; }
+  .guideStep + .guideStep::before { margin: 0 4px; }
+  .promptField { padding: 12px 10px 6px; }
+  .upload > span { font-size: 8.5px; }
+  .optimizerRow { padding: 2px 10px 6px; gap: 6px; }
+  .settingSelect, .modelSelect { max-width: 104px; }
+  .footer { align-items: stretch; flex-direction: column; padding: 8px; }
   .footerActions { justify-content: space-between; }
-  .footerNote, .loginLink { max-width: none; }
+  .footerNote, .loginLink { max-width: none; font-size: 10px; }
+  .continueWithLabel { min-width: 108px; }
 }
 
 .spin { animation: composerSpin 1s linear infinite; }
@@ -107,3 +120,243 @@
 /* 视频类型 + 优化按钮：单独一行，紧跟提示词输入区、参数行之前。 */
 .optimizerRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 21px 10px; }
 .optimizerRow .controlButton { flex: 0 0 auto; }
+
+/* ===== @ 引导条 + 引用次数徽标 ===== */
+.guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 21px 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: #a4a8b2;
+}
+.guideStep { display: inline-flex; align-items: center; gap: 6px; }
+.guideStep > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #eef0f4;
+  color: #9095a0;
+  font-size: 10px;
+  font-weight: 700;
+}
+.guideDone { color: var(--ink, #101623); }
+.guideDone > span:first-child { background: #e9e3fc; color: #7051cf; }
+.guideStep + .guideStep::before { content: "—"; color: #d8dce5; margin: 0 7px; }
+
+.citeBadge {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--purple, #6035ff);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+/* ===== Actor picker (portrait → reference photo) ===== */
+.actorAdd { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.actorAddButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 1px dashed #bbc0cf;
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--muted, #73777d);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.actorAddButton:hover:not(:disabled) { border-color: var(--purple, #6035ff); color: var(--purple, #6035ff); }
+.actorAddButton:hover:not(:disabled) { border-color: var(--purple, #6035ff); color: var(--purple, #6035ff); }
+.actorAddButton:disabled { opacity: .45; cursor: not-allowed; }
+.actorAddHint { font-size: 9.5px; color: var(--muted, #73777d); text-align: center; white-space: nowrap; }
+
+.actorOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #1d193866;
+  backdrop-filter: blur(3px);
+}
+.actorModal {
+  width: min(760px, 100%);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #fff);
+  color: var(--ink, #101623);
+  border-radius: 16px;
+  padding: 20px 22px 22px;
+  box-shadow: 0 40px 100px -40px #10162399;
+}
+.actorModalHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.actorModalHead h2 { font-size: 19px; letter-spacing: -.4px; }
+.actorModalHead p { margin-top: 5px; color: var(--muted, #73777d); font-size: 12px; max-width: 52ch; }
+.actorClose { border: 0; background: none; color: var(--muted, #73777d); cursor: pointer; padding: 2px; line-height: 1; }
+.actorError { margin-top: 10px; padding: 8px 11px; border-radius: 8px; background: #fff3f3; color: #9a3030; font-size: 12px; }
+.actorGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.actorCard {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 0 0 8px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 11px;
+  background: var(--surface, #fff);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, transform .15s;
+}
+.actorCard:hover:not(:disabled) { border-color: var(--purple, #6035ff); transform: translateY(-1px); }
+.actorCard img { pointer-events: none; width: 100%; height: 148px; object-fit: cover; object-position: top center; background: #ece8f4; display: block; }
+.actorCopy { display: grid; gap: 1px; padding: 0 8px; }
+.actorCopy > span { font-size: 12.5px; font-weight: 600; }
+.actorCopy small { color: var(--muted, #73777d); font-size: 10.5px; }
+.actorBusy { position: absolute; inset: 0; display: grid; place-items: center; background: #ffffffcc; }
+@media (max-width: 760px) { .actorGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Optimistic upload tiles: the picked file shows immediately, before the
+   server returns a URL, so the reference strip never looks unresponsive. */
+.pendingThumb { border: 1px solid var(--composer-accent, #6b4dff); background: var(--canvas, #f3f4f6); }
+.pendingThumb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .82; }
+.pendingBadge { position: absolute; top: 5px; right: 5px; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: #ffffffed; color: var(--composer-accent, #6b4dff); box-shadow: 0 1px 5px #0002; }
+.pendingStatus { position: absolute; inset: auto 0 0 0; padding: 3px 5px; overflow: hidden; background: #101623b8; color: #fff; font-size: 9.5px; line-height: 1.3; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.pendingFailed { border-color: #b42318; }
+.pendingFailed .pendingBadge { color: #b42318; }
+.pendingName { display: block; padding: 6px 7px 18px; overflow: hidden; color: var(--muted, #73777d); font-size: 10px; line-height: 1.3; text-overflow: ellipsis; }
+
+/* Video template trigger: replaces the plain "Type" dropdown. */
+.templateButton { cursor: pointer; }
+.templateButton > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.templateButton:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); color: var(--ink, #101623); }
+.templateButton:disabled { cursor: not-allowed; opacity: .6; }
+
+/* Product URL import entry: a quiet link under the reference row so the tile
+   row keeps its single primary action. */
+.importRow { display: flex; justify-content: flex-end; margin: 6px 0 0; }
+.importUrl { display: inline-flex; align-items: center; gap: 5px; padding: 3px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted, #73777d); font-size: 11px; cursor: pointer; }
+.importUrl:hover:not(:disabled) { color: var(--composer-accent, #6b4dff); }
+.importUrl:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Keep the model mark and the model name on one line: long names truncate
+   instead of pushing the availability dot onto a second row. */
+.modelSetting { overflow: hidden; }
+.modelSelect { min-width: 0; }
+.modelSelect :global(span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modelSetting > svg { flex: none; }
+
+/* The current step is filled so the customer always sees where they are. */
+.guideCurrent > span:first-child { border: 1.5px solid var(--composer-accent, #6b4dff); background: transparent; color: var(--composer-accent, #6b4dff); box-shadow: none; }
+.guideCurrent > span:last-child { color: var(--ink, #101623); font-weight: 600; }
+
+/* Dark theme: blend the border with the dark surface, not the light indigo. */
+:global([class*="workspace_dark"]) .composer { border-color: color-mix(in srgb, var(--composer-accent) 24%, var(--line, #2a2f3a)); }
+.composer:focus-within { border-color: color-mix(in srgb, var(--composer-accent) 55%, var(--line, #e3e6ec)); }
+
+/* Two creation entries above the prompt: recreate a showcase, or apply a skill. */
+.modeRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.modeButton { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 999px; background: transparent; color: var(--muted, #73777d); font-size: 11px; cursor: pointer; }
+.modeButton:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); color: var(--ink, #101623); }
+.modeButton:disabled { opacity: .5; cursor: not-allowed; }
+.modeChip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 40%, var(--line, #e3e6ec)); border-radius: 999px; color: var(--ink, #101623); font-size: 11px; }
+.modeChip button { border: 0; background: transparent; color: var(--muted, #73777d); font-size: 14px; line-height: 1; cursor: pointer; }
+
+/* Dark theme: step chips are neutral, not light-gray blocks. */
+:global([class*="workspace_dark"]) .guideStep > span:first-child { background: #232734; color: #9aa1ad; }
+:global([class*="workspace_dark"]) .guideDone > span:first-child { background: #2a2440; color: #c9bfff; }
+
+
+/* One type scale inside the composer: 12px controls, 10px micro labels. */
+.upload > span { max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.2; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.referenceCount { font-size: 10px; }
+.modeButton { font-size: 12px; }
+.modeChip { font-size: 12px; }
+.settingSelect, .modelSelect { font-size: 12px; }
+@media (max-width: 760px) { .upload > span { font-size: 9px; } .referenceCount { font-size: 9px; } }
+
+
+/* Beat `.workspace button { font-size: inherit }` (0,1,1) inside the composer. */
+.composer .modeButton,
+.composer .modeChip,
+.composer .setting,
+.composer .controlButton,
+.composer .templateButton,
+.composer .settingSelect,
+.composer .modelSelect { font-size: 12px; }
+.composer .upload > span,
+.composer .referenceCount { font-size: 10px; }
+@media (max-width: 760px) {
+  .composer .upload > span,
+  .composer .referenceCount { font-size: 9px; }
+}
+
+/* Narrow phones: let the hint and the cost each take a full line so the
+   footer no longer squeezes "Estimated cost" into three lines. */
+@media (max-width: 420px) {
+  .footerActions { flex-wrap: wrap; row-gap: 6px; }
+  .footerActions .footerNote { flex: 1 1 100%; max-width: none; }
+  .footerActions .continueWithLabel { margin-left: auto; }
+  .upload { gap: 4px; }
+  .upload > span { line-height: 1.15; }
+}
+
+
+/* Prompt-optimization module: sits in the empty space next to the template
+   control instead of being a lone small button. */
+.optimizerPanel {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 0;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--composer-accent, #6b4dff) 6%, var(--surface, #fff));
+}
+.optimizerLabel { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--muted, #73777d); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.optimizerSkill { max-width: 190px; font-size: 12px; }
+.optimizerSkillStatic { min-width: 0; overflow: hidden; color: var(--ink, #101623); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.optimizerRun { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 45%, var(--line, #e3e6ec)); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font-size: 12px; font-weight: 600; cursor: pointer; }
+.optimizerRun:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); }
+.optimizerRun:disabled { opacity: .5; cursor: not-allowed; }
+.optimizerHint { min-width: 0; overflow: hidden; color: var(--muted, #73777d); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  .optimizerPanel { flex-wrap: wrap; justify-content: flex-start; }
+  .optimizerHint { display: none; }
+}
+
+.optimizerRow .modeRow { margin: 0; }
+.optimizerRow .modeButton, .optimizerRow .modeChip { min-height: 28px; }

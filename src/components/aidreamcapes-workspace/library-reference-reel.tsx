@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { MediaFallback } from "./media-fallback";
 import styles from "./library.module.css";
 
 export interface LibraryReelItem {
@@ -28,6 +29,7 @@ export function LibraryReferenceReel({ items, onOpen }: { items: LibraryReelItem
   const [paused, setPaused] = useState(false);
   const [index, setIndex] = useState(0);
   const [step, setStep] = useState(158);
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
 
   const measure = useCallback(() => {
     const track = trackRef.current;
@@ -106,7 +108,7 @@ export function LibraryReferenceReel({ items, onOpen }: { items: LibraryReelItem
         </div>
       </div>
 
-      <div className={styles.reelTrack} ref={trackRef} tabIndex={0} aria-label="Reference images, scroll or use the arrow buttons">
+      <div className={styles.reelTrack} ref={trackRef} tabIndex={0} aria-label="Reference images, scroll or use the arrow buttons" translate="no">
         {items.map((item) => (
           <button
             key={item.id}
@@ -115,8 +117,12 @@ export function LibraryReferenceReel({ items, onOpen }: { items: LibraryReelItem
             onClick={() => onOpen(item.taskId)}
             aria-label={`${item.title}: ${item.label || "reference image"}, open this video`}
           >
-            <img className={styles.reelBackdrop} src={item.url} alt="" aria-hidden="true" decoding="async" loading="lazy" />
-            <img className={styles.reelShot} src={item.url} alt="" loading="lazy" decoding="async" />
+            {broken[item.id]
+              ? <MediaFallback kind="video" fill label="Preview unavailable" />
+              : <>
+                <img className={styles.reelBackdrop} src={item.url} alt="" aria-hidden="true" decoding="async" loading="lazy" />
+                <img className={styles.reelShot} src={item.url} alt="" loading="lazy" decoding="async" onError={() => setBroken((current) => ({ ...current, [item.id]: true }))} />
+              </>}
             {item.count > 1 && <span className={styles.reelBadge}>{item.count} refs</span>}
             <span className={styles.reelMeta}>
               <strong>{item.title}</strong>

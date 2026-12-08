@@ -1,16 +1,21 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, Video, WandSparkles, X } from "lucide-react";
-import { useCallback } from "react";
+import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, Video, WandSparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo } from "@/components/model-logo";
-import type { TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
+import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
-import { WAN30_VIDEO_TYPES } from "@/lib/wan30-video-prompt-types";
+import { workspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { WorkspaceSelect } from "./workspace-select";
+import { MentionPrompt } from "./mention-prompt";
+import { MediaPicker } from "./media-picker";
+import { prefetchCustomerAssetPage } from "@/components/app/customer-assets-client-cache";
+import { VideoTemplatePicker } from "./video-template-picker";
+import type { ConfirmedProductBrief, ImportedProductAsset } from "./product-url-import";
 import styles from "./home-composer.module.css";
 
 export type HomeComposerTab = "AI Video Agent" | "AI Video" | "AI Image";
@@ -26,6 +31,8 @@ export interface HomeComposerProps {
   prompt: string;
   onPromptChange: (prompt: string) => void;
   catalog?: WorkspaceCatalog;
+  /** Built-in + customer actors. Their portrait is added as a reference photo. */
+  actors?: ActorAsset[];
   modelId: string;
   onModelChange: (modelId: string) => void;
   aspect: Aspect;
@@ -51,6 +58,22 @@ export interface HomeComposerProps {
   onImageReferenceUpload: (file: File) => void;
   onImageReferenceRemove: (index: number) => void;
   onImageReferenceMove?: (from: number, to: number) => void;
+  /** Adds existing customer asset URLs as references without re-uploading them. */
+  onAddImageReferenceUrl?: (urls: string[], mode: "video" | "image") => void;
+  /** Files still uploading; shown as optimistic tiles and blocks Generate until they settle. */
+  pendingReferences?: PendingReference[];
+  /** Site + customer ids enable the "My library" and "Presenters" picker tabs. */
+  siteId?: string;
+  customerId?: string;
+  /** Required by the picker's "From URL" tab (product-page import). */
+  csrfToken?: string;
+  /** Two extra creation entries: recreate a showcase video, or apply a skill. */
+  onOpenRecreate?: () => void;
+  onOpenSkills?: () => void;
+  recreateLabel?: string;
+  onClearRecreate?: () => void;
+  skillLabel?: string;
+  onClearSkill?: () => void;
   onImageGenerate?: () => void;
   imageGenerateDisabled?: boolean;
   imageGenerateLabel?: string;
@@ -73,8 +96,10 @@ export interface HomeComposerProps {
   loginHref?: string;
 }
 
+// Image-to-video leads: it is the primary entry point, so it sits first and
+// stays the default tab.
 const tabs: { id: HomeComposerTab; label: string; icon: typeof Video }[] = [
-  { id: "AI Video Agent", label: "Text to Video", icon: WandSparkles }, { id: "AI Video", label: "AI Video", icon: Video }, { id: "AI Image", label: "AI Image", icon: ImageIcon },
+  { id: "AI Video", label: "AI Video", icon: Video }, { id: "AI Video Agent", label: "Text to Video", icon: WandSparkles }, { id: "AI Image", label: "AI Image", icon: ImageIcon },
 ];
 const imageStyles: { id: WorkspaceImageTool; label: string }[] = [
   { id: "custom", label: "Custom image" }, { id: "white-background", label: "White background" },
@@ -120,29 +145,41 @@ function referenceMediaName(url: string, fallback: string): string {
   } catch { return fallback; }
 }
 
-function References({ urls, max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos" }: {
-  urls: string[]; max: number; disabled: boolean; canUpload: boolean;
+/** A file that is still uploading: shown immediately so the tile never looks dead. */
+export type PendingReference = { id: string; kind: "image" | "video" | "audio"; localUrl: string; name: string; status: "working" | "failed"; message?: string };
+
+function References({ urls, pending = [], max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos", cites, onOpenPicker }: {
+  urls: string[]; pending?: PendingReference[]; max: number; disabled: boolean; canUpload: boolean;
   onUpload: (file: File) => void; onRemove: (index: number) => void; onMove?: (from: number, to: number) => void; kind: "video" | "image" | "audio";
   accept?: string; addLabel?: string; limitLabel?: string; countNoun?: string;
+  /** 1-based reference index → how many times the prompt references it. */
+  cites?: Record<number, number>;
+  /** When set, the upload tile opens the shared media picker instead of the file dialog. */
+  onOpenPicker?: () => void;
 }) {
   const dropKind: FileKind = accept.startsWith("audio") ? "audio" : accept.startsWith("video") ? "video" : "image";
   const kindLabel = kind === "video" ? "Video" : kind === "audio" ? "Audio" : "Image";
+  const occupied = urls.length + pending.length;
   const { active: dropActive, dropProps } = useFileDropZone((files) => {
     for (const file of files) {
-      if (urls.length >= max) break;
+      if (occupied >= max) break;
       if (fileKind(file) === dropKind) onUpload(file);
     }
   }, disabled || !canUpload);
   return <div className={styles.references}>
     <div className={`${styles.referenceStrip} ${dropActive ? styles.stripActive : ""}`} {...dropProps}>
       <div className={styles.referenceUploadColumn}>
-        {urls.length < max ? <label className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`}>
-          <Upload size={19} aria-hidden="true" /><span>{addLabel}</span>
-          <input type="file" accept={accept} aria-label={`Upload ${addLabel.toLowerCase()} reference`} disabled={disabled || !canUpload} onChange={(event) => {
-            const file = event.target.files?.[0]; event.target.value = ""; if (file) onUpload(file);
-          }} />
-        </label> : <div className={`${styles.upload} ${styles.uploadFull}`} aria-hidden="true"><ImageIcon size={19} /><span>{limitLabel}</span></div>}
-        <span className={styles.referenceCount} aria-label={`${kindLabel} references: ${urls.length} of ${max}`}>{`${urls.length} / ${max} ${countNoun}`}</span>
+        {occupied < max ? (onOpenPicker
+          ? <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={onOpenPicker} aria-haspopup="dialog" aria-label={`${addLabel} — choose an upload, a library photo, or a presenter`}>
+            <LayoutGrid size={19} aria-hidden="true" /><span>{addLabel}</span>
+          </button>
+          : <label className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`}>
+            <Upload size={19} aria-hidden="true" /><span>{addLabel}</span>
+            <input type="file" accept={accept} data-composer-upload={kind} aria-label={`Upload ${addLabel.toLowerCase()} reference`} disabled={disabled || !canUpload} onChange={(event) => {
+              const file = event.target.files?.[0]; event.target.value = ""; if (file) onUpload(file);
+            }} />
+          </label>) : <div className={`${styles.upload} ${styles.uploadFull}`} aria-hidden="true"><ImageIcon size={19} /><span>{limitLabel}</span></div>}
+        <span className={styles.referenceCount} aria-label={`${kindLabel} references: ${occupied} of ${max}`}>{`${occupied} / ${max} ${countNoun}`}</span>
       </div>
       {urls.map((url, index) => <div key={`${url}-${index}`} className={`${styles.thumbnail} ${kind === "audio" ? styles.audioThumb : ""}`} {...(onMove && !disabled ? reorderHandlers(index, disabled, onMove) : {})}>
         {kind === "audio" ? <div className={styles.audioBody}>
@@ -153,19 +190,29 @@ function References({ urls, max, disabled, canUpload, onUpload, onRemove, onMove
         </div> : kind === "video" ? <>
           {/* Customer assets may use private authenticated URLs. */}
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <video src={url} preload="metadata" muted playsInline tabIndex={-1} aria-label={`${kindLabel} reference ${index + 1}`} />
+          <video src={url} poster={`${url}${url.includes("?") ? "&" : "?"}poster=1`} preload="metadata" muted playsInline tabIndex={-1} aria-label={`${kindLabel} reference ${index + 1}`} />
         </> : <>
           {/* Customer assets may use private authenticated URLs. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={`${kindLabel} reference ${index + 1}`} decoding="async" loading="lazy" />
         </>}
         <button type="button" className={styles.remove} disabled={disabled} onClick={() => onRemove(index)} aria-label={`Remove ${kind} reference ${index + 1}`}><X size={13} /></button>
+        {kind === "image" && cites?.[index + 1] ? <span className={styles.citeBadge} title={`Referenced ${cites[index + 1]} times in the prompt`}>{`×${cites[index + 1]}`}</span> : null}
+      </div>)}
+      {pending.map((item) => <div key={item.id} className={`${styles.thumbnail} ${styles.pendingThumb} ${item.status === "failed" ? styles.pendingFailed : ""}`} aria-live="polite">
+        {kind === "audio"
+          ? <span className={styles.pendingName} title={item.name}>{item.name}</span>
+          : <>{/* Local object URL: shows the picked file before the upload finishes. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {kind === "image" && <img src={item.localUrl} alt="" decoding="async" />}</>}
+        <span className={styles.pendingBadge}>{item.status === "failed" ? <X size={14} aria-hidden="true" /> : <Loader2 size={14} className={styles.spin} aria-hidden="true" />}</span>
+        <span className={styles.pendingStatus}>{item.status === "failed" ? (item.message || "Upload failed") : "Uploading…"}</span>
       </div>)}
     </div>
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -175,15 +222,163 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
   const tooManyReferences = videoMode && videoReferenceUrls.length > referenceLimit;
   const missingReference = videoMode && !videoReferenceUrls.length;
-  const canContinue = !disabled && !(imageMode && onImageGenerate && imageGenerateDisabled) && (imageMode || draftMode || validVideo) && !tooManyReferences && !missingReference;
+  const uploading = pendingReferences.some((item) => item.status === "working");
+  const canContinue = !disabled && !uploading && !(imageMode && onImageGenerate && imageGenerateDisabled) && (imageMode || draftMode || validVideo) && !tooManyReferences && !missingReference;
   const promptValue = imageMode ? imageInput.prompt : prompt;
+  const hasReference = imageMode ? imageInput.assetUrls.length > 0 : videoReferenceUrls.length > 0;
+  const hasMention = /@img\d/.test(promptValue);
+  // Step 3 only completes after the user actually changes an option.
+  const [optionsTouched, setOptionsTouched] = useState(false);
+  // One clear "what to do next" line instead of several competing hints.
+  const currentStep = !draftMode && !hasReference && (imageMode || (videoMode && canUpload)) ? 1 : !hasMention ? 2 : !optionsTouched ? 3 : 4;
+  // One picker covers every image source (library, presenters, local file) so
+  // the composer keeps a single "Add media" tile.
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  // @ only references images already attached to this draft; the serialized
+  // prompt keeps `@imgN` so drafts, login handoff and the API stay plain text.
+  const mentionReferences = useMemo(() => {
+    const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls).map((url, index) => ({ index: index + 1, label: `img${index + 1}`, url, kind: "image" as const }));
+    if (!videoMode) return images;
+    const videos = videoReferenceFiles.map((url, index) => ({ index: index + 1, label: `vid${index + 1}`, url, kind: "video" as const }));
+    const audios = audioReferenceFiles.map((url, index) => ({ index: index + 1, label: `aud${index + 1}`, url, kind: "audio" as const }));
+    // Uploading references appear immediately so the menu is never empty while
+    // the file is still in flight; they become selectable when committed.
+    const pendingImages = pendingReferences.filter((item) => item.kind === "image").map((item, index) => ({ index: images.length + index + 1, label: `img${images.length + index + 1}`, url: item.localUrl, kind: "image" as const, status: "uploading" as const }));
+    const pendingVideos = pendingReferences.filter((item) => item.kind === "video").map((item, index) => ({ index: videos.length + index + 1, label: `vid${videos.length + index + 1}`, url: item.localUrl, kind: "video" as const, status: "uploading" as const }));
+    const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, label: `aud${audios.length + index + 1}`, url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
+    return [...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
+  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences]);
+  const citeCounts = useMemo(() => {
+    const counts: Record<number, number> = {};
+    for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
+      const index = Number(match[1]);
+      counts[index] = (counts[index] ?? 0) + 1;
+    }
+    return counts;
+  }, [promptValue]);
+  /** Removing a reference also drops its @ tokens and shifts the ones after it. */
+  const remapPromptAfterRemoval = useCallback((value: string, removedIndex: number) => {
+    const next = value.replace(/@img(\d{1,3})/g, (match, digits: string) => {
+      const index = Number(digits);
+      if (index === removedIndex) return "";
+      return index > removedIndex ? `@img${index - 1}` : match;
+    });
+    return next.replace(/[ \t]{2,}/g, " ").replace(/\s+$/, "");
+  }, []);
+  const handleVideoReferenceRemove = useCallback((index: number) => {
+    onVideoReferenceRemove(index);
+    onPromptChange(remapPromptAfterRemoval(prompt, index + 1));
+  }, [onPromptChange, onVideoReferenceRemove, prompt, remapPromptAfterRemoval]);
+  const referenceCount = imageMode ? imageInput.assetUrls.length : videoReferenceUrls.length;
+  const referenceMax = imageMode ? (catalog?.imageReferenceMax ?? 4) : referenceLimit;
+  const pendingImageCount = pendingReferences.filter((item) => item.kind === "image").length;
+  const referenceRemaining = Math.max(0, referenceMax - referenceCount - pendingImageCount);
+  const addActorPhoto = useCallback(async (actor: ActorAsset, resolvedSrc?: string) => {
+    if (referenceMax - referenceCount <= 0) throw new Error("The reference limit is reached. Remove a photo to add another.");
+    // The published portrait may be absent on hosts that only ship the
+    // responsive variant, so try the original first and fall back once.
+    // The rendered responsive file is usually cached, so try it first; the
+    // original portrait URL can be a 404 on hosts that only ship variants.
+    const candidates = [resolvedSrc, actor.portraitFallbackUrl, actor.imageUrl].filter((url): url is string => Boolean(url));
+    let blob: Blob | null = null;
+    let lastStatus = 0;
+    for (const url of candidates) {
+      const response = await fetch(url);
+      lastStatus = response.status;
+      const contentType = response.headers.get("content-type") ?? "";
+      if (response.ok && contentType.startsWith("image/")) { blob = await response.blob(); break; }
+    }
+    if (!blob) throw new Error(`Could not load ${actor.name}'s photo (${lastStatus || "unavailable"})`);
+    const extension = blob.type.includes("png") ? "png" : blob.type.includes("jpeg") ? "jpg" : "webp";
+    const file = new File([blob], `${actor.actorId}.${extension}`, { type: blob.type || "image/webp" });
+    if (imageMode) onImageReferenceUpload(file); else onVideoReferenceUpload(file);
+  }, [imageMode, onImageReferenceUpload, onVideoReferenceUpload, referenceCount, referenceMax]);
+  // Warm the picker's first page while the customer is still reading the page,
+  // so opening "Add media" shows thumbnails instead of a skeleton.
+  useEffect(() => {
+    if (!canUpload || !siteId || !customerId) return;
+    const timer = window.setTimeout(() => prefetchCustomerAssetPage(siteId, customerId), 600);
+    return () => window.clearTimeout(timer);
+  }, [canUpload, siteId, customerId]);
+
+  const openMediaPicker = useCallback(() => { if (!canUpload) return; setMediaPickerOpen(true); }, [canUpload]);
+  const handlePickerUpload = useCallback((files: File[]) => {
+    for (const file of files.slice(0, Math.max(referenceRemaining, 0))) {
+      if (imageMode) onImageReferenceUpload(file); else onVideoReferenceUpload(file);
+    }
+  }, [imageMode, onImageReferenceUpload, onVideoReferenceUpload, referenceRemaining]);
+  const handlePickerUrls = useCallback((urls: string[]) => {
+    const current = imageMode ? imageInput.assetUrls : videoReferenceUrls;
+    const next = urls.filter((url) => !current.includes(url)).slice(0, Math.max(referenceRemaining, 0));
+    if (!next.length) return;
+    if (onAddImageReferenceUrl) onAddImageReferenceUrl(next, imageMode ? "image" : "video");
+    else if (imageMode) onImageInputChange({ ...imageInput, assetUrls: [...imageInput.assetUrls, ...next].slice(0, 4) });
+  }, [imageInput, imageMode, onAddImageReferenceUrl, onImageInputChange, referenceRemaining, videoReferenceUrls]);
+  const applySpec = (next: { aspect?: Aspect; duration?: Duration; resolution?: string }) => {
+    const aspectNext = next.aspect ?? selectedAspect;
+    const durationNext = next.duration ?? selectedDuration;
+    const resolutionNext = next.resolution ?? selectedResolution;
+    setOptionsTouched(true);
+    if (next.aspect) onAspectChange(aspectNext as Aspect);
+    if (next.duration) onDurationChange(durationNext as Duration);
+    if (next.resolution) onResolutionChange?.(resolutionNext);
+    if (!family) return;
+    const channel = resolveFamilyChannel(catalog?.models ?? [], family, {
+      aspect: aspectNext,
+      duration: durationNext,
+      resolution: resolutionNext
+    }, model?.id);
+    if (channel && channel !== model?.id) onModelChange(channel);
+  };
+  const applyVideoTemplate = useCallback((templateId: string) => {
+    const template = workspaceVideoTemplate(templateId as Parameters<typeof workspaceVideoTemplate>[0]);
+    onVideoTypeChange?.(template.id);
+    setOptionsTouched(true);
+    if (template.aspect || template.duration) applySpec({ ...(template.aspect ? { aspect: template.aspect } : {}), ...(template.duration ? { duration: template.duration as Duration } : {}) });
+    // A template is a starting point, not an append. Replacing keeps prompts
+    // short and makes the click visibly change the composer.
+    const next = template.prompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
+    if (imageMode) onImageInputChange({ ...imageInput, prompt: next });
+    else onPromptChange(next);
+  }, [applySpec, imageInput, imageMode, onImageInputChange, onPromptChange, onVideoTypeChange]);
+  /**
+   * Picker "From URL" result: add the imported product photo and draft the
+   * product copy into the prompt so the customer only edits what they need.
+   */
+  const handleProductImported = useCallback((asset: ImportedProductAsset, title?: string, brief?: ConfirmedProductBrief) => {
+    const url = asset.previewUrl;
+    const block = [title?.trim(), brief?.description?.value?.trim()].filter(Boolean).join("\n");
+    const mergePrompt = (current: string) => (block ? (current.trim() ? `${current.trim()}\n\n${block}` : block) : current).slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
+    if (imageMode) {
+      const max = catalog?.imageReferenceMax ?? 4;
+      const urls = url && !imageInput.assetUrls.includes(url) && imageInput.assetUrls.length < max
+        ? [...imageInput.assetUrls, url].slice(0, max)
+        : imageInput.assetUrls;
+      onImageInputChange({ ...imageInput, assetUrls: urls, prompt: mergePrompt(imageInput.prompt) });
+      return;
+    }
+    if (url && !videoReferenceUrls.includes(url) && referenceRemaining > 0) {
+      if (onAddImageReferenceUrl) onAddImageReferenceUrl([url], "video");
+    }
+    onPromptChange(mergePrompt(prompt));
+  }, [catalog?.imageReferenceMax, imageInput, imageMode, onAddImageReferenceUrl, onImageInputChange, onPromptChange, prompt, referenceRemaining, videoReferenceUrls]);
+
+  const handleImageReferenceRemove = useCallback((index: number) => {
+    onImageReferenceRemove(index);
+    onImageInputChange({ ...imageInput, prompt: remapPromptAfterRemoval(imageInput.prompt, index + 1), assetUrls: imageInput.assetUrls.filter((_, position) => position !== index) });
+  }, [imageInput, onImageInputChange, onImageReferenceRemove, remapPromptAfterRemoval]);
+  const requestReferenceUpload = useCallback(() => {
+    if (canUpload) setMediaPickerOpen(true);
+  }, [canUpload]);
   const imageAspects = WORKSPACE_ASPECTS;
   const imageStyleOptions = imageStyles.map((style) => ({ value: style.id, label: style.label }));
   const imageAspectOptions = imageAspects.map((value) => ({ value, label: value }));
   const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
   const familyMode = Boolean(catalog?.familyPickerEnabled);
+  const visibleFamilies = familyMode && families.some((item) => item.available) ? families.filter((item) => item.available) : families;
   const modelOptions = familyMode
-    ? families.map((item) => ({
+    ? visibleFamilies.map((item) => ({
         value: item.key,
         label: item.displayName,
         disabled: !item.available,
@@ -208,21 +403,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       resolution: selectedResolution
     }, model?.id);
     if (channel) onModelChange(channel);
-  };
-  const applySpec = (next: { aspect?: Aspect; duration?: Duration; resolution?: string }) => {
-    const aspectNext = next.aspect ?? selectedAspect;
-    const durationNext = next.duration ?? selectedDuration;
-    const resolutionNext = next.resolution ?? selectedResolution;
-    if (next.aspect) onAspectChange(aspectNext as Aspect);
-    if (next.duration) onDurationChange(durationNext as Duration);
-    if (next.resolution) onResolutionChange?.(resolutionNext);
-    if (!family) return;
-    const channel = resolveFamilyChannel(catalog?.models ?? [], family, {
-      aspect: aspectNext,
-      duration: durationNext,
-      resolution: resolutionNext
-    }, model?.id);
-    if (channel && channel !== model?.id) onModelChange(channel);
   };
   const aspectOptions = aspects.map((value) => ({ value, label: value }));
   const durationOptions = durations.map((item) => ({ value: String(item.value), label: item.label }));
@@ -260,45 +440,71 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       }}><Icon size={17} aria-hidden="true" /><span>{tabs[index].label}</span></button>)}
     </div>}
     <div id={showTabs ? "home-composer-panel" : undefined} role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `home-tab-${tabs.findIndex((item) => item.id === activeTab)}` : undefined}>
+      <ol className={styles.guide} aria-label="How it works">
+        <li className={`${styles.guideStep} ${draftMode || hasReference ? styles.guideDone : ""} ${currentStep === 1 ? styles.guideCurrent : ""}`} title={draftMode ? "Describe the product and the story" : "Add a product photo, import one from a URL, or pick a presenter"}><span>1</span><span>{draftMode ? "Describe" : "Add photos"}</span></li>
+        <li className={`${styles.guideStep} ${hasMention ? styles.guideDone : ""} ${currentStep === 2 ? styles.guideCurrent : ""}`} title="Type @ in the prompt to place a photo"><span>2</span><span>Mention with @</span></li>
+        <li className={`${styles.guideStep} ${optionsTouched ? styles.guideDone : ""} ${currentStep === 3 ? styles.guideCurrent : ""}`} title="Pick the model, ratio, duration and resolution"><span>3</span><span>Set options</span></li>
+        <li className={`${styles.guideStep} ${currentStep === 4 ? styles.guideCurrent : ""}`} title="Review the cost, then generate"><span>4</span><span>Generate</span></li>
+      </ol>
       <div className={`${styles.promptField} ${imageMode ? styles.imagePromptField : ""} ${promptDropActive ? styles.dropActive : ""}`} {...promptDropProps}>
         <div className={styles.referenceRow}>
-          {videoMode && <References kind="image" urls={videoReferenceUrls} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={onVideoReferenceRemove} onMove={onVideoReferenceMove} />}
-          {videoMode && (model?.videoReferenceMax ?? 0) > 0 && onVideoFileUpload && onVideoFileRemove && <References kind="video" urls={videoReferenceFiles} max={model!.videoReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onVideoFileUpload} onRemove={onVideoFileRemove} onMove={onVideoFileMove} accept="video/mp4,video/quicktime,video/webm" addLabel="Add video" limitLabel="Video limit" countNoun="videos" />}
-          {videoMode && (model?.audioReferenceMax ?? 0) > 0 && onAudioFileUpload && onAudioFileRemove && <References kind="audio" urls={audioReferenceFiles} max={model!.audioReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onAudioFileUpload} onRemove={onAudioFileRemove} onMove={onAudioFileMove} accept="audio/*" addLabel="Add audio" limitLabel="Audio limit" countNoun="audio files" />}
-          {imageMode && <References kind="image" urls={imageInput.assetUrls} max={catalog?.imageReferenceMax ?? 4} disabled={disabled} canUpload={canUpload} onUpload={onImageReferenceUpload} onRemove={onImageReferenceRemove} onMove={onImageReferenceMove} />}
+          {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} />}
+          {videoMode && (model?.videoReferenceMax ?? 0) > 0 && onVideoFileUpload && onVideoFileRemove && <References kind="video" urls={videoReferenceFiles} pending={pendingReferences.filter((item) => item.kind === "video")} max={model!.videoReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onVideoFileUpload} onRemove={onVideoFileRemove} onMove={onVideoFileMove} accept="video/mp4,video/quicktime,video/webm" addLabel="Add video" limitLabel="Video limit" countNoun="videos" />}
+          {videoMode && (model?.audioReferenceMax ?? 0) > 0 && onAudioFileUpload && onAudioFileRemove && <References kind="audio" urls={audioReferenceFiles} pending={pendingReferences.filter((item) => item.kind === "audio")} max={model!.audioReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onAudioFileUpload} onRemove={onAudioFileRemove} onMove={onAudioFileMove} accept="audio/*" addLabel="Add audio" limitLabel="Audio limit" countNoun="audio files" />}
+          {imageMode && <References kind="image" urls={imageInput.assetUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={catalog?.imageReferenceMax ?? 4} disabled={disabled} canUpload={canUpload} onUpload={onImageReferenceUpload} onRemove={handleImageReferenceRemove} onMove={onImageReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} />}
         </div>
-        <textarea value={promptValue} disabled={disabled} onChange={(event) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: event.target.value.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(event.target.value); }} onPaste={(event) => {
-          const files = takePasteFiles(event);
-          if (!importEnabled || !files.length) return;
-          event.preventDefault();
-          importComposerFiles(files);
-        }} placeholder={imageMode ? "Describe the product image you want to create…" : videoMode ? "Describe your video idea…" : "Describe your product and the story you want to tell…"} aria-label={imageMode ? "Describe your image idea" : "Describe your video idea"} maxLength={WORKSPACE_PROMPT_MAX_LENGTH} />
+        <MentionPrompt
+          value={promptValue}
+          onChange={(next) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)); }}
+          references={mentionReferences}
+          placeholder={imageMode
+            ? "Describe the image you want. Type @ to place a photo you added — e.g. “@img1 on a marble counter, soft daylight, 3:4”."
+            : videoMode
+              ? "Describe the shot. Type @ to place a photo you added — e.g. “@img1 on a wooden table, slow push-in, warm light”."
+              : "Describe the product and the story in one or two sentences — the storyboard is written from this text."}
+          ariaLabel={imageMode ? "Describe your image idea" : "Describe your video idea"}
+          maxLength={WORKSPACE_PROMPT_MAX_LENGTH}
+          disabled={disabled}
+          tall={imageMode}
+          mentionEnabled={!draftMode}
+          onRequestUpload={importEnabled ? requestReferenceUpload : undefined}
+          onPasteFiles={(event) => {
+            const files = takePasteFiles(event);
+            if (!importEnabled || !files.length) return;
+            event.preventDefault();
+            importComposerFiles(files);
+          }}
+        />
         <span className={styles.characterCount}>{`${promptValue.length} / ${WORKSPACE_PROMPT_MAX_LENGTH}`}</span>
       </div>
       {/* 视频类型 + 优化 skill + Wan3.0 优化：单独一行，紧跟提示词输入区。 */}
-      {(videoMode || draftMode) && (onVideoTypeChange || onOptimizePrompt) && <div className={styles.optimizerRow}>
-        {onVideoTypeChange && <div className={styles.setting}><Film size={15} aria-hidden="true" /><span>Type</span><WorkspaceSelect
-          ariaLabel="Video type"
-          disabled={disabled}
-          value={videoTypeId ?? "general"}
-          options={WAN30_VIDEO_TYPES.map((type) => ({ value: type.id, label: type.label }))}
-          onChange={(value) => onVideoTypeChange(value)}
-          bare
-          buttonClassName={styles.settingSelect}
-        /></div>}
-        {onOptimizePrompt && promptSkills.length > 1 && onPromptSkillChange && <div className={styles.setting}><BookOpen size={15} aria-hidden="true" /><span>Skill</span><WorkspaceSelect
-          ariaLabel="Optimization skill"
-          disabled={disabled}
-          value={promptSkillSlug || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
-          options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
-          onChange={(value) => onPromptSkillChange(value)}
-          bare
-          buttonClassName={styles.settingSelect}
-        /></div>}
-        {onOptimizePrompt && <button type="button" className={styles.controlButton} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Optimize this prompt with the selected skill" aria-label="Optimize prompt">
-          {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
-          <span>{promptOptimizing ? "Optimizing…" : "Optimize"}</span>
+      {(videoMode || draftMode) && <div className={styles.optimizerRow}>
+        {(videoMode || draftMode) && (onOpenRecreate || onOpenSkills) && <div className={styles.modeRow}>
+          {onOpenRecreate && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenRecreate}><Sparkles size={14} aria-hidden="true" /><span>Recreate a hit</span></button>}
+          {onOpenSkills && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenSkills}><WandSparkles size={14} aria-hidden="true" /><span>Skills</span></button>}
+          {recreateLabel && <span className={styles.modeChip}>Recreating: {recreateLabel}<button type="button" onClick={onClearRecreate} aria-label="Clear recreated video">×</button></span>}
+          {skillLabel && <span className={styles.modeChip}>Skill: {skillLabel}<button type="button" onClick={onClearSkill} aria-label="Clear skill">×</button></span>}
+        </div>}
+        {(onVideoTypeChange || onOptimizePrompt) && <>
+        {onVideoTypeChange && <button type="button" className={`${styles.setting} ${styles.templateButton}`} disabled={disabled} onClick={() => setTemplatePickerOpen(true)} aria-haspopup="dialog" title="Choose a video template with a ready prompt">
+          <Film size={15} aria-hidden="true" /><span>{workspaceVideoTemplate((videoTypeId ?? "general") as Parameters<typeof workspaceVideoTemplate>[0]).title}</span><LayoutGrid size={13} aria-hidden="true" />
         </button>}
+        {onOptimizePrompt && <div className={styles.optimizerPanel}>
+          {promptSkills.length > 1 && onPromptSkillChange && <WorkspaceSelect
+            ariaLabel="Optimization skill"
+            disabled={disabled}
+            value={promptSkillSlug || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
+            options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
+            onChange={(value) => onPromptSkillChange(value)}
+            bare
+            buttonClassName={styles.optimizerSkill}
+          />}
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected skill" aria-label="Optimize prompt">
+            {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
+            <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
+          </button>
+        </div>}
+        </>}
       </div>}
       <div className={styles.footer}>
         <div className={styles.controls}>
@@ -327,7 +533,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             disabled={disabled || !catalog?.models.length}
             value={familyMode ? family?.key ?? "" : model?.id ?? ""}
             options={modelOptions}
-            onChange={familyMode ? selectFamily : onModelChange}
+            onChange={(value) => { setOptionsTouched(true); (familyMode ? selectFamily : onModelChange)(value); }}
             bare
             buttonClassName={`${styles.settingSelect} ${styles.modelSelect}`}
             placeholder="No model connected"
@@ -365,18 +571,50 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         </>}
         </div>
         <div className={styles.footerActions}>
-          {tooManyReferences && <span className={styles.footerNote} role="status">{`Remove photos to fit this model's ${referenceLimit}-photo limit.`}</span>}
-          {videoMode && missingReference && <span className={styles.footerNote} role="status">Add a reference photo to start.</span>}
-          {videoMode && !validVideo && <span className={styles.footerNote} role="status">Choose an available model.</span>}
+          <span className={styles.footerNote} role="status">{tooManyReferences
+            ? `Remove photos to fit this model's ${referenceLimit}-photo limit.`
+            : videoMode && missingReference && canUpload
+              ? "Step 1 · Add a photo to start."
+              : videoMode && !validVideo
+                ? "Choose an available model for these settings."
+                : !hasMention && hasReference
+                  ? "Step 2 · Type @ in the prompt to place your photo (optional)."
+                  : currentStep === 4
+                    ? "Step 4 · Review the cost, then generate."
+                    : ""}</span>
           {!imageMode && creditsNote && <span className={styles.footerNote} role="status">{creditsNote}</span>}
           {!canUpload && (videoMode || imageMode) && loginHref && <a className={styles.loginLink} href={loginHref} onClick={(event) => {
             if (!onLogin || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             onLogin();
-          }}>Log in to add photos</a>}
-          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Continue to image" : draftMode ? "Start video draft" : "Continue to video"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}) })}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
+          }}>Log in to add photos and generate</a>}
+          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Generate" : "Generate"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}) })}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
-  </section>;
-}
+
+      <MediaPicker
+        open={mediaPickerOpen}
+        mode={imageMode ? "image" : "video"}
+        remaining={referenceRemaining}
+        siteId={siteId}
+        customerId={customerId}
+        csrfToken={csrfToken}
+        loginHref={loginHref}
+        actors={actors}
+        busy={disabled}
+        onClose={() => setMediaPickerOpen(false)}
+        onUploadFiles={handlePickerUpload}
+        onPickUrls={handlePickerUrls}
+        onPickActor={async (actor, resolvedSrc) => { await addActorPhoto(actor, resolvedSrc); }}
+        onProductImported={handleProductImported}
+      />
+      <VideoTemplatePicker
+        open={templatePickerOpen}
+        siteId={siteId}
+        selectedId={videoTypeId}
+        onClose={() => setTemplatePickerOpen(false)}
+        onSelect={(template) => { applyVideoTemplate(template.id); setTemplatePickerOpen(false); }}
+      />
+    </section>;
+  }

@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const base='http://127.0.0.1:3002';
+const b=await chromium.launch({channel:'chrome',headless:true});
+const ctx=await b.newContext({viewport:{width:1440,height:980},deviceScaleFactor:2});
+const p=await ctx.newPage();
+p.on('pageerror',e=>console.log('ERR',e.message));
+p.on('response',async r=>{ const u=r.url(); if(/assets|reference|upload/.test(u)&&r.request().method()==='POST'){ let t='';try{t=(await r.text()).slice(0,150)}catch{} console.log('POST',r.status(),u.replace(base,''),t.replace(/\s+/g,' ')); } });
+await ctx.request.post(`${base}/api/sites/site_aidreamcapes/auth/login`,{data:{email:'qa-nav-933167@aidreamcapes.localhost',password:'Test1234!'}});
+await p.goto(`${base}/site/aidreamcapes/app/create/home`,{waitUntil:'domcontentloaded'});
+await p.waitForTimeout(5000);
+await p.locator('input[type="file"][data-composer-upload="image"]').first().setInputFiles('public/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/actors/ari-640--320.webp');
+await p.waitForTimeout(9000);
+console.log('refs label:', await p.locator('span[aria-label*="references"]').first().innerText().catch(()=>'-'));
+console.log('alerts:', await p.locator('[role="alert"]').allInnerTexts());
+console.log('generate disabled:', await p.locator('button',{hasText:/Generate/}).first().isDisabled());
+await p.screenshot({path:'/private/var/folders/_w/l7qb3zvn2m70p3qtmkphxp580000gn/T/login-check2.png', animations:'disabled', timeout:25000}).catch(()=>{});
+await b.close();

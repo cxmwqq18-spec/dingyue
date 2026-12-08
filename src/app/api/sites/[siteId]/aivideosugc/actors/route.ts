@@ -7,11 +7,13 @@ import { getCustomerAssetsRelational, toThemeRuntimeAssetRelational } from "@/li
 import { getWorkspaceActors } from "@/lib/aidreamcapes-workspace/provider";
 import { WORKSPACE_LANGUAGES } from "@/lib/aidreamcapes-workspace/catalogs";
 import { workspaceAssetHasMedia } from "@/lib/aidreamcapes-workspace/asset-contracts";
+import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import { WorkspaceError, type ActorAsset, type VideoLanguage } from "@/lib/aidreamcapes-workspace/types";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ siteId: string }> };
 export async function GET(request: NextRequest, { params }: Context) {
-  try { const { siteId } = await params; const auth = await workspaceAuth(request, siteId); if (!auth.ok) return auth.response; return workspaceResponse({ actors: [...await getWorkspaceActors(siteId), ...await listActors(siteId, auth.current.customer.id)] }); }
+  try { const { siteId } = await params; const auth = await workspaceAuth(request, siteId); if (!auth.ok) return auth.response; const actors = [...await getWorkspaceActors(siteId), ...await listActors(siteId, auth.current.customer.id)];
+    return workspaceResponse({ actors: actors.map((actor) => ({ ...actor, portraitFallbackUrl: aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })) }); }
   catch (error) { return workspaceFailure(error); }
 }
 export async function POST(request: NextRequest, { params }: Context) {
@@ -34,10 +36,12 @@ export async function POST(request: NextRequest, { params }: Context) {
       refAudio = String(body.refAudio);
     }
     const actorId = `custom-${randomUUID()}`;
+    const isClone = body.category === "clone";
     const voice = body.gender === "female"
       ? { timbre: "warm", label: "Warm & friendly", vocalProfile: "A female voice with a warm, friendly tone, medium-slow pace and moderate breathiness." }
       : { timbre: "low", label: "Deep & resonant", vocalProfile: "A low, resonant male voice with a slower pace and clear chest resonance." };
     const actor: ActorAsset = { actorId, name: body.name.trim(), gender: body.gender as ActorAsset["gender"], ageRange: body.ageRange, imageUrl: String(body.imageUrl),
+      ...(isClone ? { category: "clone", description: "Reusable clone built from your portrait. Voice training is not connected." } : {}),
       identityPrompt: `One ${body.gender} adult, age ${body.ageRange}, exactly matching the supplied actor reference's face, hairstyle, clothing and natural skin texture.`,
       voice: { voiceId: `mock:aidreamcapes:${body.gender}:${actorId}:v1`, gender: body.gender as ActorAsset["gender"], timbre: voice.timbre, label: voice.label,
         language: body.languages[0] as VideoLanguage, languages: Array.from(new Set(body.languages)) as VideoLanguage[], vocalProfile: voice.vocalProfile, refAudio, speed: 1, pitch: 0 } };

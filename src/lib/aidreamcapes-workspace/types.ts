@@ -84,6 +84,8 @@ export interface ActorVoiceSnapshot {
 }
 export interface ActorAsset {
   actorId: string; name: string; imageUrl: string; gender: ActorGender; ageRange: string; identityPrompt: string;
+  /** Lower-resolution variant that exists on hosts where the original portrait is not published. */
+  portraitFallbackUrl?: string;
   genderLabel?: string; appearance?: string; scene?: string; style?: string; description?: string;
   category?: string; talent?: string; sampleLine?: string; action?: string; ambient?: string; sourceRef?: string;
   voice: ActorVoice;

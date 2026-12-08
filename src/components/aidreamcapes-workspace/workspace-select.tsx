@@ -31,6 +31,14 @@ type WorkspaceSelectProps = {
 
 const THEME_VARIABLES = ["--ink", "--muted", "--line", "--surface", "--canvas", "--purple"];
 
+// Menu sizing: wide enough for a real model name, never wider than a panel.
+const MENU_MIN_WIDTH = 260;
+const MENU_MAX_WIDTH = 360;
+const MENU_GUTTER = 8;
+// Hints longer than this read better on their own truncated line than squeezed
+// against the label.
+const INLINE_HINT_LIMIT = 22;
+
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
@@ -57,11 +65,14 @@ export function WorkspaceSelect({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; theme: string } | null>(null);
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number; theme: string } | null>(null);
   const typeAhead = useRef({ query: "", at: 0 });
 
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selectedLabel = selectedIndex >= 0 ? options[selectedIndex].label : placeholder ?? "";
+  // A single shared icon column keeps labels aligned even when a list mixes
+  // options with and without a brand mark.
+  const hasOptionIcons = useMemo(() => options.some((option) => Boolean(option.icon)), [options]);
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -75,13 +86,18 @@ export function WorkspaceSelect({
     // control sits near the bottom edge.
     const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
     const height = Math.max(140, Math.min(320, openUp ? spaceAbove - 12 : spaceBelow - 12));
+    // Match the trigger, then clamp: the menu is never clipped by a viewport
+    // edge and never grows past the readable width.
+    const maxWidth = Math.min(MENU_MAX_WIDTH, window.innerWidth * 0.92, window.innerWidth - MENU_GUTTER * 2);
+    const width = Math.min(Math.max(MENU_MIN_WIDTH, rect.width), maxWidth);
+    const left = Math.max(MENU_GUTTER, Math.min(rect.left, window.innerWidth - width - MENU_GUTTER));
     setPosition({
       ...(openUp ? { bottom: Math.round(window.innerHeight - rect.top + 6) } : { top: Math.round(rect.bottom + 6) }),
-      left: Math.round(rect.left),
-      width: Math.max(rect.width, 190),
+      left: Math.round(left),
+      width: Math.round(width),
+      maxHeight: height,
       theme
     });
-    if (menuRef.current) menuRef.current.style.maxHeight = `${height}px`;
   }, []);
 
   useIsomorphicLayoutEffect(() => {
@@ -194,6 +210,7 @@ export function WorkspaceSelect({
 
   const menu = useMemo(() => {
     if (!open || !position || typeof document === "undefined") return null;
+    const dense = options.length > 8;
     return createPortal(
       <div
         ref={menuRef}
@@ -201,12 +218,23 @@ export function WorkspaceSelect({
         role="listbox"
         aria-label={ariaLabel}
         aria-activedescendant={activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined}
-        className={`${styles.menu} ${menuClassName ?? ""}`}
-        style={{ ...(position.top != null ? { top: position.top } : {}), ...(position.bottom != null ? { bottom: position.bottom } : {}), left: position.left, minWidth: position.width, ...parseTheme(position.theme) }}
+        className={`${styles.menu} ${dense ? styles.menuDense : ""} ${menuClassName ?? ""}`}
+        style={{
+          ...(position.top != null ? { top: position.top } : {}),
+          ...(position.bottom != null ? { bottom: position.bottom } : {}),
+          left: position.left,
+          width: position.width,
+          maxHeight: position.maxHeight,
+          ...parseTheme(position.theme)
+        }}
       >
         {options.length ? options.map((option, index) => {
           const isSelected = option.value === value;
           const isActive = index === activeIndex;
+          // Short hints share the label line; long ones drop to their own
+          // truncated line so the label always stays readable on one line.
+          const stackedHint = option.hint && option.hint.length > INLINE_HINT_LIMIT ? option.hint : undefined;
+          const inlineHint = option.hint && !stackedHint ? option.hint : undefined;
           return <div
             key={option.value}
             id={`${listId}-option-${index}`}
@@ -214,22 +242,25 @@ export function WorkspaceSelect({
             aria-selected={isSelected}
             aria-disabled={option.disabled ? "true" : undefined}
             className={`${styles.option} ${isActive ? styles.optionActive : ""} ${isSelected ? styles.optionSelected : ""} ${option.disabled ? styles.optionDisabled : ""}`}
-            onMouseEnter={() => setActiveIndex(index)}
+            onMouseEnter={() => { if (!option.disabled) setActiveIndex(index); }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => commit(index)}
           >
-            <span className={styles.optionText}>
-              {option.icon ? <span aria-hidden="true" className={styles.optionIcon}>{option.icon}</span> : null}
-              <span className={styles.optionLabel}>{option.label}</span>
-              {option.hint ? <span className={styles.optionHint}>{option.hint}</span> : null}
+            {hasOptionIcons ? <span aria-hidden="true" className={`${styles.optionIcon} ${option.icon ? "" : styles.optionIconEmpty}`}>{option.icon ?? null}</span> : null}
+            <span className={styles.optionBody}>
+              <span className={styles.optionLine}>
+                <span className={styles.optionLabel} title={option.label}>{option.label}</span>
+                {inlineHint ? <span className={styles.optionMeta} title={inlineHint}>{inlineHint}</span> : null}
+              </span>
+              {stackedHint ? <span className={styles.optionHint} title={stackedHint}>{stackedHint}</span> : null}
             </span>
-            {isSelected ? <Check size={15} className={styles.optionCheck} aria-hidden="true" /> : null}
+            <span className={styles.optionCheck} aria-hidden="true">{isSelected ? <Check size={15} /> : null}</span>
           </div>;
         }) : <div className={styles.empty}>No options</div>}
       </div>,
       document.body
     );
-  }, [activeIndex, ariaLabel, commit, listId, menuClassName, open, options, position, value]);
+  }, [activeIndex, ariaLabel, commit, hasOptionIcons, listId, menuClassName, open, options, position, value]);
 
   return <div className={`${styles.root} ${className ?? ""}`}>
     <button

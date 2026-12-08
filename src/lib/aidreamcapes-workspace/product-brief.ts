@@ -12,7 +12,10 @@ import {
 } from "@/lib/product-url-import";
 
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 8_000;
+// Local development behind a fake-IP proxy needs more time and a relaxed DNS
+// guard; production keeps the public-only SSRF protection.
+const ALLOW_NON_PUBLIC = process.env.PRODUCT_IMPORT_ALLOW_NON_PUBLIC === "1";
+const REQUEST_TIMEOUT_MS = Math.max(4_000, Number(process.env.PRODUCT_IMPORT_TIMEOUT_MS ?? "8000") || 8_000);
 const MAX_REDIRECTS = 4;
 const MAX_IMAGES = 8;
 const USER_AGENT = "Mozilla/5.0 (compatible; AidreamcapesProductBriefPreview/1.0)";
@@ -89,7 +92,7 @@ function normalizeSafeHttpsUrl(value: unknown): URL {
   const url = normalizeProductPageUrl(value);
   if (url.protocol !== "https:") throw new ProductUrlImportError("product_url_blocked", 400);
   const literal = url.hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
-  if (net.isIP(literal) && !isSafePublicAddress(literal)) {
+  if (!ALLOW_NON_PUBLIC && net.isIP(literal) && !isSafePublicAddress(literal)) {
     throw new ProductUrlImportError("product_url_blocked", 400);
   }
   return url;
@@ -135,7 +138,7 @@ function requestHtmlOnce(url: URL, deadline: number): Promise<RawHtmlResponse> {
     const request = https.request(url, {
       method: "GET",
       agent: false,
-      lookup: publicOnlyLookup as unknown as net.LookupFunction,
+      ...(ALLOW_NON_PUBLIC ? {} : { lookup: publicOnlyLookup as unknown as net.LookupFunction }),
       headers: {
         "user-agent": USER_AGENT,
         accept: "text/html,application/xhtml+xml;q=0.9",
@@ -460,13 +463,130 @@ export function parseProductBriefHtml(html: string, pageUrlInput: string | URL):
   };
 }
 
-/** Fetches a public HTTPS page and returns a review-only, sourced product brief. */
-export async function previewProductBrief(value: unknown): Promise<ProductBriefPreview> {
-  const start = normalizeSafeHttpsUrl(value);
-  const { url, html } = await fetchPublicHtml(start);
+
+/** Minimal JSON fetch with the same SSRF guard/timeout as the HTML path. */
+function requestJsonOnce(url: URL, deadline: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const timeoutMs = Math.max(1, deadline - Date.now());
+    let settled = false;
+    const finish = (error?: Error, value?: unknown) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    };
+    const request = https.request(url, {
+      method: "GET",
+      agent: false,
+      ...(ALLOW_NON_PUBLIC ? {} : { lookup: publicOnlyLookup as unknown as net.LookupFunction }),
+      headers: { "user-agent": USER_AGENT, accept: "application/json" }
+    }, (response) => {
+      const status = response.statusCode ?? 0;
+      if (status >= 300 && status < 400 && response.headers.location) {
+        response.resume();
+        return finish(new ProductUrlImportError("product_url_fetch_failed"));
+      }
+      if (status < 200 || status >= 300) { response.resume(); return finish(new ProductUrlImportError("product_url_fetch_failed")); }
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      response.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > MAX_HTML_BYTES) { request.destroy(); finish(new ProductUrlImportError("product_page_unsupported")); return; }
+        chunks.push(chunk);
+      });
+      response.on("end", () => {
+        try { finish(undefined, JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+        catch { finish(new ProductUrlImportError("product_page_unsupported")); }
+      });
+      response.on("error", (error) => finish(error));
+    });
+    const timer = setTimeout(() => { request.destroy(); finish(new ProductUrlImportError("product_url_fetch_failed")); }, timeoutMs);
+    request.on("error", (error) => {
+      const code = (error as NodeJS.ErrnoException).code;
+      finish(new ProductUrlImportError(code === "EPRODUCTURLBLOCKED" ? "product_url_blocked" : "product_url_fetch_failed"));
+    });
+    request.end();
+  });
+}
+
+/** Shopify stores expose /products/<handle>.js — far faster than parsing HTML. */
+async function previewShopifyProduct(start: URL): Promise<ProductBriefPreview | undefined> {
+  const match = start.pathname.match(/^\/products\/([^/?#]+)/);
+  if (!match) return undefined;
+  const jsonUrl = new URL(`/products/${match[1]}.js`, start.origin);
+  const deadline = Date.now() + Math.min(REQUEST_TIMEOUT_MS, 6_000);
+  const raw = await requestJsonOnce(jsonUrl, deadline).catch(() => undefined);
+  if (!raw || typeof raw !== "object") return undefined;
+  const product = raw as Record<string, unknown>;
+  const titleText = cleanText(product.title, 180);
+  const page = start.toString();
+  const images = Array.isArray(product.images) ? product.images : [];
+  const detectedImages: Array<SourcedBriefValue<string> & { sourcePageUrl: string }> = [];
+  for (const image of images) {
+    if (detectedImages.length >= 4) break;
+    const candidate = typeof image === "string" ? image : (image && typeof image === "object" && typeof (image as Record<string, unknown>).src === "string" ? String((image as Record<string, unknown>).src) : "");
+    if (!candidate) continue;
+    const normalized = normalizeImageCandidate(candidate, start);
+    if (!normalized) continue;
+    detectedImages.push({ ...sourced(normalized.toString(), page, "Shopify product JSON image", "high"), sourcePageUrl: page });
+  }
+  if (!titleText && !detectedImages.length) return undefined;
+  const descriptionText = cleanText(product.description, 600) ?? cleanText(product.body_html, 600);
+  const priceCents = Number(product.price);
+  const variants = Array.isArray(product.variants)
+    ? product.variants.map((variant, index) => {
+        if (!variant || typeof variant !== "object") return undefined;
+        const entry = variant as Record<string, unknown>;
+        const label = cleanText(entry.title, 80) ?? cleanText(entry.public_title, 80) ?? `Option ${index + 1}`;
+        const price = Number(entry.price);
+        return { label, ...(Number.isFinite(price) ? { price: (price / 100).toFixed(2) } : {}) };
+      }).filter((entry): entry is { label: string; price?: string } => Boolean(entry)).slice(0, 24)
+    : [];
   return {
+    sourceUrl: page,
+    fetchedPageUrl: page,
+    draft: {
+      title: titleText ? sourced(titleText, page, "Shopify product JSON title", "high") : null,
+      description: descriptionText ? sourced(descriptionText, page, "Shopify product JSON description", "high") : null,
+      detectedImages,
+      possiblePrice: Number.isFinite(priceCents) ? sourced({ amount: (priceCents / 100).toFixed(2) }, page, "Shopify product JSON price", "medium") : null,
+      variants: variants.length ? sourced(variants, page, "Shopify product JSON variants", "high") : null,
+      confirmed: false,
+      reviewRequired: true
+    }
+  };
+}
+
+/** Fetches a public HTTPS page and returns a review-only, sourced product brief. */
+const PREVIEW_CACHE_TTL_MS = Math.max(60_000, Number(process.env.PRODUCT_IMPORT_CACHE_TTL_MS ?? "600000") || 600_000);
+const previewCache = new Map<string, { expiresAt: number; value: ProductBriefPreview }>();
+
+export type ProductBriefStage = "fetching" | "extracting" | "ready";
+
+export async function previewProductBrief(value: unknown, onStage?: (stage: ProductBriefStage) => void): Promise<ProductBriefPreview> {
+  const start = normalizeSafeHttpsUrl(value);
+  const cacheKey = start.toString();
+  const cached = previewCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) { onStage?.("ready"); return cached.value; }
+  onStage?.("fetching");
+  // Shopify's JSON endpoint is much faster; any failure falls back to HTML.
+  const shopify = await previewShopifyProduct(start).catch(() => undefined);
+  if (shopify) {
+    previewCache.set(cacheKey, { expiresAt: Date.now() + PREVIEW_CACHE_TTL_MS, value: shopify });
+    return shopify;
+  }
+  const { url, html } = await fetchPublicHtml(start);
+  onStage?.("extracting");
+  const preview: ProductBriefPreview = {
     sourceUrl: start.toString(),
     fetchedPageUrl: url.toString(),
     draft: parseProductBriefHtml(html, url)
   };
+  onStage?.("ready");
+  previewCache.set(cacheKey, { expiresAt: Date.now() + PREVIEW_CACHE_TTL_MS, value: preview });
+  if (previewCache.size > 200) {
+    const now = Date.now();
+    for (const [key, entry] of previewCache) if (entry.expiresAt <= now) previewCache.delete(key);
+  }
+  return preview;
 }

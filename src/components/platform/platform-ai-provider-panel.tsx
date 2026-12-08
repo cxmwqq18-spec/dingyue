@@ -660,6 +660,14 @@ function ProviderEditor({
           <button aria-label="关闭面板" className="admin_btn inline-flex h-9 w-9 shrink-0 items-center justify-center p-0" disabled={saving} onClick={onClose} type="button"><X className="h-4 w-4" /></button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="mb-4 rounded-lg border border-[#e5eaf1] bg-[#f8fafc] px-3 py-2">
+            <p className="text-[11px] font-semibold text-[#344054]">上线检查（客户是否能看到这个模型）</p>
+            <div className="mt-1.5 flex flex-wrap gap-2 text-[11px]">
+              <span className={form.groupId ? "rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700" : "rounded-full bg-amber-50 px-2 py-0.5 text-amber-800"}>{form.groupId ? "✓ 已归组" : "✕ 未归组：客户不可见"}</span>
+              <span className={form.priceEnabled && form.priceCredits > 0 ? "rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700" : "rounded-full bg-amber-50 px-2 py-0.5 text-amber-800"}>{form.priceEnabled && form.priceCredits > 0 ? `✓ 价格 ${form.priceCredits} 积分起` : "✕ 未启用价格：工作台无报价"}</span>
+              <span className={form.enabled ? "rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700" : "rounded-full bg-amber-50 px-2 py-0.5 text-amber-800"}>{form.enabled ? "✓ 已启用" : "✕ 已禁用：不会派发"}</span>
+            </div>
+          </div>
           <div className="grid gap-6">
             <section>
               <div className="mb-3 flex items-center gap-2"><span className="grid h-6 w-6 place-items-center rounded-md bg-blue-50 text-[11px] font-semibold text-blue-700">01</span><h3 className="text-[14px] font-semibold text-[#1d2939]">连接信息</h3></div>
@@ -738,6 +746,11 @@ function ProviderEditor({
                     <p className="text-[13px] font-semibold text-[#1d2939]">模型级计价</p>
                     <p className="mt-0.5 text-[11px] leading-5 text-[#667085]">{form.priceEnabled ? "本模型价格覆盖主题价，工作台会直接展示下面的积分。" : "当前沿用主题价与应用价，下面的档位价不会生效。"}</p>
                   </div>
+                  {form.providerType === "video" ? <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" onClick={() => {
+                    const durations = [...new Set([...form.videoDurations, 15, 30])].sort((left, right) => left - right);
+                    const tiers = Object.fromEntries(durations.map((seconds) => [String(seconds), Math.max(1, Math.round(seconds * 20 / 15))]));
+                    setForm((current) => current ? { ...current, priceEnabled: true, priceCredits: tiers["15"], priceVideoDurations: tiers, priceVideoResolutions: {} } : current);
+                  }} type="button" title="15 秒 20 积分、30 秒 40 积分，其他时长按同一秒单价换算">套用标准价 15s=20 / 30s=40</button> : null}
                   <button aria-checked={form.priceEnabled} className={`inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-full border px-3 text-[12px] font-medium transition sm:self-auto ${form.priceEnabled ? "border-[#245bd3] bg-[#eef4ff] text-[#245bd3]" : "border-[#e2e8f0] bg-white text-[#667085]"}`} onClick={() => update("priceEnabled", !form.priceEnabled)} role="switch" type="button">
                     <span aria-hidden="true" className={`flex h-4 w-7 items-center rounded-full p-0.5 transition ${form.priceEnabled ? "justify-end bg-[#245bd3]" : "justify-start bg-[#cbd5e1]"}`}><span className="h-3 w-3 rounded-full bg-white" /></span>
                     {form.priceEnabled ? "已启用" : "已关闭"}
@@ -884,7 +897,39 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     }
   }
 
+  // The SSR payload can lag behind the provider rows; refresh once on mount so
+  // group cards show their channels and the editor opens with real values.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/platform/ai-providers", { credentials: "same-origin", headers: platformJsonHeaders() });
+        if (!response.ok) return;
+        const fresh = (await response.json().catch(() => null)) as AiProviderPayload | null;
+        if (!cancelled && Array.isArray(fresh?.providers) && fresh!.providers.length) setStatus(fresh!);
+      } catch {
+        // Keep the server-rendered snapshot.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => { void loadGroups(); }, []);
+
+  async function applyStandardPrices() {
+    if (!window.confirm("为所有未定价的已启用视频通道套用标准价（15 秒 = 20 积分，30 秒 = 40 积分）？")) return;
+    setGroupBusy(true);
+    try {
+      const result = await request("/api/platform/ai-providers", { method: "POST", body: JSON.stringify({ action: "apply_standard_price" }) });
+      if (result.providers?.length) setStatus(result);
+      setGroupMessage(`已为 ${(result as { standardPriceUpdated?: number }).standardPriceUpdated ?? 0} 条未定价视频通道套用标准价。`);
+      void loadGroups();
+    } catch (error) {
+      setGroupMessage(`套用标准价失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setGroupBusy(false);
+    }
+  }
 
   async function reassignGroups() {
     setGroupBusy(true);
@@ -969,24 +1014,21 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   }
 
   async function edit(provider: AiProviderRow) {
-    // 先用当前快照立即打开编辑器；后台再读一次服务端最新行。
-    // 远程访问下等一次完整往返才弹窗会显得卡住；刷新结果只在用户尚未改动表单时落地，
-    // 防止把已维护的档位、参考素材上限和价格静默替换掉。
-    const snapshot = JSON.stringify(providerForm(provider));
-    editRefreshRef.current = { id: provider.id, snapshot };
-    setEditorMode("edit"); setEditorForm(providerForm(provider)); setEditorMessage("修改协议或能力配置会影响后续新任务；正在运行的任务保持原有 provider ID。"); setKeyVisible(false); setRevealingKey(false);
+    // Open on the fresh server row: the initial list payload can lag behind the
+    // provider row, and saving a form built from defaults would silently drop
+    // the model group and its price (the model then disappears for customers).
+    setEditorMode("edit"); setEditorForm(providerForm(provider)); setEditorMessage("正在读取最新配置…"); setKeyVisible(false); setRevealingKey(false);
     try {
       const fresh = await request("/api/platform/ai-providers", {});
       const source = fresh.providers?.find((row) => row.id === provider.id);
-      if (!source) return;
-      const freshForm = providerForm(source);
-      setEditorForm((current) => {
-        if (!current || current.id !== provider.id) return current;
-        if (editRefreshRef.current?.id !== provider.id || JSON.stringify(current) !== editRefreshRef.current.snapshot) return current;
-        return freshForm;
-      });
+      if (source) {
+        setEditorForm(providerForm(source));
+        setEditorMessage("修改协议或能力配置会影响后续新任务；正在运行的任务保持原有 provider ID。");
+      } else {
+        setEditorMessage("未找到该通道的最新配置，请刷新页面后再编辑。");
+      }
     } catch {
-      // 读取失败时仍允许继续编辑当前快照；保存时服务端会再做校验。
+      setEditorMessage("读取最新配置失败，请刷新页面后再编辑，避免覆盖模型组与价格。");
     }
   }
 
@@ -1149,6 +1191,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="flex flex-wrap gap-2">
               <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => openGroupEditor()} type="button">新建模型组</button>
               <button className="input_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => void reassignGroups()} type="button">{groupBusy ? "归组中…" : "按规则重新归组"}</button>
+              <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => void applyStandardPrices()} type="button">为未定价视频通道套用标准价</button>
             </div>
           </div>
           {groupMessage ? <p aria-live="polite" className="rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#475467]">{groupMessage}</p> : null}
@@ -1177,6 +1220,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     {group.vendor ? <StatusPill label={group.vendor} tone="neutral" /> : null}
                     <StatusPill label={group.enabled ? "启用" : "停用"} tone={group.enabled ? "good" : "warn"} />
                     <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
+                    {group.enabled && group.enabledChannels === 0 ? <StatusPill label="客户不可见：无启用通道" tone="warn" /> : null}
                   </div>
                   <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${channels.filter((channel) => channel.healthState === "healthy").length} 健康 · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
                 </div>

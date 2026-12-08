@@ -3,7 +3,7 @@
 // Account avatars are private customer media URLs; render them directly.
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { CreditCard, LayoutDashboard, LogOut, ReceiptText, UserRound } from "lucide-react";
 import { dispatchCustomerBootstrapInvalidation } from "@/components/storefront/customer-bootstrap-events";
 
@@ -34,6 +34,7 @@ export function CustomerAccountMenu({
   creditsHref,
   customer,
   logoutHref,
+  onNavigate,
   onSignOut,
   receiptsHref,
   redirectHref,
@@ -48,6 +49,8 @@ export function CustomerAccountMenu({
   creditsHref: string;
   customer: MenuCustomer;
   logoutHref?: string;
+  /** Let a host shell keep account navigation inside its own tree. Return true when handled. */
+  onNavigate?: (href: string) => boolean;
   onSignOut?: () => Promise<void> | void;
   receiptsHref?: string;
   redirectHref?: string;
@@ -133,6 +136,12 @@ export function CustomerAccountMenu({
   const dividerClass = workspace ? "border-t" : `border-t ${tone === "dark" ? "border-white/10" : "border-[#e8ddce]"}`;
   const dividerStyle = workspace ? { borderColor: "var(--line)" } : undefined;
 
+  function follow(event: ReactMouseEvent<HTMLAnchorElement>, href: string) {
+    const plainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+    if (plainClick && onNavigate?.(href)) event.preventDefault();
+    setOpen(false);
+  }
+
   return (
     <div className="relative shrink-0" ref={wrapRef}>
       <button
@@ -172,11 +181,11 @@ export function CustomerAccountMenu({
             <strong className="block truncate text-[13.5px] font-semibold">{customer.name}</strong>
             <span className={`mt-0.5 block truncate ${mutedClass}`} style={mutedStyle}>{customer.email}</span>
           </div>
-          <a className={itemClass} href={accountHref} onClick={() => setOpen(false)} role="menuitem" style={itemStyle}>
+          <a className={itemClass} href={accountHref} onClick={(event) => follow(event, accountHref)} role="menuitem" style={itemStyle}>
             <UserRound aria-hidden="true" className="h-4 w-4 opacity-70" strokeWidth={1.8} />
             My account
           </a>
-          <a className={itemClass} href={creditsHref} onClick={() => setOpen(false)} role="menuitem" style={itemStyle}>
+          <a className={itemClass} href={creditsHref} onClick={(event) => follow(event, creditsHref)} role="menuitem" style={itemStyle}>
             <CreditCard aria-hidden="true" className="h-4 w-4 opacity-70" strokeWidth={1.8} />
             Credits &amp; billing
             <span className="ml-auto font-mono text-[11px] tabular-nums opacity-60">{customer.balance?.available ?? 0}</span>
@@ -188,7 +197,7 @@ export function CustomerAccountMenu({
             </a>
           ) : null}
           {receiptsHref ? (
-            <a className={itemClass} href={receiptsHref} onClick={() => setOpen(false)} role="menuitem" style={itemStyle}>
+            <a className={itemClass} href={receiptsHref} onClick={(event) => follow(event, receiptsHref)} role="menuitem" style={itemStyle}>
               <ReceiptText aria-hidden="true" className="h-4 w-4 opacity-70" strokeWidth={1.8} />
               Receipts
             </a>

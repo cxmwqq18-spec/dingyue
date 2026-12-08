@@ -6,19 +6,12 @@ import "../../app/aidreamcapes-account-surfaces.css";
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  CreditCard,
-  Download,
-  KeyRound,
-  Layers3,
-  PackageCheck,
-  ReceiptText,
-  ShieldCheck,
-  Sparkles,
-  UserRound,
-  WalletCards
-} from "lucide-react";
 import { CustomerAccountDataIsland, type AccountSection } from "@/components/storefront/customer-account-data-island";
+import {
+  ACCOUNT_NAV_ITEMS as accountNavItems,
+  ACCOUNT_RAIL_GROUPS as accountRailGroups,
+  accountSectionFromHash
+} from "@/components/storefront/account-sections";
 import { CustomerShellHeader } from "@/components/storefront/customer-shell-header";
 import { CustomerRoutePrefetch } from "@/components/storefront/customer-route-prefetch";
 import { StorefrontNavigationFeedback } from "@/components/storefront/navigation-feedback";
@@ -26,39 +19,9 @@ import { StorefrontInstantLink } from "@/components/storefront/storefront-instan
 import { hostAwareSitePath } from "@/lib/domain-routing";
 import type { AidreamcapesV2Navigation, AidreamcapesZipNavigation, CreativePack, CreativePackCategory, PublicCustomer, PublishedVideoNavigationProjection, Site, ThemeRuntimeData, ToolMenuItem, VideoThemeCategory } from "@/lib/types";
 import type { PublishedSaveTheDateGroup } from "@/lib/save-the-date-publication";
-import type { LucideIcon } from "lucide-react";
 
 type CustomerAccountSite = Pick<Site, "id" | "slug" | "name" | "branding" | "primaryDomain">;
-type AccountNavItem = { id: AccountSection; hash: string; icon: LucideIcon; label: string; description: string };
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-const accountNavItems: AccountNavItem[] = [
-  { id: "overview", hash: "account-overview", icon: WalletCards, label: "Overview", description: "Balance and activity" },
-  { id: "profile", hash: "account-profile", icon: UserRound, label: "Profile", description: "Identity and email" },
-  { id: "security", hash: "account-security", icon: KeyRound, label: "Security", description: "Password and sessions" },
-  { id: "subscription", hash: "account-subscription", icon: PackageCheck, label: "Subscription", description: "Plan and billing" },
-  { id: "credits", hash: "account-credits", icon: CreditCard, label: "Credits", description: "Balance and ledger" },
-  { id: "purchases", hash: "account-purchases", icon: ReceiptText, label: "Purchases", description: "Orders and receipts" },
-  { id: "generation", hash: "account-generation", icon: Sparkles, label: "Generation", description: "Request history" },
-  { id: "downloads", hash: "account-downloads", icon: Download, label: "Downloads", description: "Delivered assets" },
-  { id: "albums", hash: "account-albums", icon: Layers3, label: "Albums", description: "Private collections" },
-  { id: "models", hash: "account-models", icon: ShieldCheck, label: "Models", description: "Private profiles" }
-];
-
-const accountRailGroups: Array<{ label: string; items: AccountSection[] }> = [
-  { label: "Account", items: ["overview", "profile", "security"] },
-  { label: "Billing", items: ["subscription", "credits", "purchases"] },
-  { label: "Studio", items: ["generation", "downloads", "albums", "models"] }
-];
-
-const legacySectionAliases: Record<string, AccountSection> = {
-  "account-plan": "subscription",
-  plan: "subscription",
-  "account-orders": "purchases",
-  orders: "purchases",
-  "account-progress": "generation",
-  jobs: "generation"
-};
 
 const accountSectionCopy: Record<AccountSection, { kicker: string; title: string; description: string }> = {
   overview: {
@@ -144,11 +107,6 @@ const statementSectionCopy: typeof accountSectionCopy = {
   },
   models: accountSectionCopy.models
 };
-
-function accountSectionFromHash(hash: string): AccountSection {
-  const normalized = hash.replace(/^#/, "");
-  return legacySectionAliases[normalized] ?? accountNavItems.find((item) => item.hash === normalized || item.id === normalized)?.id ?? "overview";
-}
 
 function accountInitials(name: string, email: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);

@@ -1608,6 +1608,8 @@ export interface AssetUpload {
   validationReport?: Record<string, string | number | boolean>;
   isFavorite?: boolean;
   favoriteAt?: string;
+  /** Customer-managed tags for filtering the Assets library. */
+  tags?: string[];
   createdAt: string;
   deletedAt?: string;
 }
@@ -1650,6 +1652,7 @@ export interface ThemeRuntimeAsset {
   reviewStatus: AssetUpload["reviewStatus"];
   isFavorite?: boolean;
   favoriteAt?: string;
+  tags?: string[];
   createdAt: string;
 }
 

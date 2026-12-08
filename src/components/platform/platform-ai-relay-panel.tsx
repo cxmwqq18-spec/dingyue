@@ -229,7 +229,37 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
         method: "POST",
         body: JSON.stringify({ action: "sync", relayId: relay.id })
       });
-      setMessage(result.message ?? "同步完成。");
+      let syncMessage = result.message ?? "同步完成。";
+      // New channels arrive without prices (the relay only returns model ids).
+      // Point the operator at the one-click standard price instead of leaving
+      // the model silently unpriced in the customer composer.
+      try {
+        const providersResponse = await fetch("/api/platform/ai-providers", { credentials: "same-origin" });
+        if (providersResponse.ok) {
+          const providerPayload = (await providersResponse.json().catch(() => ({}))) as { providers?: Array<{ providerType?: string; enabled?: boolean; priceEnabled?: boolean; priceCredits?: number }> };
+          const unpriced = (providerPayload.providers ?? []).filter((provider) => provider.providerType === "video" && provider.enabled && (!provider.priceEnabled || !provider.priceCredits)).length;
+          if (unpriced > 0) {
+            syncMessage += ` ${unpriced} 条视频通道未定价。`;
+            if (window.confirm(`检测到 ${unpriced} 条启用中的视频通道尚未定价。现在套用标准价（15 秒 = 20 积分，30 秒 = 40 积分）？`)) {
+              const applyResponse = await fetch("/api/platform/ai-providers", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: platformJsonHeaders({ "Content-Type": "application/json" }),
+                body: JSON.stringify({ action: "apply_standard_price" })
+              });
+              if (applyResponse.ok) {
+                const applied = (await applyResponse.json().catch(() => ({}))) as { standardPriceUpdated?: number };
+                syncMessage += ` 已为 ${applied.standardPriceUpdated ?? 0} 条通道套用标准价。`;
+              } else {
+                syncMessage += " 自动套用标准价失败，请到 AI 网关手动执行。";
+              }
+            }
+          }
+        }
+      } catch {
+        // The hint is supplementary; the sync result already stands.
+      }
+      setMessage(syncMessage);
       // 同步响应已带回最新总览，直接落地；旧服务端没有这两个字段时再退回完整拉取。
       if (result.relays && result.providers) setPayload({ ok: true, relays: result.relays, providers: result.providers });
       else await load();

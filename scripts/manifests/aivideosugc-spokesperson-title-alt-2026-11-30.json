@@ -1,0 +1,416 @@
+{
+  "siteId": "site_aidreamcapes",
+  "slug": "/ai-video-generation/spokesperson-video",
+  "generated": "2026-11-30T09:43:32.649864Z",
+  "count": 51,
+  "changes": [
+    {
+      "publicSlug": "balcony-plant-side-update",
+      "oldTitle": "Balcony: Plant-Side Update",
+      "newTitle": "Fluted Vase Balcony Plant Styling",
+      "oldAlt": "罗纹陶瓷花瓶",
+      "newAlt": "A fluted ceramic vase with an even rim.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "balcony-railing-greeting",
+      "oldTitle": "Balcony: Railing Greeting",
+      "newTitle": "Silver Solitaire Ring Balcony Demo",
+      "oldAlt": "珍珠耳环",
+      "newAlt": "A silver solitaire ring with a single clear stone.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "bathroom-robe-mirror-selfie",
+      "oldTitle": "Bathroom: Robe Mirror Selfie",
+      "newTitle": "Pump Bottle Duo Bathroom Mirror Selfie",
+      "oldAlt": "双瓶护肤组合",
+      "newAlt": "A duo of matching pump bottles for morning and night.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "beach-boardwalk-update",
+      "oldTitle": "Beach: Boardwalk Update",
+      "newTitle": "White Leather Sneakers Boardwalk Outfit",
+      "oldAlt": "白色皮面休闲鞋",
+      "newAlt": "A pair of white leather sneakers with a flexible sole.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "beach-shoreline-greeting",
+      "oldTitle": "Beach: Shoreline Greeting",
+      "newTitle": "Sunscreen Tube Shoreline Application",
+      "oldAlt": "防晒霜",
+      "newAlt": "A white sunscreen tube with smooth clear lotion.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "bedroom-mirror-check-with-the-product",
+      "oldTitle": "Bedroom: Mirror Check With the Product",
+      "newTitle": "Lip Palette Bedroom Mirror Check",
+      "oldAlt": "三色唇膏盘",
+      "newAlt": "A three-pan lip palette in a slim case.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "cafe-counter-introduction",
+      "oldTitle": "Cafe: Counter Introduction",
+      "newTitle": "Coffee Bag Cafe Counter Intro",
+      "oldAlt": "咖啡豆袋装",
+      "newAlt": "A kraft paper coffee bag with a blank label panel and a one-way valve.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "cafe-window-seat-chat",
+      "oldTitle": "Cafe: Window-Seat Chat",
+      "newTitle": "Cashmere Scarf Cafe Window Seat",
+      "oldAlt": "羊绒围巾",
+      "newAlt": "A woven cashmere scarf with fringed ends.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "car-driver-seat-selfie",
+      "oldTitle": "Car: Driver-Seat Selfie",
+      "newTitle": "Leather Wallet Driver-Seat Selfie",
+      "oldAlt": "棕色真皮钱包",
+      "newAlt": "A slim brown leather wallet with a card fold and coin pocket.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "car-passenger-seat-chat",
+      "oldTitle": "Car: Passenger-Seat Chat",
+      "newTitle": "Canvas Market Tote Passenger Seat",
+      "oldAlt": "市集托特包",
+      "newAlt": "A natural canvas market tote with a wide base.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "classroom-lesson-introduction",
+      "oldTitle": "Classroom: Lesson Introduction",
+      "newTitle": "Wooden Toy Train Classroom Lesson",
+      "oldAlt": "收纳提篮",
+      "newAlt": "A wooden toy train with smooth linked cars and painted wheels.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "exercise-mat-recovery-chat",
+      "oldTitle": "Exercise: Mat Recovery Chat",
+      "newTitle": "Folding Phone Stand Mat Recovery",
+      "oldAlt": "折叠手机支架",
+      "newAlt": "A folding phone stand with a hinge and non-slip base.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "exercise-warm-up-explanation",
+      "oldTitle": "Exercise: Warm-Up Explanation",
+      "newTitle": "Navy Baseball Cap Warm-Up Explanation",
+      "oldAlt": "深蓝棒球帽",
+      "newAlt": "A navy baseball cap with a shaped brim.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "fitness-routine-explanation",
+      "oldTitle": "Fitness: Routine Explanation",
+      "newTitle": "Khaki Wide-Leg Pants Fitness Routine",
+      "oldAlt": "连帽卫衣",
+      "newAlt": "A pair of khaki wide-leg pants with a soft drape.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "garage-storage-shelf-update",
+      "oldTitle": "Garage: Storage Shelf Update",
+      "newTitle": "Hanging Organizer Garage Storage",
+      "oldAlt": "布艺挂式收纳袋",
+      "newAlt": "A hanging fabric organizer with rows of pockets.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "garden-greenhouse-chat",
+      "oldTitle": "Garden: Greenhouse Chat",
+      "newTitle": "Ceramic Serving Bowl Greenhouse",
+      "oldAlt": "丰收陶瓷碗",
+      "newAlt": "A large ceramic serving bowl with a warm even glaze.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "garden-garden-update",
+      "oldTitle": "Garden: garden update",
+      "newTitle": "Tomato Sauce Bottle Garden Demo",
+      "oldAlt": "手工番茄酱汁瓶",
+      "newAlt": "A clear glass bottle of thick homemade tomato sauce.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "gym-bench-check-in",
+      "oldTitle": "Gym: Bench Check-In",
+      "newTitle": "Running Jacket Gym Bench Check-In",
+      "oldAlt": "运动跑步夹克",
+      "newAlt": "A light nylon running jacket with a full-front zipper.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "gym-pre-workout-greeting",
+      "oldTitle": "Gym: Pre-Workout Greeting",
+      "newTitle": "Teal Yoga Mat Pre-Workout Setup",
+      "oldAlt": "青绿色瑜伽垫",
+      "newAlt": "A teal TPE yoga mat with textured grip lines.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "home-sofa-welcome",
+      "oldTitle": "Home: Sofa Welcome",
+      "newTitle": "Clay Mask for Sofa Skincare",
+      "oldAlt": "保湿面霜罐",
+      "newAlt": "A sage green clay mask in a frosted glass jar with a small white spatula.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "home-table-explanation",
+      "oldTitle": "Home: Table Explanation",
+      "newTitle": "Coffee Maker Table Explanation",
+      "oldAlt": "保温旅行杯",
+      "newAlt": "A compact black drip coffee maker with a single brew button.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "hospital-corridor-briefing",
+      "oldTitle": "Hospital: Corridor Briefing",
+      "newTitle": "Silver Cuff Bracelet Hospital Briefing",
+      "oldAlt": "银色手镯",
+      "newAlt": "A polished silver cuff bracelet with a solid clasp.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "hospital-staff-room-update",
+      "oldTitle": "Hospital: Staff-Room Update",
+      "newTitle": "Skincare Gift Set Staff-Room Demo",
+      "oldAlt": "护肤礼盒",
+      "newAlt": "A three-piece skincare set in a matte gift box.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "indoor-entryway-greeting",
+      "oldTitle": "Indoor: Entryway Greeting",
+      "newTitle": "Canvas Tote Entryway Style",
+      "oldAlt": "奶油色帆布托特包",
+      "newAlt": "A cream canvas tote bag with two sturdy shoulder straps.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "indoor-home-corner-chat",
+      "oldTitle": "Indoor: Home Corner Chat",
+      "newTitle": "Garment Steamer Home Corner Demo",
+      "oldAlt": "USB-C 扩展坞",
+      "newAlt": "A white handheld garment steamer with a rounded head.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "interview-street-interview-answer",
+      "oldTitle": "Interview: Street Interview Answer",
+      "newTitle": "Navy Puffer Jacket Street Interview",
+      "oldAlt": "冬季羽绒夹克（街采同款）",
+      "newAlt": "A glossy navy puffer jacket with even loft.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "kitchen-counter-chat",
+      "oldTitle": "Kitchen: Counter Chat",
+      "newTitle": "Breakfast Bowl Kitchen Counter",
+      "oldAlt": "健康早餐碗",
+      "newAlt": "A sectioned ceramic breakfast bowl with a smooth glaze.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "kitchen-island-explanation",
+      "oldTitle": "Kitchen: Island Explanation",
+      "newTitle": "Garlic Press Kitchen Island Demo",
+      "oldAlt": "不锈钢压蒜器",
+      "newAlt": "A stainless steel garlic press with a hinged basket.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "living-room-lounge-introduction",
+      "oldTitle": "Living Room: Lounge Introduction",
+      "newTitle": "Over-Ear Headphones Lounge Intro",
+      "oldAlt": "头戴式耳机",
+      "newAlt": "A pair of white over-ear headphones with matte ear cups and a padded headband.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "living-room-sofa-check-in",
+      "oldTitle": "Living Room: Sofa Check-In",
+      "newTitle": "Amber Candle Sofa Check-In Demo",
+      "oldAlt": "礼盒香薰蜡烛",
+      "newAlt": "A matte amber candle jar in a kraft gift box.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "office-desk-explanation",
+      "oldTitle": "Office: Desk Explanation",
+      "newTitle": "Ceramic Mug Office Desk Explanation",
+      "oldAlt": "奶油色马克杯",
+      "newAlt": "A cream ceramic mug with a thick wall and a full handle.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "office-workday-update",
+      "oldTitle": "Office: Workday Update",
+      "newTitle": "Blue Button-Down Shirt Workday Outfit",
+      "oldAlt": "商务西装外套",
+      "newAlt": "A light blue cotton button-down shirt.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "outdoor-park-greeting",
+      "oldTitle": "Outdoor: Park Greeting",
+      "newTitle": "Picnic Basket Park Setup",
+      "oldAlt": "野餐篮",
+      "newAlt": "A wicker picnic basket with a lidded top and two handles.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "outdoor-walkway-update",
+      "oldTitle": "Outdoor: Walkway Update",
+      "newTitle": "Camel Knit Sweater Walkway Outfit",
+      "oldAlt": "驼色针织衫",
+      "newAlt": "A camel knit sweater with ribbed cuffs.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "pet-cat-cuddle-chat",
+      "oldTitle": "Pet: Cat Cuddle Chat",
+      "newTitle": "Lifestyle App Cat Cuddle",
+      "oldAlt": "布艺靠枕",
+      "newAlt": "The lifestyle app running on his phone.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "pet-dog-cuddle-chat",
+      "oldTitle": "Pet: Dog Cuddle Chat",
+      "newTitle": "Teal Dog Leash Dog Cuddle",
+      "oldAlt": "青绿色宠物牵引绳",
+      "newAlt": "A teal dog leash with a padded grip and metal clip.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "podcast-podcast-intro",
+      "oldTitle": "Podcast: Podcast Intro",
+      "newTitle": "Bluetooth Speaker Podcast Intro",
+      "oldAlt": "橄榄绿休闲夹克",
+      "newAlt": "A compact dark bluetooth speaker with a fabric grille.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "podcast-microphone-opener",
+      "oldTitle": "Podcast: microphone opener",
+      "newTitle": "Wireless Earbuds Podcast Opener",
+      "oldAlt": "随行保温杯",
+      "newAlt": "A pair of sage green stem-free wireless earbuds in a small open case.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "pool-poolside-greeting",
+      "oldTitle": "Pool: Poolside Greeting",
+      "newTitle": "Sparkling Drink Poolside Serve",
+      "oldAlt": "防晒霜（泳池同款）",
+      "newAlt": "A plain matte silver can of sparkling drink.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "reporting-sidewalk-report",
+      "oldTitle": "Reporting: Sidewalk Report",
+      "newTitle": "Tech-Shell Jacket Sidewalk Report",
+      "oldAlt": "街头机能夹克",
+      "newAlt": "A tech-shell jacket with chest pockets.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "shopping-clothing-rack-chat",
+      "oldTitle": "Shopping: Clothing-Rack Chat",
+      "newTitle": "Navy Puffer Jacket Clothing-Rack Demo",
+      "oldAlt": "冬季羽绒夹克",
+      "newAlt": "A glossy navy puffer jacket with even loft.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "shopping-shop-aisle-update",
+      "oldTitle": "Shopping: Shop Aisle Update",
+      "newTitle": "Lip Balm Trio Shop Aisle Demo",
+      "oldAlt": "润唇膏三支装",
+      "newAlt": "A trio of peach-toned lip balm tubes.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "sports-ball-court-chat",
+      "oldTitle": "Sports: Ball Court Chat",
+      "newTitle": "All-Court Trainers Ball Court Demo",
+      "oldAlt": "街头训练鞋",
+      "newAlt": "A pair of breathable all-court trainers.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "studio-creator-intro",
+      "oldTitle": "Studio: Creator Intro",
+      "newTitle": "Gold Pendant Necklace Creator Intro",
+      "oldAlt": "金项链（礼盒开箱）",
+      "newAlt": "A fine gold chain necklace with a small centered pendant.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "studio-speaking-to-camera",
+      "oldTitle": "Studio: Speaking to Camera",
+      "newTitle": "Coffee Bag Studio Speaking Demo",
+      "oldAlt": "精品咖啡豆（白底包装）",
+      "newAlt": "A kraft paper coffee bag with a blank label panel and a one-way valve.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "study-room-desk-study-chat",
+      "oldTitle": "Study Room: Desk Study Chat",
+      "newTitle": "Snack Pouch Desk Study Demo",
+      "oldAlt": "冻干零食袋",
+      "newAlt": "A matte freeze-dried snack pouch with a press seal.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "study-room-notebook-routine",
+      "oldTitle": "Study Room: Notebook Routine",
+      "newTitle": "Desk Lamp Notebook Routine Demo",
+      "oldAlt": "奶油色马克杯（书房场景）",
+      "newAlt": "A wooden desk lamp with a white shade and warm bulb.",
+      "altWasWrong": true
+    },
+    {
+      "publicSlug": "terrace-patio-chat",
+      "oldTitle": "Terrace: Patio Chat",
+      "newTitle": "Sea-Glass Kettle Patio Demo",
+      "oldAlt": "海玻璃色烧水壶",
+      "newAlt": "A sea-glass green kettle with a smooth spout.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "terrace-rooftop-greeting",
+      "oldTitle": "Terrace: Rooftop Greeting",
+      "newTitle": "Insulated Bottle Rooftop Demo",
+      "oldAlt": "大容量随行水瓶",
+      "newAlt": "A large matte insulated bottle with a carry loop.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "travel-airport-lounge-update",
+      "oldTitle": "Travel: Airport Lounge Update",
+      "newTitle": "Insulated Bottle for Airport Lounge",
+      "oldAlt": "便携保温水瓶",
+      "newAlt": "A matte teal insulated bottle with a sealed cap.",
+      "altWasWrong": false
+    },
+    {
+      "publicSlug": "yoga-breathing-introduction",
+      "oldTitle": "Yoga: Breathing Introduction",
+      "newTitle": "Jar Candle Calm Breathing",
+      "oldAlt": "开箱香薰蜡烛",
+      "newAlt": "A matte jar candle in a kraft gift box.",
+      "altWasWrong": false
+    }
+  ]
+}

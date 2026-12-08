@@ -122,7 +122,9 @@ export async function renderAidreamcapesWorkspace({
   return <AidreamcapesWorkspace
     key={initialPreset ? `${initialPreset.presetId}:${initialPreset.sourceUpdatedAt}` : taskId ?? initialActorId ?? "workspace"}
     siteId={AIVIDEOSUGC_SITE_ID}
+    siteSlug={routeSlug}
     basePath={basePath}
+    accountCustomer={current?.customer}
     initialView={initialPreset ? initialPreset.kind === "photo" ? "images" : "video" : initialView}
     initialActorId={initialActorId}
     initialTaskId={taskId}

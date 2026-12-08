@@ -15,7 +15,8 @@ import type { V2CreditPack, V2CreditSchedule, V2PackDiscounts, V2PricingStep, V2
 const TERMS: V2PricingTerm[] = ["1", "6", "12"];
 
 function money(value: number): string {
-  return `$${value % 1 === 0 ? value.toFixed(0) : value.toFixed(2)}`;
+  // Prices are shown with at most one decimal ("$2.8", not "$2.80").
+  return `$${value % 1 === 0 ? value.toFixed(0) : (Math.round(value * 10) / 10).toFixed(1)}`;
 }
 
 function priceNumber(price: string): number {

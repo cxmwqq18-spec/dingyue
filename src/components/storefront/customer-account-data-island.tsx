@@ -1682,6 +1682,7 @@ export function CustomerAccountDataIsland({
   basePath,
   customer,
   initialRuntime,
+  prefetchSections = true,
   siteId,
   siteSlug,
   variant = "classic"
@@ -1690,6 +1691,8 @@ export function CustomerAccountDataIsland({
   basePath: string;
   customer: PublicCustomer;
   initialRuntime?: ThemeRuntimeData;
+  /** Workspace keeps the first account view light; hover loads the rest. */
+  prefetchSections?: boolean;
   siteId: string;
   siteSlug: string;
   variant?: "classic" | "statement";
@@ -1740,7 +1743,7 @@ export function CustomerAccountDataIsland({
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !prefetchSections) return;
     let cancelled = false;
     let activeLoads = 0;
     let targetIndex = 0;
@@ -1783,7 +1786,7 @@ export function CustomerAccountDataIsland({
       if (canUseIdleCallback && idleWindow.cancelIdleCallback) idleWindow.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
-  }, [activeSection, customer.id, hideStudioExtras, siteId]);
+  }, [activeSection, customer.id, hideStudioExtras, prefetchSections, siteId]);
 
   /** Forget cached section data so the next render refetches from the server. */
   function purgeCachedSections(sections: AccountSection[]) {

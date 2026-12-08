@@ -1,0 +1,117 @@
+.wrapper { position: relative; }
+
+.editor {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  max-height: 420px;
+  overflow-y: auto;
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink, #101623);
+  background: transparent;
+  white-space: pre-wrap;
+  word-break: break-word;
+  outline: none;
+  cursor: text;
+}
+.editorTall { min-height: 224px; font-size: 16px; line-height: 1.75; }
+.editorDisabled { opacity: .6; cursor: not-allowed; }
+.editor:focus-visible { outline: none; }
+.placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  color: #a4a8b2;
+  font-size: 15px;
+  line-height: 1.7;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre-wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 1px;
+  padding: 1px 7px 1px 3px;
+  border: 1px solid #dfd3ff;
+  border-radius: 6px;
+  background: #f2edff;
+  color: #4a2bd9;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: baseline;
+  user-select: none;
+  cursor: default;
+}
+.chip img { width: 17px; height: 17px; border-radius: 4px; object-fit: cover; display: inline-block; vertical-align: middle; }
+
+.menu {
+  position: fixed;
+  z-index: 120;
+  width: min(288px, 84vw);
+  padding: 5px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  box-shadow: 0 18px 44px -18px #15234a66;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink, #101623);
+  text-align: left;
+  cursor: pointer;
+}
+.option:hover { background: var(--canvas, #f3f4f6); }
+.optionActive { background: #f2edff; }
+.option img { width: 24px; height: 24px; border-radius: 4px; object-fit: cover; flex: none; }
+.optionCopy { display: grid; gap: 1px; line-height: 1.25; }
+.optionCopy span { font-size: 12.5px; font-weight: 600; }
+.optionCopy small { color: var(--muted, #73777d); font-size: 10.5px; font-weight: 400; }
+.menuEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  color: var(--muted, #73777d);
+  font-size: 12px;
+}
+.menuEmpty button {
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 20px;
+  background: var(--surface, #fff);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: var(--ink, #101623);
+  cursor: pointer;
+}
+
+.placeholderTall { font-size: 16px; line-height: 1.75; }
+
+.placeholderHidden { display: none; }
+
+.optionIcon { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 4px; background: var(--canvas, #f3f4f6); color: var(--muted, #73777d); }
+
+/* Dark workspace: the highlighted row must not become light-on-light. */
+:global([class*="workspace_dark"]) .option { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .option:hover { background: rgba(255, 255, 255, 0.06); }
+:global([class*="workspace_dark"]) .optionActive {
+  background: color-mix(in srgb, var(--purple, #a394ff) 22%, transparent);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .optionActive .optionCopy small { color: #c9c3ee; }
+:global([class*="workspace_dark"]) .menu { border-color: var(--line, #2a2f3a); background: var(--surface, #171a20); }
+:global([class*="workspace_dark"]) .optionIcon { background: #232734; color: #c4c9d4; }

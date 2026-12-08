@@ -3238,3 +3238,15 @@
   font-size: 12.5px;
   line-height: 1.6;
 }
+
+/* Account content embedded inside the private workspace: the workspace owns
+ * the page background, height, and navigation; the account surface only lends
+ * its variables, cards, and section styles. */
+.ac-account-embedded {
+  min-height: 0 !important;
+  background: transparent !important;
+}
+
+.ac-account-embedded::before {
+  display: none;
+}

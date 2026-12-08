@@ -80,3 +80,51 @@
   .stream { max-height: 65vh; }
   .bubble { max-width: 92%; }
 }
+
+/* Dark workspace: chat surfaces, bubbles, and composer follow the shell. */
+:global([class*="workspace_dark"]) .sidebar,
+:global([class*="workspace_dark"]) .pane {
+  border-color: var(--line, #2a2f3a);
+  background: var(--surface, #171a20);
+}
+:global([class*="workspace_dark"]) .newButton,
+:global([class*="workspace_dark"]) .suggestion {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .newButton:hover:not(:disabled),
+:global([class*="workspace_dark"]) .suggestion:hover {
+  border-color: var(--muted, #9aa1ad);
+  background: color-mix(in srgb, var(--ink, #e9ecf2) 6%, transparent);
+}
+:global([class*="workspace_dark"]) .listItem:hover,
+:global([class*="workspace_dark"]) .listItemActive,
+:global([class*="workspace_dark"]) .listItemActive:hover {
+  background: color-mix(in srgb, var(--purple, #a394ff) 16%, transparent);
+}
+:global([class*="workspace_dark"]) .listButton { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .removeButton { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .removeButton:hover { color: #fca5a5; background: color-mix(in srgb, #f87171 12%, transparent); }
+:global([class*="workspace_dark"]) .welcome p,
+:global([class*="workspace_dark"]) .streamHint,
+:global([class*="workspace_dark"]) .help { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .bubbleAssistant {
+  background: var(--canvas, #0f1115);
+  color: var(--ink, #e9ecf2);
+  border: 1px solid var(--line, #2a2f3a);
+}
+:global([class*="workspace_dark"]) .bubbleUser { background: var(--purple, #a394ff); color: #10131a; }
+:global([class*="workspace_dark"]) .composer { border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .input {
+  border-color: var(--line, #2a2f3a);
+  background: var(--canvas, #0f1115);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .input::placeholder { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .stop { background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); border: 1px solid var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .error {
+  border-color: color-mix(in srgb, #f87171 35%, transparent);
+  background: color-mix(in srgb, #f87171 12%, transparent);
+  color: #fca5a5;
+}

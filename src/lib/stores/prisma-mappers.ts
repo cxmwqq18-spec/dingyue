@@ -429,6 +429,7 @@ export function toAssetUploadRelational(asset: Record<string, unknown>): AssetUp
     validationReport,
     isFavorite,
     favoriteAt,
+    tags: Array.isArray(asset.tags) ? asset.tags.map((tag) => String(tag)).filter(Boolean) : [],
     createdAt,
     deletedAt
   };

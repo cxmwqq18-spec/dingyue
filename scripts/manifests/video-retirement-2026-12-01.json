@@ -1,0 +1,34 @@
+{
+  "siteId": "site_aidreamcapes",
+  "generated": "2026-12-01",
+  "videos": [
+    {
+      "slug": "washed-graphic-tee-fit-check",
+      "oldDetail": "/ai-video-generation/washed-graphic-tee-fit-check",
+      "finalDetail": "/industries/fashion-clothing/washed-graphic-tee-fit-check",
+      "watch": "/watch/washed-graphic-tee-fit-check",
+      "title": null
+    },
+    {
+      "slug": "sports-racket-court-tip",
+      "oldDetail": "/ai-video-generation/sports-racket-court-tip",
+      "finalDetail": "/industries/shoes/court-sneakers-racket-court-tip",
+      "watch": "/watch/sports-racket-court-tip",
+      "title": null
+    },
+    {
+      "slug": "phone-case-compare",
+      "oldDetail": "/ai-video-generation/phone-case-compare",
+      "finalDetail": "/industries/electronics/phone-case-compare",
+      "watch": "/watch/phone-case-compare",
+      "title": null
+    },
+    {
+      "slug": "single-camera-case-fit",
+      "oldDetail": "/ai-video-generation/single-camera-case-fit",
+      "finalDetail": "/industries/electronics/single-camera-case-fit",
+      "watch": "/watch/single-camera-case-fit",
+      "title": null
+    }
+  ]
+}

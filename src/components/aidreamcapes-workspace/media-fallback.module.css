@@ -1,0 +1,13 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--canvas, #f3f4f6);
+  color: var(--muted, #73777d);
+  font-size: 11px;
+  text-align: center;
+}
+.fill { position: absolute; inset: 0; }
+.compact { gap: 0; }

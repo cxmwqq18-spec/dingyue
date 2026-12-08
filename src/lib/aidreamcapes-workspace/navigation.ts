@@ -1,6 +1,6 @@
 import type { SceneId } from "./types";
 
-export const WORKSPACE_VIEWS = ["home", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
+export const WORKSPACE_VIEWS = ["home", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "assets", "account", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 export function isWorkspaceView(value: unknown): value is WorkspaceView {
   return typeof value === "string" && (WORKSPACE_VIEWS as readonly string[]).includes(value);
@@ -14,6 +14,10 @@ export const WORKSPACE_MODULES: { id: WorkspaceView; title: string; summary: str
   { id: "starterOffer", title: "First Video Offer", summary: "Claim your first 15s product video for $1.", group: "main" },
   { id: "tools", title: "All Tools", summary: "Find a tool for your next project.", group: "main" },
   { id: "library", title: "Library", summary: "Resume saved videos and download your results.", group: "main" },
+  // Assets is the reusable media library: customer uploads plus presenter
+  // portraits, shared by the composer's "Add media" picker, so it sits next
+  // to Library in the sidebar.
+  { id: "assets", title: "Assets", summary: "Reuse your product photos and presenter portraits in any project.", group: "main" },
   { id: "agent", title: "Text to Video", summary: "Turn a written idea and product details into an editable video storyboard.", group: "create" },
   { id: "video", title: "AI Video", summary: "Start a video from your own description and reference photos.", group: "create" },
   { id: "images", title: "AI Image", summary: "Create product images from your description and reference photos.", group: "create" },
@@ -33,6 +37,43 @@ export const WORKSPACE_MODULES: { id: WorkspaceView; title: string; summary: str
 export function workspaceViewHref(basePath: string, view: WorkspaceView): string {
   return `${basePath}/app/create/${workspaceViewSegment(view)}`;
 }
+
+/**
+ * Sidebar visibility allowlist.
+ *
+ * Only these views keep a permanent entry in the left navigation. Every other
+ * view stays fully reachable: the route keeps working for deep links and the
+ * entry lives in the "All features" drawer. Add a view here to give it a
+ * permanent sidebar entry again.
+ */
+export const WORKSPACE_NAV_VISIBLE: readonly WorkspaceView[] = ["home", "library", "assets"];
+
+export type WorkspaceDrawerEntry = { id: WorkspaceView; title: string; summary: string; status?: "planned" | "simulation" };
+
+/** Signature tools surfaced in the All Tools hero. */
+export const WORKSPACE_FEATURED: readonly WorkspaceView[] = ["actors", "twin", "clone"];
+
+/** Tools that stay listed on the All Tools page after the owner hid the rest. */
+export const WORKSPACE_ALL_TOOL_VIEWS: readonly WorkspaceView[] = ["subtitles", "inspirations", "analytics"];
+
+/**
+ * Modules that intentionally have no row in WORKSPACE_MODULES: they are opened
+ * from the composer with parameters, so they only need a drawer entry.
+ */
+export const WORKSPACE_DRAWER_EXTRA: WorkspaceDrawerEntry[] = [
+  { id: "batch", title: "Batch", summary: "Turn one prompt into a batch of drafts." }
+];
+
+/**
+ * "All features" drawer groups. Deliberately excluded:
+ * - `videoLink`: hidden from navigation by the site owner (see note above).
+ * - `rewards`: the referral programme is not active yet, the page is a placeholder.
+ */
+export const WORKSPACE_DRAWER_GROUPS: { id: string; title: string; views: WorkspaceView[] }[] = [
+  { id: "create", title: "Create", views: ["agent", "video", "images", "product", "actors", "subtitles"] },
+  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone", "analytics", "teams", "developer"] },
+  { id: "more", title: "More", views: ["batch"] }
+];
 
 // Base editors keep their established segments. Individual tools use their
 // own short segment directly below /app/create.

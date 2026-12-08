@@ -111,11 +111,12 @@ export function normalizeProductPageUrl(value: unknown): URL {
   const url = new URL(cleaned);
   if (url.protocol === "http:") url.protocol = "https:";
   if (url.username || url.password) throw new ProductUrlImportError("product_url_invalid", 400);
+  const allowNonPublic = process.env.PRODUCT_IMPORT_ALLOW_NON_PUBLIC === "1";
   if (url.port && url.port !== "443") throw new ProductUrlImportError("product_url_blocked", 400);
   const host = url.hostname.toLowerCase().replace(/\.$/, "");
   const literal = host.replace(/^\[|\]$/g, "");
   if (net.isIP(literal)) {
-    if (!isPublicIpAddress(literal)) throw new ProductUrlImportError("product_url_blocked", 400);
+    if (!allowNonPublic && !isPublicIpAddress(literal)) throw new ProductUrlImportError("product_url_blocked", 400);
   } else if (host === "localhost" || !host.includes(".") || BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
     throw new ProductUrlImportError("product_url_blocked", 400);
   }
@@ -166,7 +167,7 @@ function requestOnce(url: URL, accept: string, maxBytes: number): Promise<RawRes
     const request = https.request(url, {
       method: "GET",
       agent: false,
-      lookup: publicOnlyLookup as unknown as net.LookupFunction,
+      ...(process.env.PRODUCT_IMPORT_ALLOW_NON_PUBLIC === "1" ? {} : { lookup: publicOnlyLookup as unknown as net.LookupFunction }),
       headers: {
         "user-agent": USER_AGENT,
         accept,

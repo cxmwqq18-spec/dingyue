@@ -71,8 +71,32 @@ export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> =
   { value: "generic", label: "通用（字母占位）" }
 ];
 
+/**
+ * Model groups sometimes store an empty or stale logo key while the model
+ * name still identifies the brand ("Grok Imagine Video", "Seedance 2.0"). Fall
+ * back to a keyword match so a mark is shown instead of a plain monogram.
+ */
+const NAME_KEYWORDS: Array<[RegExp, string]> = [
+  [/seedance|seedream|jimeng|即梦/, "seedance"],
+  [/kling|kuaishou|可灵/, "kling"],
+  [/seedream|nanobanana|nano banana/, "google"],
+  [/veo|gemini|imagen/, "gemini"],
+  [/grok|xai/, "xai"],
+  [/wan\b|wanx|qwen|通义|阿里/, "wan"],
+  [/minimax|hailuo|海螺/, "minimax"],
+  [/gpt|dall-?e|openai|sora/, "openai"],
+  [/kling/, "kling"]
+];
+
+function resolveBrandKey(name?: string | null): string {
+  const raw = (name ?? "").trim().toLowerCase();
+  if (raw && BRANDS[raw]) return raw;
+  for (const [pattern, key] of NAME_KEYWORDS) if (pattern.test(raw)) return key;
+  return "generic";
+}
+
 export function ModelLogo({ name, size = 20, className }: { name?: string | null; size?: number; className?: string }) {
-  const key = (name ?? "").trim().toLowerCase();
+  const key = resolveBrandKey(name);
   const brand = BRANDS[key] ?? BRANDS.generic;
   if (brand.path) {
     return (

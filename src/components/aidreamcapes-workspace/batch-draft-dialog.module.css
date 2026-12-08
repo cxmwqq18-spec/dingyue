@@ -158,7 +158,7 @@
 
 .secondaryButton { border: 1px solid #dfe2e8; color: #242a36; background: #fff; }
 .secondaryButton:hover:not(:disabled) { border-color: #bcb1f8; background: #fbfaff; }
-.primaryButton { border: 1px solid #6035ff; color: #fff; background: #6035ff; }
+.primaryButton { border: 1px solid var(--purple, #6035ff); color: #fff; background: var(--purple, #6035ff); }
 .primaryButton:hover:not(:disabled) { border-color: #4f28df; background: #4f28df; }
 .primaryButton:disabled { cursor: not-allowed; opacity: .48; }
 

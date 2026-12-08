@@ -1698,6 +1698,8 @@ model AssetUpload {
   role             String
   visibility       String
   reviewStatus     String
+  /** Free-form customer tags used to filter the Assets library. */
+  tags             String[]                @default([])
   validationStatus String?
   validationReport Json?
   createdAt        DateTime                @default(now())
@@ -1720,6 +1722,56 @@ model AssetUpload {
   @@index([siteId, role, deletedAt, createdAt])
   @@index([siteId, customerId, createdAt])
   @@index([siteId, createdAt])
+  @@index([tags], type: Gin)
+}
+
+/// Curated video templates shown in the composer's template picker.
+/// Rows are site-scoped and only `published` ones are served to customers;
+/// `src/lib/workspace-video-templates.ts` stays as the offline fallback.
+/// Curated showcase videos on the workspace home. Customers browse these as
+/// examples and can "recreate" one, which only prefills a prompt (never copies
+/// the source video).
+model WorkspaceCuratedVideo {
+  id              String   @id
+  siteId          String
+  slug            String
+  title           String
+  creator         String
+  coverPath       String
+  videoPath       String?
+  durationSeconds Int?
+  aspect          String   @default("9:16")
+  tags            String[] @default([])
+  promptTemplate  String
+  /// Optional extra reference frames used by "recreate" (first N are applied).
+  referenceFrames String[] @default([])
+  status          String   @default("published")
+  sortOrder       Int      @default(100)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([siteId, slug])
+  @@index([siteId, status, sortOrder])
+}
+
+model WorkspaceVideoTemplate {
+  id        String   @id
+  siteId    String
+  slug      String
+  title     String
+  summary   String
+  prompt    String
+  aspect    String?
+  duration  Int?
+  coverPath String
+  tags      String[] @default([])
+  status    String   @default("draft")
+  sortOrder Int      @default(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([siteId, slug])
+  @@index([siteId, status, sortOrder])
 }
 
 model CustomerAssetDownload {

@@ -184,6 +184,11 @@ export function parseStaticCreateSegments(segments: string[]): StaticCreateTarge
   if (workspaceToolGroup(first) && segments.length <= 2 && (!second || TEMPLATE_SEGMENT_RE.test(second))) {
     return { kind: "tool", tool: canonicalWorkspaceTool(first), ...(second ? { template: second } : {}) };
   }
+  if (first === "templates") {
+    if (segments.length === 1) return { kind: "templates" };
+    if (segments.length === 2 && TEMPLATE_CATEGORY_RE.test(second)) return { kind: "templates", category: second };
+    return undefined;
+  }
   if (segments.length === 1) {
     if (groupView) return { kind: "view", view: groupView };
     return isWorkspaceView(first) ? { kind: "view", view: first } : undefined;
@@ -195,9 +200,6 @@ export function parseStaticCreateSegments(segments: string[]): StaticCreateTarge
   }
   if (first === "demo" && segments.length === 2 && DEMO_SLUG_RE.test(second) && demoBySlug.has(second)) {
     return { kind: "demo", slug: second };
-  }
-  if (first === "templates" && (segments.length === 1 || (segments.length === 2 && TEMPLATE_CATEGORY_RE.test(second)))) {
-    return { kind: "templates", ...(segments.length === 2 ? { category: second } : {}) };
   }
   if (first === "library" && segments.length === 2 && LIBRARY_FILTERS.has(second)) {
     return { kind: "library", filter: second };

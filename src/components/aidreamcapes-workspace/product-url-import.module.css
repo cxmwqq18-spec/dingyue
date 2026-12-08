@@ -111,3 +111,54 @@
   .imagePickerActions { justify-content: stretch; }
   .imagePickerActions > button { flex: 1 1 auto; }
 }
+
+/* Dark workspace: the importer is embedded inside the Add media dialog. */
+:global([class*="workspace_dark"]) .panel { border-color: #2a2f3a; background: #171a20; color: #e9ecf2; }
+:global([class*="workspace_dark"]) .heading h2 { color: #e9ecf2; }
+:global([class*="workspace_dark"]) .heading p,
+:global([class*="workspace_dark"]) .note,
+:global([class*="workspace_dark"]) .summaryPrice,
+:global([class*="workspace_dark"]) .summaryImageCount,
+:global([class*="workspace_dark"]) .summaryVariants,
+:global([class*="workspace_dark"]) .previewSource,
+:global([class*="workspace_dark"]) .importedProductMeta,
+:global([class*="workspace_dark"]) .continueNote { color: #9aa1ad; }
+:global([class*="workspace_dark"]) .input { border-color: #2a2f3a; background: #0f1115; color: #e9ecf2; }
+:global([class*="workspace_dark"]) .input:focus-visible { outline-color: #4a5164; }
+:global([class*="workspace_dark"]) .submit { background: #a394ff; color: #10131a; }
+:global([class*="workspace_dark"]) .submit:hover { background: #b6aaff; }
+:global([class*="workspace_dark"]) .clear { border-color: #2a2f3a; background: transparent; color: #c4c9d4; }
+:global([class*="workspace_dark"]) .productSummary,
+:global([class*="workspace_dark"]) .importedProduct { border-color: #2a2f3a; background: #12151b; }
+:global([class*="workspace_dark"]) .productSummaryCopy h3,
+:global([class*="workspace_dark"]) .importedProductCopy h3 { color: #e9ecf2; }
+:global([class*="workspace_dark"]) .productSummaryCopy p,
+:global([class*="workspace_dark"]) .importedProductCopy p { color: #a9b0bd; }
+:global([class*="workspace_dark"]) .productSummary > img,
+:global([class*="workspace_dark"]) .noProductImage,
+:global([class*="workspace_dark"]) .importedProduct > img { background: #1e222a; }
+:global([class*="workspace_dark"]) .previewNotice { border-color: #5a4a1c; background: #2a2410; color: #f0d48a; }
+:global([class*="workspace_dark"]) .status { color: #83e0b2; }
+:global([class*="workspace_dark"]) .error { color: #ff9b9b; }
+:global([class*="workspace_dark"]) .productStatus { background: #2a2440; color: #c9bfff; }
+:global([class*="workspace_dark"]) .summaryEyebrow,
+:global([class*="workspace_dark"]) .previewSource a,
+:global([class*="workspace_dark"]) .importedProductMeta a { color: #c9bfff; }
+
+/* Skeleton behind the product photo while the CDN image decodes. */
+.productSummary > img {
+  background-color: #eeecf7;
+  background-image: linear-gradient(100deg, #eeecf7 20%, #f7f5ff 40%, #eeecf7 60%);
+  background-size: 200% 100%;
+  animation: productImageShimmer 1.3s linear infinite;
+}
+:global([class*="workspace_dark"]) .productSummary > img {
+  background-color: #1e222a;
+  background-image: linear-gradient(100deg, #1e222a 20%, #262b36 40%, #1e222a 60%);
+}
+@keyframes productImageShimmer { to { background-position: -200% 0; } }
+:global([class*="workspace_dark"]) .shopifyBadge {
+  border-color: color-mix(in srgb, #6ee7b7 30%, transparent);
+  background: color-mix(in srgb, #6ee7b7 12%, transparent);
+  color: #a7f3d0;
+}

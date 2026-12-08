@@ -1,0 +1,133 @@
+.shell {
+  min-height: 0 !important;
+  padding: 0;
+  background: transparent !important;
+}
+
+.shell::before {
+  display: none !important;
+}
+
+.shell :global(.cc-grid) {
+  margin-top: 22px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line, #e3e6ec);
+}
+
+.head h1 {
+  margin: 2px 0 0;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -1.2px;
+  font-weight: 700;
+  color: var(--ink, #101623);
+}
+
+.head p:not(.eyebrow) {
+  margin: 6px 0 0;
+  color: var(--muted, #73777d);
+  font-size: 14px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted, #73777d);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 9px 13px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  color: var(--muted, #73777d);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.balance strong {
+  color: var(--ink, #101623);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.guest {
+  max-width: 620px;
+  margin: 8vh auto 0;
+  padding: 34px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  text-align: center;
+  box-shadow: 0 18px 60px rgba(16, 22, 35, .07);
+}
+
+.guestIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #f1edff;
+  color: var(--purple, #6035ff);
+}
+
+.guest h1 {
+  margin: 8px 0 8px;
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -1px;
+}
+
+.guest p:not(.eyebrow) {
+  margin: 0 auto 20px;
+  max-width: 46ch;
+  color: var(--muted, #73777d);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--ink, #101623);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.primary {
+  border-color: var(--purple, #6035ff);
+  background: var(--purple, #6035ff);
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .guest {
+    margin-top: 24px;
+    padding: 24px 18px;
+  }
+}

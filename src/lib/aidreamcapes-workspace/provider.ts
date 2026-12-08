@@ -27,6 +27,7 @@ import { assertWorkspaceExternalOperation, isWorkspaceStabilityMockMode, mockStr
 import { dispatchWorkspaceJob } from "./dispatch";
 import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia, workspaceAssetStorageKeyMatches } from "./asset-contracts";
 import { AIVIDEOSUGC_SITE_ID } from "./types";
+import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import actorDirectory from "./actors.json";
 
 function actorPortraitsFromLivePage(contentJson: unknown): Map<string, string> {
@@ -265,7 +266,7 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
   const compositionAvailable = Boolean(imageApp && imageProviders.some((provider) => provider.enabled && provider.apiKey && provider.aiUrl && provider.maxImagesPerRequest >= 2));
   // 时长展示价：优先取模型通道价格（模型页维护），无模型价时回落到既有主题价口径。
   const durationCredits = workspaceDurationCredits(providers, outputOptions.durations);
-  return { scenes: structuredClone(SCENES), actors, models,
+  return { scenes: structuredClone(SCENES), actors: actors.map((actor) => ({ ...actor, portraitFallbackUrl: aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models,
     ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
     languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
     durations: outputOptions.durations.map((value) => ({ value, label: `${value}s`, credits: durationCredits.get(value) ?? null, generationAvailable: available, reason: available ? undefined : "workspace_billing_configuration_required" })),

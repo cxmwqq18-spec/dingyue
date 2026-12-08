@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en" data-theme="ink">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Design draft — Templates index</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#07060b; --bg2:#0b0a12; --surface:#100e19; --surface2:#161322;
+  --ink:#f5f2ec; --ink2:#c9c4d8; --muted:#8d879d;
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.20);
+  --accent:#a78bfa; --accent2:#f472b6; --accent-ink:#0b0714;
+  --chip:rgba(167,139,250,.13); --shadow:0 30px 80px rgba(0,0,0,.55);
+  --max:1180px;
+  --display:"Fraunces",Georgia,"Times New Roman",serif;
+  --body:"Manrope","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%}
+::selection{background:var(--accent);color:var(--accent-ink)}
+
+/* draft pill (design only) */
+.draft{position:fixed;z-index:80;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line2);border-radius:999px;background:rgba(16,14,25,.9);backdrop-filter:blur(14px);font-size:11px;color:var(--ink2);box-shadow:var(--shadow)}
+.draft b{color:var(--ink);letter-spacing:.08em;font-size:10px;text-transform:uppercase}
+.draft span{color:var(--muted)}
+
+/* header */
+.head{position:sticky;top:0;z-index:50;border-bottom:1px solid var(--line);background:rgba(7,6,11,.78);backdrop-filter:blur(18px)}
+.head .wrap{max-width:var(--max);margin:0 auto;padding:0 28px;height:72px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:.08em;font-size:14px}
+.brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);font-family:var(--display);font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(167,139,250,.35)}
+.nav{display:flex;gap:22px;margin-left:10px}
+.nav a{text-decoration:none;color:var(--ink2);font-size:13.5px;font-weight:600;padding:6px 2px;border-bottom:1px solid transparent}
+.nav a:hover,.nav a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+.actions{margin-left:auto;display:flex;align-items:center;gap:12px}
+.locale{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);font-size:12px;font-weight:600;text-decoration:none}
+.locale i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:999px;text-decoration:none;font-weight:700;font-size:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);box-shadow:0 12px 30px rgba(167,139,250,.25)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line2);box-shadow:none}
+
+/* hero */
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero::before{content:"";position:absolute;inset:-18% -10% auto;height:70%;pointer-events:none;background:radial-gradient(40% 55% at 18% 8%,rgba(167,139,250,.30),transparent 70%),radial-gradient(36% 46% at 86% 0%,rgba(244,114,182,.18),transparent 72%);filter:blur(10px);opacity:.6}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.3;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;mask-image:linear-gradient(to bottom,black,transparent 80%)}
+.hero .wrap{position:relative;z-index:1;max-width:var(--max);margin:0 auto;padding:42px 28px 50px}
+.crumbs{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+.crumbs a{color:var(--muted);text-decoration:none}.crumbs a:hover{color:var(--ink)}.crumbs span{opacity:.5}
+.kicker{display:inline-flex;align-items:center;gap:8px;margin:22px 0 14px;padding:6px 12px;border-radius:999px;border:1px solid rgba(167,139,250,.32);background:var(--chip);color:var(--accent);font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.kicker i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(2.6rem,5vw,4.5rem);line-height:1.02;letter-spacing:-.025em;margin:0 0 18px;max-width:15ch;text-wrap:balance}
+h1 em{font-style:italic;color:var(--accent)}
+.lead{max-width:62ch;color:var(--ink2);font-size:clamp(1rem,1.4vw,1.15rem);line-height:1.7;margin:0 0 26px}
+.stats{display:flex;flex-wrap:wrap;gap:28px 42px;padding-top:22px;border-top:1px solid var(--line)}
+.stat b{display:block;font-family:var(--display);font-size:2rem;line-height:1;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.stat span{display:block;margin-top:5px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat.accent b{color:var(--accent)}
+
+/* entrances */
+.entrances{max-width:var(--max);margin:0 auto;padding:46px 28px 8px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.entry{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:26px;overflow:hidden;background:var(--surface);text-decoration:none;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.entry:hover{transform:translateY(-5px);border-color:rgba(167,139,250,.42);box-shadow:var(--shadow)}
+.mosaic{position:relative;display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:1fr 1fr;gap:3px;height:250px;overflow:hidden;background:var(--surface2)}
+.mosaic img{width:100%;height:100%;min-height:0;object-fit:cover;display:block;filter:saturate(.92) contrast(1.02)}
+.mosaic img:first-child{grid-row:span 2}
+.mosaic::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(7,6,11,.55),transparent 55%);pointer-events:none}
+.count-badge{position:absolute;z-index:2;top:16px;right:16px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(9,8,14,.65);backdrop-filter:blur(10px);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em}
+.entry-body{padding:24px 26px 26px;display:flex;flex-direction:column;gap:10px;flex:1}
+.entry-label{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:800}
+.entry h2{font-family:var(--display);font-size:1.7rem;line-height:1.12;margin:0;font-weight:600;letter-spacing:-.01em}
+.entry p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.65;max-width:44ch}
+.entry .cta{margin-top:auto;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);font-size:13px;font-weight:800}
+.entry .cta .arrow{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);transition:background .2s ease,color .2s ease,border-color .2s ease}
+.entry:hover .cta .arrow{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* section */
+.section{max-width:var(--max);margin:0 auto;padding:54px 28px 0}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:20px}
+.section-head h2{font-family:var(--display);font-size:clamp(1.6rem,2.6vw,2.2rem);margin:0;font-weight:600;letter-spacing:-.01em}
+.section-head p{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:56ch}
+.section-head a{color:var(--muted);text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}
+.section-head a:hover{color:var(--ink)}
+
+/* sample cards */
+.samples{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);text-decoration:none;transition:transform .22s ease,border-color .22s ease}
+.card:hover{transform:translateY(-3px);border-color:rgba(167,139,250,.4)}
+.card .thumb{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--surface2)}
+.card .thumb img{width:100%;height:100%;object-fit:cover;transition:transform .45s ease}
+.card:hover .thumb img{transform:scale(1.04)}
+.card .tag{position:absolute;left:8px;top:8px;padding:4px 7px;border-radius:999px;background:rgba(9,8,14,.7);backdrop-filter:blur(8px);color:#fff;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.card .body{padding:11px 12px 13px}
+.card h3{margin:0;font-size:12.5px;line-height:1.35;font-weight:700;color:var(--ink)}
+.card span{display:block;margin-top:5px;font-size:10.5px;color:var(--muted)}
+
+/* browse chips */
+.browse{max-width:var(--max);margin:0 auto;padding:44px 28px 0}
+.browse-box{border:1px solid var(--line);border-radius:22px;padding:22px 24px;background:var(--surface);display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
+.browse-box strong{font-family:var(--display);font-size:1.15rem;font-weight:600;margin-right:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);font-size:12px;font-weight:600;text-decoration:none;transition:border-color .2s ease,color .2s ease}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+
+/* CTA band */
+.band{max-width:var(--max);margin:46px auto 0;padding:0 28px 70px}
+.band-inner{position:relative;overflow:hidden;border:1px solid var(--line2);border-radius:24px;padding:30px 32px;background:radial-gradient(120% 160% at 0% 0%,rgba(167,139,250,.22),transparent 60%),var(--surface);display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.band h2{font-family:var(--display);font-size:1.55rem;margin:0 0 6px;font-weight:600}
+.band p{margin:0;color:var(--muted);font-size:13px}
+
+/* footer */
+.foot{border-top:1px solid var(--line);background:var(--bg2)}
+.foot .wrap{max-width:var(--max);margin:0 auto;padding:46px 28px 34px;display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:28px}
+.foot p{color:var(--muted);font-size:12.5px;max-width:34ch;line-height:1.7;margin:12px 0 0}
+.foot h4{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.foot a{display:block;color:var(--ink2);text-decoration:none;font-size:12.5px;padding:4px 0}
+.foot a:hover{color:var(--ink)}
+.foot-base{max-width:var(--max);margin:0 auto;padding:16px 28px 26px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11.5px}
+
+@media (max-width:1020px){
+  .entrances{grid-template-columns:1fr}
+  .samples{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .head .wrap{padding:0 16px;height:64px;gap:16px}
+  .nav,.locale{display:none}
+  .hero .wrap,.entrances,.section,.browse,.band,.foot .wrap,.foot-base{padding-left:16px;padding-right:16px}
+  .hero .wrap{padding-top:26px;padding-bottom:36px}
+  h1{font-size:2.25rem}
+  .stats{gap:18px 28px}
+  .mosaic{height:210px}
+  .samples{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot .wrap{grid-template-columns:1fr 1fr}
+  .draft{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div class="wrap">
+    <a class="brand" href="#"><span class="brand-mark">A</span>AIVIDEOSUGC</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#">Video</a><a href="#">Image</a><a href="#" aria-current="page">Templates</a><a href="#">AI Actors</a><a href="#">Resources</a><a href="#">Pricing</a>
+    </nav>
+    <div class="actions">
+      <a class="locale" href="#"><i></i>EN · Global</a>
+      <a class="btn" href="#">Get started</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="#">Home</a><span>/</span><span>Examples</span></nav>
+    <span class="kicker"><i></i>Template library</span>
+    <h1>Browse <em>Every</em> Example</h1>
+    <p class="lead">Every example is a reusable template. Choose video for short-form UGC ads and product demos, or photo for clean product images — each one opens to the finished result and the prompt behind it.</p>
+    <div class="stats" aria-label="Library size">
+      <div class="stat accent"><b>239</b><span>Video examples</span></div>
+      <div class="stat"><b>94</b><span>Photo examples</span></div>
+      <div class="stat"><b>333</b><span>Total examples</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="entrances" aria-label="Choose a template type">
+  <a class="entry" href="#video">
+    <div class="mosaic">
+      <img src="https://www.aivideosugc.com/ai-image-generation/color-blocks-unboxing-ref.jpg" alt="A creator unboxes colorful building blocks." />
+      <img src="https://www.aivideosugc.com/ai-image-generation/actors/caleb-640.webp" alt="A fitness creator speaks to camera in a gym." />
+      <img src="https://www.aivideosugc.com/ai-image-generation/finance-hook-phone-demo-ref.jpg" alt="A finance creator demonstrates a mobile app." />
+    </div>
+    <span class="count-badge">239 examples</span>
+    <div class="entry-body">
+      <span class="entry-label">Video templates</span>
+      <h2>Short-form UGC, demos and ads</h2>
+      <p>UGC product ads, presenter walkthroughs and launch clips. 9:16 and 16:9, with the prompt, settings and finished example behind every result.</p>
+      <span class="cta">Browse video templates <span class="arrow" aria-hidden="true">→</span></span>
+    </div>
+  </a>
+  <a class="entry" href="#photo">
+    <div class="mosaic">
+      <img src="https://www.aivideosugc.com/ai-image-generation/q7-color-steps-result-640.webp" alt="A sage ceramic soap dispenser on a white background." />
+      <img src="https://www.aivideosugc.com/ai-image-generation/img2-tpl-jewel-hero-1-r1-640.webp" alt="A pink ring, silver studs and a gold bracelet on beige linen." />
+      <img src="https://www.aivideosugc.com/ai-image-generation/rb2-ind-fashion-clothing-case-cardigan-r2-640.webp" alt="A model in a cream knit cardigan in a bright home interior." />
+    </div>
+    <span class="count-badge">94 examples</span>
+    <div class="entry-body">
+      <span class="entry-label">Photo templates</span>
+      <h2>White background, lifestyle and on-model</h2>
+      <p>Clean product photos, styled scenes and on-model shots. Keep the product exact and swap in your own reference images.</p>
+      <span class="cta">Browse photo templates <span class="arrow" aria-hidden="true">→</span></span>
+    </div>
+  </a>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2>Start with a few</h2>
+      <p>Recently added examples from both catalogs. Open any card to see the prompt and settings behind it.</p>
+    </div>
+    <a href="#">View all examples →</a>
+  </div>
+  <div class="samples">
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/color-blocks-unboxing-ref.jpg" alt="A creator unboxes colorful building blocks." /><span class="tag">Video</span></span>
+      <span class="body"><h3>Color Blocks Unboxing</h3><span>Video example</span></span>
+    </a>
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/actors/caleb-640.webp" alt="A fitness creator speaks to camera in a gym." /><span class="tag">Video</span></span>
+      <span class="body"><h3>Fitness: Recovery Tip</h3><span>Video example</span></span>
+    </a>
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/finance-hook-phone-demo-ref.jpg" alt="A finance creator demonstrates a mobile app." /><span class="tag">Video</span></span>
+      <span class="body"><h3>Finance Hook: Phone Demo</h3><span>Video example</span></span>
+    </a>
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/q7-color-steps-result-640.webp" alt="A sage ceramic soap dispenser on a white background." /><span class="tag">Photo</span></span>
+      <span class="body"><h3>Color Variants</h3><span>Photo example</span></span>
+    </a>
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/img2-tpl-jewel-hero-1-r1-640.webp" alt="A pink ring, silver studs and a gold bracelet on beige linen." /><span class="tag">Photo</span></span>
+      <span class="body"><h3>Jewelry On Model</h3><span>Photo example</span></span>
+    </a>
+    <a class="card" href="#">
+      <span class="thumb"><img src="https://www.aivideosugc.com/ai-image-generation/rb2-ind-fashion-clothing-case-cardigan-r2-640.webp" alt="A model in a cream knit cardigan in a bright home interior." /><span class="tag">Photo</span></span>
+      <span class="body"><h3>Cream Knit Cardigan</h3><span>Photo example</span></span>
+    </a>
+  </div>
+</section>
+
+<section class="band">
+  <div class="band-inner">
+    <div>
+      <h2>Pick a template, add your product</h2>
+      <p>Every example carries its prompt and settings. Start from a result you like and make your own version.</p>
+    </div>
+    <a class="btn" href="#">Open the workspace →</a>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#"><span class="brand-mark">A</span>AIVIDEOSUGC</a>
+      <p>AI UGC video and image ads from a product link, photo, or prompt. HD, watermark-free, no subscription.</p>
+    </div>
+    <div><h4>Product</h4><a href="#">AI video</a><a href="#">AI images</a><a href="#">AI actors</a><a href="#">Pricing</a></div>
+    <div><h4>Resources</h4><a href="#">Blog</a><a href="#">Guides</a><a href="#">Templates</a><a href="#">Examples</a></div>
+    <div><h4>Company</h4><a href="#">About</a><a href="#">Trust &amp; safety</a><a href="#">Refunds</a><a href="#">Contact</a></div>
+  </div>
+  <div class="foot-base"><span>© 2026 AIVideosUGC. All rights reserved.</span><span>Privacy · Terms · Cookies</span></div>
+</footer>
+
+<div class="draft"><b>设计稿</b><span>模板列表页 · 未上线</span></div>
+</body>
+</html>
