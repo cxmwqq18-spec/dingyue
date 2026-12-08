@@ -1,6 +1,7 @@
 import type { V2Image, V2Resolvers } from "./types";
 import { Img, RichText } from "./parts";
 import { BlogThemeToggle } from "./blog-theme-toggle";
+import { BlogVideoFacade } from "./blog-video-facade";
 
 /**
  * Document-style blog page. The body follows the owner-provided source pages
@@ -128,17 +129,14 @@ function Block({ block, r }: { block: DocumentBlock; r: V2Resolvers }) {
   return (
     <figure className="bdoc-video">
       <div className="bdoc-video-stage">
-        <video
-          aria-label={block.alt ?? block.label ?? "Example video"}
-          controls
+        <BlogVideoFacade
+          alt={block.poster.alt ?? block.alt ?? block.label ?? "Example video"}
           height={block.poster.height}
-          playsInline
+          label={block.alt ?? block.label ?? "Example video"}
           poster={r.asset(block.poster.src)}
-          preload="none"
+          src={r.asset(block.src)}
           width={block.poster.width}
-        >
-          <source src={r.asset(block.src)} type="video/mp4" />
-        </video>
+        />
       </div>
       <figcaption>
         <span className="bdoc-video-label">Example from our library</span>
@@ -412,6 +410,12 @@ html[data-blog-theme="paper"] .adc2 .bdoc{
 }
 .adc2 .bdoc .bdoc-video-stage{background:#000;min-height:300px}
 .adc2 .bdoc .bdoc-video video{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:9/16;background:#000}
+.adc2 .bdoc .bdoc-video-facade{position:relative;display:block;width:100%;height:100%;min-height:300px;padding:0;border:0;background:#000;cursor:pointer;overflow:hidden}
+.adc2 .bdoc .bdoc-video-facade img{display:block;width:100%;height:100%;min-height:300px;object-fit:cover;aspect-ratio:9/16;opacity:.82;transition:opacity .18s ease}
+.adc2 .bdoc .bdoc-video-facade:hover img{opacity:1}
+.adc2 .bdoc .bdoc-video-facade-play{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.adc2 .bdoc .bdoc-video-facade-play::before{content:"";position:absolute;left:22px;top:17px;border-left:15px solid #111;border-top:10px solid transparent;border-bottom:10px solid transparent}
+.adc2 .bdoc .bdoc-video-facade-label{position:absolute;left:14px;bottom:14px;padding:7px 10px;border-radius:999px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em}
 .adc2 .bdoc .bdoc-video figcaption{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:22px 24px}
 .adc2 .bdoc .bdoc-video-label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--bdoc-accent);font-weight:800}
 .adc2 .bdoc .bdoc-video figcaption strong{font-size:1.05rem;color:var(--bdoc-ink);line-height:1.35}
