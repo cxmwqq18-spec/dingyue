@@ -4,12 +4,12 @@
 //
 // Google executes JavaScript and will report a post-hydration <video> on any
 // page that is not the clip's dedicated watch page as "video not on a watch
-// page". The poster ships in the SSR document and the player mounts only after
-// the visitor presses the play control. The homepage keeps its original
-// autoplay behavior.
+// page". Non-home pages ship the poster and mount the player only after the
+// visitor presses the play control. The homepage keeps its own autoplay: the
+// poster is not a control there, so no play badge is rendered and no
+// interactive element nests inside the card's link/button.
 
 import { useEffect, useRef, useState } from "react";
-import { isHomepagePath } from "./autoplay-home";
 
 export type Adc2VideoPreviewMedia = {
   src: string;
@@ -22,18 +22,29 @@ export type Adc2VideoPreviewMedia = {
   name?: string;
 };
 
-export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, posterEager = true, posterEagerMobile, forceAspectRatio }: { media: Adc2VideoPreviewMedia; ariaLabel?: string; showDuration?: boolean; posterEager?: boolean; /** Mobile-only eager override; desktop keeps posterEager. */ posterEagerMobile?: boolean; forceAspectRatio?: string }) {
+export function Adc2VideoPreview({ media, ariaLabel, autoplayOnView = false, showDuration = false, posterEager = true, posterEagerMobile, forceAspectRatio }: { media: Adc2VideoPreviewMedia; ariaLabel?: string; /** Homepage slots autoplay on view and never render a play control. */ autoplayOnView?: boolean; showDuration?: boolean; posterEager?: boolean; /** Mobile-only eager override; desktop keeps posterEager. */ posterEagerMobile?: boolean; forceAspectRatio?: string }) {
   const [mounted, setMounted] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
-    // The homepage keeps its original autoplay behavior. Every other page
-    // mounts the player only from the explicit play control.
-    if (!isHomepagePath()) return;
+    // Every non-home page mounts the player only from the play control.
+    if (!autoplayOnView) return;
+    const cleanup: Array<() => void> = [];
+    const query = typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+    if (query) {
+      const applyPreference = () => setReducedMotion(query.matches);
+      applyPreference();
+      query.addEventListener("change", applyPreference);
+      cleanup.push(() => query.removeEventListener("change", applyPreference));
+    }
     const element = boxRef.current;
     if (!element || typeof IntersectionObserver === "undefined") {
       setMounted(true);
-      return;
+      return () => cleanup.forEach((fn) => fn());
     }
     const observer = new IntersectionObserver(
       (entries) => {
@@ -45,8 +56,19 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
       { rootMargin: "240px 0px" }
     );
     observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    cleanup.push(() => observer.disconnect());
+    return () => cleanup.forEach((fn) => fn());
+  }, [autoplayOnView]);
+
+  // A visitor who switches to reduced motion after the clip mounted keeps the
+  // player, but paused with its own controls.
+  useEffect(() => {
+    if (!reducedMotion) return;
+    const video = videoRef.current;
+    if (!video) return;
+    video.controls = true;
+    video.pause();
+  }, [reducedMotion, mounted]);
 
   const label = ariaLabel ?? media.name;
   const ratio = forceAspectRatio ?? (media.width && media.height ? `${media.width} / ${media.height}` : undefined);
@@ -76,9 +98,10 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
       ) : !mounted ? (
         <span aria-hidden="true" style={{ display: "block", width: "100%", aspectRatio: ratio ?? "16 / 9", background: "#111" }} />
       ) : null}
-      {!mounted ? (
+      {!mounted && !autoplayOnView ? (
         <span
           aria-label={`Play ${label ?? "example video"}`}
+          data-adc2-play-control=""
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -97,10 +120,11 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
         >
           <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 54, height: 54, borderRadius: "50%", background: "rgba(8,12,24,.82)", color: "#fff", fontSize: 20, paddingLeft: 4 }}>▶</span>
         </span>
-      ) : (
+      ) : mounted ? (
         <video
           aria-label={label}
-          autoPlay
+          autoPlay={!reducedMotion}
+          controls={reducedMotion || undefined}
           data-adc2-preview=""
           height={media.height}
           loop
@@ -108,11 +132,12 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
           playsInline
           poster={media.poster || undefined}
           preload="metadata"
+          ref={videoRef}
           src={media.previewSrc ?? media.src}
           style={mediaStyle}
           width={media.width}
         />
-      )}
+      ) : null}
       {showDuration && media.duration ? <div className="v-preview-dur">{formatPreviewDuration(media.duration)}</div> : null}
     </div>
   );

@@ -113,7 +113,7 @@ export function HomeWorkspaceFlow({ demo, copy, media, videos, r, actions }: {
                 <div className="wf-tgrid">
                   {demo.templates.map((template, index) => <span className={`wf-tcard${index === 0 ? " is-active" : ""}`} key={template.id}>
                     {template.video
-                      ? <Adc2VideoPreview ariaLabel={c[template.label]} media={{ ...clip(template.video), name: c[template.label] }} posterEager={index < 4} />
+                      ? <Adc2VideoPreview ariaLabel={c[template.label]} autoplayOnView={r.homepage} media={{ ...clip(template.video), name: c[template.label] }} posterEager={index < 4} />
                       : <Img image={media[template.media ?? ""]} r={r} />}
                     <span className="wf-tnm">{c[template.label]}</span>
                     {index === 0 ? <span className="wf-tuse">{c.wf064}</span> : null}
@@ -147,7 +147,7 @@ export function HomeWorkspaceFlow({ demo, copy, media, videos, r, actions }: {
           <div className="wf-demo">
             <div className="wf-capdemo">
               <div className="wf-capphone">
-                <Adc2VideoPreview ariaLabel={c.wf007} media={{ ...clip(demo.captionsVideo), name: c.wf007 }} />
+                <Adc2VideoPreview ariaLabel={c.wf007} autoplayOnView={r.homepage} media={{ ...clip(demo.captionsVideo), name: c.wf007 }} />
                 <span className="wf-capline wf-caps0">{c.wf074}</span>
                 <span className="wf-capline wf-caps1" aria-hidden="true">{c.wf074}</span>
                 <span className="wf-capline wf-caps2" aria-hidden="true">{c.wf074}</span>

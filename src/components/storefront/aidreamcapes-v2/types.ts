@@ -232,6 +232,9 @@ export type V2Resolvers = {
   direct?: (value: string) => string;
   /** Compact offer pills for the pricing module, mirroring the homepage promo strip cards. */
   promoStripCards?: Array<{ key?: string; badge?: string; title?: string; cta?: string; href?: string }>;
+  /** True only for the homepage layout. Media slots use it to keep the
+   * homepage's autoplay behavior without rendering a play control there. */
+  homepage?: boolean;
 };
 
 export function copyLabel(r: Pick<V2Resolvers, "copy">, value: string): string {

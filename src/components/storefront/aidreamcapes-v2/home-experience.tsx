@@ -66,7 +66,7 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
             </div>
             <div className="hx-story">
               <button type="button" className="hx-source" data-home-local="source" data-hx-dialog={previewId("source")}><div className="hx-photo"><Img image={m.m01} r={r} {...aidreamcapesV2ResponsiveImageProps(m.m01.src, AIDREAMCAPES_V2_HOME_PRODUCT_SIZES)} /></div><span>{c.t010}</span></button>
-              <button type="button" className="hx-phone" data-home-local="result" data-hx-dialog={previewId("result")}>{heroVideo ? <Adc2VideoPreview ariaLabel={heroVideo.name ?? c.t011} media={{ src: r.asset(heroVideo.src), previewSrc: heroVideo.previewSrc ? r.asset(heroVideo.previewSrc) : undefined, poster: r.asset(aidreamcapesV2ResponsivePosterSrc(heroVideo.poster?.src ?? "")), width: heroVideo.width, height: heroVideo.height, duration: heroVideo.duration }} posterEager /> : <Img eager image={m.m02} r={r} {...aidreamcapesV2ResponsiveImageProps(m.m02.src, AIDREAMCAPES_V2_HOME_PHONE_SIZES)} />}<span className="hx-play">{c.t011}</span><span className="hx-caption">{c.t012}<br />{c.t013}</span></button>
+              <button type="button" className="hx-phone" data-home-local="result" data-hx-dialog={previewId("result")}>{heroVideo ? <Adc2VideoPreview ariaLabel={heroVideo.name ?? c.t011} autoplayOnView={r.homepage} media={{ src: r.asset(heroVideo.src), previewSrc: heroVideo.previewSrc ? r.asset(heroVideo.previewSrc) : undefined, poster: r.asset(aidreamcapesV2ResponsivePosterSrc(heroVideo.poster?.src ?? "")), width: heroVideo.width, height: heroVideo.height, duration: heroVideo.duration }} posterEager /> : <Img eager image={m.m02} r={r} {...aidreamcapesV2ResponsiveImageProps(m.m02.src, AIDREAMCAPES_V2_HOME_PHONE_SIZES)} />}<span className="hx-play">{c.t011}</span><span className="hx-caption">{c.t012}<br />{c.t013}</span></button>
               <div className="hx-sticker">{c.t014}</div>
               <button type="button" className="hx-mini-version" data-home-local="versions" data-hx-dialog={previewId("versions")}><strong>{c.t015}</strong><p>{c.t016}<br />{c.t017}</p><span aria-hidden="true" className="hx-bars"><i /><i /><i /></span></button>
             </div>
@@ -90,7 +90,7 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
             <div className="hx-scene-grid">{(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], category: (block.presentation?.sceneCategories?.[key] ?? []).join(" "), publicSlug: "", image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map((card, index) => {
               const className = `hx-scene-card${index === 0 ? " is-selected" : ""}`;
               const detailHref = aidreamcapesVideoPilotLegacyHref(card.detailHref) ?? card.detailHref;
-              const body = <><span className="photo">{card.video ? <PosterSwapVideo alt={card.title} poster={r.asset(card.video.poster?.src ?? card.image.src)} src={r.asset(card.video.src)} /> : <Img image={card.image} r={r} />}{card.category ? <span className="hx-scene-chip">{card.category}</span> : null}</span><b>{card.title}</b></>;
+              const body = <><span className="photo">{card.video ? <PosterSwapVideo alt={card.title} autoplayOnView={r.homepage} poster={r.asset(card.video.poster?.src ?? card.image.src)} src={r.asset(card.video.src)} /> : <Img image={card.image} r={r} />}{card.category ? <span className="hx-scene-chip">{card.category}</span> : null}</span><b>{card.title}</b></>;
               // A card with a live detail slug is a plain SSR link; the legacy
               // select-and-preview button stays only for cards without one.
               return detailHref
@@ -98,7 +98,7 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
                 : <button type="button" className={className} data-home-local={card.key} data-hx-filter-tags={card.category} data-hx-select-group="scene" data-hx-select-value={card.key} aria-pressed={index === 0} key={card.key}>{body}</button>;
             })}</div>
             {(block.presentation?.sceneCardsV3 ?? scenes.map(([key, image, title]) => ({ key, title: c[title], publicSlug: "", image: m[image], video: null as null | { src: string; poster: V2Image }, detailHref: "" }))).map((card, index) => <div className="hx-selector-footer" data-hx-panel-group="scene" data-hx-panel-value={card.key} hidden={index !== 0} key={card.key}>
-              <button type="button" className="hx-selected" data-home-local={`preview-${card.key}`} data-hx-dialog={previewId(card.key)}>{card.video ? <PosterSwapVideo alt={card.title} poster={r.asset(card.video.poster?.src ?? card.image.src)} src={r.asset(card.video.src)} /> : <Img image={card.image} r={r} />}<span><small>{c.t027}</small>{card.title}</span></button>
+              <button type="button" className="hx-selected" data-home-local={`preview-${card.key}`} data-hx-dialog={previewId(card.key)}>{card.video ? <PosterSwapVideo alt={card.title} autoplayOnView={r.homepage} poster={r.asset(card.video.poster?.src ?? card.image.src)} src={r.asset(card.video.src)} /> : <Img image={card.image} r={r} />}<span><small>{c.t027}</small>{card.title}</span></button>
               <WorkspaceEntryLink className="hx-button" data-action-block={after} data-home-cta={card.key} href={destination(card.key)}>{c.t029}</WorkspaceEntryLink>
             </div>)}
           </div>
@@ -164,6 +164,7 @@ export function HomeExperienceSection({ experience, after, campaign, r }: {
                         {video ? <a className="hx-flow-video" href={aidreamcapesVideoPilotLegacyHref(`/ai-video-generation/${video.src.split("/").pop()?.replace(/\.mp4$/, "") ?? ""}`) ?? `/ai-video-generation/${video.src.split("/").pop()?.replace(/\.mp4$/, "") ?? ""}`} aria-label={video.name ?? c[presenter.tab]}>
                           <PosterSwapVideo
                             alt={video.name ?? c[presenter.tab]}
+                            autoplayOnView={r.homepage}
                             eager={index === 0}
                             height={video.height}
                             poster={r.asset(aidreamcapesV2ResponsivePosterSrc(video.poster?.src ?? ""))}
@@ -324,7 +325,7 @@ function HomePlatformsFlow({ platformsFlow, block, experience, c, r }: {
             const className = `hx-pf-card${index === 0 ? " is-selected" : ""}`;
             const body = <>
               <span className="hx-pf-screen">
-                <Adc2VideoPreview ariaLabel={c[entry.title]} media={clipMedia(entry.video, c[entry.title])} posterEager={false} />
+                <Adc2VideoPreview ariaLabel={c[entry.title]} autoplayOnView={r.homepage} media={clipMedia(entry.video, c[entry.title])} posterEager={false} />
                 <span className="hx-pf-chip">{platformGlyphs[entry.key] ?? null}<b>{entry.platform}</b></span>
               </span>
               <span className="hx-pf-body">

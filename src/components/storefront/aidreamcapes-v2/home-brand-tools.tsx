@@ -18,7 +18,7 @@ function Icon({ kind }: { kind: "arrow" | "play" | "link" | "spark" | "image" | 
  * "video not on a watch page" — while pointing at the slot mounts the player.
  * The dedicated /watch/<slug> page owns the indexable player. */
 function Clip({ video, r, className }: { video: HomeToolVideo; r: V2Resolvers; className?: string }) {
-  return <PosterSwapVideo alt={video.poster.alt} className={className} poster={r.asset(video.poster.src)} src={r.asset(video.src)} />;
+  return <PosterSwapVideo alt={video.poster.alt} autoplayOnView={r.homepage} className={className} poster={r.asset(video.poster.src)} src={r.asset(video.src)} />;
 }
 
 /** Text that the behavior script types out character by character. The full

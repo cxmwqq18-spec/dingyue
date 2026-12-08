@@ -14,7 +14,7 @@ import { ACTOR_DETAIL_ROOT, actorDetailPath, actorFlatRedirectTarget } from "@/l
 import { listingPageHeading } from "@/lib/listing-pagination";
 /* eslint-disable react/jsx-key -- block lists are [id, element] tuples; orderedBlocks renders each one inside a keyed Fragment. */
 import type { SectionInstance } from "@/lib/types";
-import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2MotionPreference, AidreamcapesV2TemplateFilters } from "./behavior";
+import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2TemplateFilters } from "./behavior";
 import { GuidesTutorialPage, isAidreamcapesGuidesSectionData } from "./guides-tutorial";
 import { GuidesHubPage, isAidreamcapesGuidesHubData } from "./guides-hub";
 import { GuidesHowtoPage, isAidreamcapesGuidesHowtoData } from "./guides-howto";
@@ -298,7 +298,7 @@ function HomePage({ data, r }: Props) {
     ...pageOwnBlocks(data, r),
     ["faq", <Faq items={data.faq} title={visual?.titles?.faq?.h2 ?? "Questions before you start"} r={r} />],
     ["cta", <CtaBand href="/app/create" lead={ctaLead(data, "Upload a photo, pick a template and get a video ad or store-ready photos.")} r={r} title={ctaTitle(data, "Your next ad starts with one product photo")} />],
-    ["always", <><AidreamcapesV2HeroTabs /><AidreamcapesV2MotionPreference />{experience ? <HomeExperienceBehavior /> : null}{experience?.blocks.some((block) => block.after === "features" && block.presentation?.workspaceFlow) ? <HomeWorkspaceFlowBehavior /> : null}{ugc?.composer ? <HomeComposerBehavior /> : null}</>]
+    ["always", <><AidreamcapesV2HeroTabs />{experience ? <HomeExperienceBehavior /> : null}{experience?.blocks.some((block) => block.after === "features" && block.presentation?.workspaceFlow) ? <HomeWorkspaceFlowBehavior /> : null}{ugc?.composer ? <HomeComposerBehavior /> : null}</>]
   ], { ...additions, hero: additions.hero }, beforeBlocks)}
   </div>;
 }
@@ -1413,7 +1413,7 @@ function AidreamcapesV2PageContent({ section, r: baseResolvers, company, homeKey
   const layout = text(settings.layout);
   const data = settings.data as V2Data;
   if (!data) return null;
-  const r = templateDetailResolvers(data, withStartLinks(baseResolvers));
+  const r = { ...templateDetailResolvers(data, withStartLinks(baseResolvers)), homepage: layout === "home" };
   if (layout === "platform-directory") return <PlatformDirectory data={data} r={r} />;
   // The base /templates landing carries templatesIndex; the /templates/video
   // and /templates/photo catalogs carry exampleGallery instead. Rendering the
