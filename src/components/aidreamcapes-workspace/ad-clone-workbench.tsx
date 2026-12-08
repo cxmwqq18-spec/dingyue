@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { adCloneClient, validatedAdAnalysis, type AdAnalysis, type AdAsset, type AdCapabilities, type AdJob, type AdSegment } from "./ad-clone-client";
+import { WorkspaceSelect } from "./workspace-select";
 import styles from "./ad-clone-workbench.module.css";
 
 export type AdCloneWorkbenchProps = { siteId: string; customerId?: string; csrfToken?: string; loginHref: string; onOpenTask?: (taskId: string) => void };
@@ -274,10 +275,11 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
           </div> : <>
             <label className={styles.upload}><span>＋ Upload your MP4</span><small>Video files are checked before use · up to {Math.round((capabilities?.adUpload?.maxBytes ?? maxUploadBytes) / 1024 / 1024)} MB</small><input type="file" accept="video/mp4,.mp4" aria-label="Upload reference MP4" disabled={disabled || storageUnavailable || capabilities?.adUpload?.available === false} onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
             {uploadAbort.current ? <button disabled={!busy} onClick={() => uploadAbort.current?.abort()}><span>Cancel upload</span></button> : null}
-            <label className={styles.field}><span>Or select a saved video</span><select value={source} disabled={disabled} onChange={e => { setSource(e.target.value); setRights(false); }}><option value="">Choose your video</option>{assets.map(asset => <option key={asset.id} value={asset.id}>{asset.label || "Untitled video"}</option>)}</select></label>
+            <label className={styles.field}><span>Or select a saved video</span><WorkspaceSelect ariaLabel="Saved video" className={styles.selectControl} value={source} disabled={disabled} options={[{ value: "", label: "Choose your video" }, ...assets.map(asset => ({ value: asset.id, label: asset.label || "Untitled video" }))]} onChange={value => { setSource(value); setRights(false); }} /></label>
             {selected ? <><p className={styles.note}><span>Selected: {selected.label}</span></p>{privatePreview(selected.previewUrl) ? <video className={styles.preview} controls preload="none" src={selected.previewUrl} aria-label="Your reference video" /> : null}</> : null}
             <label className={styles.check}><input type="checkbox" checked={rights} disabled={disabled} onChange={e => setRights(e.target.checked)} /><span>I own this video or have permission to use it as a reference.</span></label>
             <button className={styles.primary} disabled={disabled || !source || !rights || !capabilities || storageUnavailable} onClick={() => void queue()}><span>{mockOnly ? "Queue simulated analysis" : "Queue analysis"}</span></button>
+            {(!source || !rights) && <p className={styles.note} role="status">{!source ? "Choose or upload a reference video to continue." : "Confirm you have permission to use this video."}</p>}
           </>}
         </section>
         {job ? <section className={styles.card} aria-label="Selected analysis"><div className={styles.sectionTitle}><span className={styles.number}>02</span><h2>Review the structure</h2></div><div className={styles.actions}><span className={styles.badge}>{jobLabel(job)}</span>{job.status === "queued" && mockOnly ? <button disabled={disabled} onClick={() => void jobAction("run-mock")}><span>Run simulation</span></button> : null}{activeStates.includes(job.status) ? <button disabled={disabled} onClick={() => void jobAction("cancel")}><span>Cancel analysis</span></button> : null}{["failed", "cancelled"].includes(job.status) ? <button disabled={disabled} onClick={() => void jobAction("retry")}><span>Retry analysis</span></button> : null}<button disabled={disabled} onClick={() => void jobAction("delete")}><span>Delete saved analysis</span></button></div>

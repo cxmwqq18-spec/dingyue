@@ -214,3 +214,13 @@
   background: color-mix(in srgb, #f87171 12%, transparent);
   color: #fca5a5;
 }
+
+/* Keep the primary action reachable while the settings column scrolls. */
+.actionBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: auto;
+  padding-top: 10px;
+  background: linear-gradient(to top, var(--surface, #fff) 78%, transparent);
+}

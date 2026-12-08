@@ -74,3 +74,7 @@
 .emptyInline { padding: 14px; background: #f8f9fc; border-radius: 8px; margin-bottom: 14px; font-size: 12px; }
 @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } .previewPanel { position: static; } .videoFrame video { max-height: 390px; } }
 @media (max-width: 440px) { .shell { border-radius: 12px; padding: 12px; } .heading { align-items: start; } .revision { font-size: 10px; } .footer { flex-direction: column; align-items: stretch; } .renderButton { width: 100%; } .clipFields { gap: 5px; } .cue { padding: 10px; } }
+
+/* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
+.selectControl { width: 100%; }
+.selectControl > button { width: 100%; justify-content: space-between; text-align: left; }

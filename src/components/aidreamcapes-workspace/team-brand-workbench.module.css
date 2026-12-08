@@ -129,3 +129,7 @@
   .error { align-items: flex-start; }
   .factSource { align-items: flex-start; flex-direction: column; gap: 5px; }
 }
+
+/* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
+.selectControl { width: 100%; }
+.selectControl > button { width: 100%; justify-content: space-between; text-align: left; }

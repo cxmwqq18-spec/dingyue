@@ -855,3 +855,11 @@ textarea.input { resize: vertical; min-height: 100px; }
 }
 :global([class*="workspace_dark"]) .actor.selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--purple, #a394ff) 28%, transparent); }
 :global([class*="workspace_dark"]) .actor img { background: var(--surface, #171a20); }
+
+/* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
+.selectControl { width: 100%; }
+.selectControl > button { width: 100%; justify-content: space-between; text-align: left; }
+
+/* Compact themed dropdown inside a shot reference card. */
+.selectControlCompact { width: 100%; }
+.selectControlCompact > button { width: 100%; justify-content: space-between; text-align: left; padding: 3px 6px; font-size: 11px; min-height: 27px; }

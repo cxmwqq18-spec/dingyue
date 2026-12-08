@@ -1,7 +1,7 @@
 .workbench { color:var(--ink,#101623); max-width:1240px; margin:0 auto; padding:12px 0 44px; --ad-accent:var(--purple,#6035ff); }
-.heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; padding:16px 0 30px; }
+.heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; padding:10px 0 20px; }
 .eyebrow { display:block; color:var(--muted,#727782); font-size:10px; letter-spacing:.15em; font-weight:650; margin-bottom:16px; }
-.heading h1 { font-size:clamp(28px,3.5vw,43px); line-height:1.12; letter-spacing:-.045em; font-weight:650; margin:0 0 15px; }
+.heading h1 { font-size:clamp(24px,2.6vw,33px); line-height:1.14; letter-spacing:-.04em; font-weight:650; margin:0 0 10px; }
 .heading p { font-size:14px; color:var(--muted,#727782); line-height:1.6; max-width:440px; margin:0; }
 .badge { display:inline-flex; align-items:center; flex-shrink:0; border:1px solid #ddd5f7; border-radius:99px; padding:7px 11px; color:#5831b7; background:#f4f0ff; font-size:11px; font-weight:600; }
 .status { padding:15px 18px; border-left:3px solid var(--ad-accent); border-radius:0 9px 9px 0; background:var(--surface,#fff); color:#535a69; font-size:13px; line-height:1.6; margin-bottom:24px; }
@@ -55,7 +55,7 @@
 .libraryHeading { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 0 14px; border-bottom:1px solid var(--line,#e3e6ec); }
 .libraryHeading h2 { font-size:14px; }
 .libraryHeading button { background:transparent; min-height:30px; padding:4px 8px; }
-.empty { padding:32px 18px; text-align:center; border-bottom:1px solid var(--line,#e3e6ec); }
+.empty { padding:20px 16px; text-align:center; border-bottom:1px solid var(--line,#e3e6ec); }
 .empty > span { font-size:13px; font-weight:600; }
 .empty p,.privacy { font-size:11px; color:var(--muted,#727782); line-height:1.7; }
 .privacy { padding:3px 8px; }
@@ -71,3 +71,7 @@
 @media(max-width:850px) { .layout { grid-template-columns:minmax(0,1fr); } .library { position:static; } .savedList { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:480px) { .heading { flex-direction:column; gap:15px; padding-top:0; } .card { padding:18px; } .savedList { grid-template-columns:1fr; } .guest { padding:25px; } .actions { align-items:stretch; } .actions > button.primary { width:100%; } }
 .preview { display:block; width:100%; max-height:260px; border-radius:8px; background:#131721; margin:14px 0; }
+
+/* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
+.selectControl { width: 100%; }
+.selectControl > button { width: 100%; justify-content: space-between; text-align: left; }

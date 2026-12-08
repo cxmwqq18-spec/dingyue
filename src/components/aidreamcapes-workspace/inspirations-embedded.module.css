@@ -126,9 +126,14 @@
 
 .categories {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
 }
+.categories > * { flex: none; }
 .category {
   border: 1px solid var(--line, #e3e6ec);
   background: var(--surface, #fff);

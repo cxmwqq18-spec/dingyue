@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { customerJsonHeaders } from "@/lib/client-csrf";
 import { workspaceLoginHref } from "@/lib/aidreamcapes-workspace/login";
 import styles from "./analytics-workbench.module.css";
+import { WorkspaceSelect } from "./workspace-select";
 
 type Provider = "meta_ads" | "tiktok_ads" | "google_ads" | "youtube_ads" | "pinterest_ads" | "snapchat_ads";
 type MetricRecord = {
@@ -441,7 +442,7 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
 
           <form onSubmit={(event) => void submitImport(event)}>
             {importMode !== "json" ? <>
-              <label className={styles.field}><span>Report platform</span><select aria-label="Report platform" value={provider} onChange={(event) => setProvider(event.target.value as Provider)} disabled={disabled || isImporting}>{PROVIDERS.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
+              <label className={styles.field}><span>Report platform</span><WorkspaceSelect ariaLabel="Report platform" className={styles.selectControl} value={provider} options={PROVIDERS.map((item) => ({ value: item.value, label: item.label }))} onChange={(value) => setProvider(value as Provider)} disabled={disabled || isImporting} /></label>
               <label className={styles.field}><span>Account reference</span><input aria-label="Account reference" value={accountId} onChange={(event) => setAccountId(event.target.value)} placeholder="Example: account-01" autoComplete="off" disabled={disabled || isImporting} /><small>Use an ID from the report. No account connection is created.</small></label>
             </> : <p className={styles.jsonHelp}>Choose a JSON report object with a platform, account reference, and records. Only the report fields are accepted.</p>}
 

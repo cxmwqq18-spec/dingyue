@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { AudioLines, ImagePlus, Upload } from "lucide-react";
 import { csrfHeader } from "@/lib/client-csrf";
 import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, twinStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinJob } from "./twin-client";
+import { WorkspaceSelect } from "./workspace-select";
 import styles from "./twin-workbench.module.css";
 
 export type TwinWorkbenchProps = { siteId: string; customerId?: string; csrfToken?: string; loginHref: string; onUseActor?: (actorId: string) => void };
@@ -200,7 +201,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
       {notice ? <p role="status" className={styles.notice}><span>{notice}</span></p> : null}
       <div className={styles.columns}>
         <form className={styles.panel} onSubmit={event => void create(event)}><div className={styles.sectionTitle}><span className={styles.step}>01</span><h2><span>Create a request</span></h2></div>
-          <fieldset disabled={!loaded || busy}><label className={styles.field}><span>Personal presenter</span><select aria-label="Personal presenter" value={actorId} onChange={event => { setActorId(event.target.value); setRights(false); }}><option value="">Create a new presenter</option>{actors.map(actor => <option key={actor.actorId} value={actor.actorId}>{actor.name}</option>)}</select></label>
+          <fieldset disabled={!loaded || busy}><label className={styles.field}><span>Personal presenter</span><WorkspaceSelect ariaLabel="Personal presenter" className={styles.selectControl} value={actorId} options={[{ value: "", label: "Create a new presenter" }, ...actors.map(actor => ({ value: actor.actorId, label: actor.name }))]} onChange={value => { setActorId(value); setRights(false); }} /></label>
           {!selectedActor ? <><label className={styles.field}><span>Presenter name</span><input value={name} maxLength={80} required onChange={event => setName(event.target.value)} placeholder="Your personal presenter" /></label>
           <div className={styles.mediaField}>
             <div className={styles.mediaHeading}><span>Portrait photo</span><span>{portraits.length} uploaded</span></div>
@@ -230,8 +231,8 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
             </div>
             <p className={styles.help}><span>Use a clear recording of your own voice, up to 20 MB and 5 minutes. Files are checked on upload. Simulations do not read or train on the audio.</span></p>
           </div>
-          <div className={styles.metadata}><label className={styles.field}><span>Voice profile</span><select value={gender} onChange={event => setGender(event.target.value)}><option value="female">Female</option><option value="male">Male</option></select></label><label className={styles.field}><span>Adult age range</span><select value={ageRange} onChange={event => setAgeRange(event.target.value)}>{["18-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-90"].map(value => <option key={value}>{value}</option>)}</select></label></div>
-          <label className={styles.field}><span>Recording language</span><select value={language} onChange={event => setLanguage(event.target.value)}>{[["en", "English"], ["zh", "Chinese"], ["es", "Spanish"], ["pt", "Portuguese"], ["ja", "Japanese"], ["ko", "Korean"], ["th", "Thai"], ["vi", "Vietnamese"], ["id", "Indonesian"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></> : null}
+          <div className={styles.metadata}><label className={styles.field}><span>Voice profile</span><WorkspaceSelect ariaLabel="Voice profile" className={styles.selectControl} value={gender} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} onChange={value => setGender(value)} /></label><label className={styles.field}><span>Adult age range</span><WorkspaceSelect ariaLabel="Adult age range" className={styles.selectControl} value={ageRange} options={["18-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-90"].map(value => ({ value, label: value }))} onChange={value => setAgeRange(value)} /></label></div>
+          <label className={styles.field}><span>Recording language</span><WorkspaceSelect ariaLabel="Recording language" className={styles.selectControl} value={language} options={[["en", "English"], ["zh", "Chinese"], ["es", "Spanish"], ["pt", "Portuguese"], ["ja", "Japanese"], ["ko", "Korean"], ["th", "Thai"], ["vi", "Vietnamese"], ["id", "Indonesian"]].map(([value, label]) => ({ value, label }))} onChange={value => setLanguage(value)} /></label></> : null}
           {selectedImage ? <div className={styles.preview}><img src={selectedImage} alt="Selected personal portrait" width={76} height={90} /><div><strong><span>{selectedActor?.name || name || "Your presenter"}</span></strong><p><span>Personal portrait · voice reference attached separately</span></p></div></div> : null}
           {selectedAudio ? <audio controls preload="none" src={selectedAudio} aria-label="Your voice reference" /> : null}
           {selectedActor && !selectedActor.voice.refAudio ? <p className={styles.help}><span>This presenter has no owned voice recording. Create a new presenter with a recording to continue.</span></p> : null}

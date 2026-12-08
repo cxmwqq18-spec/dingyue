@@ -51,10 +51,10 @@ export const WORKSPACE_NAV_VISIBLE: readonly WorkspaceView[] = ["home", "library
 export type WorkspaceDrawerEntry = { id: WorkspaceView; title: string; summary: string; status?: "planned" | "simulation" };
 
 /** Signature tools surfaced in the All Tools hero. */
-export const WORKSPACE_FEATURED: readonly WorkspaceView[] = ["actors", "twin", "clone"];
+export const WORKSPACE_FEATURED: readonly WorkspaceView[] = ["twin", "clone"];
 
 /** Tools that stay listed on the All Tools page after the owner hid the rest. */
-export const WORKSPACE_ALL_TOOL_VIEWS: readonly WorkspaceView[] = ["subtitles", "inspirations", "analytics"];
+export const WORKSPACE_ALL_TOOL_VIEWS: readonly WorkspaceView[] = ["subtitles", "inspirations"];
 
 /**
  * Modules that intentionally have no row in WORKSPACE_MODULES: they are opened
@@ -68,11 +68,15 @@ export const WORKSPACE_DRAWER_EXTRA: WorkspaceDrawerEntry[] = [
  * "All features" drawer groups. Deliberately excluded:
  * - `videoLink`: hidden from navigation by the site owner (see note above).
  * - `rewards`: the referral programme is not active yet, the page is a placeholder.
+ * - `agent`, `video`, `images`, `product`, `analytics`, `teams`, `developer`,
+ *   `batch`: removed from the drawer on 2026-12-09 at the site owner's request.
+ *   The routes keep working for deep links; the create tabs on the composer stay.
  */
 export const WORKSPACE_DRAWER_GROUPS: { id: string; title: string; views: WorkspaceView[] }[] = [
-  { id: "create", title: "Create", views: ["agent", "video", "images", "product", "actors", "subtitles"] },
-  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone", "analytics", "teams", "developer"] },
-  { id: "more", title: "More", views: ["batch"] }
+  // AI Avatar (actors) is hidden from the drawer and the tools list per the
+  // site owner; the route and the composer presenter picker keep working.
+  { id: "create", title: "Create", views: ["subtitles"] },
+  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone"] }
 ];
 
 // Base editors keep their established segments. Individual tools use their

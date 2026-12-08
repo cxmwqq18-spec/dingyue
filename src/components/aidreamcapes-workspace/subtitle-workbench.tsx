@@ -535,12 +535,14 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
               </div>
               <p className={styles.settingNote}>Same size and position as the burned-in video; glyph edges may differ slightly.{styleChoice === "auto" ? " Auto lets the AI pick the exact style." : ""}</p>
             </div>
-            <button type="button" className={styles.generateBtn} disabled={Boolean(startingOp) || selectedBusy} onClick={() => void runOp(activeOp)}>
-              {startingOp === activeOp || selectedBusy
-                ? <><Loader2 className={styles.spin} size={15} aria-hidden /> Generating {subtitleOpLabel(activeOp).toLowerCase()}…</>
-                : <>{activeOp === "captions_polish" ? "Generate subtitles" : `Generate ${subtitleOpLabel(activeOp).toLowerCase()}`}</>}
-            </button>
-            <p className={styles.hint}>Each action creates a new version. Previous versions stay in the tabs above the player.</p>
+            <div className={styles.actionBar}>
+              <button type="button" className={styles.generateBtn} disabled={Boolean(startingOp) || selectedBusy} onClick={() => void runOp(activeOp)}>
+                {startingOp === activeOp || selectedBusy
+                  ? <><Loader2 className={styles.spin} size={15} aria-hidden /> Generating {subtitleOpLabel(activeOp).toLowerCase()}…</>
+                  : <>{activeOp === "captions_polish" ? "Generate subtitles" : `Generate ${subtitleOpLabel(activeOp).toLowerCase()}`}</>}
+              </button>
+              <p className={styles.hint}>Each action creates a new version. Previous versions stay in the tabs above the player.</p>
+            </div>
           </div>
           <div className={styles.previewPane}>
             <div className={styles.versionTabs} role="tablist" aria-label="Video versions">

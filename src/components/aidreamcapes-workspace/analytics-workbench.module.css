@@ -169,3 +169,7 @@
   .spinner { animation: none; }
   .primaryButton, .reloadButton { transition: none; }
 }
+
+/* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
+.selectControl { width: 100%; }
+.selectControl > button { width: 100%; justify-content: space-between; text-align: left; }

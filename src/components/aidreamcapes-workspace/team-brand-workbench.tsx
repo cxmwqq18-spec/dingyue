@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { customerJsonHeaders } from "@/lib/client-csrf";
 import { workspaceLoginHref } from "@/lib/aidreamcapes-workspace/login";
 import styles from "./team-brand-workbench.module.css";
+import { WorkspaceSelect } from "./workspace-select";
 
 type TeamRole = "owner" | "admin" | "editor" | "viewer";
 type Team = {
@@ -496,7 +497,7 @@ export function TeamBrandWorkbench({ siteId, customerId, csrfToken, disabled = f
             <div className={styles.panelGrid}>
               <section className={styles.panel} aria-labelledby="team-panel-heading">
                 <div className={styles.panelHeading}><div><p className={styles.sectionLabel}>MEMBERSHIP</p><h2 id="team-panel-heading">Your teams</h2></div><span className={styles.count}>{teams.length}</span></div>
-                {teams.length ? <label className={styles.field}><span>Select a team</span><select aria-label="Select a team" value={selectedTeamId} onChange={(event) => { setSelectedTeamId(event.target.value); setTeamDetail(null); setError(null); }} disabled={disabled || Boolean(busy)}>{teams.map((team) => <option key={team.id} value={team.id}>{team.name} · {roleName(team.role)}</option>)}</select></label> : <div className={styles.emptyInline}><strong>No teams yet</strong><p>Create a team to keep brand details and reviewed product facts together.</p></div>}
+                {teams.length ? <label className={styles.field}><span>Select a team</span><WorkspaceSelect ariaLabel="Select a team" className={styles.selectControl} value={selectedTeamId} options={teams.map((team) => ({ value: team.id, label: `${team.name} · ${roleName(team.role)}` }))} onChange={(value) => { setSelectedTeamId(value); setTeamDetail(null); setError(null); }} disabled={disabled || Boolean(busy)} /></label> : <div className={styles.emptyInline}><strong>No teams yet</strong><p>Create a team to keep brand details and reviewed product facts together.</p></div>}
 
                 {selectedTeam ? <>
                   <div className={styles.teamSummary}><div><strong>{selectedTeam.name}</strong><span>{selectedTeam.role === "owner" ? "You own this team" : `Your role · ${roleName(selectedTeam.role)}`}</span></div><span className={styles.roleChip}>{roleName(selectedTeam.role)}</span></div>
@@ -522,7 +523,7 @@ export function TeamBrandWorkbench({ siteId, customerId, csrfToken, disabled = f
                     <div className={styles.subheading}><h3>Invite an existing customer</h3></div>
                     {canManage ? <form className={styles.inlineForm} onSubmit={(event) => void submitInvite(event)}>
                       <label className={styles.field}><span>Recipient workspace ID</span><input aria-label="Recipient workspace ID" value={inviteCustomerId} onChange={(event) => setInviteCustomerId(event.target.value)} autoComplete="off" required disabled={disabled || Boolean(busy) || teamLoading || !teamDetail} /></label>
-                      <label className={styles.field}><span>Team role</span><select aria-label="Invitation role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as TeamRole)} disabled={disabled || Boolean(busy) || teamLoading || !teamDetail}>{allowedInviteRoles.map((role) => <option key={role} value={role}>{roleName(role)}</option>)}</select></label>
+                      <label className={styles.field}><span>Team role</span><WorkspaceSelect ariaLabel="Invitation role" className={styles.selectControl} value={inviteRole} options={allowedInviteRoles.map((role) => ({ value: role, label: roleName(role) }))} onChange={(value) => setInviteRole(value as TeamRole)} disabled={disabled || Boolean(busy) || teamLoading || !teamDetail} /></label>
                       <button type="submit" className={styles.primaryButton} disabled={disabled || Boolean(busy) || teamLoading || !teamDetail || !inviteCustomerId.trim()}>{busy === "Creating invitation…" ? "Creating…" : "Create invitation"}</button>
                       <p className={styles.permissionNote}>The person must already have an account. No email or shareable link is sent from this screen.</p>
                     </form> : <p className={styles.permissionNote}>Only owners and admins can invite people to this team.</p>}
@@ -551,7 +552,7 @@ export function TeamBrandWorkbench({ siteId, customerId, csrfToken, disabled = f
             <div className={styles.panelGrid}>
               <section className={styles.panel} aria-labelledby="brand-panel-heading">
                 <div className={styles.panelHeading}><div><p className={styles.sectionLabel}>TEAM BRAND</p><h2 id="brand-panel-heading">Brand profile</h2></div><span className={styles.count}>{brands.length}</span></div>
-                {brands.length ? <label className={styles.field}><span>Select a brand</span><select aria-label="Select a brand" value={selectedBrandId} onChange={(event) => { setSelectedBrandId(event.target.value); setBrandDetail(null); setError(null); }} disabled={disabled || Boolean(busy)}>{brands.map((brand) => <option value={brand.id} key={brand.id}>{brand.name} · {teams.find((team) => team.id === brand.teamId)?.name ?? "Team"}</option>)}</select></label> : null}
+                {brands.length ? <label className={styles.field}><span>Select a brand</span><WorkspaceSelect ariaLabel="Select a brand" className={styles.selectControl} value={selectedBrandId} options={brands.map((brand) => ({ value: brand.id, label: `${brand.name} · ${teams.find((team) => team.id === brand.teamId)?.name ?? "Team"}` }))} onChange={(value) => { setSelectedBrandId(value); setBrandDetail(null); setError(null); }} disabled={disabled || Boolean(busy)} /></label> : null}
 
                 {selectedBrand ? <>
                   <p className={styles.brandRole}>For {teams.find((team) => team.id === selectedBrand.teamId)?.name ?? "your team"} · {roleName(selectedBrand.role)} access</p>
