@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isHomepagePath } from "./autoplay-home";
 
 /**
  * Poster-first media slot for indexable landing sections.
  *
  * Google executes JavaScript and reports a post-hydration <video> on a page
  * that is not the clip's watch page as "video not on a watch page". The slot
- * keeps the poster in the SSR document and mounts the player only after the
- * visitor clicks the poster. The dedicated /watch/<slug> page remains the only
- * auto-playing page and the only page with VideoObject.
+ * keeps the poster in the SSR document on non-home pages and mounts the player
+ * only after the visitor clicks. The homepage keeps its original autoplay
+ * behavior. The dedicated /watch/<slug> page remains the only page with
+ * VideoObject.
  *
  * The poster <img> is never removed. Mobile browsers with built-in
  * translation (UC Browser, Quark, and translated Safari pages) rewrite the
@@ -41,6 +43,25 @@ export function PosterSwapVideo({
   width?: number;
 }) {
   const [active, setActive] = useState(false);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    // Homepage keeps autoplay. Every other page waits for an explicit click.
+    if (!isHomepagePath()) return;
+    const element = imageRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setActive(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setActive(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "240px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <span className="notranslate" style={{ display: "contents" }} translate="no">
@@ -52,6 +73,7 @@ export function PosterSwapVideo({
         height={height}
         loading={eager ? "eager" : "lazy"}
         onClick={() => setActive(true)}
+        ref={imageRef}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();

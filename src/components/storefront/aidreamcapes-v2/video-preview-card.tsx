@@ -5,9 +5,11 @@
 // Google executes JavaScript and will report a post-hydration <video> on any
 // page that is not the clip's dedicated watch page as "video not on a watch
 // page". The poster ships in the SSR document and the player mounts only after
-// the visitor presses the play control; nothing mounts automatically.
+// the visitor presses the play control. The homepage keeps its original
+// autoplay behavior.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isHomepagePath } from "./autoplay-home";
 
 export type Adc2VideoPreviewMedia = {
   src: string;
@@ -22,6 +24,30 @@ export type Adc2VideoPreviewMedia = {
 
 export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, posterEager = true, posterEagerMobile, forceAspectRatio }: { media: Adc2VideoPreviewMedia; ariaLabel?: string; showDuration?: boolean; posterEager?: boolean; /** Mobile-only eager override; desktop keeps posterEager. */ posterEagerMobile?: boolean; forceAspectRatio?: string }) {
   const [mounted, setMounted] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    // The homepage keeps its original autoplay behavior. Every other page
+    // mounts the player only from the explicit play control.
+    if (!isHomepagePath()) return;
+    const element = boxRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setMounted(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px 0px" }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const label = ariaLabel ?? media.name;
   const ratio = forceAspectRatio ?? (media.width && media.height ? `${media.width} / ${media.height}` : undefined);
   const mediaStyle = {
@@ -33,7 +59,7 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
   };
 
   return (
-    <div className="v-preview-box notranslate" style={{ position: "relative" }} translate="no">
+    <div className="v-preview-box notranslate" ref={boxRef} style={{ position: "relative" }} translate="no">
       {/* The poster stays mounted for the life of the card: mobile browsers
           with built-in translation rewrite the DOM, and removing a rewritten
           node makes React throw NotFoundError from removeChild. */}

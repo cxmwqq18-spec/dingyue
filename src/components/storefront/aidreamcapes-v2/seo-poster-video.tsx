@@ -5,10 +5,11 @@
 // Google indexes a <video> element on any page and reports it as "video not on
 // a watch page" when that page is not a dedicated watch page. The server
 // renders only the poster, and the player mounts only after the visitor presses
-// it. The dedicated /watch/<slug> page remains the only page that auto-plays
-// and the only page with VideoObject.
+// it. The homepage keeps its original autoplay behavior. The dedicated
+// /watch/<slug> page remains the only page with VideoObject.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isHomepagePath } from "./autoplay-home";
 
 export function SeoPosterVideo({
   src,
@@ -39,6 +40,24 @@ export function SeoPosterVideo({
 }) {
   const posterRef = useRef<HTMLButtonElement | null>(null);
   const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    // Preserve homepage autoplay; every other page is click-to-play.
+    if (!isHomepagePath()) return;
+    const element = posterRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setActive(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setActive(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "240px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <span className="notranslate" style={{ display: "contents" }} translate="no">
