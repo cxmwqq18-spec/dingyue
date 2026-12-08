@@ -174,6 +174,8 @@ export interface WorkspaceFeatureJob {
 export interface ModelCapability {
   id: string; label: string; model: string; available: boolean; reason?: string;
   durations: number[]; aspects: VideoAspect[]; resolutions: string[]; nativeSpeech: boolean; audioReference: boolean;
+  /** 该通道每个时长档的积分价（后台 priceVideoDurations 口径，720p 基准）；未定价的档位不出现。 */
+  durationCredits?: Record<string, number>;
   referenceImageMax: number; videoReferenceMax: number; audioReferenceMax: number;
   firstFrame: boolean; lastFrame: boolean; multiReference: boolean;
   features: WorkspaceFeatureCapabilities;

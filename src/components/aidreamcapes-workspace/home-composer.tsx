@@ -6,7 +6,7 @@ import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-works
 import { ModelLogo } from "@/components/model-logo";
 import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
-import { workspaceVideoTemplate } from "@/lib/workspace-video-templates";
+import { workspaceVideoTemplate, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
@@ -235,6 +235,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // the composer keeps a single "Add media" tile.
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  // Kept so the composer can show which template produced the current prompt.
+  const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
   // @ only references images already attached to this draft; the serialized
   // prompt keeps `@imgN` so drafts, login handoff and the API stay plain text.
   const mentionReferences = useMemo(() => {
@@ -331,9 +333,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     }, model?.id);
     if (channel && channel !== model?.id) onModelChange(channel);
   };
-  const applyVideoTemplate = useCallback((templateId: string) => {
-    const template = workspaceVideoTemplate(templateId as Parameters<typeof workspaceVideoTemplate>[0]);
+  const applyVideoTemplate = useCallback((template: WorkspaceVideoTemplate) => {
     onVideoTypeChange?.(template.id);
+    setAppliedTemplate(template);
     setOptionsTouched(true);
     if (template.aspect || template.duration) applySpec({ ...(template.aspect ? { aspect: template.aspect } : {}), ...(template.duration ? { duration: template.duration as Duration } : {}) });
     // A template is a starting point, not an append. Replacing keeps prompts
@@ -447,6 +449,19 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         <li className={`${styles.guideStep} ${currentStep === 4 ? styles.guideCurrent : ""}`} title="Review the cost, then generate"><span>4</span><span>Generate</span></li>
       </ol>
       <div className={`${styles.promptField} ${imageMode ? styles.imagePromptField : ""} ${promptDropActive ? styles.dropActive : ""}`} {...promptDropProps}>
+        {appliedTemplate && <div className={styles.templatePreview} data-template-preview="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.templatePreviewCover} src={appliedTemplate.cover} alt="" loading="lazy" decoding="async" />
+          <span className={styles.templatePreviewText}>
+            <b>{appliedTemplate.title}</b>
+            <span>{appliedTemplate.summary}</span>
+          </span>
+          <span className={styles.templatePreviewMeta}>
+            {appliedTemplate.aspect ? <em>{appliedTemplate.aspect}</em> : null}
+            {appliedTemplate.duration ? <em>{appliedTemplate.duration}s</em> : null}
+            <button type="button" className={styles.templatePreviewRemove} onClick={() => setAppliedTemplate(null)} aria-label="Remove template preview" title="Remove template preview"><X size={13} aria-hidden="true" /></button>
+          </span>
+        </div>}
         <div className={styles.referenceRow}>
           {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} />}
           {videoMode && (model?.videoReferenceMax ?? 0) > 0 && onVideoFileUpload && onVideoFileRemove && <References kind="video" urls={videoReferenceFiles} pending={pendingReferences.filter((item) => item.kind === "video")} max={model!.videoReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onVideoFileUpload} onRemove={onVideoFileRemove} onMove={onVideoFileMove} accept="video/mp4,video/quicktime,video/webm" addLabel="Add video" limitLabel="Video limit" countNoun="videos" />}
@@ -614,7 +629,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         siteId={siteId}
         selectedId={videoTypeId}
         onClose={() => setTemplatePickerOpen(false)}
-        onSelect={(template) => { applyVideoTemplate(template.id); setTemplatePickerOpen(false); }}
+        onSelect={(template) => { applyVideoTemplate(template); setTemplatePickerOpen(false); }}
       />
     </section>;
   }

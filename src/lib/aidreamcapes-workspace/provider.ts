@@ -17,7 +17,7 @@ import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family
 import { providerCreditsForRequest } from "@/lib/ai-provider-billing";
 import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-store";
 import type { VideoModelFamily } from "@/lib/video-frame-config";
-import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, WORKSPACE_VIDEO_DURATIONS, assertWorkspaceSite, sceneSchema } from "./catalogs";
+import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_DURATIONS, WORKSPACE_LANGUAGES, assertWorkspaceSite, sceneSchema } from "./catalogs";
 import { compileShot, compileStoryboard, referencePool, resolveShotReferences, validateTaskInput } from "./pipeline";
 import { pickFallbackProvider, recordChannelFallback } from "@/lib/ai-channel-fallback";
 import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type VideoDuration, type WorkspaceCatalog, type WorkspaceModelFamily, type WorkspaceTask } from "./types";
@@ -216,11 +216,11 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     return {
       scenes: structuredClone(SCENES), actors,
       models: [{ id: "aivideosugc-stability-mock", label: "Stability fixture", model: "mock", available: false, reason,
-        durations: [...WORKSPACE_VIDEO_DURATIONS], aspects: [...WORKSPACE_ASPECTS], resolutions: ["720p"], nativeSpeech: false, audioReference: false,
+        durations: [...WORKSPACE_DURATIONS], aspects: [...WORKSPACE_ASPECTS], resolutions: ["720p"], nativeSpeech: false, audioReference: false,
         referenceImageMax: 0, videoReferenceMax: 0, audioReferenceMax: 0, firstFrame: false, lastFrame: false, multiReference: false,
         features: { output4k: false, videoExtension: false, actorReplacement: false, advancedShotTools: false } }],
       languages: structuredClone(WORKSPACE_LANGUAGES), aspects: [...WORKSPACE_ASPECTS],
-      durations: WORKSPACE_VIDEO_DURATIONS.map((value) => ({ value, label: `${value}s`, credits: value === 15 ? 60 : 120, generationAvailable: false, reason })),
+      durations: WORKSPACE_DURATIONS.map((value) => ({ value, label: `${value}s`, credits: value === 15 ? 60 : 120, generationAvailable: false, reason })),
       composition: { available: false, credits: null, reason: "workspace_stability_mock_image_dispatch_disabled" },
       subtitles: { available: true },
       quickStarts: [
@@ -249,7 +249,21 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     getWorkspaceActors(siteId),
   ]);
   const models = providers.map((provider) => {
-    const capability = modelCapability(provider);
+    const baseCapability = modelCapability(provider);
+    // 每个时长档的价格来自该通道自己的模型价（后台 priceVideoDurations），
+    // 这样前端展示的价目与后台配置一致，而不是取全模型最低价。
+    const durationCredits = Object.fromEntries(baseCapability.durations.flatMap((duration) => {
+      const price = providerCreditsForRequest(provider, {
+        capabilityType: "video",
+        durationSeconds: duration,
+        resolution: "720p",
+        outputCount: 1
+      });
+      return price ? [[String(duration), price.unitCredits] as const] : [];
+    }));
+    const capability = Object.keys(durationCredits).length
+      ? { ...baseCapability, durationCredits }
+      : baseCapability;
     if (!app) return { ...capability, available: false, reason: "workspace_generation_app_missing" };
     // A channel in cooldown after repeated failures must not be offered; the
     // family keeps its other channels, so the picker narrows instead of lying.
@@ -652,7 +666,7 @@ export async function quoteComposerGeneration(args: {
   // combination instead of quietly pricing the nearest tier.
   if (args.modelId) {
     if (!capability.aspects.includes(args.aspect as VideoAspect)) return { available: false, reason: "workspace_model_aspect_unsupported" };
-    if (!modelSupportsWorkspaceDuration(capability, args.duration as VideoDuration)) return { available: false, reason: "workspace_model_duration_unsupported" };
+    if (!capability.durations.includes(args.duration)) return { available: false, reason: "workspace_model_duration_unsupported" };
     if (args.resolution && !capability.resolutions.includes(args.resolution)) return { available: false, reason: "workspace_model_resolution_unsupported" };
   }
   const provider = providers.find((candidate) => candidate.id === capability.id);
@@ -664,7 +678,7 @@ export async function quoteComposerGeneration(args: {
     ? await prisma.videoTheme.findFirst({ where: { id: themeId, siteId: args.siteId, status: "active" }, select: { id: true, creditCost: true, modelPricing: true } })
     : undefined;
   if (!theme) return { available: false, reason: "workspace_video_theme_binding_required" };
-  const duration = capability.durations.find((candidate) => candidate >= planned) ?? args.duration;
+  const duration = args.direct ? args.duration : (capability.durations.find((candidate) => candidate >= planned) ?? args.duration);
   const credits = workspaceShotCredits({
     provider,
     theme,

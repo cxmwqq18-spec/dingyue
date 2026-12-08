@@ -12,6 +12,12 @@
   margin-top: 22px;
 }
 
+/* Wide desktops used to stretch the detail tables to the far right edge. Cap the
+   reading column so the rail and the content stay visually paired. */
+.shell :global(.cc-panel) {
+  max-width: 1120px;
+}
+
 .head {
   display: flex;
   align-items: flex-end;

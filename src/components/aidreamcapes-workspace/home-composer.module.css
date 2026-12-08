@@ -23,6 +23,19 @@
 .imagePromptField textarea { min-height: 224px; font-size: 16px; line-height: 1.75; }
 .characterCount { display: block; text-align: right; font-size: 11px; color: var(--muted, #73777d); margin-top: 2px; }
 
+/* Template the prompt came from: cover, title and the spec that was applied. */
+.templatePreview { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 12px; background: var(--canvas, #f3f4f6); }
+.templatePreviewCover { display: block; width: 72px; height: 45px; flex: none; border-radius: 8px; object-fit: cover; background: var(--surface, #fff); }
+.templatePreviewText { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.templatePreviewText b { font-size: 13px; font-weight: 650; line-height: 1.3; }
+.templatePreviewText span { overflow: hidden; color: var(--muted, #73777d); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.templatePreviewMeta { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.templatePreviewMeta em { padding: 2px 8px; color: var(--muted, #73777d); font-size: 11px; font-style: normal; line-height: 1.5; border: 1px solid var(--line, #e3e6ec); border-radius: 999px; background: var(--surface, #fff); }
+.templatePreviewRemove { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; padding: 0; color: var(--muted, #73777d); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.templatePreviewRemove:hover { color: var(--ink, #101623); background: var(--surface, #fff); border-color: var(--line, #e3e6ec); }
+.templatePreviewRemove:focus-visible { outline: 2px solid var(--composer-accent); outline-offset: 2px; }
+@media (max-width: 640px) { .templatePreviewText span { display: none; } .templatePreview { gap: 9px; } }
+
 .references { padding: 0 0 14px; }
 .referenceRow { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: flex-start; }
 .referenceRow .references { flex: 0 0 auto; }

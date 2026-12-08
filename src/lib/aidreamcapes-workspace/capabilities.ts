@@ -1,5 +1,5 @@
 import type { PlatformAiProvider } from "@/lib/types";
-import { WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, WORKSPACE_VIDEO_DURATIONS, sceneSchema } from "./catalogs";
+import { WORKSPACE_ASPECTS, WORKSPACE_DURATIONS, WORKSPACE_LANGUAGES, sceneSchema } from "./catalogs";
 import { WorkspaceError, type ModelCapability, type SceneId, type TaskInput, type VideoAspect, type VideoDuration, type VideoLanguage } from "./types";
 
 export type ProviderVideoCapabilitySource = Pick<PlatformAiProvider,
@@ -18,9 +18,14 @@ export function toWorkspaceModelCapability(provider: ProviderVideoCapabilitySour
   const configuredDurations = provider.videoDurations == null ? LEGACY_VIDEO_DURATIONS : provider.videoDurations;
   const configuredAspects = provider.videoAspectRatios == null ? WORKSPACE_ASPECTS : provider.videoAspectRatios;
   const supported = [...new Set(configuredDurations.filter((value) => Number.isSafeInteger(value) && value > 0))].sort((a, b) => a - b);
-  // The workspace only offers its own length tiers. A model serves a tier when
-  // it can produce a shot of the planned shot length for that tier.
-  const durations = WORKSPACE_VIDEO_DURATIONS.filter((tier) => supported.some((value) => value >= plannedShotDuration(tier)));
+  // Length tiers follow the channel configuration (平台后台 videoDurations): a
+  // model serves a tier when it can produce a shot of that planned length. The
+  // old hardcoded [15, 30] gate hid 6s/10s channels that the platform had
+  // already enabled and priced, so the composer disagreed with the backend.
+  // Exact match only: the composer must offer exactly the tiers the platform
+  // configured for this channel. Rounding a 6s request up to 15s silently sold a
+  // different clip (and price) than the admin setting promised.
+  const durations = WORKSPACE_DURATIONS.filter((tier) => supported.includes(tier));
   const aspects = WORKSPACE_ASPECTS.filter((aspect) => configuredAspects.includes(aspect));
   // 清晰度档位来自平台后台维护的 videoResolutions；未配置的旧通道回落到 720p 单档。
   const configuredResolutions = provider.videoResolutions == null ? ["720p"] : provider.videoResolutions;
@@ -69,10 +74,10 @@ export function modelSupportsWorkspaceDuration(model: ModelCapability, duration:
  */
 export function workspaceOutputOptions(models: ModelCapability[]): { aspects: VideoAspect[]; durations: VideoDuration[] } {
   const runnable = models.filter((model) => model.available);
-  if (!runnable.length) return { aspects: [...WORKSPACE_ASPECTS], durations: [...WORKSPACE_VIDEO_DURATIONS] };
+  if (!runnable.length) return { aspects: [...WORKSPACE_ASPECTS], durations: [...WORKSPACE_DURATIONS] };
   return {
     aspects: WORKSPACE_ASPECTS.filter((aspect) => runnable.some((model) => model.aspects.includes(aspect))),
-    durations: WORKSPACE_VIDEO_DURATIONS.filter((duration) => runnable.some((model) => modelSupportsWorkspaceDuration(model, duration))),
+    durations: WORKSPACE_DURATIONS.filter((duration) => runnable.some((model) => model.durations.includes(duration))),
   };
 }
 

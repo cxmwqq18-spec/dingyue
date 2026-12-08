@@ -7,9 +7,9 @@ export const WORKSPACE_LANGUAGES: { value: VideoLanguage; label: string }[] = [
 ];
 export const WORKSPACE_ASPECTS = ["9:16", "1:1", "16:9"] as const;
 export const WORKSPACE_DURATIONS = [6, 10, 15, 30] as const;
-// The workspace sells two length tiers today. Each tier is one provider clip
-// when the channel declares that duration (the direct-prompt path).
-export const WORKSPACE_VIDEO_DURATIONS = [15, 30] as const;
+// Length tiers a customer can pick are derived per channel from the platform
+// configuration (`videoDurations`); see toWorkspaceModelCapability. Keep only
+// the input allow-list here so a hidden channel tier can never leak in.
 export const SCENES: SceneSchema[] = [
   {
     id: "presenter_showcase", name: "Presenter showcase", summary: "An on-camera creator introduces your product and its benefits.",

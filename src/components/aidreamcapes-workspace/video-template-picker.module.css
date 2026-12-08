@@ -11,10 +11,10 @@
 
 .dialog {
   display: flex;
-  width: min(880px, 100%);
-  max-height: 84vh;
+  width: min(1180px, 100%);
+  max-height: 88vh;
   flex-direction: column;
-  padding: 22px;
+  padding: 26px;
   color: var(--ink, #101623);
   background: var(--surface, #fff);
   border: 1px solid var(--line, #e3e6ec);
@@ -67,8 +67,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
   overflow: auto;
   padding: 2px;
 }
