@@ -885,9 +885,10 @@ export function Single({ image, r, fallbackAlt }: { image: V2Image; r: V2Resolve
 }
 
 // An example clip in the page hero: the poster ships in the SSR document and
-// the muted looping player mounts and autoplays as soon as it reaches the
-// viewport; native controls stay available for seeking. Google's video
-// indexing is unaffected because the crawlable markup carries no <video>.
+// the player mounts only after a visitor clicks it. Googlebot executes
+// JavaScript, so automatic mounting would make this non-watch page report a
+// video. The dedicated /watch/<slug> page owns the auto-playing player and
+// VideoObject.
 export function VideoPlayer({ video, r }: { video: V2Video; r: V2Resolvers }) {
   return (
     <figure className="vid">
@@ -913,7 +914,7 @@ export function HeroMedia({ media, r, fallbackAlt }: { media: V2HeroMedia; r: V2
   if (media.kind === "loop") {
     return (
       <div className="hm hm-loop">
-        <video aria-label={media.video.poster.alt} autoPlay data-adc2-loop height={media.video.height} loop muted playsInline poster={r.asset(aidreamcapesV2ResponsivePosterSrc(media.video.poster?.src ?? ""))} preload="metadata" src={r.asset(media.video.src)} width={media.video.width} />
+        <PosterSwapVideo alt={media.video.poster.alt} eager height={media.video.height} poster={r.asset(aidreamcapesV2ResponsivePosterSrc(media.video.poster?.src ?? ""))} src={r.asset(media.video.src)} width={media.video.width} />
         {media.inset ? <div className="inset"><span className="lbl">Your product</span><Img eager fallbackAlt={fallbackAlt ? `${fallbackAlt} — your product` : "Your product"} image={media.inset} r={r} /></div> : null}
       </div>
     );
