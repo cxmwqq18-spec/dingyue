@@ -66,7 +66,7 @@ export function Adc2VideoPreview({ media, ariaLabel, showDuration = false, poste
             }
           }}
           role="button"
-          style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", cursor: "pointer", background: "rgba(0,0,0,.08)" }}
+          style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", cursor: "pointer", pointerEvents: "auto", background: "rgba(0,0,0,.08)" }}
           tabIndex={0}
         >
           <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 54, height: 54, borderRadius: "50%", background: "rgba(8,12,24,.82)", color: "#fff", fontSize: 20, paddingLeft: 4 }}>▶</span>
