@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-08",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "1eb5a4fcb64b83d7a787dfb5bc59b39ee1f9226cf5116043452a910dcace3d1c",
+  "entries": [
+    {
+      "slug": "/blog/author/aivideosugc",
+      "before": {
+        "photoAlt": "AIVideosUGC"
+      }
+    },
+    {
+      "slug": "/blog/author/naruebet-nakphong",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/naruebet-nakphong-20261124.webp",
+        "photoAlt": "Portrait of Naruebet Nakphong, Chief Executive Officer (CEO).",
+        "width": 1024,
+        "height": 1280
+      }
+    },
+    {
+      "slug": "/blog/author/sophia",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/sophia-20261124.webp",
+        "photoAlt": "Portrait of Sophia, Competitor Trends & Viral Traffic.",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "slug": "/blog/author/jim-doepker",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/jim-doepker-20261124.webp",
+        "photoAlt": "Portrait of Jim Doepker, Chief Technology Officer (CTO).",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "slug": "/blog/author/lamarcus-chatman",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/lamarcus-chatman-20261124.webp",
+        "photoAlt": "Portrait of LaMarcus Chatman, Instagram & Facebook Marketing.",
+        "width": 1024,
+        "height": 1280
+      }
+    },
+    {
+      "slug": "/blog/author/lewis-jones",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/lewis-jones-20261124.webp",
+        "photoAlt": "Portrait of Lewis Jones, YouTube Short-Form & Creative Trends.",
+        "width": 1024,
+        "height": 1280
+      }
+    },
+    {
+      "slug": "/blog/author/michael-maynard",
+      "before": {
+        "photo": "/assets/sites/site_aidreamcapes/about/team/michael-maynard-20261124.webp",
+        "photoAlt": "Portrait of Michael Maynard, TikTok Advertising & Short-Form Video.",
+        "width": 1024,
+        "height": 1280
+      }
+    },
+    {
+      "slug": "/blog/author/blydeyus-inc",
+      "before": {
+        "photoAlt": "BLYDEYUS INC"
+      }
+    }
+  ],
+  "note": "Rollback restores the previous photo fields and relatedLinks."
+}
