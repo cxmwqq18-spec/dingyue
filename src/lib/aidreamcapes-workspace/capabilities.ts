@@ -63,8 +63,12 @@ function plannedShotDuration(duration: VideoDuration): number {
 }
 
 export function modelSupportsWorkspaceDuration(model: ModelCapability, duration: VideoDuration, shotDuration?: number): boolean {
-  const requiredDuration = shotDuration ?? plannedShotDuration(duration);
-  return Number.isFinite(requiredDuration) && model.durations.some((supported) => supported >= requiredDuration);
+  // A selected length tier must be one the channel actually declares: rounding
+  // 6s up to a 15s-only channel created drafts that could be saved but never
+  // quoted (the backend config never promised a 6s clip). Per-shot checks keep
+  // the "channel clip is at least this long" semantics.
+  if (shotDuration == null) return model.durations.includes(duration);
+  return Number.isFinite(shotDuration) && model.durations.some((supported) => supported >= shotDuration);
 }
 
 /**

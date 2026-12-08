@@ -166,9 +166,15 @@ async function aidreamcapesModelFamilies(
     const availableCapabilities = capabilities.filter((model) => model.available);
     const pool = availableCapabilities.length ? availableCapabilities : capabilities;
     const union = <T,>(values: T[][]): T[] => [...new Set(values.flat())];
+    // "From" price = the cheapest tier any enabled channel in the family sells,
+    // not the channel base price (a 6s tier can be cheaper than the base).
     const priced = channels
       .filter((provider) => provider.enabled && provider.priceEnabled && capabilities.some((model) => model.id === provider.id && model.available))
-      .map((provider) => Number(provider.priceCredits ?? 0));
+      .map((provider) => {
+        const tiers = models.find((model) => model.id === provider.id)?.durationCredits;
+        const values = tiers ? Object.values(tiers) : [];
+        return values.length ? Math.min(...values) : Number(provider.priceCredits ?? 0);
+      });
     const available = availableCapabilities.length > 0;
     families.push({
       key: group.key,
