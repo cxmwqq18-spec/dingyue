@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { customerJsonHeaders } from "@/lib/client-csrf";
+import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
 import type { SubtitleCue, SubtitleStyle, WorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
 import styles from "./video-post-editor.module.css";
 import { WorkspaceSelect } from "./workspace-select";
@@ -130,8 +130,8 @@ class ApiError extends Error {
   constructor(message: string, public code: string | undefined, public status: number) { super(message); }
 }
 
-async function requestJson<T>(url: string, init: RequestInit, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { ...init, signal, credentials: "same-origin", cache: "no-store" });
+async function requestJson<T>(siteId: string, url: string, init: RequestInit, signal: AbortSignal): Promise<T> {
+  const response = await customerFetch(siteId, url, { ...init, signal, credentials: "same-origin", cache: "no-store" });
   const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : undefined;
@@ -175,9 +175,9 @@ export function VideoPostEditor({ siteId, task, csrfToken, disabled = false, onT
     setBusy("loading"); setMessage(""); setConflict(false); setBaseRevision(null); setEdit(null); setSavedEdit(null); setCues(null); setSavedCues(null);
     void (async () => {
       try {
-        const editResponse = await requestJson<EditResponse>(`${url}/edit`, { method: "GET" }, controller.signal);
+        const editResponse = await requestJson<EditResponse>(siteId, `${url}/edit`, { method: "GET" }, controller.signal);
         let captionResponse: CaptionResponse | null = null;
-        try { captionResponse = await requestJson<CaptionResponse>(`${url}/captions`, { method: "GET" }, controller.signal); }
+        try { captionResponse = await requestJson<CaptionResponse>(siteId, `${url}/captions`, { method: "GET" }, controller.signal); }
         catch (error) { if (controller.signal.aborted) return; if (!(error instanceof ApiError) || error.code !== "workspace_caption_data_missing") throw error; }
         if (controller.signal.aborted || identityRef.current !== identity) return;
         if (editResponse.revision !== task.revision || captionResponse && captionResponse.revision !== editResponse.revision) { setConflict(true); setMessage("This video changed in another window. Reload the latest version."); return; }
@@ -203,7 +203,7 @@ export function VideoPostEditor({ siteId, task, csrfToken, disabled = false, onT
   }, [baseRevision, task.revision]);
 
   async function refreshTask(signal: AbortSignal, startedIdentity: string): Promise<WorkspaceTask | null> {
-    const result = await requestJson<{ task: WorkspaceTask }>(url, { method: "GET" }, signal);
+    const result = await requestJson<{ task: WorkspaceTask }>(siteId, url, { method: "GET" }, signal);
     if (signal.aborted || identityRef.current !== startedIdentity) return null;
     onTaskUpdated(result.task);
     return result.task;
@@ -233,7 +233,7 @@ export function VideoPostEditor({ siteId, task, csrfToken, disabled = false, onT
     let patchCommitted = false;
     setBusy("captions"); setMessage("");
     try {
-      const saved = await requestJson<CaptionResponse>(`${url}/captions`, { method: "PATCH", headers: headers(baseRevision!), body: JSON.stringify({ revision: baseRevision, lines: cueCheck.lines }) }, controller.signal);
+      const saved = await requestJson<CaptionResponse>(siteId, `${url}/captions`, { method: "PATCH", headers: headers(baseRevision!), body: JSON.stringify({ revision: baseRevision, lines: cueCheck.lines }) }, controller.signal);
       if (controller.signal.aborted || identityRef.current !== startedIdentity) return;
       patchCommitted = true;
       ownRevisionRef.current = saved.revision;
@@ -258,7 +258,7 @@ export function VideoPostEditor({ siteId, task, csrfToken, disabled = false, onT
     let patchCommitted = false;
     setBusy("render"); setMessage("");
     try {
-      const result = await requestJson<{ revision: number }>(`${url}/edit`, { method: "PATCH", headers: headers(baseRevision!), body: JSON.stringify({ revision: baseRevision, edits: editCheck.settings }) }, controller.signal);
+      const result = await requestJson<{ revision: number }>(siteId, `${url}/edit`, { method: "PATCH", headers: headers(baseRevision!), body: JSON.stringify({ revision: baseRevision, edits: editCheck.settings }) }, controller.signal);
       if (controller.signal.aborted || identityRef.current !== startedIdentity) return;
       patchCommitted = true;
       ownRevisionRef.current = result.revision;
@@ -266,8 +266,8 @@ export function VideoPostEditor({ siteId, task, csrfToken, disabled = false, onT
       const fullTask = await refreshTask(controller.signal, startedIdentity);
       if (!fullTask) return;
       const [nextEdit, nextCaptions] = await Promise.all([
-        requestJson<EditResponse>(`${url}/edit`, { method: "GET" }, controller.signal),
-        requestJson<CaptionResponse>(`${url}/captions`, { method: "GET" }, controller.signal).catch((error) => {
+        requestJson<EditResponse>(siteId, `${url}/edit`, { method: "GET" }, controller.signal),
+        requestJson<CaptionResponse>(siteId, `${url}/captions`, { method: "GET" }, controller.signal).catch((error) => {
           if (error instanceof ApiError && error.code === "workspace_caption_data_missing") return null;
           throw error;
         }),

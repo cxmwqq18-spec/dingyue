@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
-import { customerJsonHeaders } from "@/lib/client-csrf";
+import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
 import { WORKSPACE_LANGUAGES } from "@/lib/aidreamcapes-workspace/catalogs";
 import {
   SUBTITLE_ASS_BASE_FONT_SIZE,
@@ -155,7 +155,7 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), filter: "subtitle_ready" });
       if (search) params.set("q", search);
       if (subtitleFilter !== "all") params.set("subtitle", subtitleFilter);
-      const response = await fetch(`${requestRoot}/tasks?${params.toString()}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+      const response = await customerFetch(siteId, `${requestRoot}/tasks?${params.toString()}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
       const tasks = (payload.tasks ?? []) as WorkspaceTask[];
@@ -210,7 +210,7 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
     if (items.some((item) => item.taskId === requested)) return;
     void (async () => {
       try {
-        const response = await fetch(`${requestRoot}/tasks/${encodeURIComponent(requested)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+        const response = await customerFetch(siteId, `${requestRoot}/tasks/${encodeURIComponent(requested)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
         if (!response.ok) return;
         const payload = await response.json().catch(() => ({}));
         const task = payload.task as WorkspaceTask | undefined;
@@ -241,7 +241,7 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
     fullTaskIdsRef.current.add(selectedId);
     void (async () => {
       try {
-        const response = await fetch(`${requestRoot}/tasks/${encodeURIComponent(selectedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+        const response = await customerFetch(siteId, `${requestRoot}/tasks/${encodeURIComponent(selectedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
         if (!response.ok) { fullTaskIdsRef.current.delete(selectedId); return; }
         const payload = await response.json().catch(() => ({}));
         const task = payload.task as WorkspaceTask | undefined;
@@ -264,7 +264,7 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
     const finishedId = prev.taskId;
     void (async () => {
       try {
-        const response = await fetch(`${requestRoot}/tasks/${encodeURIComponent(finishedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+        const response = await customerFetch(siteId, `${requestRoot}/tasks/${encodeURIComponent(finishedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
         if (!response.ok) return;
         const payload = await response.json().catch(() => ({}));
         const task = payload.task as WorkspaceTask | undefined;
@@ -298,7 +298,7 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
       // The workspace tracks the returned job, so progress keeps running when
       // this page is left and the single-flight endpoint replays the same job
       // if the action is triggered again.
-      const response = await fetch(`${requestRoot}/tasks/${encodeURIComponent(selectedTask.taskId)}/subtitle-ops`, {
+      const response = await customerFetch(siteId, `${requestRoot}/tasks/${encodeURIComponent(selectedTask.taskId)}/subtitle-ops`, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",

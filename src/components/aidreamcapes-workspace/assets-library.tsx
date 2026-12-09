@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import { ImageIcon, Loader2, Pencil, Plus, Search, Tag, Trash2, Upload, X } from "lucide-react";
 import type { ThemeRuntimeAsset } from "@/lib/types";
 import { invalidateCustomerAssets } from "@/components/app/customer-assets-client-cache";
-import { csrfHeader } from "@/lib/client-csrf";
+import { csrfHeader, customerFetch } from "@/lib/client-csrf";
 import { customerImageUploadErrorMessage, prepareCustomerImageUploadFile } from "@/lib/client-image-upload";
 import { isSystemOrUnreadableAsset, presenterPortraitNames } from "./asset-filters";
 import styles from "./assets-library.module.css";
@@ -77,7 +77,7 @@ export function AssetsLibrary({
       if (tag) params.set("tag", tag);
       if (searchQuery) params.set("q", searchQuery);
       if (!append) params.set("tags", "1");
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets?${params.toString()}`, { credentials: "same-origin" });
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets?${params.toString()}`, { credentials: "same-origin" });
       const payload = (await response.json().catch(() => ({}))) as UploadsPayload;
       if (!response.ok || !Array.isArray(payload.assets)) throw new Error(payload.error ?? "asset_list_failed");
       if (serial !== requestSerial.current) return;
@@ -144,7 +144,7 @@ export function AssetsLibrary({
         body.append("file", prepared.file);
         body.append("label", file.name.replace(/\.[^.]+$/, "") || "Upload");
         body.append("role", "input");
-        const response = await fetch(
+        const response = await customerFetch(siteId, 
           `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets`,
           { method: "POST", credentials: "same-origin", headers: mutationHeaders(siteId, csrfToken), body }
         );
@@ -171,7 +171,7 @@ export function AssetsLibrary({
     setError("");
     setDeletingId(asset.id);
     try {
-      const response = await fetch(
+      const response = await customerFetch(siteId, 
         `/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}`,
         { method: "DELETE", credentials: "same-origin", headers: mutationHeaders(siteId, csrfToken) }
       );
@@ -199,7 +199,7 @@ export function AssetsLibrary({
       return [...merged].sort((a, b) => a.localeCompare(b));
     });
     try {
-      const response = await fetch(`/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}`, {
+      const response = await customerFetch(siteId, `/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json", ...mutationHeaders(siteId, csrfToken) },
@@ -223,7 +223,7 @@ export function AssetsLibrary({
     setSavingLabel(true); setError("");
     setAssets((current) => current.map((entry) => entry.id === asset.id ? { ...entry, label } : entry));
     try {
-      const response = await fetch(`/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}`, {
+      const response = await customerFetch(siteId, `/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json", ...mutationHeaders(siteId, csrfToken) },

@@ -8,7 +8,7 @@ import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types"
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { creditLabel } from "@/lib/format-credits";
 import { WORKSPACE_THEME_STORAGE_KEY } from "@/lib/aidreamcapes-workspace/login";
-import { customerJsonHeaders, csrfHeader } from "@/lib/client-csrf";
+import { customerJsonHeaders, csrfHeader, customerFetch } from "@/lib/client-csrf";
 import type { PublicCustomer } from "@/lib/types";
 import { accountHashFor, accountSectionFromHash, type AccountSection } from "@/components/storefront/account-sections";
 import { invalidateCustomerAssets } from "@/components/app/customer-assets-client-cache";
@@ -601,7 +601,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const working = busy || Boolean(operationActive) || loading;
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-    const response = await fetch(`${api}${path}`, { ...init, credentials: "same-origin", cache: "no-store", headers: { ...customerJsonHeaders(siteId), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}), ...init.headers } });
+    const response = await customerFetch(siteId, `${api}${path}`, { ...init, credentials: "same-origin", cache: "no-store", headers: { ...customerJsonHeaders(siteId), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}), ...init.headers } });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 409 && result.error === "revision_conflict") throw new Error("This task changed in another window. Reload it from Library before continuing.");
@@ -616,7 +616,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setProductImportsLoading(true);
     try {
       // product-imports is customer-scoped, not part of the workspace API.
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-imports?limit=20`, { credentials: "same-origin", cache: "no-store", headers: customerJsonHeaders(siteId) });
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-imports?limit=20`, { credentials: "same-origin", cache: "no-store", headers: customerJsonHeaders(siteId) });
       if (response.ok) {
         const parsed = await response.json().catch(() => null) as { ok?: boolean; imports?: ProductImportRecord[] } | null;
         if (parsed?.ok && Array.isArray(parsed.imports)) setProductImports(parsed.imports);
@@ -1567,7 +1567,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (!customer) throw new Error("Please log in to upload your images.");
     const prepared = await prepareCustomerImageUploadFile(file);
     const body = new FormData(); body.append("file", prepared.file); body.append("label", file.name.replace(/\.[^.]+$/, "")); body.append("role", "input");
-    const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customer.id)}/assets`, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
+    const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customer.id)}/assets`, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
     const result = await response.json();
     if (!response.ok || !result.asset?.previewUrl) throw new Error(result.message || humanError(result.error) || "Your image could not be uploaded.");
     return result.asset as ImportedProductAsset;
@@ -1815,7 +1815,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       let blob: Blob | null = null;
       let lastStatus = 0;
       for (const url of candidates) {
-        const response = await fetch(url);
+        const response = await customerFetch(siteId, url);
         lastStatus = response.status;
         const contentType = response.headers.get("content-type") ?? "";
         if (response.ok && contentType.startsWith("image/")) { blob = await response.blob(); break; }
@@ -1835,7 +1835,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function uploadReferenceFile(file: File, kind: "video" | "audio") {
     await runReferenceUpload(kind, file, async () => {
       const body = new FormData(); body.append("file", file);
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/reference-upload`, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/reference-upload`, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
       const result = await response.json();
       if (!response.ok || !result.asset?.url) throw new Error(result.message || humanError(result.error) || "Your file could not be uploaded.");
       return result.asset.url as string;
@@ -2319,7 +2319,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function deleteProductImport(importId: string) {
     if (!customerId) return;
     try {
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-imports/${encodeURIComponent(importId)}`, {
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-imports/${encodeURIComponent(importId)}`, {
         method: "DELETE",
         credentials: "same-origin",
         cache: "no-store",
@@ -2377,7 +2377,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     try { await persist(); } catch { return; }
     setBusy(true);
     try {
-      const response = await fetch(logoutPath ?? `/api/sites/${siteId}/auth/logout`, { method: "POST", credentials: "same-origin", headers: customerJsonHeaders(siteId) });
+      const response = await customerFetch(siteId, logoutPath ?? `/api/sites/${siteId}/auth/logout`, { method: "POST", credentials: "same-origin", headers: customerJsonHeaders(siteId) });
       if (!response.ok) throw new Error("Couldn't sign out. Please try again.");
       window.location.assign(loginHref);
     } catch (error) { setMessage((error as Error).message); setBusy(false); }
@@ -2390,7 +2390,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setStarterOfferClaiming(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/checkout/subscription`, {
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/checkout/subscription`, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",

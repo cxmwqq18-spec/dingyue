@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquare, Plus, Send, Sparkles, Square, Trash2 } from "lucide-react";
-import { customerJsonHeaders } from "@/lib/client-csrf";
+import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
 import styles from "./agent-chat-workbench.module.css";
 
 type ConversationView = { id: string; title: string; createdAt: string; updatedAt: string };
@@ -56,7 +56,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
 
   const loadConversations = useCallback(async () => {
     try {
-      const response = await fetch(requestRoot + "/conversations", { credentials: "same-origin", cache: "no-store", headers: headers() });
+      const response = await customerFetch(siteId, requestRoot + "/conversations", { credentials: "same-origin", cache: "no-store", headers: headers() });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
       const list = (payload.conversations ?? []) as ConversationView[];
@@ -72,7 +72,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     setActiveId(conversationId);
     setError(""); setMessages([]); setInput("");
     try {
-      const response = await fetch(`${requestRoot}/conversations/${encodeURIComponent(conversationId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
       setMessages((payload.messages ?? []) as MessageView[]);
@@ -123,7 +123,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`${requestRoot}/conversations`, { method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({}) });
+      const response = await customerFetch(siteId, `${requestRoot}/conversations`, { method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({}) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
       const conversation = payload.conversation as ConversationView;
@@ -137,7 +137,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     if (busy || streaming) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`${requestRoot}/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE", credentials: "same-origin", headers: headers() });
+      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE", credentials: "same-origin", headers: headers() });
       if (!response.ok) throw new Error("agent_chat_delete_failed");
       const remaining = conversations.filter((item) => item.id !== conversationId);
       setConversations(remaining);
@@ -168,7 +168,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
         if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 3000));
         if (!watchedId) break;
         try {
-          const verify = await fetch(`${requestRoot}/conversations/${encodeURIComponent(watchedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+          const verify = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(watchedId)}`, { credentials: "same-origin", cache: "no-store", headers: headers() });
           const verified = await verify.json().catch(() => ({}));
           if (!verify.ok) continue;
           const timeline = (verified.messages ?? []) as MessageView[];
@@ -191,7 +191,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     };
     try {
       if (!conversationId) {
-        const response = await fetch(`${requestRoot}/conversations`, { method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({}) });
+        const response = await customerFetch(siteId, `${requestRoot}/conversations`, { method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({}) });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
         const conversation = payload.conversation as ConversationView;
@@ -211,7 +211,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
       abortRef.current = controller;
       watchdog = window.setInterval(() => {
         if (Date.now() - lastActivity.current > 20_000) { stalled = true; controller.abort(); }
-      }, 5_000);      const response = await fetch(`${requestRoot}/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      }, 5_000);      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}/messages`, {
         method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({ content }), signal: controller.signal
       });
       if (!response.ok || !response.body) {

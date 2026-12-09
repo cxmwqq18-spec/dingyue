@@ -1,4 +1,4 @@
-import { customerJsonHeaders, csrfHeader } from "@/lib/client-csrf";
+import { customerJsonHeaders, csrfHeader, customerFetch } from "@/lib/client-csrf";
 
 export type AdAsset = { id: string; label: string; mimeType: string; previewUrl?: string };
 export type AdSegment = { role: "hook" | "body" | "cta"; start: number; end: number; visual: string };
@@ -31,7 +31,7 @@ export function adCloneClient(siteId: string, csrfToken?: string) {
   const root = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/clones`;
   return async function request<T>(path: string, options: { method?: string; body?: unknown; revision?: number; key?: string; signal?: AbortSignal; absolute?: boolean } = {}): Promise<T> {
     const multipart = options.body instanceof FormData;
-    const response = await fetch(options.absolute ? path : `${root}${path}`, {
+    const response = await customerFetch(siteId, options.absolute ? path : `${root}${path}`, {
       method: options.method ?? "GET", credentials: "same-origin", cache: "no-store", signal: options.signal,
       headers: { ...(multipart ? csrfHeader(`customer_csrf_${siteId}`) : customerJsonHeaders(siteId)),
         ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { csrfHeader } from "@/lib/client-csrf";
+import { csrfHeader, customerFetch } from "@/lib/client-csrf";
 import styles from "./music-track-picker.module.css";
 
 export interface MusicTrack {
@@ -23,7 +23,7 @@ export function MusicTrackPicker({ siteId, selectedUrl, onSelect, csrfToken, dis
   const [busy, setBusy] = useState(false);
   const endpoint = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/music`;
   async function refresh() {
-    const response = await fetch(endpoint, { credentials: "same-origin", cache: "no-store" });
+    const response = await customerFetch(siteId, endpoint, { credentials: "same-origin", cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not load your audio tracks.");
     setTracks(result.tracks as MusicTrack[]);
@@ -34,7 +34,7 @@ export function MusicTrackPicker({ siteId, selectedUrl, onSelect, csrfToken, dis
     setBusy(true); setError("");
     try {
       const body = new FormData(); body.set("file", file);
-      const response = await fetch(endpoint, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
+      const response = await customerFetch(siteId, endpoint, { method: "POST", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }, body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not upload this audio file.");
       const track = result.track as MusicTrack;
