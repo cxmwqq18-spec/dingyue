@@ -612,7 +612,7 @@ function ProviderEditor({
         headers: platformJsonHeaders(),
         body: JSON.stringify({ action: "draft_formula_price", providerId: form.id })
       });
-      const result = (await response.json().catch(() => ({}))) as { draft?: { priceCredits: number; priceVideoDurations?: Record<string, number>; rateSource: string; upstreamCost: number; upstreamUnit: string; reason?: string }; error?: string };
+      const result = (await response.json().catch(() => ({}))) as { draft?: { priceCredits: number; priceVideoDurations?: Record<string, number>; priceVideoResolutions?: Record<string, number>; priceImageQualities?: Record<string, number>; priceImageResolutions?: Record<string, number>; rateSource: string; upstreamCost: number; upstreamUnit: string; reason?: string }; error?: string };
       if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
       const draft = result.draft;
       if (!draft) throw new Error("empty draft");
@@ -625,10 +625,13 @@ function ProviderEditor({
         priceEnabled: true,
         priceCredits: draft.priceCredits,
         ...(draft.priceVideoDurations ? { priceVideoDurations: draft.priceVideoDurations } : {}),
-        priceVideoResolutions: {}
+        ...(draft.priceVideoResolutions ? { priceVideoResolutions: draft.priceVideoResolutions } : {}),
+        ...(draft.priceImageQualities ? { priceImageQualities: draft.priceImageQualities } : {}),
+        ...(draft.priceImageResolutions ? { priceImageResolutions: draft.priceImageResolutions } : {})
       } : current);
-      const unit = draft.upstreamUnit === "USD/s" ? "秒" : "张";
-      setFormulaNote(`按成本公式：$${draft.upstreamCost}/${unit}（${draft.rateSource}）→ 基础价 ${draft.priceCredits} 积分${draft.priceVideoDurations ? ` · 档位 ${JSON.stringify(draft.priceVideoDurations)}` : ""}。保存后生效。`);
+      const tiers = draft.priceVideoDurations ? ` · 时长档 ${JSON.stringify(draft.priceVideoDurations)}` : "";
+      const specs = draft.priceImageQualities ? ` · 画质档 ${JSON.stringify(draft.priceImageQualities)}` : "";
+      setFormulaNote(`按房屋标准（720p 15s=20 积分）→ 基础价 ${draft.priceCredits} 积分${tiers}${specs}。保存后生效。`);
     } catch (error) {
       setFormulaNote(`计算失败：${error instanceof Error ? error.message : "unknown error"}`);
     } finally {

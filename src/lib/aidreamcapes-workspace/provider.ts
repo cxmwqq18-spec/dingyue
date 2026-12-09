@@ -16,7 +16,7 @@ import { videoDurationCreditCost, videoResolutionCreditCost, normalizeVideoDurat
 import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family";
 import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
 import { refreshAiProviderSelectionStrategyCache } from "@/lib/stores/ai-selection-settings";
-import { providerCreditsForRequest } from "@/lib/ai-provider-billing";
+import { providerCreditsForRequest, selectBillingProvider } from "@/lib/ai-provider-billing";
 import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-store";
 import type { VideoModelFamily } from "@/lib/video-frame-config";
 import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_DURATIONS, WORKSPACE_LANGUAGES, assertWorkspaceSite, sceneSchema } from "./catalogs";
@@ -717,9 +717,18 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
       prisma.siteAiApp.findFirst({ where: { siteId: args.siteId, enabled: true, aiApp: { slug: "image_generator" } }, select: { id: true, creditCost: true } }),
       listPlatformAiProvidersRelational({ providerType: "image" })
     ]);
-    const provider = providers.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && (args.action !== "compose_shot" || provider.maxImagesPerRequest >= 2));
+    const provider = selectBillingProvider({ providers, providerType: "image" })
+      ?? providers.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && (args.action !== "compose_shot" || provider.maxImagesPerRequest >= 2));
     if (!app || !provider) return { available: false, reason: "workspace_composition_provider_unavailable" };
-    return { available: true, credits: app.creditCost, providerId: provider.id, priceBinding: crypto.createHash("sha256").update(JSON.stringify({ action: args.action, appId: app.id, credits: app.creditCost, providerId: provider.id, model: provider.modelType })).digest("hex") };
+    // Model-level image prices (quality × resolution) win over the flat app
+    // price; the charge path runs through the same function, so quote and
+    // charge stay identical.
+    const modelPrice = providerCreditsForRequest(provider, {
+      capabilityType: "image",
+      imageInputCount: (args.task?.input.images.productImages ?? []).length
+    });
+    const credits = modelPrice ? modelPrice.unitCredits : app.creditCost;
+    return { available: true, credits, providerId: provider.id, priceBinding: crypto.createHash("sha256").update(JSON.stringify({ action: args.action, appId: app.id, credits, providerId: provider.id, model: provider.modelType })).digest("hex") };
   }
   if (process.env.AIVIDEOSUGC_PER_SHOT_BILLING_APPROVED !== "1") return { available: false, reason: "workspace_billing_configuration_required" };
   const themeId = process.env.AIVIDEOSUGC_VIDEO_THEME_ID?.trim();

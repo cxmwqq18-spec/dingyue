@@ -33,6 +33,9 @@ export type BillingProviderRow = {
   priceImageQualities?: unknown;
   priceImageResolutions?: unknown;
   priceImageInput?: number | null;
+  /** Output spec of the channel, used as the billing context for images. */
+  imageQuality?: string | null;
+  imageResolution?: string | null;
   priceVideoInputPerSecond?: number | null;
   priceAudioInput?: number | null;
   priceAudioInputPerSecond?: number | null;
@@ -65,6 +68,11 @@ export function providerCreditsForRequest(
   context: BillingRequestContext
 ): AiProviderPriceBreakdown | null {
   if (!provider) return null;
+  // The workspace image request carries no per-request spec, so the channel's
+  // configured output spec is the billing context. Charge and quote both go
+  // through here, which keeps them identical for quality × resolution prices.
+  const quality = context.quality ?? (context.capabilityType === "image" ? provider.imageQuality ?? null : null);
+  const resolution = context.resolution ?? (context.capabilityType === "image" ? provider.imageResolution ?? null : null);
   const breakdown = resolveAiProviderPrice({
     priceEnabled: provider.priceEnabled,
     priceCredits: provider.priceCredits,
@@ -79,8 +87,8 @@ export function providerCreditsForRequest(
     priceVideoInput: provider.priceVideoInput,
     capabilityType: context.capabilityType,
     durationSeconds: context.durationSeconds,
-    resolution: context.resolution,
-    quality: context.quality,
+    resolution,
+    quality,
     imageInputCount: context.imageInputCount,
     videoInputCount: context.videoInputCount,
     videoInputSeconds: context.videoInputSeconds,

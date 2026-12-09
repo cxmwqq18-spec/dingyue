@@ -1,6 +1,14 @@
 import "server-only";
 
-import { computeDefaultCredits, computeDurationTiers } from "@/lib/aidreamcapes-workspace/price-formula";
+import {
+  computeDefaultCredits,
+  houseStandardImageCredits,
+  houseStandardVideoCredits,
+  HOUSE_IMAGE_BASE_RESOLUTION,
+  HOUSE_IMAGE_QUALITY_FACTORS,
+  HOUSE_IMAGE_RESOLUTION_FACTORS,
+  HOUSE_BASE_RESOLUTION
+} from "@/lib/aidreamcapes-workspace/price-formula";
 import { resolveProviderRate } from "@/lib/aidreamcapes-workspace/provider-rate-card";
 
 /**
@@ -32,6 +40,11 @@ export type ProviderPriceDraft = {
   reason?: string;
   priceCredits: number;
   priceVideoDurations?: Record<string, number>;
+  /** Absolute credits per duration × resolution ("15@1080p"). */
+  priceVideoResolutions?: Record<string, number>;
+  priceImageQualities?: Record<string, number>;
+  /** Absolute credits per quality × resolution ("high@4K"). */
+  priceImageResolutions?: Record<string, number>;
 };
 
 /** Storyboard/LLM rows are billed per token by their own channel. */
@@ -59,14 +72,29 @@ export function draftProviderPrice(provider: ProviderPriceDraftInput): ProviderP
   });
 
   if (rate.kind === "image") {
-    const priceCredits = computeDefaultCredits({ kind: "image", upstreamCostUsd: rate.usdPerImage });
+    const qualityKeys = Object.keys(HOUSE_IMAGE_QUALITY_FACTORS);
+    const resolutionKeys = Object.keys(HOUSE_IMAGE_RESOLUTION_FACTORS);
+    const priceCredits = houseStandardImageCredits({ quality: "low", resolution: HOUSE_IMAGE_BASE_RESOLUTION });
+    const priceImageQualities = Object.fromEntries(qualityKeys.map((quality) => [
+      quality,
+      houseStandardImageCredits({ quality, resolution: HOUSE_IMAGE_BASE_RESOLUTION })
+    ]));
+    const priceImageResolutions: Record<string, number> = {};
+    for (const quality of qualityKeys) {
+      for (const resolution of resolutionKeys) {
+        if (resolution === HOUSE_IMAGE_BASE_RESOLUTION.toLowerCase()) continue;
+        priceImageResolutions[`${quality}@${resolution}`] = houseStandardImageCredits({ quality, resolution });
+      }
+    }
     return {
       providerId: provider.id ?? undefined,
       kind: "image",
       rateSource: rate.source,
       upstreamCost: rate.usdPerImage ?? 0,
       upstreamUnit: "USD/image",
-      priceCredits
+      priceCredits,
+      priceImageQualities,
+      priceImageResolutions
     };
   }
 
@@ -75,10 +103,18 @@ export function draftProviderPrice(provider: ProviderPriceDraftInput): ProviderP
   const durations = [...new Set([...(provider.videoDurations ?? []), 15, 30])]
     .filter((value) => Number.isSafeInteger(value) && value > 0)
     .sort((a, b) => a - b);
-  const priceVideoDurations = computeDurationTiers({
-    upstreamCostPerSecondUsd: rate.usdPerSecond ?? 0,
-    resolution: "720p"
-  }, durations);
+  // House standard: 720p 15s = 20 credits, linear per second; other
+  // resolutions scale by the relative multiplier.
+  const priceVideoDurations = Object.fromEntries(durations.map((duration) => [
+    String(duration),
+    houseStandardVideoCredits({ durationSeconds: duration, resolution: HOUSE_BASE_RESOLUTION })
+  ]));
+  const priceVideoResolutions: Record<string, number> = {};
+  for (const duration of durations) {
+    for (const resolution of ["480p", "1080p", "4k"]) {
+      priceVideoResolutions[`${duration}@${resolution}`] = houseStandardVideoCredits({ durationSeconds: duration, resolution });
+    }
+  }
   const baseDuration = durations.includes(15) ? 15 : durations[0];
   return {
     providerId: provider.id ?? undefined,
@@ -87,6 +123,7 @@ export function draftProviderPrice(provider: ProviderPriceDraftInput): ProviderP
     upstreamCost: rate.usdPerSecond ?? 0,
     upstreamUnit: "USD/s",
     priceCredits: priceVideoDurations[String(baseDuration)] ?? 0,
-    priceVideoDurations
+    priceVideoDurations,
+    priceVideoResolutions
   };
 }
