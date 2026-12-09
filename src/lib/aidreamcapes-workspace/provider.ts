@@ -75,7 +75,7 @@ export async function getWorkspaceActors(siteId: string): Promise<ActorAsset[]> 
   if (portraits.size !== actors.length || actors.some((actor) => !portraits.has(actor.actorId))) {
     throw new WorkspaceError("workspace_actor_catalog_mismatch", 503);
   }
-  return actors.map((actor) => ({ ...actor, imageUrl: portraits.get(actor.actorId)! }));
+  return actors.map((actor) => ({ ...actor, source: "builtin" as const, imageUrl: portraits.get(actor.actorId)! }));
 }
 function modelCapability(provider: PlatformAiProvider): ModelCapability {
   return toWorkspaceModelCapability(provider, videoProviderAvailabilityReason(provider, { referenceAssetCount: 1 }));

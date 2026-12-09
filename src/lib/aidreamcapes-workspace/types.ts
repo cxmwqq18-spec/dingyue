@@ -88,6 +88,8 @@ export interface ActorAsset {
   portraitFallbackUrl?: string;
   genderLabel?: string; appearance?: string; scene?: string; style?: string; description?: string;
   category?: string; talent?: string; sampleLine?: string; action?: string; ambient?: string; sourceRef?: string;
+  /** Built-in catalog presenter or one the customer created. */
+  source?: "builtin" | "owned";
   voice: ActorVoice;
 }
 export interface ShotSnapshot {

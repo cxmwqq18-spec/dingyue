@@ -25,6 +25,7 @@ import { BatchDraftDialog, type BatchDraftItem } from "./batch-draft-dialog";
 import { startWorkspacePolling } from "./polling";
 import { HomeComposer, homeComposerVideoOptions, type HomeComposerTab, type HomeComposerVideoSelection, type PendingReference } from "./home-composer";
 import { AssetsLibrary } from "./assets-library";
+import { PresentersLibrary } from "./presenters-library";
 import { FileDropZone, fileKind, moveItem, reorderHandlers, takePasteFiles } from "./file-dnd";
 import { aidreamcapesCreateIntentFromSearchParams } from "@/lib/aidreamcapes-create-intent";
 import { workspaceHandoffFromSearchParams, type WorkspaceHandoff } from "@/lib/aidreamcapes-workspace/handoff";
@@ -54,7 +55,7 @@ const DeveloperWorkbench = dynamic(() => import("./developer-workbench").then((m
 const VideoPostEditor = dynamic(() => import("./video-post-editor").then((module) => module.VideoPostEditor), { loading: () => <p role="status">Loading video editor…</p> });
 const MusicCatalogPicker = dynamic(() => import("./music-catalog-picker").then((module) => module.MusicCatalogPicker), { loading: () => <p role="status">Loading licensed music…</p> });
 
-import { WORKSPACE_MODULES, WORKSPACE_DRAWER_EXTRA, WORKSPACE_DRAWER_GROUPS, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_VISIBLE, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
+import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { modelSupportsWorkspaceDuration } from "@/lib/aidreamcapes-workspace/capabilities";
 import { subtitleOpErrorText, subtitleOpLabel } from "@/lib/aidreamcapes-workspace/subtitle-ops";
@@ -418,13 +419,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     try { window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, dark ? "dark" : "light"); } catch { /* storage may be unavailable */ }
   }, [dark]);
   const [modal, setModal] = useState<"guide" | "support" | "actors" | "product" | "templates" | "promptOptimizer" | "recreate" | "skills" | null>(null);
-  const [navDrawer, setNavDrawer] = useState(false);
-  useEffect(() => {
-    if (!navDrawer) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setNavDrawer(false); };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navDrawer]);
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState(initialHandoff?.category && initialTemplateGallery?.categories.some((item) => item.id === initialHandoff.category) ? initialHandoff.category : "all");
   const [templateSearch, setTemplateSearch] = useState("");
   const closeModal = useCallback(() => { setModal(null); setCreatingActor(false); setCreatingClone(false); }, []);
@@ -2401,7 +2395,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }
 
-  const moduleIcons = { ...workspaceModuleIcons, batch: Layers3, home: Home, tools: Layers3, library: Library, assets: Images, inspirations: Lightbulb, analytics: Clapperboard, teams: UserRound, developer: LockKeyhole, twin: WandSparkles, clone: FileVideo, chat: MessageSquare, subtitles: Captions, starterOffer: Gift };
+  const moduleIcons = { ...workspaceModuleIcons, batch: Layers3, home: Home, tools: Layers3, library: Library, assets: Images, presenters: UserRound, inspirations: Lightbulb, analytics: Clapperboard, teams: UserRound, developer: LockKeyhole, twin: WandSparkles, clone: FileVideo, chat: MessageSquare, subtitles: Captions, starterOffer: Gift };
   // The First Video Offer page is readable without an account: guests get the
   // same offer copy with a log-in CTA, so the entry is visible for them too.
   // Signed-in customers only keep the entry while they can buy or use the
@@ -2423,22 +2417,20 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       event.preventDefault(); if (!busy) void navigate(item.id);
     }}><Icon size={21} strokeWidth={1.8} /><span>{item.title}</span>{item.status && <small className={`${styles.planned} ${item.status === "simulation" ? styles.simulation : ""}`}>{item.status === "simulation" ? "Simulation" : "Planned"}</small>}</a>;
   };
-  const navGroup = (group: "main" | "create" | "explore") => WORKSPACE_MODULES.filter((item) => item.group === group && WORKSPACE_NAV_VISIBLE.includes(item.id) && (item.id !== "starterOffer" || starterOfferNavVisible)).map(renderNavLink);
-  // Home/Library/Assets stay visible. Signature tools live in the All features
-  // drawer with the rest of the modules, so Home is the first sidebar entry.
+  // Every module renders in the sidebar permanently: the owner asked for one
+  // click instead of a collapsible "All features" drawer.
+  const groupModules = (group: "main" | "create" | "explore") => (WORKSPACE_NAV_GROUPS.find((entry) => entry.id === group)?.views ?? [])
+    .map((id) => WORKSPACE_MODULES.find((item) => item.id === id))
+    .filter((item): item is (typeof WORKSPACE_MODULES)[number] => Boolean(item))
+    .filter((item) => item.id !== "starterOffer" || starterOfferNavVisible);
   const navAssistantModule = WORKSPACE_MODULES.find((item) => item.id === "chat");
-  // Sidebar keeps only WORKSPACE_NAV_VISIBLE; everything else lives in the drawer.
-  const navMainItems = navGroup("main");
-  const navCreateItems = navGroup("create");
-  const navExploreItems = navGroup("explore");
-  const drawerMeta = (id: WorkspaceView) => WORKSPACE_MODULES.find((item) => item.id === id) ?? WORKSPACE_DRAWER_EXTRA.find((item) => item.id === id);
-  const drawerGroups = WORKSPACE_DRAWER_GROUPS.map((group) => ({
-    ...group,
-    items: group.views.map(drawerMeta).filter((item): item is NonNullable<typeof item> => Boolean(item)).filter((item) => item.id !== "starterOffer" || starterOfferNavVisible)
-  })).filter((group) => group.items.length > 0);
-  const drawerCount = drawerGroups.reduce((total, group) => total + group.items.length, 0);
-  const drawerContainsActiveView = drawerGroups.some((group) => group.items.some((item) => item.id === view));
-  const closeNavDrawer = () => setNavDrawer(false);
+  const mainModules = groupModules("main");
+  // AI Assistant keeps its slot above the presenter library, matching the
+  // position the owner pointed at.
+  const navMainItems = mainModules.filter((item) => item.id !== "presenters").map(renderNavLink);
+  const navPresentersModule = mainModules.find((item) => item.id === "presenters");
+  const navCreateItems = groupModules("create").map(renderNavLink);
+  const navExploreItems = groupModules("explore").map(renderNavLink);
   const sceneOptions = (catalog?.scenes ?? []).map((item) => ({ value: item.id, label: item.name }));
   const editorModelOptions = (() => {
     const models = catalog?.models ?? [];
@@ -2596,36 +2588,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       <div className={styles.navScroll}>
         {navMainItems}
         {navAssistantModule ? renderNavLink(navAssistantModule) : null}
-        <button type="button" className={`${styles.navitem} ${navDrawer || drawerContainsActiveView ? styles.active : ""}`} aria-expanded={navDrawer} aria-controls="workspace-all-tools" onClick={() => {
-          if (collapsed) setCollapsed(false);
-          setNavDrawer((open) => !open);
-        }}>
-          <Layers3 size={21} strokeWidth={1.8} />
-          <span>All features</span>
-          <small className={styles.navCount}>{drawerCount}</small>
-          <ChevronRight size={15} strokeWidth={2} className={`${styles.navChevron} ${navDrawer ? styles.navChevronOpen : ""}`} aria-hidden="true" />
-        </button>
-        {navDrawer && <div className={styles.navTools} id="workspace-all-tools">
-          {drawerGroups.map((group) => <div key={group.id} className={styles.navToolsGroup}>
-            <span className={styles.navToolsTitle}>{group.title}</span>
-            {group.items.map((item) => {
-              const Icon = moduleIcons[item.id as keyof typeof moduleIcons] ?? Layers3;
-              return <a key={item.id} href={workspaceViewHref(basePath, item.id)} className={`${styles.navToolsItem} ${view === item.id ? styles.navToolsItemActive : ""}`} aria-current={view === item.id ? "page" : undefined} aria-disabled={busy} onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                if (busy) return;
-                // Keep the feature list open so a customer can hop between tools;
-                // only the mobile overlay has to collapse to reveal the page.
-                if (window.innerWidth <= 760) setNavDrawer(false);
-                void navigate(item.id);
-              }}>
-                <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
-                <span>{item.title}</span>
-                {item.status && <small className={styles.navToolsBadge}>{item.status === "simulation" ? "Sim" : "Soon"}</small>}
-              </a>;
-            })}
-          </div>)}
-        </div>}
+        {navPresentersModule ? renderNavLink(navPresentersModule) : null}
         {navCreateItems.length > 0 && <><div className={styles.navdivider} /><div className={styles.navlabel}>CREATE</div>{navCreateItems}</>}
         {navExploreItems.length > 0 && <><div className={styles.navdivider} /><div className={styles.navlabel}>EXPLORE</div>{navExploreItems}</>}
       </div>
@@ -3049,10 +3012,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           siteId={siteId}
           customerId={customer?.id}
           csrfToken={csrfToken}
-          actors={catalog?.actors ?? []}
           busy={working}
           onUseAsset={(input) => { void applyAssetToComposer(input.url, input.mode); }}
-          onUseActor={(actor) => { void applyActorToComposer(actor); }}
+          onLogin={() => continueToLoginWithDraft()}
+        />}
+
+        {view === "presenters" && <PresentersLibrary
+          actors={catalog?.actors ?? []}
+          customerId={customer?.id}
+          busy={working}
+          onDelete={(actor) => { void deleteActor(actor); }}
           onLogin={() => continueToLoginWithDraft()}
         />}
 

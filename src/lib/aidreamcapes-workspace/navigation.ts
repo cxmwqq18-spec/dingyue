@@ -1,6 +1,6 @@
 import type { SceneId } from "./types";
 
-export const WORKSPACE_VIEWS = ["home", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "assets", "account", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
+export const WORKSPACE_VIEWS = ["home", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "assets", "presenters", "account", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 export function isWorkspaceView(value: unknown): value is WorkspaceView {
   return typeof value === "string" && (WORKSPACE_VIEWS as readonly string[]).includes(value);
@@ -18,6 +18,9 @@ export const WORKSPACE_MODULES: { id: WorkspaceView; title: string; summary: str
   // portraits, shared by the composer's "Add media" picker, so it sits next
   // to Library in the sidebar.
   { id: "assets", title: "Assets", summary: "Reuse your product photos and presenter portraits in any project.", group: "main" },
+  // Presenter library: the built-in cast (read-only) and the customer's own
+  // presenters. Assets only lists the customer's own uploads now.
+  { id: "presenters", title: "AI Presenters", summary: "Browse the built-in presenters and the ones you created, then use one in a video.", group: "main" },
   { id: "agent", title: "Text to Video", summary: "Turn a written idea and product details into an editable video storyboard.", group: "create" },
   { id: "video", title: "AI Video", summary: "Start a video from your own description and reference photos.", group: "create" },
   { id: "images", title: "AI Image", summary: "Create product images from your description and reference photos.", group: "create" },
@@ -46,7 +49,15 @@ export function workspaceViewHref(basePath: string, view: WorkspaceView): string
  * entry lives in the "All features" drawer. Add a view here to give it a
  * permanent sidebar entry again.
  */
-export const WORKSPACE_NAV_VISIBLE: readonly WorkspaceView[] = ["home", "library", "assets"];
+/**
+ * Sidebar groups. Rendered permanently (no collapsible drawer): the site owner
+ * asked for every module to be reachable in one click.
+ */
+export const WORKSPACE_NAV_GROUPS: { id: "main" | "create" | "explore"; title?: string; views: WorkspaceView[] }[] = [
+  { id: "main", views: ["home", "library", "assets", "presenters"] },
+  { id: "create", title: "Create", views: ["subtitles"] },
+  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone"] }
+];
 
 export type WorkspaceDrawerEntry = { id: WorkspaceView; title: string; summary: string; status?: "planned" | "simulation" };
 
@@ -72,12 +83,6 @@ export const WORKSPACE_DRAWER_EXTRA: WorkspaceDrawerEntry[] = [
  *   `batch`: removed from the drawer on 2026-12-09 at the site owner's request.
  *   The routes keep working for deep links; the create tabs on the composer stay.
  */
-export const WORKSPACE_DRAWER_GROUPS: { id: string; title: string; views: WorkspaceView[] }[] = [
-  // AI Avatar (actors) is hidden from the drawer and the tools list per the
-  // site owner; the route and the composer presenter picker keep working.
-  { id: "create", title: "Create", views: ["subtitles"] },
-  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone"] }
-];
 
 // Base editors keep their established segments. Individual tools use their
 // own short segment directly below /app/create.

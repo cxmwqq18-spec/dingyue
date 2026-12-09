@@ -15,7 +15,7 @@ export async function catalogForCustomer(siteId: string, customerId?: string, ca
     catalogPromise ?? getWorkspaceCatalog(siteId),
     customerId ? listActors(siteId, customerId) : Promise.resolve([]),
   ]);
-  catalog.actors.push(...customerActors);
+  catalog.actors.push(...customerActors.map((actor) => ({ ...actor, source: "owned" as const })));
   return catalog;
 }
 

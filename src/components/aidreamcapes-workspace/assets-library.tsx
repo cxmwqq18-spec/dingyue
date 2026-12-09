@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { ImageIcon, Loader2, Pencil, Plus, Search, Tag, Trash2, Upload, UserRound, X } from "lucide-react";
-import type { ActorAsset } from "@/lib/aidreamcapes-workspace/types";
+import { ImageIcon, Loader2, Pencil, Plus, Search, Tag, Trash2, Upload, X } from "lucide-react";
 import type { ThemeRuntimeAsset } from "@/lib/types";
 import { invalidateCustomerAssets } from "@/components/app/customer-assets-client-cache";
 import { csrfHeader } from "@/lib/client-csrf";
@@ -11,7 +10,6 @@ import { customerImageUploadErrorMessage, prepareCustomerImageUploadFile } from 
 import { isSystemOrUnreadableAsset, presenterPortraitNames } from "./asset-filters";
 import styles from "./assets-library.module.css";
 
-type LibraryTab = "uploads" | "presenters";
 type PendingUpload = { id: string; name: string; url: string };
 type UploadsPayload = { assets?: ThemeRuntimeAsset[]; nextCursor?: string; tags?: string[]; error?: string };
 
@@ -19,21 +17,14 @@ const PAGE_SIZE = 40;
 const MAX_TAGS = 12;
 const MAX_TAG_LENGTH = 32;
 
-const tabs: { id: LibraryTab; label: string; icon: typeof ImageIcon }[] = [
-  { id: "uploads", label: "My uploads", icon: ImageIcon },
-  { id: "presenters", label: "Presenters", icon: UserRound }
-];
 
 export type AssetsLibraryProps = {
   siteId: string;
   customerId?: string;
   csrfToken?: string;
-  actors?: ActorAsset[];
   busy?: boolean;
   /** Add an existing customer asset URL to the composer, then the parent navigates away. */
   onUseAsset: (input: { url: string; mode: "video" | "image" }) => void;
-  /** Add a built-in presenter portrait to the composer (parent downloads + re-uploads it). */
-  onUseActor: (actor: ActorAsset) => void;
   onLogin?: () => void;
 };
 
@@ -41,9 +32,6 @@ function mutationHeaders(siteId: string, csrfToken?: string): Record<string, str
   return { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) };
 }
 
-function actorMeta(actor: ActorAsset): string {
-  return [actor.gender === "female" ? "Women" : "Men", actor.ageRange, actor.scene].filter(Boolean).join(" · ");
-}
 
 /**
  * Assets is image-only by design: video outputs live in Library, and loading
@@ -51,9 +39,8 @@ function actorMeta(actor: ActorAsset): string {
  * customer-managed so a large upload history stays browsable.
  */
 export function AssetsLibrary({
-  siteId, customerId, csrfToken, actors = [], busy = false, onUseAsset, onUseActor, onLogin
+  siteId, customerId, csrfToken, busy = false, onUseAsset, onLogin
 }: AssetsLibraryProps): ReactElement {
-  const [tab, setTab] = useState<LibraryTab>("uploads");
   const [assets, setAssets] = useState<ThemeRuntimeAsset[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [activeTag, setActiveTag] = useState("");
@@ -72,9 +59,9 @@ export function AssetsLibrary({
   const [savingLabel, setSavingLabel] = useState(false);
   const [savingTags, setSavingTags] = useState(false);
   const [error, setError] = useState("");
-  const [portraitFallbacks, setPortraitFallbacks] = useState<Record<string, string>>({});
   const [hiddenCount, setHiddenCount] = useState(0);
-  const portraitNames = useMemo(() => presenterPortraitNames(actors), [actors]);
+  // Presenters moved to their own page; keep only the unreadable-asset guard here.
+  const portraitNames = useMemo(() => presenterPortraitNames([]), []);
   const objectUrls = useRef<Set<string>>(new Set());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const requestSerial = useRef(0);
@@ -130,13 +117,13 @@ export function AssetsLibrary({
   // Keyset pagination: fetch the next page when the sentinel scrolls into view.
   useEffect(() => {
     const node = sentinelRef.current;
-    if (!node || tab !== "uploads" || !nextCursor || loading || loadingMore) return;
+    if (!node || !nextCursor || loading || loadingMore) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) void loadPage(nextCursor, activeTag, debouncedSearch, true);
     }, { rootMargin: "240px" });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [activeTag, debouncedSearch, loadPage, loading, loadingMore, nextCursor, tab]);
+  }, [activeTag, debouncedSearch, loadPage, loading, loadingMore, nextCursor]);
 
   async function uploadFiles(files: File[]) {
     if (!customerId || files.length === 0) return;
@@ -271,26 +258,9 @@ export function AssetsLibrary({
     <section className={styles.page} aria-labelledby="assets-library-title" translate="no">
       <header className={styles.head}>
         <h1 id="assets-library-title" className={styles.title}>Assets</h1>
-        <p className={styles.subtitle}>Reuse your product photos and presenter portraits in any project.</p>
+        <p className={styles.subtitle}>Reuse your product photos in any project. Presenters live in AI Presenters.</p>
       </header>
 
-      <div className={styles.tabs} role="tablist" aria-label="Asset source">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`assets-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`assets-panel-${id}`}
-            className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`}
-            onClick={() => setTab(id)}
-          >
-            <Icon size={15} aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
 
       {error && (
         <p className={styles.errorRow} role="alert">
@@ -301,7 +271,7 @@ export function AssetsLibrary({
         </p>
       )}
 
-      {tab === "uploads" ? (
+      {(
         <div className={styles.panel} role="tabpanel" id="assets-panel-uploads" aria-labelledby="assets-tab-uploads">
           {!customerId ? (
             <div className={styles.signIn}>
@@ -327,7 +297,7 @@ export function AssetsLibrary({
                     }}
                   />
                 </label>
-                <span className={styles.hint}>Images only. Uploads stay private to your account.{hiddenCount > 0 ? ` ${hiddenCount} presenter or unreadable image${hiddenCount === 1 ? "" : "s"} hidden.` : ""}</span>
+                <span className={styles.hint}>Images only. Uploads stay private to your account.{hiddenCount > 0 ? ` ${hiddenCount} system presenter or unreadable image${hiddenCount === 1 ? "" : "s"} hidden — they live in AI Presenters.` : ""}</span>
               </div>
 
               <div className={styles.assetsFilterBar}>
@@ -475,46 +445,6 @@ export function AssetsLibrary({
                 </div>
               )}
             </>
-          )}
-        </div>
-      ) : (
-        <div className={styles.panel} role="tabpanel" id="assets-panel-presenters" aria-labelledby="assets-tab-presenters">
-          {actors.length === 0 ? (
-            <p className={styles.empty}>No presenters are available right now.</p>
-          ) : (
-            <div className={styles.grid} translate="no">
-              {actors.map((actor) => (
-                <article key={actor.actorId} className={styles.actorCard}>
-                  <div className={styles.media}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={portraitFallbacks[actor.actorId] ?? actor.portraitFallbackUrl ?? actor.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => {
-                        if (actor.portraitFallbackUrl && (portraitFallbacks[actor.actorId] ?? actor.portraitFallbackUrl) !== actor.portraitFallbackUrl) {
-                          setPortraitFallbacks((current) => ({ ...current, [actor.actorId]: actor.portraitFallbackUrl! }));
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className={styles.actorCopy}>
-                    <p className={styles.actorName}>{actor.name}</p>
-                    <p className={styles.actorMeta}>{actorMeta(actor)}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.actorUse}
-                    disabled={busy || !customerId}
-                    aria-label={`Use ${actor.name}'s portrait`}
-                    onClick={() => onUseActor(actor)}
-                  >
-                    Use portrait
-                  </button>
-                </article>
-              ))}
-            </div>
           )}
         </div>
       )}
