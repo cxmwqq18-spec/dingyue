@@ -18,6 +18,9 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
   onLogin?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  // Tabs instead of a side-by-side layout: the owner asked for one list at a
+  // time so the built-in cast keeps the full width.
+  const [tab, setTab] = useState<"builtin" | "owned">("builtin");
   const builtin = useMemo(() => actors.filter((actor) => actor.source !== "owned"), [actors]);
   const owned = useMemo(() => actors.filter((actor) => actor.source === "owned"), [actors]);
   const filter = (list: ActorAsset[]) => {
@@ -36,9 +39,7 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
       <span className={styles.body}>
         <strong className={styles.name}>{actor.name}</strong>
         <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange, actor.scene].filter(Boolean).join(" · ")}</span>
-        {actor.voice?.refAudio
-          ? <audio className={styles.audio} controls preload="none" src={actor.voice.refAudio} aria-label={`${actor.name} voice sample`} />
-          : <span className={styles.meta}>{actor.voice?.label || "Voice profile"}</span>}
+        <span className={styles.meta}>{actor.voice?.label || "Voice profile"}</span>
       </span>
       {deletable && (
         <button type="button" className={styles.delete} disabled={busy} onClick={() => onDelete(actor)} aria-label={`Delete ${actor.name}`}>
@@ -48,20 +49,12 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
     </li>
   );
 
-  const column = (title: string, hint: string, list: ActorAsset[], deletable: boolean, empty: string) => (
-    <section className={styles.column} aria-label={title}>
-      <header className={styles.columnHead}>
-        <div>
-          <h2>{title}</h2>
-          <p>{hint}</p>
-        </div>
-        <span className={styles.count}>{list.length}</span>
-      </header>
-      {list.length
-        ? <ul className={styles.grid}>{list.map((actor) => card(actor, deletable))}</ul>
-        : <p className={styles.empty}>{empty}</p>}
-    </section>
-  );
+  const activeList = filter(tab === "builtin" ? builtin : owned);
+  const activeEmpty = tab === "builtin" ? "No built-in presenter matches this search." : "You haven't created a presenter yet.";
+  const tabs = [
+    { id: "builtin" as const, label: "Built-in presenters", count: builtin.length },
+    { id: "owned" as const, label: "My presenters", count: owned.length }
+  ];
 
   if (!customerId) {
     return <section className={styles.panel}>
@@ -88,10 +81,26 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search presenters" aria-label="Search presenters" />
       </label>
     </header>
-    <div className={styles.columns}>
-      {column("Built-in presenters", "Ready-made cast, shared by every account.", filter(builtin), false, "No built-in presenter matches this search.")}
-      {column("My presenters", "Created from your own portraits and voice recordings.", filter(owned), true, "You haven't created a presenter yet.")}
+    <div className={styles.tabs} role="tablist" aria-label="Presenter source">
+      {tabs.map((entry) => <button
+        aria-controls="presenter-grid"
+        aria-selected={tab === entry.id}
+        className={`${styles.tab} ${tab === entry.id ? styles.tabActive : ""}`}
+        id={`presenter-tab-${entry.id}`}
+        key={entry.id}
+        onClick={() => setTab(entry.id)}
+        role="tab"
+        type="button"
+      >
+        {entry.label}
+        <span className={styles.count}>{entry.count}</span>
+      </button>)}
     </div>
+    <section aria-labelledby={`presenter-tab-${tab}`} className={styles.column} id="presenter-grid" role="tabpanel">
+      {activeList.length
+        ? <ul className={styles.grid}>{activeList.map((actor) => card(actor, tab === "owned"))}</ul>
+        : <p className={styles.empty}>{activeEmpty}</p>}
+    </section>
   </section>;
 }
 

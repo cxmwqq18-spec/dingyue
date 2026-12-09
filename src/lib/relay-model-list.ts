@@ -1,7 +1,7 @@
 import "server-only";
 
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
-import { classifyRelayModels, extractRelayModelIds, type RelayModelClassification } from "@/lib/relay-model-catalog";
+import { classifyRelayModels, extractRelayModelEntries, type RelayModelClassification } from "@/lib/relay-model-catalog";
 
 export type RelayModelListResult = {
   ok: boolean;
@@ -56,15 +56,15 @@ export async function fetchRelayModelList(params: { baseUrl: string; apiKey?: st
         ?? `HTTP ${response.status}`;
       return { ok: false, models: [], rawCount: 0, message: `读取中转模型目录失败：${errorMessage}` };
     }
-    const modelIds = extractRelayModelIds(payload);
-    if (!modelIds.length) {
+    const entries = extractRelayModelEntries(payload);
+    if (!entries.length) {
       return { ok: false, models: [], rawCount: 0, message: "中转平台未返回可用模型，请确认 API Key 所属分组" };
     }
     return {
       ok: true,
-      models: classifyRelayModels(modelIds),
-      rawCount: modelIds.length,
-      message: `已读取 ${modelIds.length} 个模型`
+      models: classifyRelayModels(entries),
+      rawCount: entries.length,
+      message: `已读取 ${entries.length} 个模型`
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown error";

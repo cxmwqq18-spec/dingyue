@@ -85,6 +85,22 @@ export function validateTaskInput(sceneId: SceneId, input: TaskInput, actors: Ac
     }
   }
   if (!WORKSPACE_LANGUAGES.some((language) => language.value === input.options.language)) throw new WorkspaceError("workspace_language_invalid");
+  // AI Multi: the cast shares the model's reference budget with the product
+  // photos. There is no fixed character cap — the model decides.
+  if (input.castActorIds?.length) {
+    if (input.castActorIds.length > 1 && !schema.needsActor) throw new WorkspaceError("workspace_cast_requires_actor_scene");
+    for (const castId of input.castActorIds) {
+      if (!actors.some((actor) => actor.actorId === castId)) throw new WorkspaceError("workspace_actor_selection_required", 403);
+    }
+    if (input.actorId && !input.castActorIds.includes(input.actorId)) throw new WorkspaceError("workspace_cast_host_missing");
+  }
+  if (modelCapabilities && input.castActorIds?.length) {
+    const selected = input.modelId ? modelCapabilities.find((model) => model.id === input.modelId) : modelCapabilities.find((model) => model.available);
+    if (selected) {
+      const productImages = Object.values(input.images).reduce((total, urls) => total + urls.length, 0);
+      if (input.castActorIds.length + productImages > selected.referenceImageMax) throw new WorkspaceError("workspace_cast_reference_limit", 422);
+    }
+  }
   if (modelCapabilities) assertWorkspaceCapabilitySupport({ sceneId, input, models: modelCapabilities });
   if (!schema.styleOptions.some((style) => style.value === input.options.style)) throw new WorkspaceError("workspace_style_invalid");
   if (typeof input.options.subtitle !== "boolean") throw new WorkspaceError("workspace_subtitle_invalid");

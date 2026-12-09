@@ -104,6 +104,11 @@ export function parseInput(value: unknown): TaskInput {
     if (typeof raw.direct !== "boolean") throw new WorkspaceError("invalid_input");
     input.direct = raw.direct;
   }
+  if (raw.castActorIds !== undefined) {
+    const rawCast = raw.castActorIds;
+    if (!Array.isArray(rawCast) || rawCast.length > 12 || rawCast.some((id) => typeof id !== "string" || !id.trim() || id.length > 200)) throw new WorkspaceError("invalid_cast");
+    input.castActorIds = [...new Set(rawCast.map((id) => (id as string).trim()))];
+  }
   for (const key of ["actorId", "modelId"] as const) if (raw[key] !== undefined) { if (typeof raw[key] !== "string" || raw[key].length > 2048) throw new WorkspaceError("invalid_input"); input[key] = raw[key]; }
   if (raw.musicUrl !== undefined) { if (typeof raw.musicUrl !== "string" || raw.musicUrl.length > 2048) throw new WorkspaceError("invalid_music_url"); input.musicUrl = raw.musicUrl; }
   return input;

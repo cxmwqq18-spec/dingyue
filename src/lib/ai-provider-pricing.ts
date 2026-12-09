@@ -111,23 +111,47 @@ export function resolveAiProviderPrice(input: AiProviderPriceInput): AiProviderP
       unitCredits = durationPrice;
       appliedDimension = "duration";
     }
-    const resolutionPrice = lookupMatrixPrice(videoResolutionMatrix, input.resolution);
-    if (resolutionPrice !== undefined) {
-      unitCredits = resolutionPrice;
+    // Duration × resolution is stored as a composite key ("15@1080p") so a
+    // longer clip at a higher tier never collapses to one flat price.
+    const compositeKey = input.durationSeconds !== null && input.durationSeconds !== undefined && input.resolution
+      ? `${Math.trunc(Number(input.durationSeconds))}@${String(input.resolution).trim().toLowerCase()}`
+      : "";
+    const compositePrice = compositeKey ? lookupMatrixPrice(videoResolutionMatrix, compositeKey) : undefined;
+    if (compositePrice !== undefined) {
+      unitCredits = compositePrice;
       appliedDimension = "resolution";
+    } else {
+      const resolutionPrice = lookupMatrixPrice(videoResolutionMatrix, input.resolution);
+      if (resolutionPrice !== undefined) {
+        unitCredits = resolutionPrice;
+        appliedDimension = "resolution";
+      }
     }
   }
 
   if (input.capabilityType === "image") {
-    const qualityPrice = lookupMatrixPrice(imageQualityMatrix, input.quality);
-    if (qualityPrice !== undefined) {
-      unitCredits = qualityPrice;
-      appliedDimension = "quality";
-    }
-    const resolutionPrice = lookupMatrixPrice(imageResolutionMatrix, input.resolution);
-    if (resolutionPrice !== undefined) {
-      unitCredits = resolutionPrice;
+    const qualityKey = String(input.quality ?? "").trim().toLowerCase();
+    const resolutionKey = String(input.resolution ?? "").trim().toLowerCase();
+    // Quality × resolution composites live in priceImageResolutions
+    // ("high@4K"), so high quality at a bigger size can cost more than either
+    // dimension alone.
+    const compositePrice = qualityKey && resolutionKey
+      ? lookupMatrixPrice(imageResolutionMatrix, `${qualityKey}@${resolutionKey}`)
+      : undefined;
+    if (compositePrice !== undefined) {
+      unitCredits = compositePrice;
       appliedDimension = "image_resolution";
+    } else {
+      const qualityPrice = lookupMatrixPrice(imageQualityMatrix, input.quality);
+      if (qualityPrice !== undefined) {
+        unitCredits = qualityPrice;
+        appliedDimension = "quality";
+      }
+      const resolutionPrice = lookupMatrixPrice(imageResolutionMatrix, input.resolution);
+      if (resolutionPrice !== undefined) {
+        unitCredits = resolutionPrice;
+        appliedDimension = "image_resolution";
+      }
     }
   }
 

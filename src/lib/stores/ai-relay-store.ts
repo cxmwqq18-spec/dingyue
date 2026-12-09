@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma, runPrismaReadWithReconnect } from "@/lib/prisma";
+import { defaultProviderCapabilities } from "@/lib/ai-model-capability-defaults";
 import { maskAiProviderKey } from "@/lib/ai-provider-config";
 import type { RelayModelClassification } from "@/lib/relay-model-catalog";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
@@ -156,6 +157,8 @@ export type RelaySyncPlanEntry = {
   needsReview: boolean;
   reason: string;
   providerId?: string;
+  /** Capabilities the sync will seed on create (durations/aspects/resolutions). */
+  capabilities?: { durations: number[]; aspects: string[]; resolutions: string[]; source: string; needsReview: boolean };
 };
 
 export type RelaySyncPlan = {
@@ -211,6 +214,7 @@ export async function planPlatformAiRelaySyncRelational(params: {
       });
       continue;
     }
+    const defaults = defaultProviderCapabilities({ modelId: model.modelId, providerType: model.capability });
     entries.push({
       upstreamModelId: model.modelId,
       label: model.modelId,
@@ -218,8 +222,15 @@ export async function planPlatformAiRelaySyncRelational(params: {
       apiProtocol: model.protocol,
       videoModelFamily: model.modelFamily,
       action: "create",
-      needsReview: model.needsReview,
-      reason: model.reason
+      needsReview: model.needsReview || defaults.needsReview,
+      reason: defaults.needsReview ? `${model.reason}；能力参数待确认` : model.reason,
+      capabilities: {
+        durations: defaults.videoDurations,
+        aspects: defaults.videoAspectRatios,
+        resolutions: defaults.videoResolutions,
+        source: defaults.source,
+        needsReview: defaults.needsReview
+      }
     });
   }
 
@@ -434,6 +445,9 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           updatedCount += 1;
           continue;
         }
+        // Capability defaults come from the model family and any tier the id
+        // spells out, so a fresh channel no longer promises 6s/1080p blindly.
+        const capabilities = defaultProviderCapabilities({ modelId: entry.upstreamModelId, providerType: entry.providerType });
         const createdProvider = await tx.platformAiProvider.create({
           data: {
             id: relationalUid("aiprov"),
@@ -447,12 +461,15 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             enabled: false,
             supportsGenerationN: false,
             supportsEditN: false,
-            maxImagesPerRequest: 1,
+            maxImagesPerRequest: capabilities.maxImagesPerRequest,
+            maxVideoInputs: capabilities.maxVideoInputs,
+            maxAudioInputs: capabilities.maxAudioInputs,
             apiProtocol: entry.apiProtocol,
             videoModelFamily: entry.providerType === "video" ? entry.videoModelFamily : "auto",
-            videoDurations: [6, 10, 15],
-            videoAspectRatios: ["9:16", "1:1", "16:9"],
-            videoNativeSpeech: null,
+            videoDurations: capabilities.videoDurations,
+            videoAspectRatios: capabilities.videoAspectRatios,
+            videoResolutions: capabilities.videoResolutions,
+            videoNativeSpeech: capabilities.videoNativeSpeech,
             relayId: relay.id,
             upstreamModelId: entry.upstreamModelId,
             syncState: "synced",

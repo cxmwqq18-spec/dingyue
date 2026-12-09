@@ -1,13 +1,16 @@
 import type { SceneId } from "./types";
 
-export const WORKSPACE_VIEWS = ["home", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "assets", "presenters", "account", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
+export const WORKSPACE_VIEWS = ["home", "multi", "tools", "agent", "video", "images", "chat", "subtitles", "product", "videoLink", "actors", "batch", "library", "assets", "presenters", "account", "twin", "clone", "inspirations", "analytics", "teams", "developer", "rewards", "starterOffer"] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 export function isWorkspaceView(value: unknown): value is WorkspaceView {
   return typeof value === "string" && (WORKSPACE_VIEWS as readonly string[]).includes(value);
 }
 
 export const WORKSPACE_MODULES: { id: WorkspaceView; title: string; summary: string; group: "main" | "create" | "explore"; status?: "planned" | "simulation" }[] = [
-  { id: "home", title: "Home", summary: "Start your next project.", group: "main" },
+  { id: "home", title: "UGC Video", summary: "Start your next UGC video.", group: "main" },
+  // AI Multi: the owner asked for the entry now and a "coming soon" surface
+  // until the multi-shot workflow ships.
+  { id: "multi", title: "AI Multi", summary: "Cast several presenters and let them interact around one product.", group: "main" },
   { id: "chat", title: "AI Assistant", summary: "Chat with an assistant for video ideas, scripts, and product marketing advice.", group: "main" },
   // First-video $1 offer: the nav entry and home card only render while the
   // customer is eligible or still holds the purchased offer (workspace.tsx).
@@ -30,8 +33,8 @@ export const WORKSPACE_MODULES: { id: WorkspaceView; title: string; summary: str
   { id: "actors", title: "AI Avatar", summary: "Browse presenters, preview voices or add your own portrait.", group: "create" },
   { id: "subtitles", title: "Subtitle Studio", summary: "Pick a finished video and burn in subtitles, promo lines, or product copy.", group: "create" },
   { id: "inspirations", title: "Inspirations", summary: "Browse video and photo ideas, then use one in your own project.", group: "explore" },
-  { id: "twin", title: "AI Twin", summary: "Save a presenter profile and try the simulated workflow. Voice training is not connected.", group: "explore", status: "simulation" },
-  { id: "clone", title: "Ad Clone", summary: "Edit a sample ad timeline in a simulation. Real video analysis is not connected.", group: "explore", status: "simulation" },
+  { id: "twin", title: "AI Twin", summary: "Save a presenter profile and preview the workflow before voice training is available.", group: "explore" },
+  { id: "clone", title: "Ad Clone", summary: "Start from a reference ad structure and rebuild it around your product.", group: "explore" },
   { id: "analytics", title: "Performance", summary: "Import your advertising results and compare creative performance.", group: "explore" },
   { id: "teams", title: "Teams & Brands", summary: "Manage team access, brand profiles, and product facts you have reviewed.", group: "explore" },
   { id: "developer", title: "Developer access", summary: "Manage API keys and webhook endpoints for your workspace.", group: "explore" },
@@ -53,10 +56,10 @@ export function workspaceViewHref(basePath: string, view: WorkspaceView): string
  * Sidebar groups. Rendered permanently (no collapsible drawer): the site owner
  * asked for every module to be reachable in one click.
  */
-export const WORKSPACE_NAV_GROUPS: { id: "main" | "create" | "explore"; title?: string; views: WorkspaceView[] }[] = [
-  { id: "main", views: ["home", "library", "assets", "presenters"] },
-  { id: "create", title: "Create", views: ["subtitles"] },
-  { id: "explore", title: "Explore", views: ["inspirations", "twin", "clone"] }
+export const WORKSPACE_NAV_GROUPS: { id: "main" | "characters" | "explore"; title?: string; views: WorkspaceView[] }[] = [
+  { id: "main", views: ["home", "multi", "subtitles"] },
+  { id: "characters", title: "Character Creation", views: ["presenters", "twin"] },
+  { id: "explore", title: "Explore", views: ["library", "assets", "inspirations", "clone", "chat"] }
 ];
 
 export type WorkspaceDrawerEntry = { id: WorkspaceView; title: string; summary: string; status?: "planned" | "simulation" };
@@ -93,6 +96,7 @@ export const WORKSPACE_VIEW_SEGMENTS = {
   videoLink: "url-to-video",
   product: "product-links",
   agent: "text-to-video",
+  multi: "ai-multi",
   starterOffer: "starter-offer",
 } as const;
 export type WorkspaceViewSegment = keyof typeof WORKSPACE_VIEW_SEGMENTS;

@@ -1,0 +1,143 @@
+/**
+ * Channel-selection strategy for a model family with several channels.
+ *
+ * One family can point at several upstream channels (same model, different
+ * resellers). Which one runs the job is a policy decision:
+ *
+ * - `priority`  (default) priority → preferred → label. Stability first: the
+ *   operator promotes a channel and it keeps the traffic until demoted.
+ * - `price`     cheapest priced channel first, then priority.
+ * - `stability` a channel that is not cooling down wins over a cheaper one,
+ *   then priority.
+ *
+ * Configured with `AI_PROVIDER_SELECTION_STRATEGY`; read at request time so an
+ * operator can flip it without a code change. The same comparator is used by
+ * the picker, the billing pick and the family ordering, so the channel the
+ * customer sees is the channel that is quoted and dispatched.
+ */
+
+export type ProviderSelectionStrategy = "priority" | "price" | "stability";
+
+export type RankableProvider = {
+  label?: string | null;
+  priority?: number | null;
+  preferred?: boolean | null;
+  isDefaultVariant?: boolean | null;
+  priceEnabled?: boolean | null;
+  priceCredits?: number | null;
+  healthState?: string | null;
+  cooldownUntil?: Date | string | null;
+};
+
+/** Key of the PlatformSetting row that stores the admin-selected strategy. */
+export const PROVIDER_SELECTION_SETTING_KEY = "ai_provider_selection_strategy";
+
+const STRATEGIES: readonly ProviderSelectionStrategy[] = ["priority", "price", "stability"];
+
+export function isProviderSelectionStrategy(value: unknown): value is ProviderSelectionStrategy {
+  return typeof value === "string" && (STRATEGIES as readonly string[]).includes(value);
+}
+
+/** Env fallback, used before the database value is read. */
+export function providerSelectionStrategy(env: Record<string, string | undefined> = process.env): ProviderSelectionStrategy {
+  const value = (env.AI_PROVIDER_SELECTION_STRATEGY ?? "").trim().toLowerCase();
+  return isProviderSelectionStrategy(value) ? value : "priority";
+}
+
+/**
+ * The database value is cached for a minute: the comparator runs inside
+ * synchronous billing/dispatch paths that cannot await a query. The cache is
+ * refreshed on every workspace catalog load and whenever an admin saves the
+ * setting, so a change reaches customers within one page load.
+ */
+export const PROVIDER_SELECTION_CACHE_TTL_MS = 60_000;
+let cachedStrategy: ProviderSelectionStrategy | null = null;
+let cachedAt = 0;
+
+export function setCachedProviderSelectionStrategy(strategy: ProviderSelectionStrategy | null): void {
+  cachedStrategy = strategy;
+  cachedAt = strategy ? Date.now() : 0;
+}
+
+export function getCachedProviderSelectionStrategy(env: Record<string, string | undefined> = process.env): ProviderSelectionStrategy {
+  return cachedStrategy ?? providerSelectionStrategy(env);
+}
+
+/** True when the cache is missing or older than the TTL (caller refreshes). */
+export function providerSelectionCacheStale(now = Date.now()): boolean {
+  return !cachedStrategy || now - cachedAt > PROVIDER_SELECTION_CACHE_TTL_MS;
+}
+
+export function parseStoredProviderSelectionStrategy(value: unknown): ProviderSelectionStrategy | null {
+  if (typeof value === "string" && isProviderSelectionStrategy(value)) return value;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const strategy = (value as { strategy?: unknown }).strategy;
+    if (isProviderSelectionStrategy(strategy)) return strategy;
+  }
+  return null;
+}
+
+function numericPriority(value: unknown): number {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.max(0, Math.trunc(numeric)) : Number.MAX_SAFE_INTEGER;
+}
+
+function cooling(provider: RankableProvider, now = Date.now()): boolean {
+  if (provider.healthState !== "down" && provider.healthState !== "degraded") return false;
+  if (!provider.cooldownUntil) return true;
+  const until = provider.cooldownUntil instanceof Date ? provider.cooldownUntil.getTime() : new Date(provider.cooldownUntil).getTime();
+  return Number.isFinite(until) ? until > now : true;
+}
+
+/** Sort key for price: unpriced channels go last, then cheapest first. */
+function priceRank(provider: RankableProvider): number {
+  if (!provider.priceEnabled) return Number.MAX_SAFE_INTEGER;
+  const credits = Number(provider.priceCredits);
+  return Number.isFinite(credits) && credits > 0 ? credits : Number.MAX_SAFE_INTEGER;
+}
+
+function labelOf(provider: RankableProvider): string {
+  return typeof provider.label === "string" ? provider.label : "";
+}
+
+export function compareProvidersForSelection(
+  left: RankableProvider,
+  right: RankableProvider,
+  strategy: ProviderSelectionStrategy = getCachedProviderSelectionStrategy(),
+  now = Date.now()
+): number {
+  const preferred = Number(Boolean(right.preferred)) - Number(Boolean(left.preferred));
+  const priority = numericPriority(left.priority) - numericPriority(right.priority);
+
+  if (strategy === "price") {
+    const delta = priceRank(left) - priceRank(right);
+    if (delta) return delta;
+    if (preferred) return preferred;
+    if (priority) return priority;
+    return labelOf(left).localeCompare(labelOf(right));
+  }
+
+  if (strategy === "stability") {
+    const delta = Number(cooling(left, now)) - Number(cooling(right, now));
+    if (delta) return delta;
+    if (preferred) return preferred;
+    if (priority) return priority;
+    const price = priceRank(left) - priceRank(right);
+    if (price) return price;
+    return labelOf(left).localeCompare(labelOf(right));
+  }
+
+  // priority (default)
+  if (preferred) return preferred;
+  const delta = Number(Boolean(right.isDefaultVariant)) - Number(Boolean(left.isDefaultVariant));
+  if (delta) return delta;
+  if (priority) return priority;
+  return labelOf(left).localeCompare(labelOf(right));
+}
+
+export function sortProvidersForSelection<T extends RankableProvider>(
+  providers: ReadonlyArray<T>,
+  strategy: ProviderSelectionStrategy = getCachedProviderSelectionStrategy()
+): T[] {
+  return [...providers].sort((left, right) => compareProvidersForSelection(left, right, strategy));
+}

@@ -6,6 +6,7 @@ import {
   type AiProviderPriceBreakdown
 } from "@/lib/ai-provider-pricing";
 import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family";
+import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
 
 /**
  * 计价的统一入口。
@@ -121,11 +122,7 @@ export function selectBillingProvider(params: {
     : candidates;
   const pool = familyMatched.length ? familyMatched : candidates;
 
-  return [...pool].sort((left, right) => {
-    const priorityDelta = (left.priority ?? 0) - (right.priority ?? 0);
-    if (priorityDelta) return priorityDelta;
-    const preferredDelta = Number(Boolean(right.preferred)) - Number(Boolean(left.preferred));
-    if (preferredDelta) return preferredDelta;
-    return (left.label ?? left.id).localeCompare(right.label ?? right.id);
-  })[0] ?? null;
+  // Same strategy as the picker and the family ordering, so the channel the
+  // customer sees is the channel that is quoted and charged.
+  return sortProvidersForSelection(pool)[0] ?? null;
 }

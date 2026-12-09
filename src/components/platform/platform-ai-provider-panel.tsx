@@ -126,6 +126,7 @@ type ModelGroupsPayload = {
 
 type AiProviderPayload = {
   ok: boolean;
+  selectionStrategy?: "priority" | "price" | "stability";
   source?: "relational" | "json-fallback";
   message?: string;
   accepted?: boolean;
@@ -595,6 +596,46 @@ function ProviderEditor({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, saving]);
 
+  // Cost-formula draft: computed server-side, only the normal save writes it.
+  const [formulaBusy, setFormulaBusy] = useState(false);
+  const [formulaNote, setFormulaNote] = useState("");
+  async function draftFormulaPrice() {
+    if (!form.id) {
+      setFormulaNote("先保存通道，再按成本公式计算。");
+      return;
+    }
+    setFormulaBusy(true);
+    try {
+      const response = await fetch("/api/platform/ai-providers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: platformJsonHeaders(),
+        body: JSON.stringify({ action: "draft_formula_price", providerId: form.id })
+      });
+      const result = (await response.json().catch(() => ({}))) as { draft?: { priceCredits: number; priceVideoDurations?: Record<string, number>; rateSource: string; upstreamCost: number; upstreamUnit: string; reason?: string }; error?: string };
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      const draft = result.draft;
+      if (!draft) throw new Error("empty draft");
+      if (draft.reason) {
+        setFormulaNote(draft.reason);
+        return;
+      }
+      setForm((current) => current ? {
+        ...current,
+        priceEnabled: true,
+        priceCredits: draft.priceCredits,
+        ...(draft.priceVideoDurations ? { priceVideoDurations: draft.priceVideoDurations } : {}),
+        priceVideoResolutions: {}
+      } : current);
+      const unit = draft.upstreamUnit === "USD/s" ? "秒" : "张";
+      setFormulaNote(`按成本公式：$${draft.upstreamCost}/${unit}（${draft.rateSource}）→ 基础价 ${draft.priceCredits} 积分${draft.priceVideoDurations ? ` · 档位 ${JSON.stringify(draft.priceVideoDurations)}` : ""}。保存后生效。`);
+    } catch (error) {
+      setFormulaNote(`计算失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setFormulaBusy(false);
+    }
+  }
+
   const update = <K extends keyof ProviderFormState>(key: K, value: ProviderFormState[K]) => {
     setForm((current) => current ? { ...current, [key]: value } : current);
   };
@@ -745,7 +786,10 @@ function ProviderEditor({
                   <div>
                     <p className="text-[13px] font-semibold text-[#1d2939]">模型级计价</p>
                     <p className="mt-0.5 text-[11px] leading-5 text-[#667085]">{form.priceEnabled ? "本模型价格覆盖主题价，工作台会直接展示下面的积分。" : "当前沿用主题价与应用价，下面的档位价不会生效。"}</p>
+                    {formulaNote ? <p className="mt-1 text-[11px] leading-5 text-[#245bd3]">{formulaNote}</p> : null}
                   </div>
+                  <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式（USD/秒 × 时长 × 分辨率倍数 × 毛利）试算，保存后才生效">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
+                  <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式试算（USD/秒 × 时长 × 分辨率倍数 × 毛利），填入表单但不保存">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
                   {form.providerType === "video" ? <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" onClick={() => {
                     const durations = [...new Set([...form.videoDurations, 15, 30])].sort((left, right) => left - right);
                     const tiers = Object.fromEntries(durations.map((seconds) => [String(seconds), Math.max(1, Math.round(seconds * 20 / 15))]));
@@ -837,6 +881,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [editorForm, setEditorForm] = useState<ProviderFormState | null>(null);
   const [message, setMessage] = useState("自动识别保留旧视频通道；新接入模型可填写模型 ID 并明确指定 API 协议。API Key 只显示掩码。");
+  const [formulaBusy, setFormulaBusy] = useState(false);
   const [editorMessage, setEditorMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -878,6 +923,38 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       throw new Error(errorLabel(result.error));
     }
     return result;
+  }
+
+  const [strategyBusy, setStrategyBusy] = useState(false);
+  // Optimistic selection: the button reflects the click immediately, the POST
+  // response reconciles it, and a rejected save rolls it back.
+  const [selectedStrategy, setSelectedStrategy] = useState<"priority" | "price" | "stability">(initialStatus.selectionStrategy ?? "priority");
+  useEffect(() => {
+    if (status.selectionStrategy) setSelectedStrategy(status.selectionStrategy);
+  }, [status.selectionStrategy]);
+  /**
+   * Channel strategy for a family with several channels. Stored as a platform
+   * setting so the switch takes effect without a redeploy.
+   */
+  async function saveSelectionStrategy(strategy: "priority" | "price" | "stability") {
+    if (strategyBusy || selectedStrategy === strategy) return;
+    const previous = selectedStrategy;
+    setSelectedStrategy(strategy);
+    setStrategyBusy(true);
+    try {
+      const result = await request("/api/platform/ai-providers", {
+        method: "POST",
+        body: JSON.stringify({ action: "set_selection_strategy", strategy })
+      });
+      if (result.providers?.length) setStatus(result);
+      if (result.selectionStrategy) setSelectedStrategy(result.selectionStrategy);
+      setMessage(`多渠道选择策略已切换为${strategy === "priority" ? "优先级优先" : strategy === "price" ? "价格优先" : "稳定性优先"}。`);
+    } catch (error) {
+      setSelectedStrategy(previous);
+      setMessage(`切换失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setStrategyBusy(false);
+    }
   }
 
   async function loadGroups() {
@@ -1180,6 +1257,12 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{(["all", ...platformAiProviderTypes] as const).map((type) => <button aria-pressed={typeFilter === type} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${typeFilter === type ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={type} onClick={() => setTypeFilter(type)} type="button">{type === "all" ? "全部" : platformAiProviderTypeLabel(type)} <span className="ml-1 font-mono text-[10px] text-[#98a2b3]">{counts[type]}</span></button>)}</div>
             <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{([["families", "按模型分组"], ["all", "全部通道"]] as const).map(([mode, label]) => <button aria-pressed={viewMode === mode} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${viewMode === mode ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={mode} onClick={() => setViewMode(mode)} type="button">{label}</button>)}</div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-[#98a2b3]">多渠道策略</span>
+              <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1" role="group" aria-label="多渠道选择策略">
+                {([["priority", "优先级"], ["price", "价格最低"], ["stability", "稳定性"]] as const).map(([value, label]) => <button aria-pressed={selectedStrategy === value} className={`rounded-md px-2.5 py-2 text-[12px] font-medium transition disabled:opacity-60 ${selectedStrategy === value ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} disabled={strategyBusy} key={value} onClick={() => void saveSelectionStrategy(value)} title={value === "priority" ? "优先标记 → 默认变体 → 优先级" : value === "price" ? "同族里最便宜的已定价通道优先" : "先避开冷却中的通道，再按优先级"} type="button">{label}</button>)}
+              </div>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2"><label className="relative min-w-[240px] flex-1 lg:max-w-[380px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商、模型 ID、协议或 URL" value={query} /></label><WorkbenchActionButton label="清除" onClick={() => { setQuery(""); setTypeFilter("all"); }} quiet /></div>
         </div>

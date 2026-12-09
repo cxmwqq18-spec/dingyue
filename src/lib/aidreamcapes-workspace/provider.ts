@@ -14,6 +14,8 @@ import { videoProviderAvailabilityReason } from "@/lib/video-provider-availabili
 import type { PlatformAiProvider } from "@/lib/types";
 import { videoDurationCreditCost, videoResolutionCreditCost, normalizeVideoDurationSecondsForFrameCount, normalizeVideoResolution } from "@/lib/video-frame-config";
 import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family";
+import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
+import { refreshAiProviderSelectionStrategyCache } from "@/lib/stores/ai-selection-settings";
 import { providerCreditsForRequest } from "@/lib/ai-provider-billing";
 import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-store";
 import type { VideoModelFamily } from "@/lib/video-frame-config";
@@ -151,14 +153,9 @@ async function aidreamcapesModelFamilies(
     .catch(() => []);
   const families: WorkspaceModelFamily[] = [];
   for (const group of groups) {
-    const channels = providers
-      .filter((provider) => provider.groupId === group.id)
-      .sort((left, right) => {
-        if (left.preferred !== right.preferred) return left.preferred ? -1 : 1;
-        if (Boolean(left.isDefaultVariant) !== Boolean(right.isDefaultVariant)) return left.isDefaultVariant ? -1 : 1;
-        if (left.priority !== right.priority) return left.priority - right.priority;
-        return (left.priceCredits ?? 0) - (right.priceCredits ?? 0);
-      });
+    // One comparator for every surface: priority (default), cheapest, or
+    // stability-first, switched by AI_PROVIDER_SELECTION_STRATEGY.
+    const channels = sortProvidersForSelection(providers.filter((provider) => provider.groupId === group.id));
     const capabilities = channels
       .map((provider) => models.find((model) => model.id === provider.id))
       .filter((model): model is ModelCapability => Boolean(model));
@@ -278,6 +275,9 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     return cooling ? { ...capability, available: false, reason: "workspace_provider_cooling_down" } : capability;
   });
   const outputOptions = workspaceOutputOptions(models);
+  // The admin-selected channel strategy is cached for sync callers; refresh it
+  // while we are already waiting on the database.
+  await refreshAiProviderSelectionStrategyCache().catch(() => undefined);
   // 族是展示层：只有后台已经归组（groupId）且启用的族才会出现在前端。
   // 未归组通道保持原样，客户看不到；这也是"不出现脏模型名"的兜底。
   const familyPickerEnabled = process.env.AI_MODEL_FAMILY_PICKER === "1";

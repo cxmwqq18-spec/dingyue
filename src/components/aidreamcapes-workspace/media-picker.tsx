@@ -32,7 +32,7 @@ const tabsFor = (mode: "video" | "image"): { id: PickerTab; label: string; icon:
  * The library is queried page by page (40 per page) with server-side search
  * and tag filtering, so a large upload history never blocks the dialog.
  */
-export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfToken, loginHref, onClose, onUploadFiles, onPickUrls, videoUrls = [], audioUrls = [], videoMax = 0, audioMax = 0, onVideoUpload, onAudioUpload, onVideoRemove, onAudioRemove, busy = false }: {
+export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfToken, loginHref, onClose, onUploadFiles, onPickUrls, onPickLabels, videoUrls = [], audioUrls = [], videoMax = 0, audioMax = 0, onVideoUpload, onAudioUpload, onVideoRemove, onAudioRemove, busy = false }: {
   open: boolean;
   mode: "video" | "image";
   remaining: number;
@@ -44,6 +44,8 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
   onUploadFiles: (files: File[]) => void;
   /** Adds the selected library assets in one step, then closes. */
   onPickUrls: (urls: string[]) => void;
+  /** Asset labels keyed by preview URL, so the composer can show real names. */
+  onPickLabels?: (labels: Record<string, string>) => void;
   /** Reference videos/audio already attached to the draft (AI Video only). */
   videoUrls?: string[];
   audioUrls?: string[];
@@ -184,10 +186,17 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
 
   const addSelected = useCallback(() => {
     if (!selected.length) return;
+    if (onPickLabels) {
+      const picked = new Map(assets.map((asset) => [asset.previewUrl, asset.label]));
+      onPickLabels(Object.fromEntries(selected.flatMap((url) => {
+        const label = picked.get(url);
+        return label ? [[url, label] as const] : [];
+      })));
+    }
     onPickUrls(selected);
     setSelected([]);
     onClose();
-  }, [onClose, onPickUrls, selected]);
+  }, [assets, onClose, onPickLabels, onPickUrls, selected]);
 
   if (!open) return null;
 

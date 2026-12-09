@@ -473,7 +473,10 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
             {fileError ? <p className={styles.inlineError} role="alert">{fileError}</p> : null}
             <button className={`${styles.primaryButton} ${styles.importButton}`} type="submit" disabled={disabled || isImporting || isLoading}>{isImporting ? "Importing…" : importMode === "manual" ? "Import this row" : "Import report"}</button>
           </form>
-          <p className={styles.privacyNote}>Imports are limited to 250 rows and validated before they are saved. A repeated row ID with different values is rejected.</p>
+          <details className={styles.privacyNote}>
+            <summary>Import limits</summary>
+            <p>Imports are limited to 250 rows and validated before they are saved. A repeated row ID with different values is rejected.</p>
+          </details>
         </aside>
       </div>
     </section>

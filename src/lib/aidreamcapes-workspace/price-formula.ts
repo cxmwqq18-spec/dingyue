@@ -225,6 +225,77 @@ export function computeDefaultCredits(
   return finalizeCredits(raw, resolved);
 }
 
+/* ------------------------------------------------------------------ *
+ * House standard prices (owner-approved baseline)
+ *
+ * 720p is the reference tier: 15s = 20 credits, 30s = 40 credits, i.e. a
+ * linear 20/15 credits per second. Other resolutions scale by the relative
+ * multiplier (480p / 720p / 1080p / 4k), native audio adds 10%, and each
+ * extra image/video reference adds 2% (capped at 20%).
+ * ------------------------------------------------------------------ */
+
+export const HOUSE_BASE_CREDITS_PER_15S = 20;
+export const HOUSE_BASE_SECONDS = 15;
+export const HOUSE_BASE_RESOLUTION = "720p";
+export const HOUSE_IMAGE_BASE_CREDITS = 5;
+export const HOUSE_IMAGE_BASE_QUALITY = "low";
+export const HOUSE_IMAGE_BASE_RESOLUTION = "1K";
+export const HOUSE_IMAGE_QUALITY_FACTORS: Record<string, number> = {
+  auto: 1,
+  low: 1,
+  medium: 1.5,
+  high: 2.2
+};
+export const HOUSE_IMAGE_RESOLUTION_FACTORS: Record<string, number> = {
+  "1k": 1,
+  "2k": 1.6,
+  "4k": 2.6
+};
+
+/** Resolution multiplier relative to the 720p baseline. */
+export function houseResolutionFactor(resolution?: string | null, options?: PriceFormulaOptions): number {
+  const base = resolutionMultiplier(HOUSE_BASE_RESOLUTION, options);
+  const target = resolutionMultiplier(resolution, options);
+  return base > 0 ? target / base : 1;
+}
+
+/** Credits for one generated video clip under the house standard. */
+export function houseStandardVideoCredits(input: {
+  durationSeconds: number;
+  resolution?: string | null;
+  nativeAudio?: boolean | null;
+  referenceImages?: number | null;
+  videoReferences?: number | null;
+}, options?: PriceFormulaOptions): number {
+  const duration = finiteNumber(input?.durationSeconds);
+  if (duration === undefined || duration <= 0) return resolveOptions(options).minimumCredits;
+  const perSecond = HOUSE_BASE_CREDITS_PER_15S / HOUSE_BASE_SECONDS;
+  const raw = perSecond
+    * duration
+    * houseResolutionFactor(input?.resolution, options)
+    * (input?.nativeAudio ? NATIVE_AUDIO_MULTIPLIER : 1)
+    * (1 + referenceSurcharge(input ?? {}));
+  return finalizeCredits(raw, resolveOptions(options));
+}
+
+/** Credits for one generated image under the house standard. */
+export function houseStandardImageCredits(input: {
+  quality?: string | null;
+  resolution?: string | null;
+  referenceImages?: number | null;
+  videoReferences?: number | null;
+} = {}, options?: PriceFormulaOptions): number {
+  const qualityKey = String(input.quality ?? HOUSE_IMAGE_BASE_QUALITY).trim().toLowerCase();
+  const resolutionKey = String(input.resolution ?? HOUSE_IMAGE_BASE_RESOLUTION).trim().toLowerCase();
+  const qualityFactor = HOUSE_IMAGE_QUALITY_FACTORS[qualityKey] ?? 1;
+  const resolutionFactor = HOUSE_IMAGE_RESOLUTION_FACTORS[resolutionKey] ?? 1;
+  const raw = HOUSE_IMAGE_BASE_CREDITS
+    * qualityFactor
+    * resolutionFactor
+    * (1 + referenceSurcharge(input ?? {}));
+  return finalizeCredits(raw, resolveOptions(options));
+}
+
 /**
  * Build the `priceVideoDurations` JSON table: `{ "15": 20, "30": 40 }`.
  * Keys are the requested durations (as strings, matching

@@ -144,7 +144,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 14px;
 }
 
@@ -321,6 +321,16 @@
   color: var(--muted, #73777d);
   font-size: 14px;
   text-align: center;
+}
+
+/* A tag/search with no matches is not a "no data yet" state: keep it a plain
+   one-line note instead of an empty dashed box. */
+.empty.emptyFiltered {
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
 }
 
 .errorRow {
@@ -598,6 +608,12 @@
   gap: 4px;
   margin-top: 6px;
 }
+
+/* Rename keeps the input on its own row: the card is narrow, so sharing the
+   row with Save/Cancel left a ~60px field. */
+.tagEditor.renameEditor { flex-wrap: wrap; gap: 6px; }
+.tagEditor.renameEditor input { flex: 1 1 100%; min-height: 32px; font-size: 13px; }
+.tagEditor.renameEditor button { min-height: 30px; padding: 0 12px; }
 
 .tagEditor input {
   min-width: 0;

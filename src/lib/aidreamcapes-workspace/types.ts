@@ -41,6 +41,9 @@ export interface TaskInput {
   referenceVideos?: string[];
   referenceAudios?: string[];
   actorId?: string;
+  /** AI Multi: every character in the scene, in cast order. The first entry is
+   *  the speaking host and mirrors `actorId`; the rest are reference portraits. */
+  castActorIds?: string[];
   musicUrl?: string;
   modelId?: string;
 }

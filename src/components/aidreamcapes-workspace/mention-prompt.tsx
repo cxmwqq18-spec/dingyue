@@ -66,7 +66,7 @@ function createChip(reference: MentionReference): HTMLElement {
   image.src = reference.url;
   image.alt = "";
   const label = document.createElement("span");
-  label.textContent = `@${kindToken(reference.kind)}${reference.index}`;
+  label.textContent = `@${reference.label || `${kindToken(reference.kind)}${reference.index}`}`;
   chip.append(image, label);
   return chip;
 }
@@ -315,7 +315,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={reference.url} alt="" width={24} height={24} />
                     </>}
-                <span className={styles.optionCopy}><span>@{kindToken(reference.kind)}{reference.index}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+                <span className={styles.optionCopy}><span>@{reference.label || `${kindToken(reference.kind)}${reference.index}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );
           }) : <div className={styles.menuEmpty}>

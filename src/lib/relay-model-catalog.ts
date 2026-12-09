@@ -74,10 +74,29 @@ function matches(patterns: Array<[RegExp, string]>, modelId: string): string | u
   return undefined;
 }
 
-export function classifyRelayModel(modelId: string): RelayModelClassification {
+export type RelayModelEntry = { id: string; endpointTypes: string[] };
+
+export function classifyRelayModel(modelId: string, endpointTypes: readonly string[] = []): RelayModelClassification {
   const normalized = modelId.trim().toLowerCase();
   if (!normalized) {
     return { modelId, capability: "text", protocol: "openai-compatible", modelFamily: "auto", needsReview: true, reason: "模型 ID 为空" };
+  }
+
+  // The relay publishes what protocol each model speaks. It is the only
+  // capability signal in /v1/models, so trust it before the name rules: an
+  // `image-generation` model is an image model even when its name is unknown.
+  const types = endpointTypes.map((type) => type.trim().toLowerCase()).filter(Boolean);
+  const declaresImage = types.some((type) => type === "image-generation" || type === "image");
+  const declaresAudio = types.some((type) => /audio|speech|transcription|tts|music/.test(type));
+  const declaresVideo = types.some((type) => type === "video-generation" || type === "video");
+  if (declaresImage) {
+    return { modelId, capability: "image", protocol: "openai-compatible", modelFamily: "auto", needsReview: false, reason: "上游声明 image-generation" };
+  }
+  if (declaresAudio) {
+    return { modelId, capability: "audio", protocol: "openai-compatible", modelFamily: "auto", needsReview: false, reason: "上游声明音频接口" };
+  }
+  if (declaresVideo) {
+    return { modelId, capability: "video", protocol: "openai-videos", modelFamily: /veo[-.]?\d|gemini/.test(normalized) ? "gemini" : "grok", needsReview: false, reason: "上游声明视频接口" };
   }
 
   const video = matches(videoModelPatterns, normalized);
@@ -112,8 +131,10 @@ export function classifyRelayModel(modelId: string): RelayModelClassification {
   };
 }
 
-export function classifyRelayModels(modelIds: string[]): RelayModelClassification[] {
-  return modelIds.map((modelId) => classifyRelayModel(modelId));
+export function classifyRelayModels(entries: Array<string | RelayModelEntry>): RelayModelClassification[] {
+  return entries.map((entry) => typeof entry === "string"
+    ? classifyRelayModel(entry)
+    : classifyRelayModel(entry.id, entry.endpointTypes));
 }
 
 /**
@@ -148,6 +169,28 @@ export function splitRelayModelsByVisibility(models: RelayModelClassification[])
     else visible.push(model);
   }
   return { visible, hidden };
+}
+
+/**
+ * /v1/models entries with the `supported_endpoint_types` the relay published.
+ * Older relays omit the field; those entries keep an empty list and fall back to
+ * the naming rules.
+ */
+export function extractRelayModelEntries(payload: unknown): RelayModelEntry[] {
+  const data = (payload as { data?: unknown })?.data;
+  const items = Array.isArray(data) ? data : Array.isArray(payload) ? payload : [];
+  const byId = new Map<string, Set<string>>();
+  for (const item of items) {
+    const record = typeof item === "string" ? undefined : item as { id?: unknown; model?: unknown; name?: unknown; supported_endpoint_types?: unknown; supportedEndpointTypes?: unknown };
+    const id = (typeof item === "string" ? item : record?.id ?? record?.model ?? record?.name) as unknown;
+    if (typeof id !== "string" || !id.trim()) continue;
+    const rawTypes = record?.supported_endpoint_types ?? record?.supportedEndpointTypes;
+    const types = Array.isArray(rawTypes) ? rawTypes.filter((type): type is string => typeof type === "string") : [];
+    const bucket = byId.get(id.trim()) ?? new Set<string>();
+    for (const type of types) bucket.add(type);
+    byId.set(id.trim(), bucket);
+  }
+  return [...byId.entries()].map(([id, types]) => ({ id, endpointTypes: [...types] }));
 }
 
 /** 从 OpenAI 兼容的 /v1/models 响应中提取模型 ID。 */

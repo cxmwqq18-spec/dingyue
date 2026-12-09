@@ -26,6 +26,7 @@ import { startWorkspacePolling } from "./polling";
 import { HomeComposer, homeComposerVideoOptions, type HomeComposerTab, type HomeComposerVideoSelection, type PendingReference } from "./home-composer";
 import { AssetsLibrary } from "./assets-library";
 import { PresentersLibrary } from "./presenters-library";
+import { PresenterPicker } from "./presenter-picker";
 import { FileDropZone, fileKind, moveItem, reorderHandlers, takePasteFiles } from "./file-dnd";
 import { aidreamcapesCreateIntentFromSearchParams } from "@/lib/aidreamcapes-create-intent";
 import { workspaceHandoffFromSearchParams, type WorkspaceHandoff } from "@/lib/aidreamcapes-workspace/handoff";
@@ -439,6 +440,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [quickStartSceneId, setQuickStartSceneId] = useState<SceneSchema["id"] | "">(initialCatalog?.scenes.find((scene) => scene.id === initialSceneId)?.id ?? "");
   const [draftReferenceUrls, setDraftReferenceUrls] = useState<string[]>([]);
   const [composerTab, setComposerTab] = useState<HomeComposerTab>(initialPreset?.kind === "video" ? "AI Video" : "AI Video");
+  const [multiCastIds, setMultiCastIds] = useState<string[]>([]);
+  const [multiCastPickerOpen, setMultiCastPickerOpen] = useState(false);
   const [composerDuration, setComposerDuration] = useState<TaskInput["options"]["duration"]>(initialPreset?.duration ?? initialHandoff?.duration ?? 15);
   const [composerAspect, setComposerAspect] = useState<TaskInput["options"]["aspect"]>(initialPreset?.aspect ?? initialHandoff?.aspect ?? "9:16");
   const [composerModel, setComposerModel] = useState("");
@@ -1227,6 +1230,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const input = defaultInput(selected);
     const actorId = preset?.actorId ?? composerActorId;
     if (selected.needsActor && actorId) input.actorId = actorId;
+    if (view === "multi" && multiCastIds.length) input.castActorIds = multiCastIds;
     input.options.duration = preset?.duration ?? composerDuration; input.options.aspect = preset?.aspect ?? composerAspect;
     const resolution = preset?.resolution ?? composerResolution;
     if (resolution) input.options.resolution = resolution;
@@ -2402,7 +2406,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }
 
-  const moduleIcons = { ...workspaceModuleIcons, batch: Layers3, home: Home, tools: Layers3, library: Library, assets: Images, presenters: UserRound, inspirations: Lightbulb, analytics: Clapperboard, teams: UserRound, developer: LockKeyhole, twin: WandSparkles, clone: FileVideo, chat: MessageSquare, subtitles: Captions, starterOffer: Gift };
+  const moduleIcons = { ...workspaceModuleIcons, batch: Layers3, multi: Layers3, home: Home, tools: Layers3, library: Library, assets: Images, presenters: UserRound, inspirations: Lightbulb, analytics: Clapperboard, teams: UserRound, developer: LockKeyhole, twin: WandSparkles, clone: FileVideo, chat: MessageSquare, subtitles: Captions, starterOffer: Gift };
   // The First Video Offer page is readable without an account: guests get the
   // same offer copy with a log-in CTA, so the entry is visible for them too.
   // Signed-in customers only keep the entry while they can buy or use the
@@ -2419,25 +2423,18 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const starterOfferNavVisible = guestStarterOffer || (starterOffer?.state === "eligible" && Boolean(starterOffer?.priceId)) || starterOffer?.state === "purchased";
   const renderNavLink = (item: (typeof WORKSPACE_MODULES)[number]) => {
     const Icon = moduleIcons[item.id as keyof typeof moduleIcons];
-    return <a key={item.id} href={workspaceViewHref(basePath, item.id)} className={`${styles.navitem} ${view === item.id ? styles.active : ""}`} aria-current={view === item.id ? "page" : undefined} aria-disabled={busy} onClick={(event) => {
+    return <a key={item.id} href={workspaceViewHref(basePath, item.id)} className={`${styles.navitem} ${view === item.id ? styles.active : ""}`} title={item.summary} aria-current={view === item.id ? "page" : undefined} aria-disabled={busy} onClick={(event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault(); if (!busy) void navigate(item.id);
     }}><Icon size={21} strokeWidth={1.8} /><span>{item.title}</span>{item.status && <small className={`${styles.planned} ${item.status === "simulation" ? styles.simulation : ""}`}>{item.status === "simulation" ? "Simulation" : "Planned"}</small>}</a>;
   };
   // Every module renders in the sidebar permanently: the owner asked for one
   // click instead of a collapsible "All features" drawer.
-  const groupModules = (group: "main" | "create" | "explore") => (WORKSPACE_NAV_GROUPS.find((entry) => entry.id === group)?.views ?? [])
+  const groupModules = (group: "main" | "characters" | "explore") => (WORKSPACE_NAV_GROUPS.find((entry) => entry.id === group)?.views ?? [])
     .map((id) => WORKSPACE_MODULES.find((item) => item.id === id))
     .filter((item): item is (typeof WORKSPACE_MODULES)[number] => Boolean(item))
     .filter((item) => item.id !== "starterOffer" || starterOfferNavVisible);
-  const navAssistantModule = WORKSPACE_MODULES.find((item) => item.id === "chat");
-  const mainModules = groupModules("main");
-  // AI Assistant keeps its slot above the presenter library, matching the
-  // position the owner pointed at.
-  const navMainItems = mainModules.filter((item) => item.id !== "presenters").map(renderNavLink);
-  const navPresentersModule = mainModules.find((item) => item.id === "presenters");
-  const navCreateItems = groupModules("create").map(renderNavLink);
-  const navExploreItems = groupModules("explore").map(renderNavLink);
+  const navGroups = WORKSPACE_NAV_GROUPS.map((group) => ({ ...group, items: groupModules(group.id) }));
   const sceneOptions = (catalog?.scenes ?? []).map((item) => ({ value: item.id, label: item.name }));
   const editorModelOptions = (() => {
     const models = catalog?.models ?? [];
@@ -2488,6 +2485,27 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     .filter((item) => !editorModel || editorModel.aspects.includes(item))
     .map((item) => ({ value: item, label: item }));
   const composerModelResolutions = (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions ?? [];
+
+  // ---- AI Multi cast -------------------------------------------------------
+  const castActors = multiCastIds
+    .map((id) => (catalog?.actors ?? []).find((actor) => actor.actorId === id))
+    .filter((actor): actor is NonNullable<typeof actor> => Boolean(actor));
+  const multiReferenceMax = (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.referenceImageMax ?? 4;
+  const multiProductImages = videoReferenceUrls.filter((url) => !castActors.some((actor) => actor.imageUrl === url)).length;
+  const multiCapacity = multiReferenceMax - multiProductImages;
+  const addCastActor = (actorId: string) => {
+    if (multiCastIds.includes(actorId)) return;
+    setMultiCastIds((current) => [...current, actorId]);
+    const actor = catalog?.actors.find((entry) => entry.actorId === actorId);
+    if (actor) setVideoReferenceUrls((current) => current.includes(actor.imageUrl) ? current : [...current, actor.imageUrl]);
+    setComposerActorId((current) => current || actorId);
+  };
+  const removeCastActor = (actorId: string) => {
+    const actor = catalog?.actors.find((entry) => entry.actorId === actorId);
+    setMultiCastIds((current) => current.filter((id) => id !== actorId));
+    if (actor) setVideoReferenceUrls((current) => current.filter((url) => url !== actor.imageUrl));
+    setComposerActorId((current) => current === actorId ? "" : current);
+  };
   const durationCapability = catalog?.durations.find((duration) => duration.value === task?.input.options.duration);
   const batchScene = catalog?.scenes.find((item) => item.id === batchSceneId) ?? catalog?.scenes[0];
   const actorSpeechSupported = !scene?.needsActor || Boolean(selectedModel?.nativeSpeech);
@@ -2593,11 +2611,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     <aside className={styles.sidebar} aria-label="Workspace navigation" suppressHydrationWarning>
       <a className={styles.brand} href={basePath || "/"} aria-label="AIVideosUGC storefront"><WorkspaceBrandLogo /><span>AIVideosUGC</span></a>
       <div className={styles.navScroll}>
-        {navMainItems}
-        {navAssistantModule ? renderNavLink(navAssistantModule) : null}
-        {navPresentersModule ? renderNavLink(navPresentersModule) : null}
-        {navCreateItems.length > 0 && <><div className={styles.navdivider} /><div className={styles.navlabel}>CREATE</div>{navCreateItems}</>}
-        {navExploreItems.length > 0 && <><div className={styles.navdivider} /><div className={styles.navlabel}>EXPLORE</div>{navExploreItems}</>}
+        {navGroups.map((group) => group.items.length ? <div key={group.id}>
+          {group.title ? <><div className={styles.navdivider} /><div className={styles.navlabel}>{group.title}</div></> : null}
+          {group.items.map(renderNavLink)}
+        </div> : null)}
       </div>
       <div className={styles.navfooter}>{customer && <button type="button" className={`${styles.navitem} ${view === "account" ? styles.active : ""}`} aria-current={view === "account" ? "page" : undefined} onClick={() => openAccount("overview")}><UserRound size={22} strokeWidth={1.8} /><span>My account</span></button>}<button className={styles.navitem} onClick={() => setModal("support")}><Headphones size={22} strokeWidth={1.8} /><span>Support</span></button></div>
     </aside>
@@ -2673,6 +2690,21 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.footerActions}>
               <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate("video")}><span>Finish your first video</span><ArrowRight size={15} /></button>
             </div>
+          </section>}
+          {customer && composerTab === "AI Image" && <section className={styles.section} aria-labelledby="home-image-results">
+            <h2 id="home-image-results">Your images</h2>
+            <div className={styles.taskGrid} style={{ marginTop: 16 }}>
+              {imageResults.assets.map((asset) => <article key={asset.id} className={styles.taskCard}>
+                <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
+                <div className={styles.taskContent}>
+                  <h3>{asset.label || "Generated image"}</h3>
+                  <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
+                </div>
+              </article>)}
+            </div>
+            {!imageResults.assets.length && !imageResults.jobs.length && <div className={styles.empty} style={{ marginTop: 16 }}>
+              <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product photo (and an AI presenter if you like) and describe the image above.</p>
+            </div>}
           </section>}
           {canBrowseTemplates && templatePickerCallout()}
           {customer && curatedVideos.length > 0 && <section className={styles.section} aria-label="Featured videos">
@@ -3023,6 +3055,52 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           onUseAsset={(input) => { void applyAssetToComposer(input.url, input.mode); }}
           onLogin={() => continueToLoginWithDraft()}
         />}
+
+        {view === "multi" && <section className={styles.section} aria-labelledby="workspace-multi-title">
+          <header>
+            <p className={styles.eyebrow}>AI Multi</p>
+            <h1 id="workspace-multi-title" style={{ margin: "4px 0 6px" }}>Several characters, one conversation</h1>
+            <p className={styles.help} style={{ maxWidth: 760 }}>Cast the characters, attach a product if they talk about one, then describe how they interact. This model accepts up to {multiReferenceMax} reference photos in total (characters + product).</p>
+          </header>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "18px 0 6px" }}>
+            {castActors.map((actor, index) => <div key={actor.actorId} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, border: "1px solid var(--line, #e3e6ec)", borderRadius: 12, minWidth: 180 }}>
+              <span style={{ position: "relative", width: 44, height: 58, flex: "none", borderRadius: 8, background: "var(--canvas, #f4f5f9)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "var(--muted, #73777d)", overflow: "hidden" }}>
+                {actor.name.slice(0, 2).toUpperCase()}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={actor.imageUrl} alt="" width={44} height={58} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+              </span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <b style={{ fontSize: 13 }}>{actor.name}</b>
+                <span style={{ fontSize: 11, color: "var(--muted, #73777d)" }}>{index === 0 ? "Host" : "Guest"}</span>
+              </div>
+              <button type="button" className={styles.iconButton} aria-label={`Remove ${actor.name}`} onClick={() => removeCastActor(actor.actorId)}><X size={14} /></button>
+            </div>)}
+            <button type="button" className={styles.button} disabled={multiCastIds.length >= multiCapacity} onClick={() => setMultiCastPickerOpen(true)} title={multiCastIds.length >= multiCapacity ? `This model allows ${multiReferenceMax} references in total` : "Add a character"}>
+              <UserRound size={16} /><span>Add character</span>
+            </button>
+          </div>
+          <p className={styles.help} style={{ margin: "0 0 14px" }}>{multiCapacity <= 0 ? "This model's reference budget is used up — remove a product photo or pick a model with more references." : `${castActors.length} character${castActors.length === 1 ? "" : "s"} · ${multiProductImages} product reference${multiProductImages === 1 ? "" : "s"} · ${Math.max(0, multiCapacity)} slot${multiCapacity === 1 ? "" : "s"} left`}</p>
+          <HomeComposer
+            tab="AI Video" showTabs={false} onTabChange={setComposerTab} prompt={prompt} onPromptChange={handleComposerPrompt}
+            stepLabels={["Cast", "Product (optional)", "Script", "Generate"]}
+            placeholderOverride="Describe how the presenters interact with each other — e.g. “the host shows the product to the guest, she reacts, then they both recommend it”."
+            catalog={catalog} actors={catalog?.actors ?? []} modelId={composerModel} onModelChange={setComposerModel}
+            aspect={composerAspect} onAspectChange={setComposerAspect} duration={composerDuration} onDurationChange={setComposerDuration}
+            resolution={composerResolution} onResolutionChange={setComposerResolution} creditsNote={composerCreditsNote}
+            videoReferenceUrls={videoReferenceUrls} onVideoReferenceUpload={(file) => void uploadVideoReference(file)}
+            onVideoReferenceMove={(from, to) => setVideoReferenceUrls((current) => moveItem(current, from, to))}
+            videoReferenceFiles={videoReferenceFiles} onVideoFileUpload={(file) => void uploadReferenceFile(file, "video")} onVideoFileRemove={(index) => setVideoReferenceFiles((current) => current.filter((_, i) => i !== index))} onVideoFileMove={(from, to) => setVideoReferenceFiles((current) => moveItem(current, from, to))}
+            audioReferenceFiles={audioReferenceFiles} onAudioFileUpload={(file) => void uploadReferenceFile(file, "audio")} onAudioFileRemove={(index) => setAudioReferenceFiles((current) => current.filter((_, i) => i !== index))} onAudioFileMove={(from, to) => setAudioReferenceFiles((current) => moveItem(current, from, to))}
+            onVideoReferenceRemove={(index) => setVideoReferenceUrls((current) => current.filter((_, position) => position !== index))}
+            imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
+            onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
+            siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={() => setModal("recreate")} onOpenSkills={() => setModal("skills")} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} hidePresenterButton onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
+            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={setComposerSkillSlug}
+            onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing}
+          />
+          <PresenterPicker open={multiCastPickerOpen} actors={catalog?.actors ?? []} selectedId={undefined} onClose={() => setMultiCastPickerOpen(false)} onSelect={(actor) => { addCastActor(actor.actorId); setMultiCastPickerOpen(false); }} />
+        </section>}
 
         {view === "presenters" && <PresentersLibrary
           actors={catalog?.actors ?? []}
@@ -3411,7 +3489,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         </div>
       </section></div>;
     })()}
-    {modal === "product" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={styles.modal} role="dialog" aria-modal="true" aria-label="Add your product"><div className={styles.modalHeader}><h2>Add your product</h2><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>{customer && <div className={styles.field} style={{ marginBottom: 18 }}><span className={styles.fieldLabel}>Product photo</span><FileDropZone activeClassName={styles.dropActive} disabled={busy} onFiles={(files) => { const image = files.find((file) => fileKind(file) === "image"); if (image) void uploadProduct(image); }}><label className={styles.upload} style={{ width: 106 }}><Upload size={21} /><span>{busy ? "Uploading…" : "Add a product photo"}</span><input type="file" accept="image/*" disabled={busy} aria-label="Upload product photo" onChange={(event) => { void uploadProduct(event.target.files?.[0]); event.target.value = ""; }} /></label></FileDropZone></div>}<p className={styles.help} style={{ margin: "0 0 10px" }}>Or import product details from a product page</p><ProductUrlImport siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginHref} onImported={importProduct} onImportedMany={importProducts} />{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}</section></div>}
+    {modal === "product" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={styles.modal} role="dialog" aria-modal="true" aria-label="Add your product"><div className={styles.modalHeader}><h2>Add your product</h2><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div><p className={styles.help} style={{ margin: "0 0 10px" }}>Or import product details from a product page</p><ProductUrlImport siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginHref} onImported={importProduct} onImportedMany={importProducts} />{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}</section></div>}
     {modal === "actors" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={`${styles.modal} ${presenterStudioEnabled ? styles.actorPickerModal : ""}`} role="dialog" aria-modal="true" aria-label="Choose a presenter"><div className={styles.modalHeader}><div><h2>{presenterStudioEnabled ? "Choose a presenter" : "Choose your avatar"}</h2>{presenterStudioEnabled && <p className={styles.help}>Preview voice profiles and choose who appears in your video.</p>}</div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}{renderActors(Boolean(task) || (presenterStudioEnabled && view === "actors"))}{!task && (!presenterStudioEnabled || view !== "actors") && <div className={styles.notice}>Choose a video scene first to select the presenter for your saved task.</div>}</section></div>}
     {modal === "recreate" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Recreate a featured video">
       <div className={styles.modalHeader}><div><h2>Recreate a featured video</h2><p className={styles.help}>Pick an example. We prefill a short prompt and its reference frames — adjust them to your product.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>

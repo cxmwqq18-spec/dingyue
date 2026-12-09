@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiProviderStatus, assertValidAiProviderUrl, testAiProviderConnection } from "@/lib/ai-provider-config";
+import { draftProviderPrice } from "@/lib/provider-price-draft";
+import { isProviderSelectionStrategy, getCachedProviderSelectionStrategy } from "@/lib/provider-selection-strategy";
+import { readAiProviderSelectionStrategyRelational, refreshAiProviderSelectionStrategyCache, writeAiProviderSelectionStrategyRelational } from "@/lib/stores/ai-selection-settings";
 import { getCurrentPlatformAdmin, requirePlatformMutation } from "@/lib/api-auth";
 import { createAsyncJob, toAsyncJobAcceptedPayload } from "@/lib/async-jobs";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -76,6 +79,7 @@ async function payload(extra: Record<string, unknown> = {}) {
     ok: true,
     currentProviderId: current?.id ?? "",
     currentProviderIds,
+    selectionStrategy: getCachedProviderSelectionStrategy(),
     modelTypes: Array.from(new Set([...defaultModelTypes, ...providers.map((provider) => provider.modelType).filter(Boolean)])),
     providers: providers.map((provider) => ({
       id: provider.id,
@@ -154,6 +158,8 @@ async function providerFromBody(body: { id?: string; aiUrl?: string; apiKey?: st
 }
 
 export async function GET() {
+  // Keep the sync billing/dispatch caches in step with the admin setting.
+  await refreshAiProviderSelectionStrategyCache().catch(() => undefined);
   const permission = await requirePlatformRead();
   if (!permission.ok) return permission.response;
   return NextResponse.json(await payload());
@@ -287,7 +293,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -297,6 +303,7 @@ export async function POST(request: NextRequest) {
     providerType?: string;
     apiProtocol?: string;
     successorProviderId?: string;
+    strategy?: string;
   };
   try {
     if (body.action === "reveal") {
@@ -358,6 +365,29 @@ export async function POST(request: NextRequest) {
         standardPriceUpdated += 1;
       }
       return NextResponse.json({ ...(await payload()), ok: true, standardPriceUpdated });
+    }
+    if (body.action === "set_selection_strategy") {
+      const strategy = (body as { strategy?: unknown }).strategy;
+      if (!isProviderSelectionStrategy(strategy)) return NextResponse.json({ error: "invalid_selection_strategy" }, { status: 400 });
+      const saved = await writeAiProviderSelectionStrategyRelational({ strategy, actor: permission.current.platformAdmin.id });
+      return NextResponse.json({ ...(await payload()), ok: true, selectionStrategy: saved });
+    }
+    if (body.action === "draft_formula_price") {
+      // Read-only: compute the cost-formula price for the editor preview.
+      const providerId = body.providerId?.trim();
+      if (!providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
+      const provider = await getPlatformAiProviderRelational(providerId);
+      if (!provider) return NextResponse.json({ error: "ai_provider_not_found" }, { status: 404 });
+      const draft = draftProviderPrice({
+        id: provider.id,
+        label: provider.label,
+        modelType: provider.modelType,
+        upstreamModelId: provider.upstreamModelId,
+        videoModelFamily: provider.videoModelFamily,
+        providerType: provider.providerType,
+        videoDurations: provider.videoDurations
+      });
+      return NextResponse.json({ ok: true, draft });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
     if (body.action === "replace") {

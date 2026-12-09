@@ -297,7 +297,7 @@ export function AssetsLibrary({
                     }}
                   />
                 </label>
-                <span className={styles.hint}>Images only. Uploads stay private to your account.{hiddenCount > 0 ? ` ${hiddenCount} system presenter or unreadable image${hiddenCount === 1 ? "" : "s"} hidden — they live in AI Presenters.` : ""}</span>
+                <span className={styles.hint}>Images only. Your uploads are private to your account; presenters live in AI Presenters.</span>
               </div>
 
               <div className={styles.assetsFilterBar}>
@@ -330,7 +330,7 @@ export function AssetsLibrary({
               )}
 
               {!loading && !showUploadGrid && (
-                <p className={styles.empty}>{activeTag || debouncedSearch ? `No uploads match “${debouncedSearch || activeTag}”.` : "No uploads yet. Add a product photo to reuse it in any project."}</p>
+                <p className={`${styles.empty} ${activeTag || debouncedSearch ? styles.emptyFiltered : ""}`}>{activeTag || debouncedSearch ? `No uploads match “${debouncedSearch || activeTag}”.` : "No uploads yet. Add a product photo to reuse it in any project."}</p>
               )}
 
               {!loading && showUploadGrid && (
@@ -395,7 +395,7 @@ export function AssetsLibrary({
                           </button>
                         </div>
                         {renamingId === asset.id && (
-                          <form className={styles.tagEditor} onSubmit={(event) => { event.preventDefault(); void saveLabel(asset, renameDraft); }}>
+                          <form className={`${styles.tagEditor} ${styles.renameEditor}`} onSubmit={(event) => { event.preventDefault(); void saveLabel(asset, renameDraft); }}>
                             <input autoFocus value={renameDraft} onChange={(event) => setRenameDraft(event.target.value)} maxLength={160} placeholder="Image name" aria-label={`New name for ${asset.label || "upload"}`} />
                             <button type="submit" disabled={!renameDraft.trim() || savingLabel}>Save</button>
                             <button type="button" onClick={() => setRenamingId("")} aria-label="Cancel rename">Cancel</button>

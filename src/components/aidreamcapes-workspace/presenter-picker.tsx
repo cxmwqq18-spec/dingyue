@@ -18,6 +18,8 @@ export function PresenterPicker({ open, actors = [], selectedId, onClose, onSele
   onSelect: (actor: ActorAsset) => void;
 }) {
   const [query, setQuery] = useState("");
+  // Tabs keep the built-in cast and the customer's own presenters apart.
+  const [tab, setTab] = useState<"builtin" | "owned">("builtin");
   const builtin = useMemo(() => actors.filter((actor) => actor.source !== "owned"), [actors]);
   const owned = useMemo(() => actors.filter((actor) => actor.source === "owned"), [actors]);
   const filter = (list: ActorAsset[]) => {
@@ -45,7 +47,6 @@ export function PresenterPicker({ open, actors = [], selectedId, onClose, onSele
             </span>
             <span className={styles.name}>{actor.name}</span>
             <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange].filter(Boolean).join(" · ")}</span>
-            {actor.voice?.refAudio ? <audio controls preload="none" src={actor.voice.refAudio} aria-label={`${actor.name} voice sample`} onClick={(event) => event.stopPropagation()} /> : null}
           </button>
         </li>
       ))}</ul> : <p className={styles.empty}>{empty}</p>}
@@ -65,9 +66,15 @@ export function PresenterPicker({ open, actors = [], selectedId, onClose, onSele
         <Search size={16} aria-hidden="true" />
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search presenters" aria-label="Search presenters" />
       </label>
+      <div className={styles.tabs} role="tablist" aria-label="Presenter source">
+        {([["builtin", "Built-in presenters", builtin.length], ["owned", "My presenters", owned.length]] as const).map(([value, label, count]) => (
+          <button aria-selected={tab === value} className={`${styles.tab} ${tab === value ? styles.tabActive : ""}`} key={value} onClick={() => setTab(value)} role="tab" type="button">{label}<span className={styles.count}>{count}</span></button>
+        ))}
+      </div>
       <div className={styles.body}>
-        {group("Built-in presenters", filter(builtin), "No built-in presenter matches this search.")}
-        {group("My presenters", filter(owned), "You haven't created a presenter yet.")}
+        {tab === "builtin"
+          ? group("Built-in presenters", filter(builtin), "No built-in presenter matches this search.")
+          : group("My presenters", filter(owned), "You haven't created a presenter yet.")}
       </div>
       <footer className={styles.foot}>
         <span className={styles.hint}><UserRound size={14} aria-hidden="true" /> Previews are voice references; nothing is trained.</span>
