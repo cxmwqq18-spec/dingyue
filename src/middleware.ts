@@ -807,6 +807,9 @@ function rewriteStorefrontHtmlStream(body: ReadableStream<Uint8Array>, request: 
 function nextWithPathname(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(REORDER_SKIP_HEADER);
+  // Lets the root layout decide document-level flags (for example whether the
+  // workspace may be browser-translated) without guessing from the host.
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 

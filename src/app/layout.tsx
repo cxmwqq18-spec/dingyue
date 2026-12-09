@@ -73,6 +73,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     host.split(",")[0]?.trim().toLowerCase().split(":")[0] ?? ""
   );
   const aidreamcapesThemeCssHref = isAidreamcapesHost ? aidreamcapesV2ThemeCssHref() : undefined;
+  // The workspace app must stay translatable from the first byte: Chrome decides
+  // whether a document can be translated when it loads, so shipping
+  // translate="no" and flipping it after hydration makes the browser refuse to
+  // translate the page (2026-12-09 report). The React #418 blank-page incidents
+  // that motivated the gate were all on the storefront root, so workspace routes
+  // opt out and ship translate="yes" directly.
+  const requestPath = requestHeaders.get("x-pathname") ?? "";
+  const isWorkspaceRoute = /^\/(?:site\/[^/]+\/)?app(?:\/|$)/.test(requestPath);
+  const documentTranslate = isWorkspaceRoute ? "yes" : "no";
   // translate="no" keeps Chrome's auto-translate from rewriting text nodes
   // before React hydrates: pre-hydration mutation throws React #418 and the
   // client render then blanks the main content (2026-11-21, 17 occurrences
@@ -82,7 +91,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // SSR ships translate="no"; TranslateAfterHydration flips it back to "yes"
   // once hydrated, so the owner keeps browser translation (2026-11-22).
   return (
-    <html lang={language} suppressHydrationWarning translate="no">
+    <html lang={language} suppressHydrationWarning translate={documentTranslate}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: EARLY_ERROR_BEACON }} />
         <meta httpEquiv="Content-Language" content={language} />
@@ -100,7 +109,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <link rel="preload" href="/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="stylesheet" href="/fonts/aivideosugc-fonts.css?v=20261121" />
       </head>
-      <body translate="no">
+      <body translate={documentTranslate}>
         <ChunkLoadRecovery />
         <ClientErrorReporter />
         <TranslateAfterHydration />

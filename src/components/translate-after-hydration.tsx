@@ -19,6 +19,10 @@ export function TranslateAfterHydration() {
       document.documentElement.setAttribute("translate", "yes");
       document.body.setAttribute("translate", "yes");
     };
+    // Flip as soon as React owns the tree: Chrome reads the attribute when it
+    // decides to translate, so waiting for `load` + a delay loses the race on
+    // fast production pages.
+    flip();
     const onLoaded = () => {
       window.setTimeout(flip, 400);
     };
