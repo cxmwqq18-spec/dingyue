@@ -85,7 +85,7 @@ function libraryPageWindow(current: number, pages: number): (number | "gap")[] {
   return entries;
 }
 type ComposerProduct = ImportedProductAsset & { confirmedBrief?: ConfirmedProductBrief };
-type ComposerPreset = { title?: string; aspect?: TaskInput["options"]["aspect"]; duration?: TaskInput["options"]["duration"]; resolution?: string; modelId?: string; referenceUrls?: string[]; referenceVideos?: string[]; referenceAudios?: string[] };
+type ComposerPreset = { title?: string; aspect?: TaskInput["options"]["aspect"]; duration?: TaskInput["options"]["duration"]; resolution?: string; modelId?: string; actorId?: string; referenceUrls?: string[]; referenceVideos?: string[]; referenceAudios?: string[] };
 type Step = "input" | "storyboard" | "render" | "delivery";
 type Action = "storyboard" | "reroll" | "rewrite" | "generate_shot" | "restore_version" | "render" | "resume" | "compose_shot";
 type ActionQuote = { available: boolean; credits: number | null; currency: "credits"; quoteToken?: string; expiresAt?: string; revision?: number; reason?: string };
@@ -1225,7 +1225,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   function composerInput(selected: SceneSchema, preset?: ComposerPreset): TaskInput {
     const input = defaultInput(selected);
-    if (selected.needsActor && composerActorId) input.actorId = composerActorId;
+    const actorId = preset?.actorId ?? composerActorId;
+    if (selected.needsActor && actorId) input.actorId = actorId;
     input.options.duration = preset?.duration ?? composerDuration; input.options.aspect = preset?.aspect ?? composerAspect;
     const resolution = preset?.resolution ?? composerResolution;
     if (resolution) input.options.resolution = resolution;
@@ -1999,7 +2000,13 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   /** 组建生成入参并弹出二次确认（展示预计积分），确认后才真正创建任务。 */
   async function openGenerateConfirm(tab: HomeComposerTab, selection: HomeComposerVideoSelection) {
-    const sceneId = tab === "AI Video" ? (activePreset?.kind === "video" ? presetSceneId : quickStartSceneId || "process_demo") : "text_to_video";
+    let sceneId = tab === "AI Video" ? (activePreset?.kind === "video" ? presetSceneId : quickStartSceneId || "process_demo") : "text_to_video";
+    // A chosen presenter appears on camera, so a scene without an actor is
+    // switched to the presenter showcase instead of silently ignoring it.
+    if (tab === "AI Video" && selection.actorId) {
+      const current = catalog?.scenes.find((item) => item.id === sceneId);
+      if (!current?.needsActor) sceneId = "presenter_showcase";
+    }
     const selected = catalog?.scenes.find((item) => item.id === sceneId);
     if (!selected) return;
     const referenceUrls = tab === "AI Video" ? videoReferenceUrls : [];
@@ -2645,7 +2652,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={() => setModal("recreate")} onOpenSkills={() => setModal("skills")} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={setComposerVideoType}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={setComposerSkillSlug}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing}
@@ -2897,7 +2904,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={() => setModal("recreate")} onOpenSkills={() => setModal("skills")} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={setComposerVideoType}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={setComposerSkillSlug}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing}
@@ -2921,7 +2928,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={() => setModal("recreate")} onOpenSkills={() => setModal("skills")} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={setComposerVideoType}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={setComposerSkillSlug}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing}
@@ -3228,7 +3235,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={() => setModal("recreate")} onOpenSkills={() => setModal("skills")} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             onImageGenerate={() => void generateImage()} imageGenerateDisabled={!customer || !imageQuote?.available}
-            onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
           />
           {canBrowseTemplates && templatePickerCallout()}
           {customer && <p className={styles.help} style={{ margin: "12px 0 0" }}>

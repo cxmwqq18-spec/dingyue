@@ -373,3 +373,7 @@
 
 .optimizerRow .modeRow { margin: 0; }
 .optimizerRow .modeButton, .optimizerRow .modeChip { min-height: 28px; }
+
+/* Presenter entry inside the reference strip. */
+.presenterThumb { border-radius: 7px; object-fit: cover; width: 34px; height: 34px; }
+.referenceRemoveLink { border: none; background: none; padding: 0; color: var(--muted, #73777d); font: inherit; font-size: 10.5px; text-decoration: underline; cursor: pointer; }

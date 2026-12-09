@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, Video, WandSparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo } from "@/components/model-logo";
@@ -11,6 +11,7 @@ import type { WorkspaceImageTool } from "./image-tool-picker";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { WorkspaceSelect } from "./workspace-select";
+import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
 import { MediaPicker } from "./media-picker";
 import { prefetchCustomerAssetPage } from "@/components/app/customer-assets-client-cache";
@@ -22,7 +23,7 @@ export type HomeComposerTab = "AI Video Agent" | "AI Video" | "AI Image";
 type Aspect = TaskInput["options"]["aspect"];
 type Duration = TaskInput["options"]["duration"];
 export type HomeComposerImageInput = { prompt: string; assetUrls: string[]; aspect: Aspect; toolId: WorkspaceImageTool };
-export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string };
+export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string; actorId?: string };
 
 export interface HomeComposerProps {
   tab: string;
@@ -90,6 +91,12 @@ export interface HomeComposerProps {
   promptOptimizing?: boolean;
   /** 当前模型+参数组合的积分预估文案（由父组件请求报价接口后传入）。 */
   creditsNote?: string;
+  /** Presenter chosen for the AI Video tab; the presenter appears on camera. */
+  presenterId?: string;
+  presenter?: ActorAsset | null;
+  onPresenterChange?: (actor: ActorAsset | null) => void;
+  /** Opens the product-page importer (first-class Home entry). */
+  onImportUrl?: () => void;
   onLogin?: () => void;
   disabled?: boolean;
   canUpload?: boolean;
@@ -148,7 +155,7 @@ function referenceMediaName(url: string, fallback: string): string {
 /** A file that is still uploading: shown immediately so the tile never looks dead. */
 export type PendingReference = { id: string; kind: "image" | "video" | "audio"; localUrl: string; name: string; status: "working" | "failed"; message?: string };
 
-function References({ urls, pending = [], max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos", cites, onOpenPicker }: {
+function References({ urls, pending = [], max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos", cites, onOpenPicker, extra }: {
   urls: string[]; pending?: PendingReference[]; max: number; disabled: boolean; canUpload: boolean;
   onUpload: (file: File) => void; onRemove: (index: number) => void; onMove?: (from: number, to: number) => void; kind: "video" | "image" | "audio";
   accept?: string; addLabel?: string; limitLabel?: string; countNoun?: string;
@@ -156,6 +163,8 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
   cites?: Record<number, number>;
   /** When set, the upload tile opens the shared media picker instead of the file dialog. */
   onOpenPicker?: () => void;
+  /** Extra first-class entry tiles rendered in the same strip (presenter, URL import). */
+  extra?: React.ReactNode;
 }) {
   const dropKind: FileKind = accept.startsWith("audio") ? "audio" : accept.startsWith("video") ? "video" : "image";
   const kindLabel = kind === "video" ? "Video" : kind === "audio" ? "Audio" : "Image";
@@ -181,6 +190,7 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
           </label>) : <div className={`${styles.upload} ${styles.uploadFull}`} aria-hidden="true"><ImageIcon size={19} /><span>{limitLabel}</span></div>}
         <span className={styles.referenceCount} aria-label={`${kindLabel} references: ${occupied} of ${max}`}>{`${occupied} / ${max} ${countNoun}`}</span>
       </div>
+      {extra}
       {urls.map((url, index) => <div key={`${url}-${index}`} className={`${styles.thumbnail} ${kind === "audio" ? styles.audioThumb : ""}`} {...(onMove && !disabled ? reorderHandlers(index, disabled, onMove) : {})}>
         {kind === "audio" ? <div className={styles.audioBody}>
           <span className={styles.audioName} title={referenceMediaName(url, `Audio ${index + 1}`)}><Music size={11} aria-hidden="true" /><span>{referenceMediaName(url, `Audio ${index + 1}`)}</span></span>
@@ -212,7 +222,7 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, presenterId, presenter, onPresenterChange, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -234,6 +244,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // One picker covers every image source (library, presenters, local file) so
   // the composer keeps a single "Add media" tile.
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [presenterPickerOpen, setPresenterPickerOpen] = useState(false);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   // Kept so the composer can show which template produced the current prompt.
   const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
@@ -463,9 +474,25 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           </span>
         </div>}
         <div className={styles.referenceRow}>
-          {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} />}
-          {videoMode && (model?.videoReferenceMax ?? 0) > 0 && onVideoFileUpload && onVideoFileRemove && <References kind="video" urls={videoReferenceFiles} pending={pendingReferences.filter((item) => item.kind === "video")} max={model!.videoReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onVideoFileUpload} onRemove={onVideoFileRemove} onMove={onVideoFileMove} accept="video/mp4,video/quicktime,video/webm" addLabel="Add video" limitLabel="Video limit" countNoun="videos" />}
-          {videoMode && (model?.audioReferenceMax ?? 0) > 0 && onAudioFileUpload && onAudioFileRemove && <References kind="audio" urls={audioReferenceFiles} pending={pendingReferences.filter((item) => item.kind === "audio")} max={model!.audioReferenceMax} disabled={disabled} canUpload={canUpload} onUpload={onAudioFileUpload} onRemove={onAudioFileRemove} onMove={onAudioFileMove} accept="audio/*" addLabel="Add audio" limitLabel="Audio limit" countNoun="audio files" />}
+          {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} extra={<>
+            <div className={styles.referenceUploadColumn}>
+              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI presenter">
+                {presenter
+                  ? <img className={styles.presenterThumb} src={presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
+                  : <UserRound size={19} aria-hidden="true" />}
+                <span>{presenter ? presenter.name : "Choose AI presenter"}</span>
+              </button>
+              <span className={styles.referenceCount}>{presenter ? "On camera + voice" : "Optional"}</span>
+              {presenter && onPresenterChange && <button type="button" className={styles.referenceRemoveLink} style={{ minHeight: 0, height: "auto", padding: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => onPresenterChange(null)}>Remove</button>}
+            </div>
+            <div className={styles.referenceUploadColumn}>
+              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={onImportUrl} aria-haspopup="dialog" aria-label="Import a product page from a URL">
+                <Link2 size={19} aria-hidden="true" />
+                <span>Import URL</span>
+              </button>
+              <span className={styles.referenceCount}>Product page</span>
+            </div>
+          </>} />}
           {imageMode && <References kind="image" urls={imageInput.assetUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={catalog?.imageReferenceMax ?? 4} disabled={disabled} canUpload={canUpload} onUpload={onImageReferenceUpload} onRemove={handleImageReferenceRemove} onMove={onImageReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} />}
         </div>
         <MentionPrompt
@@ -603,7 +630,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             event.preventDefault();
             onLogin();
           }}>Log in to add photos and generate</a>}
-          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Generate" : "Generate"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}) })}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Generate" : "Generate"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}), ...(presenterId ? { actorId: presenterId } : {}) })}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
@@ -616,13 +643,25 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         customerId={customerId}
         csrfToken={csrfToken}
         loginHref={loginHref}
-        actors={actors}
         busy={disabled}
+        videoUrls={videoReferenceFiles}
+        audioUrls={audioReferenceFiles}
+        videoMax={model?.videoReferenceMax ?? 0}
+        audioMax={model?.audioReferenceMax ?? 0}
+        onVideoUpload={(file) => onVideoFileUpload?.(file)}
+        onAudioUpload={(file) => onAudioFileUpload?.(file)}
+        onVideoRemove={(index) => onVideoFileRemove?.(index)}
+        onAudioRemove={(index) => onAudioFileRemove?.(index)}
         onClose={() => setMediaPickerOpen(false)}
         onUploadFiles={handlePickerUpload}
         onPickUrls={handlePickerUrls}
-        onPickActor={async (actor, resolvedSrc) => { await addActorPhoto(actor, resolvedSrc); }}
-        onProductImported={handleProductImported}
+      />
+      <PresenterPicker
+        open={presenterPickerOpen}
+        actors={actors}
+        selectedId={presenterId}
+        onClose={() => setPresenterPickerOpen(false)}
+        onSelect={(actor) => { onPresenterChange?.(actor); setPresenterPickerOpen(false); }}
       />
       <VideoTemplatePicker
         open={templatePickerOpen}

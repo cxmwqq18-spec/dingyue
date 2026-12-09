@@ -1,35 +1,38 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ImageIcon, Link2, Loader2, Upload, UserRound, X } from "lucide-react";
-import type { ActorAsset } from "@/lib/aidreamcapes-workspace/types";
+import { Check, Film, ImageIcon, Loader2, Music, Upload, X } from "lucide-react";
 import type { ThemeRuntimeAsset } from "@/lib/types";
 import { loadCustomerAssetPage } from "@/components/app/customer-assets-client-cache";
 import { isSystemOrUnreadableAsset, presenterPortraitNames } from "./asset-filters";
-import { ProductUrlImport, type ConfirmedProductBrief, type ImportedProductAsset } from "./product-url-import";
 import styles from "./media-picker.module.css";
 
-type PickerTab = "library" | "presenters" | "upload" | "url";
+type PickerTab = "library" | "video" | "audio" | "upload";
 
 const PAGE_SIZE = 40;
 
-const tabs: { id: PickerTab; label: string; icon: typeof Upload }[] = [
-  { id: "library", label: "My library", icon: ImageIcon },
-  { id: "presenters", label: "Presenters", icon: UserRound },
-  { id: "upload", label: "Upload", icon: Upload },
-  { id: "url", label: "From URL", icon: Link2 }
-];
+const tabsFor = (mode: "video" | "image"): { id: PickerTab; label: string; icon: typeof Upload }[] => mode === "video"
+  ? [
+    { id: "library", label: "My library", icon: ImageIcon },
+    { id: "video", label: "Videos", icon: Film },
+    { id: "audio", label: "Audio", icon: Music },
+    { id: "upload", label: "Upload", icon: Upload }
+  ]
+  : [
+    { id: "library", label: "My library", icon: ImageIcon },
+    { id: "upload", label: "Upload", icon: Upload }
+  ];
 
 /**
- * One entry point for every image reference source: the customer's own
- * uploads, the built-in presenter portraits, or a local file.
+ * One entry point for every reference source in the composer: the customer's
+ * own uploads, local photos, and — in AI Video mode — reference videos and
+ * audio. Presenters and product-URL import are first-class entries on Home,
+ * so they are not tabs here.
  *
  * The library is queried page by page (40 per page) with server-side search
  * and tag filtering, so a large upload history never blocks the dialog.
- * Presenters are single-select: the portrait is only added after "Use
- * presenter", so a mis-click does not consume the reference slot.
  */
-export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfToken, loginHref, actors = [], onClose, onUploadFiles, onPickUrls, onPickActor, onProductImported, busy = false }: {
+export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfToken, loginHref, onClose, onUploadFiles, onPickUrls, videoUrls = [], audioUrls = [], videoMax = 0, audioMax = 0, onVideoUpload, onAudioUpload, onVideoRemove, onAudioRemove, busy = false }: {
   open: boolean;
   mode: "video" | "image";
   remaining: number;
@@ -37,14 +40,19 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
   customerId?: string;
   csrfToken?: string;
   loginHref?: string;
-  actors?: ActorAsset[];
   onClose: () => void;
   onUploadFiles: (files: File[]) => void;
   /** Adds the selected library assets in one step, then closes. */
   onPickUrls: (urls: string[]) => void;
-  onPickActor: (actor: ActorAsset, resolvedSrc?: string) => Promise<void> | void;
-  /** Product-page import: the parent adds the photo and fills the prompt. */
-  onProductImported: (asset: ImportedProductAsset, title?: string, brief?: ConfirmedProductBrief) => void;
+  /** Reference videos/audio already attached to the draft (AI Video only). */
+  videoUrls?: string[];
+  audioUrls?: string[];
+  videoMax?: number;
+  audioMax?: number;
+  onVideoUpload?: (file: File) => void;
+  onAudioUpload?: (file: File) => void;
+  onVideoRemove?: (index: number) => void;
+  onAudioRemove?: (index: number) => void;
   busy?: boolean;
 }) {
   const [tab, setTab] = useState<PickerTab>("library");
@@ -55,32 +63,28 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [selectedActorId, setSelectedActorId] = useState("");
-  const [selectedActorSrc, setSelectedActorSrc] = useState("");
   const [activeTag, setActiveTag] = useState("");
   const [search, setSearch] = useState("");
   // Render a small first batch so the dialog paints immediately, then grow.
   const [visibleCount, setVisibleCount] = useState(12);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [notice, setNotice] = useState("");
-  const [actorBusy, setActorBusy] = useState(false);
-  const [actorError, setActorError] = useState("");
-  const [portraitFallbacks, setPortraitFallbacks] = useState<Record<string, string>>({});
   const dialogRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
   const requestSerial = useRef(0);
 
   const canAdd = remaining > 0 && !busy;
-  const selectedActor = actors.find((actor) => actor.actorId === selectedActorId);
-  const portraitNames = useMemo(() => presenterPortraitNames(actors), [actors]);
+  const portraitNames = useMemo(() => presenterPortraitNames([]), []);
   const visibleAssets = useMemo(() => assets.filter((asset) => !isSystemOrUnreadableAsset(asset, portraitNames)), [assets, portraitNames]);
 
   // Reset the dialog each time it opens.
   useEffect(() => {
     if (!open) return;
-    setSelected([]); setSelectedActorId(""); setSelectedActorSrc(""); setNotice(""); setActorError(""); setActorBusy(false);
+    setSelected([]); setNotice("");
     setSearch(""); setDebouncedSearch(""); setActiveTag(""); setTab("library"); setVisibleCount(12);
   }, [open]);
 
@@ -185,26 +189,6 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
     onClose();
   }, [onClose, onPickUrls, selected]);
 
-  const addSelectedActor = useCallback(async () => {
-    if (!selectedActor || actorBusy) return;
-    if (!canAdd) { setNotice("Remove a reference photo before adding another."); return; }
-    setActorError(""); setActorBusy(true);
-    try {
-      await onPickActor(selectedActor, selectedActorSrc || undefined);
-      onClose();
-    } catch (error) {
-      setActorError((error as Error).message || "Could not add this presenter");
-    } finally {
-      setActorBusy(false);
-    }
-  }, [actorBusy, canAdd, onClose, onPickActor, selectedActor, selectedActorSrc]);
-
-  const visibleActors = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return actors;
-    return actors.filter((actor) => `${actor.name} ${actor.scene ?? ""} ${actor.ageRange}`.toLowerCase().includes(query));
-  }, [actors, search]);
-
   if (!open) return null;
 
   return <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -220,12 +204,12 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
       </header>
 
       <div className={styles.tabs} role="tablist" aria-label="Media source">
-        {tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`} onClick={() => setTab(id)}>
+        {tabsFor(mode).map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`} onClick={() => setTab(id)}>
           <Icon size={15} aria-hidden="true" /><span>{label}</span>
         </button>)}
       </div>
 
-      {(tab === "library" || tab === "presenters") && <label className={styles.search}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tab === "library" ? "Search your uploads or tags" : "Search presenters"} aria-label={tab === "library" ? "Search your uploads or tags" : "Search presenters"} /></label>}
+      {tab === "library" && <label className={styles.search}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your uploads or tags" aria-label="Search your uploads or tags" /></label>}
 
       {tab === "library" && libraryTags.length > 0 && (
         <div className={styles.tagFilters} role="group" aria-label="Filter uploads by tag" translate="no">
@@ -263,37 +247,52 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
           </div>}
         </>}
 
-        {tab === "presenters" && <>
-          {actorError && <p className={styles.error} role="alert">{actorError}</p>}
-          <p className={styles.note}>Pick one presenter, then use it as a reference photo. You can change the selection before adding.</p>
-          {visibleActors.length === 0 && <p className={styles.note}>No presenters match this search.</p>}
-          <div className={styles.grid} translate="no">
-            {visibleActors.map((actor) => {
-              const selectedNow = selectedActorId === actor.actorId;
-              return <button key={actor.actorId} type="button" className={`${styles.tile} ${selectedNow ? styles.tileSelected : ""}`} translate="no" disabled={busy} aria-pressed={selectedNow} aria-label={`${selectedNow ? "Selected" : "Select"} ${actor.name}`} onClick={() => setSelectedActorId(selectedNow ? "" : actor.actorId)}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={portraitFallbacks[actor.actorId] ?? actor.portraitFallbackUrl ?? actor.imageUrl} alt="" loading="lazy" decoding="async" onError={() => {
-                  if (actor.portraitFallbackUrl && (portraitFallbacks[actor.actorId] ?? actor.portraitFallbackUrl) !== actor.portraitFallbackUrl) {
-                    setPortraitFallbacks((current) => ({ ...current, [actor.actorId]: actor.portraitFallbackUrl! }));
-                  }
-                }} />
-                <span className={styles.tileLabel}>{actor.name}</span>
-                <span className={styles.tileTags}>{[actor.gender === "female" ? "Women" : "Men", actor.ageRange].filter(Boolean).join(" · ")}</span>
-                {selectedNow && <span className={styles.tileCheck}><Check size={13} /></span>}
-              </button>;
-            })}
+        {tab === "video" && <>
+          <p className={styles.note}>Add up to {videoMax || 0} reference video{videoMax === 1 ? "" : "s"} (MP4, MOV or WebM). They guide motion, not the final cut.</p>
+          <div className={styles.dropZone} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+            event.preventDefault();
+            const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith("video/"));
+            if (file) onVideoUpload?.(file);
+          }}>
+            <Film size={26} strokeWidth={1.6} aria-hidden="true" />
+            <span>{videoUrls.length >= (videoMax || 0) ? "Remove a reference video before adding more" : "Drop a video here"}</span>
+            <button type="button" className={styles.browse} disabled={videoUrls.length >= (videoMax || 0)} onClick={() => videoInputRef.current?.click()}>Choose video</button>
+            <input ref={videoInputRef} className={styles.hiddenInput} type="file" accept="video/mp4,video/quicktime,video/webm" aria-label="Upload a reference video" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onVideoUpload?.(file);
+            }} />
           </div>
+          {videoUrls.length > 0 && <ul className={styles.fileList}>
+            {videoUrls.map((url, index) => <li key={`${url}-${index}`}>
+              <span>Video {index + 1}</span>
+              <button type="button" onClick={() => onVideoRemove?.(index)} aria-label={`Remove video ${index + 1}`}><X size={14} /></button>
+            </li>)}
+          </ul>}
         </>}
 
-        {tab === "url" && <>
-          <p className={styles.note}>Paste a product page link. We read the page, keep the product photo, and draft the product details into your prompt.</p>
-          {siteId && <ProductUrlImport
-            siteId={siteId}
-            customerId={customerId}
-            csrfToken={csrfToken}
-            loginHref={loginHref ?? "/login"}
-            onImported={(asset, title, brief) => { onProductImported(asset, title, brief); onClose(); }}
-          />}
+        {tab === "audio" && <>
+          <p className={styles.note}>Add up to {audioMax || 0} reference audio file{audioMax === 1 ? "" : "s"} for the soundtrack or a voice reference.</p>
+          <div className={styles.dropZone} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+            event.preventDefault();
+            const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith("audio/"));
+            if (file) onAudioUpload?.(file);
+          }}>
+            <Music size={26} strokeWidth={1.6} aria-hidden="true" />
+            <span>{audioUrls.length >= (audioMax || 0) ? "Remove an audio file before adding more" : "Drop an audio file here"}</span>
+            <button type="button" className={styles.browse} disabled={audioUrls.length >= (audioMax || 0)} onClick={() => audioInputRef.current?.click()}>Choose audio</button>
+            <input ref={audioInputRef} className={styles.hiddenInput} type="file" accept="audio/*" aria-label="Upload an audio reference" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onAudioUpload?.(file);
+            }} />
+          </div>
+          {audioUrls.length > 0 && <ul className={styles.fileList}>
+            {audioUrls.map((url, index) => <li key={`${url}-${index}`}>
+              <span>Audio {index + 1}</span>
+              <button type="button" onClick={() => onAudioRemove?.(index)} aria-label={`Remove audio ${index + 1}`}><X size={14} /></button>
+            </li>)}
+          </ul>}
         </>}
 
         {tab === "upload" && <>
@@ -321,16 +320,15 @@ export function MediaPicker({ open, mode, remaining, siteId, customerId, csrfTok
       <footer className={styles.foot}>
         <span className={styles.count}>{tab === "library" && selected.length
           ? `${selected.length} selected · ${Math.max(0, remaining - selected.length)} more can be added`
-          : tab === "presenters" && selectedActor
-            ? `Selected: ${selectedActor.name}`
-            : `${remaining} remaining`}</span>
+          : tab === "video"
+            ? `${videoUrls.length} / ${videoMax || 0} reference videos`
+            : tab === "audio"
+              ? `${audioUrls.length} / ${audioMax || 0} audio files`
+              : `${remaining} remaining`}</span>
         <div className={styles.footActions}>
           <button type="button" className={styles.done} onClick={onClose}>{tab === "library" && selected.length ? "Cancel" : "Done"}</button>
           {tab === "library" && <button type="button" className={`${styles.done} ${styles.donePrimary}`} onClick={addSelected} disabled={!selected.length}>
             {selected.length ? `Add ${selected.length}` : "Add"}
-          </button>}
-          {tab === "presenters" && <button type="button" className={`${styles.done} ${styles.donePrimary}`} onClick={() => void addSelectedActor()} disabled={!selectedActor || !canAdd || actorBusy}>
-            {actorBusy ? "Adding…" : "Use presenter"}
           </button>}
         </div>
       </footer>
