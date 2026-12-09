@@ -206,16 +206,16 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
           <div className={styles.mediaField}>
             <div className={styles.mediaHeading}><span>Portrait photo</span><span>{portraits.length} uploaded</span></div>
             <div className={styles.mediaGrid} role="group" aria-label="Choose a portrait from your uploads">
+              <label className={styles.mediaUpload}>
+                <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload a portrait photo" onChange={event => { void uploadPortrait(event.target.files?.[0]); event.target.value = ""; }} />
+                <span className={styles.mediaUploadIcon}><ImagePlus size={20} /></span><strong>Upload portrait</strong><small>JPG, PNG or WebP</small>
+              </label>
               {portraits.map(asset => <button key={asset.id} type="button" className={`${styles.mediaAsset} ${portrait === asset.id ? styles.mediaAssetSelected : ""}`} aria-pressed={portrait === asset.id} onClick={() => { setPortrait(asset.id); setRights(false); }}>
                 {/* Private, authenticated customer assets cannot use the public image optimizer. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={asset.previewUrl} alt="" loading="lazy" onError={() => setBrokenPortraits(previous => new Set(previous).add(asset.id))} />
                 <span>{asset.label || "Portrait"}</span>
               </button>)}
-              <label className={styles.mediaUpload}>
-                <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload a portrait photo" onChange={event => { void uploadPortrait(event.target.files?.[0]); event.target.value = ""; }} />
-                <span className={styles.mediaUploadIcon}><ImagePlus size={20} /></span><strong>Upload portrait</strong><small>JPG, PNG or WebP</small>
-              </label>
             </div>
           </div>
           <div className={styles.mediaField}>

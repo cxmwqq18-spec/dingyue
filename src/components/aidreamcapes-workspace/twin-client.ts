@@ -40,7 +40,7 @@ export function ownedTwinAssets(assets: TwinAsset[], kind: "image" | "audio"): T
  * older accounts that never used the tagged uploader keep seeing their general
  * image uploads so the picker never becomes mysteriously empty. */
 export function preferredTwinPortraits(assets: TwinAsset[]): TwinAsset[] {
-  const portraits = ownedTwinAssets(assets, "image");
-  const dedicated = portraits.filter(asset => asset.subjectRole === "twin_portrait");
-  return dedicated.length ? dedicated : portraits;
+  // Only portraits uploaded for a twin request belong here. Falling back to the
+  // whole asset library filled this grid with unrelated product photos.
+  return ownedTwinAssets(assets, "image").filter(asset => asset.subjectRole === "twin_portrait");
 }
