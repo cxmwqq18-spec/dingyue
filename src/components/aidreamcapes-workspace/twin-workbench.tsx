@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AudioLines, ImagePlus, Upload } from "lucide-react";
+import { AudioLines, Download, ImagePlus, Upload } from "lucide-react";
 import { csrfHeader } from "@/lib/client-csrf";
-import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, twinStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinJob } from "./twin-client";
+import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, twinStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult, type TwinJob } from "./twin-client";
 import { WorkspaceSelect } from "./workspace-select";
 import styles from "./twin-workbench.module.css";
 
@@ -34,9 +34,17 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const [rights, setRights] = useState(false);
   const [demo, setDemo] = useState(false);
   const [brokenPortraits, setBrokenPortraits] = useState<ReadonlySet<string>>(new Set());
+  const [imageQuote, setImageQuote] = useState<TwinImageQuote | null>(null);
+  const [imageQuoteError, setImageQuoteError] = useState("");
+  const [imageJob, setImageJob] = useState<TwinImageJob | null>(null);
+  const [imageAsset, setImageAsset] = useState<TwinImageAsset | null>(null);
+  const [imageMessage, setImageMessage] = useState("");
+  const [registeredActorId, setRegisteredActorId] = useState("");
   const lock = useRef(false);
   const generation = useRef(0);
   const mounted = useRef(true);
+  const registered = useRef("");
+  const restoredResult = useRef(false);
   const base = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc`;
   const assetPath = `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId ?? "")}/assets`;
   const allowed = siteId === "site_aidreamcapes" && Boolean(customerId);
@@ -192,6 +200,123 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const selectedAudio = selectedActor?.voice.refAudio || recordings.find(asset => asset.id === audio)?.previewUrl;
   const canCreate = loaded && capabilities?.voiceTwin?.state === "mock_only" && (selectedActor ? Boolean(selectedActor.voice.refAudio) : Boolean(name.trim() && portrait && audio)) && rights && demo && !busy;
 
+  // ------------------------------------------------- presenter portrait generation ---
+  // Runs on the shared AI Image pipeline (quote -> job -> settle/refund) but is
+  // priced by the twin_generator app at 1 credit.
+  const selectedPortrait = portraits.find(asset => asset.id === portrait);
+  const portraitUrl = selectedPortrait?.previewUrl ?? "";
+  const imagePending = Boolean(imageJob && ["queued", "pending", "running", "processing"].includes(imageJob.status));
+  const imageWaiting = Boolean(imageJob && (imagePending || (imageJob.status === "succeeded" && !imageAsset)));
+  const imageCredits = imageQuote?.available && imageQuote.credits != null ? `${imageQuote.credits} credit${imageQuote.credits === 1 ? "" : "s"}` : "";
+  const imageFailed = Boolean(imageJob && ["failed", "cancelled", "refunded"].includes(imageJob.status));
+  const canGenerate = Boolean(loaded && !busy && !imagePending && selectedPortrait && rights && imageQuote?.available);
+
+  useEffect(() => {
+    if (!allowed || !loaded || !portraitUrl) { setImageQuote(null); setImageQuoteError(""); return; }
+    let cancelled = false;
+    setImageQuote(null); setImageQuoteError("");
+    const timer = window.setTimeout(() => {
+      void request<{ quote: TwinImageQuote }>(`${base}/images/quote`, { method: "POST", body: JSON.stringify(twinImageBody(portraitUrl)) })
+        .then(result => { if (cancelled || !mounted.current) return; setImageQuote(result.quote); setImageQuoteError(result.quote.available ? "" : twinImageError(result.quote.reason)); })
+        .catch(error => { if (cancelled || !mounted.current) return; setImageQuote(null); setImageQuoteError((error as Error).message); });
+    }, 500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [allowed, base, loaded, portraitUrl, request]);
+
+  // Restore this customer's latest twin result once so the panel survives a reload.
+  useEffect(() => {
+    if (!allowed || !loaded || restoredResult.current) return;
+    restoredResult.current = true;
+    void request<TwinImageResult>(`${base}/images?app=twin_generator`).then(result => {
+      const latest = result.jobs[0];
+      if (!latest || !mounted.current) return;
+      setImageJob(latest);
+      setImageAsset(result.assets.find(asset => asset.jobId === latest.id) ?? null);
+    }).catch(() => null);
+  }, [allowed, base, loaded, request]);
+
+  async function registerPortrait(jobId: string): Promise<string | null> {
+    if (registered.current === jobId) return registeredActorId || null;
+    registered.current = jobId;
+    try {
+      const { actor } = await request<{ actor: TwinActor }>(`${base}/twin/register`, { method: "POST", body: JSON.stringify({
+        jobId,
+        name: selectedActor?.name || name.trim() || "My presenter",
+        gender: selectedActor?.gender ?? gender,
+        ageRange: selectedActor?.ageRange ?? ageRange,
+        language: selectedActor?.languages?.[0] ?? language
+      }) });
+      if (!mounted.current) return null;
+      setRegisteredActorId(actor.actorId);
+      setActors(previous => previous.some(item => item.actorId === actor.actorId) ? previous : [...previous, actor]);
+      return actor.actorId;
+    } catch (error) {
+      registered.current = "";
+      if (mounted.current) setImageMessage((error as Error).message);
+      return null;
+    }
+  }
+
+  async function generatePortrait() {
+    const url = selectedPortrait?.previewUrl;
+    await mutate(async () => {
+      if (!url) throw new Error("Upload a portrait photo first.");
+      if (!rights) throw new Error("Confirm you have permission to use this portrait.");
+      setImageJob(null); setImageAsset(null); setImageMessage(""); setRegisteredActorId(""); registered.current = "";
+      const quoted = await request<{ quote: TwinImageQuote }>(`${base}/images/quote`, { method: "POST", body: JSON.stringify(twinImageBody(url)) });
+      setImageQuote(quoted.quote); setImageQuoteError(quoted.quote.available ? "" : twinImageError(quoted.quote.reason));
+      if (!quoted.quote.available || !quoted.quote.quoteToken) throw new Error(twinImageError(quoted.quote.reason));
+      const started = await request<{ job: TwinImageJob }>(`${base}/images`, { method: "POST", headers: { "Idempotency-Key": `twin-portrait:${crypto.randomUUID()}` }, body: JSON.stringify({ ...twinImageBody(url), quoteToken: quoted.quote.quoteToken }) });
+      setImageJob(started.job);
+      const credits = quoted.quote.credits ?? 1;
+      setNotice(`Generating your presenter portrait. ${credits} credit${credits === 1 ? "" : "s"} reserved now and refunded automatically if generation fails.`);
+    });
+  }
+
+  async function applyPresenter() {
+    if (registeredActorId) { onUseActor?.(registeredActorId); return; }
+    const jobId = imageJob?.id;
+    if (!jobId || lock.current) return;
+    lock.current = true; generation.current++; setBusy(true); setMessage(""); setNotice("");
+    try {
+      const actorId = await registerPortrait(jobId);
+      if (actorId && mounted.current) onUseActor?.(actorId);
+    } finally { lock.current = false; if (mounted.current) setBusy(false); }
+  }
+
+  async function pollTwinResult() {
+    const jobId = imageJob?.id;
+    if (!allowed || !jobId || lock.current) return;
+    try {
+      const result = await request<TwinImageResult>(`${base}/images?app=twin_generator`);
+      const job = result.jobs.find(item => item.id === jobId);
+      if (!job || !mounted.current) return;
+      setImageJob(job);
+      const asset = result.assets.find(item => item.jobId === jobId) ?? null;
+      if (asset) setImageAsset(asset);
+      if (["failed", "cancelled", "refunded"].includes(job.status)) { setImageMessage(twinImageError("twin_generation_failed")); setNotice(""); }
+      if (job.status === "succeeded" && asset) { setImageMessage(""); setNotice("Presenter portrait ready. Use it in a video or download the file."); void registerPortrait(job.id); }
+    } catch { /* transient polling errors keep the reserved-credit status visible */ }
+  }
+
+  const pollTwin = useRef(pollTwinResult);
+  useEffect(() => { pollTwin.current = pollTwinResult; });
+
+  useEffect(() => {
+    if (!imageWaiting) return;
+    const timer = window.setInterval(() => { if (!lock.current && document.visibilityState === "visible") void pollTwin.current(); }, 4000);
+    return () => window.clearInterval(timer);
+  }, [imageWaiting, imageJob?.id]);
+
+  // A restored or freshly finished result is registered once as a presenter.
+  useEffect(() => {
+    if (!loaded || !imageJob || imageJob.status !== "succeeded" || !imageAsset) return;
+    void registerPortrait(imageJob.id);
+    // registerPortrait is guarded by its own per-job ref; re-running it on every
+    // render would be a no-op, so only the result identity is tracked here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, imageJob?.id, imageJob?.status, imageAsset?.id]);
+
   return <section className={styles.workbench} aria-label="AI Twin workbench">
     <header className={styles.heading}><div><span className={styles.eyebrow}>YOUR PRIVATE STUDIO</span><h1><span>AI Twin</span></h1><p><span>Keep your portrait and voice reference together in a personal presenter profile.</span></p></div><span className={styles.badge}>Private profiles</span></header>
     <div className={styles.explanation}><span className={styles.mark} aria-hidden="true">◎</span><div><h2><span>Your likeness. Your permission.</span></h2><p><span>A portrait profile is not a trained digital twin. Voice training and talking-video capabilities must be available before a cloned voice can be used.</span></p></div></div>
@@ -238,10 +363,36 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
           {selectedActor && !selectedActor.voice.refAudio ? <p className={styles.help}><span>This presenter has no owned voice recording. Create a new presenter with a recording to continue.</span></p> : null}
           <label className={styles.check}><input type="checkbox" checked={rights} onChange={event => setRights(event.target.checked)} /><span>I am the adult shown and heard in these files, and I authorize use of my portrait and voice reference for this personal presenter. I can revoke this voice permission later.</span></label>
           <label className={styles.check}><input type="checkbox" checked={demo} onChange={event => setDemo(event.target.checked)} /><span>I understand this is a simulation. It will not train a voice, verify my identity, or create a talking video.</span></label>
+          <div className={styles.generator}>
+            <div className={styles.generatorHead}><h3><span>Generate a presenter portrait</span></h3>{imageCredits ? <span className={styles.price}>{imageCredits}</span> : null}</div>
+            <p className={styles.help}><span>Create a front-facing headshot from your selected portrait and use it as an AI presenter.</span></p>
+            <button type="button" className={styles.primary} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>{imagePending ? "Generating…" : "Generate presenter portrait"}</span></button>
+            {imageQuoteError ? <p role="alert" className={styles.help}><span>{imageQuoteError}</span></p> : null}
+          </div>
           <button className={styles.primary} type="submit" disabled={!canCreate}><span>{busy ? "Saving…" : "Save & queue simulation"}</span></button>
           </fieldset>
         </form>
-        <div className={styles.library}><div className={styles.sectionTitle}><span className={styles.step}>02</span><h2><span>My saved requests</span></h2><span className={styles.count}>{visibleJobs.length}</span></div>
+        <div className={styles.library}>
+          <div className={styles.sectionTitle}><span className={styles.step}>02</span><h2><span>Your result</span></h2>{imageJob ? <span className={styles.count}>{twinImageStatus(imageJob)}</span> : null}</div>
+          <div className={styles.result}>
+            {!imageJob ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>No portrait yet</span></h3><p><span>Generate a presenter portrait and it will appear here with download and presenter options.</span></p></div> : <>
+              {imageAsset ? <>
+                {/* Private, authenticated customer assets cannot use the public image optimizer. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={styles.resultImage} src={imageAsset.previewUrl} alt="Your generated presenter portrait" />
+              </> : null}
+              {imagePending ? <><p className={styles.status}><span>{imageJob.status === "queued" ? "Queued. Your credit is reserved." : "Generating your presenter portrait…"}</span></p><progress aria-label="Generating your presenter portrait" /></> : null}
+              {imageJob.status === "succeeded" && !imageAsset ? <p className={styles.status}><span>Finishing your portrait…</span></p> : null}
+              {imageJob.status === "succeeded" && imageAsset ? <p className={styles.status}><span>Ready. Saved to your assets.</span></p> : null}
+              {imageMessage ? <p role="alert" className={styles.error}><span>{imageMessage}</span></p> : null}
+              <div className={styles.actions}>
+                {imageAsset ? <a className={styles.button} href={imageAsset.downloadUrl || imageAsset.previewUrl} download><Download size={15} aria-hidden="true" /><span>Download</span></a> : null}
+                {imageJob.status === "succeeded" && imageAsset ? <button type="button" className={styles.primary} disabled={busy || !loaded} onClick={() => void applyPresenter()}><span>Use as presenter</span></button> : null}
+                {imageFailed ? <button type="button" className={styles.button} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>Retry</span></button> : null}
+              </div>
+            </>}
+          </div>
+          <div className={styles.sectionTitle}><span className={styles.step}>03</span><h2><span>My saved requests</span></h2><span className={styles.count}>{visibleJobs.length}</span></div>
           {!visibleJobs.length ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>{loading ? "Loading your requests…" : "Your next on-screen self starts here"}</span></h3><p><span>Saved requests reappear when you return. Start with a personal portrait and your own voice recording.</span></p></div> : visibleJobs.map(job => {
             const actor = actors.find(item => item.actorId === job.actorId);
             const consent = consents.find(item => item.id === job.consentId);

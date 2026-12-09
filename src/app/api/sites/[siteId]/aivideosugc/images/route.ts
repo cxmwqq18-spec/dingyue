@@ -18,19 +18,30 @@ export async function GET(request: NextRequest, { params }: Context) {
   try {
     const { siteId } = await params; const auth = await workspaceAuth(request, siteId); if (!auth.ok) return auth.response;
     const customerId = auth.current.customer.id;
+    // Twin portrait jobs reuse the AI Image pipeline but are priced by the
+    // twin_generator app. They stay out of the AI Image lists and are read
+    // back only by the twin workbench (`?app=twin_generator`), so AI Image
+    // output is unchanged for existing customers.
+    const twin = request.nextUrl.searchParams.get("app") === "twin_generator";
+    const twinJobs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "GenerationJob" WHERE "siteId" = ${siteId} AND "customerId" = ${customerId} AND "requestJson"->'workspace'->>'priceApp' = 'twin_generator'`;
+    const twinJobIds = twinJobs.map(job => job.id);
+    const twinJobIdSet = new Set(twinJobIds);
     const [jobs, { assets }] = await Promise.all([
-      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true } }),
+      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" }, ...(twin ? { id: { in: twinJobIds } } : { id: { notIn: twinJobIds } }) }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true } }),
       getCustomerAssetsRelational({ siteId, customerId, roles: ["output"], take: 100 })
     ]);
-    return workspaceResponse({ jobs, assets: assets.filter(a => workspaceAssetHasMedia(a, { siteId, customerId, kind: "image" })).map(toThemeRuntimeAssetRelational) });
+    const scoped = assets.filter(asset => workspaceAssetHasMedia(asset, { siteId, customerId, kind: "image" })
+      && (twin ? Boolean(asset.jobId && twinJobIdSet.has(asset.jobId)) : !(asset.jobId && twinJobIdSet.has(asset.jobId))));
+    return workspaceResponse({ jobs, assets: scoped.map(toThemeRuntimeAssetRelational) });
   } catch (error) { return workspaceFailure(error); }
 }
 export async function POST(request: NextRequest, { params }: Context) {
   try {
     const { siteId } = await params; const auth = await workspaceAuth(request, siteId, true); if (!auth.ok) return auth.response;
     const body = await jsonBody(request); const customerId = auth.current.customer.id; const task = await imageTask(customerId, body);
-    const expectedCredits = await verifyQuote(task, "generate_image", undefined, body.quoteToken);
-    const pricing = await quoteWorkspaceAction({ siteId, action: "generate_image", task });
+    const priceAppSlug = (body as { priceApp?: unknown }).priceApp === "twin_generator" ? "twin_generator" : undefined;
+    const expectedCredits = await verifyQuote(task, "generate_image", undefined, body.quoteToken, task.revision, priceAppSlug);
+    const pricing = await quoteWorkspaceAction({ siteId, action: "generate_image", task, priceAppSlug });
     if (!pricing.available || pricing.credits !== expectedCredits) throw new WorkspaceError("workspace_quote_price_changed", 409);
     const key = request.headers.get("idempotency-key");
     if (!key || key.length > 180) throw new WorkspaceError("idempotency_key_required", 428);
@@ -44,7 +55,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     const baseUrls = resolveWorkerBaseUrls(publicUrlForRequest(request, "/").origin);
     const result = await submitGenerationJob({ siteId, customerId, aiAppSlug: "image_generator", entryPoint: "customer_workspace", authContext: { kind: "customer", actorId: customerId },
       idempotencyKey: `ugc-image:${key}`, baseUrls, skipWorkerDispatch: true, includeWorkerPayload: true,
-      params: { assetIds, fields: { userDirection: task.input.fields.detail, aspectRatio: task.input.options.aspect }, providerSelection: { mode: "fixed_provider", providerId: pricing.providerId, fallbackEnabled: false }, workspace: { kind: "image", expectedCredits } } });
+      params: { assetIds, fields: { userDirection: task.input.fields.detail, aspectRatio: task.input.options.aspect }, providerSelection: { mode: "fixed_provider", providerId: pricing.providerId, fallbackEnabled: false }, workspace: { kind: "image", expectedCredits, ...(priceAppSlug ? { priceApp: priceAppSlug } : {}) } } });
     if (result.reused && result.job.status !== "queued") return workspaceResponse({ ok: true, job: { id: result.job.id, status: result.job.status, creditsReserved: result.job.creditsReserved }, customerBalance: result.customerBalance, reused: true }, 202);
     if (result.job.creditsReserved !== expectedCredits) {
       await settleGenerationJobRelational({ siteId, jobId: result.job.id, requestId: `req_${result.job.id}`, status: "failed", error: "workspace_quote_price_changed" });

@@ -701,7 +701,7 @@ export async function quoteComposerGeneration(args: {
   return { available: true, credits, providerId: provider.id };
 }
 
-export async function quoteWorkspaceAction(args: { siteId: string; action: "generate_shot" | "compose_shot" | "generate_image"; task?: WorkspaceTask; shotId?: string }): Promise<{ available: boolean; credits?: number; providerId?: string; priceBinding?: string; reason?: string }> {  assertWorkspaceSite(args.siteId);
+export async function quoteWorkspaceAction(args: { siteId: string; action: "generate_shot" | "compose_shot" | "generate_image"; task?: WorkspaceTask; shotId?: string; /** Which site app prices this request. Defaults to image_generator so existing callers are unchanged. */ priceAppSlug?: "image_generator" | "twin_generator" }): Promise<{ available: boolean; credits?: number; providerId?: string; priceBinding?: string; reason?: string }> {  assertWorkspaceSite(args.siteId);
   if (isWorkspaceStabilityMockMode()) {
     if (args.action === "generate_shot") {
       const shot = args.task?.storyboard?.shots.find((candidate) => candidate.shotId === args.shotId);
@@ -714,7 +714,7 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
   }
   if (args.action !== "generate_shot") {
     const [app, providers] = await Promise.all([
-      prisma.siteAiApp.findFirst({ where: { siteId: args.siteId, enabled: true, aiApp: { slug: "image_generator" } }, select: { id: true, creditCost: true } }),
+      prisma.siteAiApp.findFirst({ where: { siteId: args.siteId, enabled: true, aiApp: { slug: args.priceAppSlug ?? "image_generator" } }, select: { id: true, creditCost: true } }),
       listPlatformAiProvidersRelational({ providerType: "image" })
     ]);
     const provider = selectBillingProvider({ providers, providerType: "image" })

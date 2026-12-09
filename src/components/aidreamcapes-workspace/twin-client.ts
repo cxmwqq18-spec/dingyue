@@ -1,10 +1,60 @@
 export type TwinAsset = { id: string; label: string; mimeType: string; role?: string; subjectRole?: string; previewUrl: string; previewStatus?: string };
-export type TwinActor = { actorId: string; name: string; imageUrl: string; voice: { refAudio?: string; voiceId?: string } };
+export type TwinActor = { actorId: string; name: string; imageUrl: string; gender?: string; ageRange?: string; languages?: string[]; voice: { refAudio?: string; voiceId?: string } };
 export type TwinConsent = { id: string; workflow: string; actorId: string | null; sourceAssetId: string; revision: number; status: string; expiresAt?: string | null };
 export type TwinJob = { id: string; workflow: string; actorId: string | null; consentId: string; consentRevision: number; status: string; revision: number; capabilityState: string; createdAt: string; result?: Record<string, unknown> | null; error?: string };
 export type TwinCapabilities = { productionReady?: boolean; mockAvailable?: boolean; voiceTwin?: { state: string; available: boolean; reason?: string }; components?: { database?: { available: boolean; state?: string } }; database?: { available: boolean; state?: string }; [key: string]: unknown };
 
+/** One image job started by the twin portrait generator (priced by twin_generator). */
+export type TwinImageJob = { id: string; status: string; creditsReserved: number; createdAt: string; updatedAt: string };
+export type TwinImageAsset = { id: string; jobId?: string | null; label?: string; mimeType?: string; previewUrl: string; downloadUrl?: string; previewStatus?: string; subjectRole?: string | null };
+export type TwinImageQuote = { available: boolean; credits: number | null; quoteToken?: string; reason?: string; expiresAt?: string };
+export type TwinImageResult = { jobs: TwinImageJob[]; assets: TwinImageAsset[] };
+
+/**
+ * Fixed direction for the presenter portrait. The result must look like the
+ * built-in system actors: a real, front-facing half-body headshot with a plain
+ * background, so the same person can be reused as an AI presenter.
+ */
+export const TWIN_PORTRAIT_PROMPT = [
+  "Turn the uploaded portrait into a presenter reference photo of the same adult person.",
+  "Keep this exact face, hairstyle, hair color, skin tone and natural skin texture; do not change the person's age, gender or ethnicity.",
+  "Half-body head-and-shoulders framing, facing the camera, looking straight ahead, relaxed neutral expression.",
+  "Plain neutral background with soft even studio lighting, no props, no text, no logos, no watermarks.",
+  "Photorealistic professional presenter headshot with sharp focus, accurate colors and natural skin detail."
+].join(" ");
+
+/** Request body for the shared image pipeline, priced by the twin_generator app. */
+export function twinImageBody(portraitUrl: string) {
+  return { toolId: "custom", prompt: TWIN_PORTRAIT_PROMPT, assetUrls: [portraitUrl], aspect: "1:1", priceApp: "twin_generator" } as const;
+}
+
+export function twinImageError(code?: string | null): string {
+  if (!code) return "Portrait generation did not start. Try again in a moment.";
+  if (/quote_(required|expired|changed|price_changed)/.test(code)) return "The price changed. Try again to see the current credit cost.";
+  if (/insufficient_credits|subscription_required/.test(code)) return "You need 1 credit for this generation. Top up your balance and try again.";
+  if (/image_reference_required|invalid_images|asset_not_owned|image_prompt_required/.test(code)) return "The selected portrait could not be used. Refresh and choose it again.";
+  if (/twin_job_not_ready/.test(code)) return "This portrait is still being created.";
+  if (/twin_output_missing/.test(code)) return "The portrait file is not ready yet. Try again in a moment.";
+  if (/provider_unavailable|billing_configuration|composition_provider/.test(code)) return "Portrait generation is temporarily unavailable. Try again later.";
+  if (/csrf/.test(code)) return "Your security token has expired. Reload this page before trying again.";
+  if (/login|not_authenticated/.test(code)) return "Your session has ended. Log in again to continue.";
+  if (/database|schema|storage_unavailable/.test(code)) return "Your portrait could not be saved right now. Try again in a moment.";
+  if (/twin_generation_failed|generation_failed|dispatch|worker/.test(code)) return "Generation failed and your credit was refunded. Retry with the same portrait.";
+  return "We could not create your portrait. Try again in a moment.";
+}
+
+export function twinImageStatus(job: TwinImageJob | null): string {
+  if (!job) return "";
+  if (["queued", "pending"].includes(job.status)) return "Queued";
+  if (["running", "processing"].includes(job.status)) return "Generating";
+  if (job.status === "succeeded") return "Ready";
+  if (job.status === "failed") return "Failed · credit refunded";
+  if (job.status === "cancelled") return "Cancelled · credit refunded";
+  return "Status unavailable";
+}
+
 export function twinError(code: string, status?: number): string {
+  if (/insufficient_credits|workspace_quote|quote_(required|expired|changed|price_changed)|^(image_|invalid_images|invalid_aspect|twin_)/.test(code)) return twinImageError(code);
   if (status === 401 || /login_required|not_authenticated/.test(code)) return "Your session has ended. Log in again to continue.";
   if (status === 409 || /revision_conflict/.test(code)) return "This profile changed in another window. Refresh to see the latest version before trying again.";
   if (/csrf/.test(code)) return "Your security token has expired. Reload this page before trying again.";
