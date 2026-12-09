@@ -165,6 +165,26 @@ function priceText(price: { amount: string; currency?: string }): string {
   return `${price.currency ? `${price.currency} ` : ""}${price.amount}`;
 }
 
+/**
+ * A page can be rendered before the CSRF cookie exists (fresh browser, cookie
+ * rotation in another tab, or a deploy that restarted the session store). In
+ * that state every mutation returns 403 and the user is told to log in again
+ * while still signed in. Refresh the cookie through the runtime endpoint and
+ * retry once with the live token.
+ */
+async function withCsrfRetry(siteId: string, run: () => Promise<Response>): Promise<Response> {
+  const first = await run();
+  if (first.status !== 403) return first;
+  const body = await first.clone().json().catch(() => ({} as { error?: string }));
+  if (!String(body?.error ?? "").startsWith("csrf_")) return first;
+  await fetch(`/api/sites/${encodeURIComponent(siteId)}/customer/runtime?profile=workspace`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+  }).catch(() => undefined);
+  return run();
+}
+
 function loginHrefForProduct(loginHref: string, sourceUrl: string): string {
   const login = new URL(loginHref, "https://workspace.invalid");
   const next = new URL(login.searchParams.get("next") || "/app/create?view=videoLink", "https://workspace.invalid");
@@ -221,16 +241,19 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
     setBusy("preview");
     setStatus("Opening the product page…");
     try {
-      const accepted = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief`, {
+      const accepted = await withCsrfRetry(siteId, () => fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief`, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
         headers: {
-          ...customerJsonHeaders(siteId),
+          // The live cookie wins: a page rendered before the CSRF cookie existed
+          // (or before it rotated) would otherwise send a stale/absent token and
+          // every import would fail with 403 "log in again".
           ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+          ...customerJsonHeaders(siteId),
         },
         body: JSON.stringify({ url: parsed.toString(), async: true }),
-      });
+      }));
       const acceptedBody = (await accepted.json().catch(() => ({}))) as { jobId?: string; error?: string };
       if (!accepted.ok || !acceptedBody.jobId) {
         setError(errorMessage(acceptedBody.error, accepted.status));
@@ -243,9 +266,10 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
         ready: "Preparing the preview…"
       };
       const deadline = Date.now() + 45_000;
+      const pollJobId = acceptedBody.jobId;
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 700));
-        const poll = await fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief?jobId=${encodeURIComponent(acceptedBody.jobId)}`, { credentials: "same-origin", cache: "no-store" });
+        const poll = await withCsrfRetry(siteId, () => fetch(`/api/sites/${encodeURIComponent(siteId)}/aivideosugc/tasks/product-brief?jobId=${encodeURIComponent(pollJobId)}`, { credentials: "same-origin", cache: "no-store" }));
         const state = (await poll.json().catch(() => ({}))) as { status?: string; stage?: string; preview?: unknown; error?: string };
         if (state.stage) setStatus(stageCopy[state.stage] ?? "Reading the product page…");
         if (state.status === "failed") {
@@ -278,19 +302,20 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
     setError("");
     setStatus(`Adding ${selectedImages.length} product photo${selectedImages.length === 1 ? "" : "s"}…`);
     try {
-      const response = await fetch(
+      const response = await withCsrfRetry(siteId, () => fetch(
         `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets/import-images`,
         {
           method: "POST",
           credentials: "same-origin",
           cache: "no-store",
           headers: {
-            ...customerJsonHeaders(siteId),
+            // Live cookie first: it is the token the server can verify right now.
             ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+            ...customerJsonHeaders(siteId),
           },
           body: JSON.stringify({ urls: selectedImages, label: preview.draft.title?.value?.trim() || undefined }),
         },
-      );
+      ));
       const result = (await response.json().catch(() => ({}))) as ProductUrlImportResponse;
       const assets = (result.assets ?? []).filter((asset) => asset?.id && asset.previewUrl);
       if (!response.ok || !assets.length) {
@@ -344,15 +369,16 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
   async function recordImport(assetId: string, brief: ConfirmedProductBrief, title?: string) {
     if (!customerId) return;
     try {
-      const response = await fetch(
+      const response = await withCsrfRetry(siteId, () => fetch(
         `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-imports`,
         {
           method: "POST",
           credentials: "same-origin",
           cache: "no-store",
           headers: {
-            ...customerJsonHeaders(siteId),
+            // Live cookie first: it is the token the server can verify right now.
             ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+            ...customerJsonHeaders(siteId),
           },
           body: JSON.stringify({
             assetId,
@@ -375,7 +401,7 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
             }
           })
         },
-      );
+      ));
       if (!response.ok) console.error("[aidreamcapes] product import history failed", response.status);
     } catch {
       // History is supplementary; the confirmed brief still rides on the task.

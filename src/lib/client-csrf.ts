@@ -13,8 +13,11 @@ export function csrfHeader(cookieName: string): Record<string, string> {
 export function jsonHeaders(cookieName: string, headers: HeadersInit = {}): HeadersInit {
   return {
     "Content-Type": "application/json",
-    ...csrfHeader(cookieName),
-    ...headers
+    // The live cookie wins over a caller-supplied token: a page rendered before
+    // the cookie existed (or before it rotated) would otherwise send a stale
+    // token and the mutation would fail with 403 "log in again".
+    ...headers,
+    ...csrfHeader(cookieName)
   };
 }
 
