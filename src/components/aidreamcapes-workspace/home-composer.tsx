@@ -300,8 +300,13 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     const pendingImages = pendingReferences.filter((item) => item.kind === "image").map((item, index) => ({ index: images.length + index + 1, label: named(item.localUrl, item.name || `img${images.length + index + 1}`), url: item.localUrl, kind: "image" as const, status: "uploading" as const }));
     const pendingVideos = pendingReferences.filter((item) => item.kind === "video").map((item, index) => ({ index: videos.length + index + 1, label: named(item.localUrl, item.name || `vid${videos.length + index + 1}`), url: item.localUrl, kind: "video" as const, status: "uploading" as const }));
     const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, label: named(item.localUrl, item.name || `aud${audios.length + index + 1}`), url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
-    return [...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
-  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames]);
+    // The chosen actor is on camera, so it must be mentionable too: `@act1`
+    // round-trips as a chip and stays a plain token in the prompt.
+    const actors = presenter
+      ? [{ index: 1, label: named(presenter.name || "actor", "actor1"), url: presenter.imageUrl, kind: "actor" as const }]
+      : [];
+    return [...actors, ...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
+  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter]);
   const citeCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
@@ -516,11 +521,11 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         <div className={styles.referenceRow}>
           {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} extra={<>
             {hidePresenterButton ? null : <div className={styles.referenceUploadColumn}>
-              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI presenter">
+              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI actor">
                 {presenter
                   ? <img className={styles.presenterThumb} src={presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? presenter.name : "Choose AI presenter"}</span>
+                <span>{presenter ? presenter.name : "Choose AI actor"}</span>
               </button>
               <span className={styles.referenceCount}>{presenter ? "On camera + voice" : "Optional"}</span>
               {presenter && onPresenterChange && <button type="button" className={styles.referenceRemoveLink} style={{ minHeight: 0, height: "auto", padding: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => onPresenterChange(null)}>Remove</button>}
@@ -539,7 +544,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
                 {presenter
                   ? <img className={styles.presenterThumb} src={presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? presenter.name : "Choose AI presenter"}</span>
+                <span>{presenter ? presenter.name : "Choose AI actor"}</span>
               </button>
               <span className={styles.referenceCount}>{presenter ? "Added as reference" : "Optional"}</span>
             </div>

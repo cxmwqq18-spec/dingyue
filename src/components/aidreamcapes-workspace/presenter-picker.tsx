@@ -54,27 +54,27 @@ export function PresenterPicker({ open, actors = [], selectedId, onClose, onSele
   );
 
   return <div className={styles.overlay} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className={styles.dialog} role="dialog" aria-modal="true" aria-label="Choose AI presenter">
+    <section className={styles.dialog} role="dialog" aria-modal="true" aria-label="Choose AI actor">
       <header className={styles.head}>
         <div>
-          <h2>Choose AI presenter</h2>
-          <p>The presenter appears on camera and speaks your script.</p>
+          <h2>Choose AI actor</h2>
+          <p>The actor appears on camera and speaks your script.</p>
         </div>
         <button type="button" className={styles.close} onClick={onClose} aria-label="Close dialog"><X size={20} /></button>
       </header>
       <label className={styles.search}>
         <Search size={16} aria-hidden="true" />
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search presenters" aria-label="Search presenters" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search actors" aria-label="Search actors" />
       </label>
       <div className={styles.tabs} role="tablist" aria-label="Presenter source">
-        {([["builtin", "Built-in presenters", builtin.length], ["owned", "My presenters", owned.length]] as const).map(([value, label, count]) => (
+        {([["builtin", "Built-in actors", builtin.length], ["owned", "My actors", owned.length]] as const).map(([value, label, count]) => (
           <button aria-selected={tab === value} className={`${styles.tab} ${tab === value ? styles.tabActive : ""}`} key={value} onClick={() => setTab(value)} role="tab" type="button">{label}<span className={styles.count}>{count}</span></button>
         ))}
       </div>
       <div className={styles.body}>
         {tab === "builtin"
-          ? group("Built-in presenters", filter(builtin), "No built-in presenter matches this search.")
-          : group("My presenters", filter(owned), "You haven't created a presenter yet.")}
+          ? group("Built-in actors", filter(builtin), "No built-in actor matches this search.")
+          : group("My actors", filter(owned), "You haven't created an actor yet.")}
       </div>
       <footer className={styles.foot}>
         <span className={styles.hint}><UserRound size={14} aria-hidden="true" /> Previews are voice references; nothing is trained.</span>

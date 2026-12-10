@@ -258,7 +258,7 @@ export function AssetsLibrary({
     <section className={styles.page} aria-labelledby="assets-library-title" translate="no">
       <header className={styles.head}>
         <h1 id="assets-library-title" className={styles.title}>Assets</h1>
-        <p className={styles.subtitle}>Reuse your product photos in any project. Presenters live in AI Presenters.</p>
+        <p className={styles.subtitle}>Reuse your product photos in any project. Actors live in AI Actors.</p>
       </header>
 
 
@@ -297,7 +297,7 @@ export function AssetsLibrary({
                     }}
                   />
                 </label>
-                <span className={styles.hint}>Images only. Your uploads are private to your account; presenters live in AI Presenters.</span>
+                <span className={styles.hint}>Images only. Your uploads are private to your account; actors live in AI Actors.</span>
               </div>
 
               <div className={styles.assetsFilterBar}>

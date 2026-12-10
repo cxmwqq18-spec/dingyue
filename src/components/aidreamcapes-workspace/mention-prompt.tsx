@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { ImageIcon, Music, Video } from "lucide-react";
+import { ImageIcon, Music, UserRound, Video } from "lucide-react";
 import styles from "./mention-prompt.module.css";
 
-export type MentionKind = "image" | "video" | "audio";
+export type MentionKind = "image" | "video" | "audio" | "actor";
 export type MentionReference = { index: number; label: string; url: string; kind?: MentionKind; status?: "uploading" };
 
 type MentionPromptProps = {
@@ -24,14 +24,14 @@ type MentionPromptProps = {
   mentionEnabled?: boolean;
 };
 
-const TOKEN_PATTERN = /@(img|vid|aud)(\d{1,3})/g;
+const TOKEN_PATTERN = /@(img|vid|aud|act)(\d{1,3})/g;
 
 function kindToken(kind: MentionKind | undefined): string {
-  return kind === "video" ? "vid" : kind === "audio" ? "aud" : "img";
+  return kind === "video" ? "vid" : kind === "audio" ? "aud" : kind === "actor" ? "act" : "img";
 }
 
 function kindFromToken(token: string): MentionKind {
-  return token === "vid" ? "video" : token === "aud" ? "audio" : "image";
+  return token === "vid" ? "video" : token === "aud" ? "audio" : token === "act" ? "actor" : "image";
 }
 
 function chipMeta(node: Node): { index: number; kind: MentionKind } | null {
@@ -311,11 +311,13 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
                   ? <span className={styles.optionIcon}><Music size={14} aria-hidden="true" /></span>
                   : reference.kind === "video"
                     ? <span className={styles.optionIcon}><Video size={14} aria-hidden="true" /></span>
-                    : <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={reference.url} alt="" width={24} height={24} />
-                    </>}
-                <span className={styles.optionCopy}><span>@{reference.label || `${kindToken(reference.kind)}${reference.index}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+                    : reference.kind === "actor"
+                      ? <span className={styles.optionIcon}><UserRound size={14} aria-hidden="true" /></span>
+                      : <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={reference.url} alt="" width={24} height={24} />
+                      </>}
+                <span className={styles.optionCopy}><span>@{reference.label || `${kindToken(reference.kind)}${reference.index}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );
           }) : <div className={styles.menuEmpty}>

@@ -269,7 +269,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
       const started = await request<{ job: TwinImageJob }>(`${base}/images`, { method: "POST", headers: { "Idempotency-Key": `twin-portrait:${crypto.randomUUID()}` }, body: JSON.stringify({ ...twinImageBody(url), quoteToken: quoted.quote.quoteToken }) });
       setImageJob(started.job);
       const credits = quoted.quote.credits ?? 1;
-      setNotice(`Generating your presenter portrait. ${credits} credit${credits === 1 ? "" : "s"} reserved now and refunded automatically if generation fails.`);
+      setNotice(`Generating your actor portrait. ${credits} credit${credits === 1 ? "" : "s"} reserved now and refunded automatically if generation fails.`);
     });
   }
 
@@ -318,16 +318,16 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   }, [loaded, imageJob?.id, imageJob?.status, imageAsset?.id]);
 
   return <section className={styles.workbench} aria-label="AI Twin workbench">
-    <header className={styles.heading}><div><span className={styles.eyebrow}>YOUR PRIVATE STUDIO</span><h1><span>AI Twin</span></h1><p><span>Keep your portrait and voice reference together in a personal presenter profile.</span></p></div><span className={styles.badge}>Private profiles</span></header>
+    <header className={styles.heading}><div><span className={styles.eyebrow}>YOUR PRIVATE STUDIO</span><h1><span>AI Twin</span></h1><p><span>Keep your portrait and voice reference together in a personal actor profile.</span></p></div><span className={styles.badge}>Private profiles</span></header>
     <div className={styles.explanation}><span className={styles.mark} aria-hidden="true">◎</span><div><h2><span>Your likeness. Your permission.</span></h2><p><span>A portrait profile is not a trained digital twin. Voice training and talking-video capabilities must be available before a cloned voice can be used.</span></p></div></div>
-    {!allowed ? <div className={styles.guest}><h2><span>Build your personal presenter</span></h2><p><span>Choose your own portrait and recording, confirm permission, and track saved requests here. Your uploads and requests require an account.</span></p><a className={styles.primary} href={loginHref}><span>Log in to continue</span></a></div> : <>
+    {!allowed ? <div className={styles.guest}><h2><span>Build your personal actor</span></h2><p><span>Choose your own portrait and recording, confirm permission, and track saved requests here. Your uploads and requests require an account.</span></p><a className={styles.primary} href={loginHref}><span>Log in to continue</span></a></div> : <>
       <div className={styles.toolbar}><div><strong><span>{loaded && capabilities?.voiceTwin?.state === "mock_only" ? "Simulation workspace" : "Workspace availability"}</span></strong><p><span>{loaded && capabilities?.voiceTwin?.state === "mock_only" ? "Real voice cloning is unavailable. Simulations test the saved workflow without training a voice." : loading ? "Checking saved profiles and service availability." : "Voice training is unavailable here. Refresh to check availability; saved profiles are kept."}</span></p></div><button type="button" className={styles.button} disabled={busy || loading} onClick={() => void refresh()}><span>{loading ? "Refreshing…" : "Refresh"}</span></button></div>
       {message ? <div role="alert" className={styles.error}><span>{message}</span><a href={loginHref}><span>Log in again</span></a></div> : null}
       {notice ? <p role="status" className={styles.notice}><span>{notice}</span></p> : null}
       <div className={styles.columns}>
         <form className={styles.panel} onSubmit={event => void create(event)}><div className={styles.sectionTitle}><span className={styles.step}>01</span><h2><span>Create a request</span></h2></div>
-          <fieldset disabled={!loaded || busy}><label className={styles.field}><span>Personal presenter</span><WorkspaceSelect ariaLabel="Personal presenter" className={styles.selectControl} value={actorId} options={[{ value: "", label: "Create a new presenter" }, ...actors.map(actor => ({ value: actor.actorId, label: actor.name }))]} onChange={value => { setActorId(value); setRights(false); }} /></label>
-          {!selectedActor ? <><label className={styles.field}><span>Presenter name</span><input value={name} maxLength={80} required onChange={event => setName(event.target.value)} placeholder="Your personal presenter" /></label>
+          <fieldset disabled={!loaded || busy}><label className={styles.field}><span>My actor</span><WorkspaceSelect ariaLabel="My actor" className={styles.selectControl} value={actorId} options={[{ value: "", label: "Create a new actor" }, ...actors.map(actor => ({ value: actor.actorId, label: actor.name }))]} onChange={value => { setActorId(value); setRights(false); }} /></label>
+          {!selectedActor ? <><label className={styles.field}><span>Actor name</span><input value={name} maxLength={80} required onChange={event => setName(event.target.value)} placeholder="Your actor name" /></label>
           <div className={styles.mediaField}>
             <div className={styles.mediaHeading}><span>Portrait photo</span><span>{portraits.length} uploaded</span></div>
             <div className={styles.mediaGrid} role="group" aria-label="Choose a portrait from your uploads">
@@ -358,15 +358,15 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
           </div>
           <div className={styles.metadata}><label className={styles.field}><span>Voice profile</span><WorkspaceSelect ariaLabel="Voice profile" className={styles.selectControl} value={gender} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} onChange={value => setGender(value)} /></label><label className={styles.field}><span>Adult age range</span><WorkspaceSelect ariaLabel="Adult age range" className={styles.selectControl} value={ageRange} options={["18-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-90"].map(value => ({ value, label: value }))} onChange={value => setAgeRange(value)} /></label></div>
           <label className={styles.field}><span>Recording language</span><WorkspaceSelect ariaLabel="Recording language" className={styles.selectControl} value={language} options={[["en", "English"], ["zh", "Chinese"], ["es", "Spanish"], ["pt", "Portuguese"], ["ja", "Japanese"], ["ko", "Korean"], ["th", "Thai"], ["vi", "Vietnamese"], ["id", "Indonesian"]].map(([value, label]) => ({ value, label }))} onChange={value => setLanguage(value)} /></label></> : null}
-          {selectedImage ? <div className={styles.preview}><img src={selectedImage} alt="Selected personal portrait" width={76} height={90} /><div><strong><span>{selectedActor?.name || name || "Your presenter"}</span></strong><p><span>Personal portrait · voice reference attached separately</span></p></div></div> : null}
+          {selectedImage ? <div className={styles.preview}><img src={selectedImage} alt="Selected personal portrait" width={76} height={90} /><div><strong><span>{selectedActor?.name || name || "Your actor"}</span></strong><p><span>Personal portrait · voice reference attached separately</span></p></div></div> : null}
           {selectedAudio ? <audio controls preload="none" src={selectedAudio} aria-label="Your voice reference" /> : null}
-          {selectedActor && !selectedActor.voice.refAudio ? <p className={styles.help}><span>This presenter has no owned voice recording. Create a new presenter with a recording to continue.</span></p> : null}
-          <label className={styles.check}><input type="checkbox" checked={rights} onChange={event => setRights(event.target.checked)} /><span>I am the adult shown and heard in these files, and I authorize use of my portrait and voice reference for this personal presenter. I can revoke this voice permission later.</span></label>
+          {selectedActor && !selectedActor.voice.refAudio ? <p className={styles.help}><span>This actor has no owned voice recording. Create a new actor with a recording to continue.</span></p> : null}
+          <label className={styles.check}><input type="checkbox" checked={rights} onChange={event => setRights(event.target.checked)} /><span>I am the adult shown and heard in these files, and I authorize use of my portrait and voice reference for this personal actor. I can revoke this voice permission later.</span></label>
           <label className={styles.check}><input type="checkbox" checked={demo} onChange={event => setDemo(event.target.checked)} /><span>I understand this is a simulation. It will not train a voice, verify my identity, or create a talking video.</span></label>
           <div className={styles.generator}>
-            <div className={styles.generatorHead}><h3><span>Generate a presenter portrait</span></h3>{imageCredits ? <span className={styles.price}>{imageCredits}</span> : null}</div>
-            <p className={styles.help}><span>Create a front-facing headshot from your selected portrait and use it as an AI presenter.</span></p>
-            <button type="button" className={styles.primary} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>{imagePending ? "Generating…" : "Generate presenter portrait"}</span></button>
+            <div className={styles.generatorHead}><h3><span>Generate an actor portrait</span></h3>{imageCredits ? <span className={styles.price}>{imageCredits}</span> : null}</div>
+            <p className={styles.help}><span>Create a front-facing headshot from your selected portrait and use it as an AI actor.</span></p>
+            <button type="button" className={styles.primary} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>{imagePending ? "Generating…" : "Generate actor portrait"}</span></button>
             {imageQuoteError ? <p role="alert" className={styles.help}><span>{imageQuoteError}</span></p> : null}
           </div>
           <button className={styles.primary} type="submit" disabled={!canCreate}><span>{busy ? "Saving…" : "Save & queue simulation"}</span></button>
@@ -375,19 +375,19 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
         <div className={styles.library}>
           <div className={styles.sectionTitle}><span className={styles.step}>02</span><h2><span>Your result</span></h2>{imageJob ? <span className={styles.count}>{twinImageStatus(imageJob)}</span> : null}</div>
           <div className={styles.result}>
-            {!imageJob ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>No portrait yet</span></h3><p><span>Generate a presenter portrait and it will appear here with download and presenter options.</span></p></div> : <>
+            {!imageJob ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>No portrait yet</span></h3><p><span>Generate an actor portrait and it will appear here with download and actor options.</span></p></div> : <>
               {imageAsset ? <>
                 {/* Private, authenticated customer assets cannot use the public image optimizer. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className={styles.resultImage} src={imageAsset.previewUrl} alt="Your generated presenter portrait" />
               </> : null}
-              {imagePending ? <><p className={styles.status}><span>{imageJob.status === "queued" ? "Queued. Your credit is reserved." : "Generating your presenter portrait…"}</span></p><progress aria-label="Generating your presenter portrait" /></> : null}
+              {imagePending ? <><p className={styles.status}><span>{imageJob.status === "queued" ? "Queued. Your credit is reserved." : "Generating your actor portrait…"}</span></p><progress aria-label="Generating your actor portrait" /></> : null}
               {imageJob.status === "succeeded" && !imageAsset ? <p className={styles.status}><span>Finishing your portrait…</span></p> : null}
               {imageJob.status === "succeeded" && imageAsset ? <p className={styles.status}><span>Ready. Saved to your assets.</span></p> : null}
               {imageMessage ? <p role="alert" className={styles.error}><span>{imageMessage}</span></p> : null}
               <div className={styles.actions}>
                 {imageAsset ? <a className={styles.button} href={imageAsset.downloadUrl || imageAsset.previewUrl} download><Download size={15} aria-hidden="true" /><span>Download</span></a> : null}
-                {imageJob.status === "succeeded" && imageAsset ? <button type="button" className={styles.primary} disabled={busy || !loaded} onClick={() => void applyPresenter()}><span>Use as presenter</span></button> : null}
+                {imageJob.status === "succeeded" && imageAsset ? <button type="button" className={styles.primary} disabled={busy || !loaded} onClick={() => void applyPresenter()}><span>Use as actor</span></button> : null}
                 {imageFailed ? <button type="button" className={styles.button} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>Retry</span></button> : null}
               </div>
             </>}
@@ -413,7 +413,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
           })}
           {consents.filter(consent => activeTwinConsent(consent) && !jobs.some(job => job.consentId === consent.id)).map(consent => <article key={consent.id} className={styles.card}><h3><span>{actors.find(actor => actor.actorId === consent.actorId)?.name || "Saved permission"}</span></h3><p className={styles.help}><span>Permission saved without a visible request. You can queue a simulation or revoke permission.</span></p><div className={styles.actions}><button type="button" className={styles.button} disabled={busy || !loaded || capabilities?.voiceTwin?.state !== "mock_only"} onClick={() => void mutate(() => queue(consent))}><span>Queue simulation</span></button><button type="button" className={styles.button} disabled={busy || !loaded} onClick={() => void revoke(consent)}><span>Revoke permission</span></button></div></article>)}
           <p className={styles.help}><span>Deleting a request keeps original uploads, your presenter, and consent audit history. It does not delete a provider voice. No provider voice is created by a simulation.</span></p>
-          {actors.length ? <section className={styles.profiles} aria-label="Personal presenters"><h2><span>Personal presenters</span></h2><p className={styles.help}><span>Portrait profiles with attached references. These profiles do not confirm identity or a trained voice.</span></p>{actors.map(actor => <div key={actor.actorId} className={styles.profileRow}><span>{actor.name}</span><button type="button" className={styles.danger} disabled={busy || !loaded} aria-label={`Delete personal presenter ${actor.name}`} onClick={() => void deletePresenter(actor)}><span>Delete presenter</span></button></div>)}</section> : null}
+          {actors.length ? <section className={styles.profiles} aria-label="My actors"><h2><span>My actors</span></h2><p className={styles.help}><span>Portrait profiles with attached references. These profiles do not confirm identity or a trained voice.</span></p>{actors.map(actor => <div key={actor.actorId} className={styles.profileRow}><span>{actor.name}</span><button type="button" className={styles.danger} disabled={busy || !loaded} aria-label={`Delete actor ${actor.name}`} onClick={() => void deletePresenter(actor)}><span>Delete actor</span></button></div>)}</section> : null}
         </div>
       </div>
     </>}

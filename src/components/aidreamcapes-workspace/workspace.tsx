@@ -1338,7 +1338,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             importDraftReferenceFiles(files);
           }} onChange={(event) => setPrompt(event.target.value)} placeholder="What should viewers notice about your product?" /><span className={styles.help}>{prompt.length} / {WORKSPACE_PROMPT_MAX_LENGTH} characters</span></label>
         </div>
-        {scene.needsActor && <p className={styles.help} style={{ marginTop: 16 }}>You can choose a presenter after saving the draft.</p>}
+        {scene.needsActor && <p className={styles.help} style={{ marginTop: 16 }}>You can choose an actor after saving the draft.</p>}
         {surface !== "product" && importedBriefNotice()}
         {/* Same control row as the home composer's footer: the draft honours
         the shared composer state, so a choice made here carries everywhere. */}
@@ -1610,10 +1610,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (!customer) { window.location.assign(currentLoginHref()); return null; }
     const selectedActor = catalog?.actors.find((item) => item.actorId === avatarSelectionId);
     const presenterScene = catalog?.scenes.find((item) => item.id === "presenter_showcase");
-    if (!selectedActor || !presenterScene) { setMessage("Choose a presenter before continuing."); return null; }
+    if (!selectedActor || !presenterScene) { setMessage("Choose an actor before continuing."); return null; }
     if (!avatarProductImages.length) { setMessage("Add at least one product photo before continuing."); return null; }
     if (!avatarScript.trim()) { setMessage("Add a script or key talking points before continuing."); return null; }
-    if (avatarModelUnavailable) { setMessage("No connected video model currently supports presenter speech."); return null; }
+    if (avatarModelUnavailable) { setMessage("No connected video model currently supports actor speech."); return null; }
 
     const input = defaultInput(presenterScene);
     input.actorId = selectedActor.actorId;
@@ -1686,10 +1686,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function openAvatarSubmitConfirm() {
     if (!customer) { window.location.assign(currentLoginHref()); return; }
     const selectedActor = catalog?.actors.find((item) => item.actorId === avatarSelectionId);
-    if (!selectedActor) { setMessage("Choose a presenter before continuing."); return; }
+    if (!selectedActor) { setMessage("Choose an actor before continuing."); return; }
     if (!avatarProductImages.length) { setMessage("Add at least one product photo before continuing."); return; }
     if (!avatarScript.trim()) { setMessage("Add a script or key talking points before continuing."); return; }
-    if (avatarModelUnavailable) { setMessage("No connected video model currently supports presenter speech."); return; }
+    if (avatarModelUnavailable) { setMessage("No connected video model currently supports actor speech."); return; }
     setBusy(true); setMessage("");
     try {
       const result = await request<{ quote: { available: boolean; credits?: number; reason?: string } }>("/generation-quote", {
@@ -2703,7 +2703,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </article>)}
             </div>
             {!imageResults.assets.length && !imageResults.jobs.length && <div className={styles.empty} style={{ marginTop: 16 }}>
-              <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product photo (and an AI presenter if you like) and describe the image above.</p>
+              <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product photo (and an AI actor if you like) and describe the image above.</p>
             </div>}
           </section>}
           {canBrowseTemplates && templatePickerCallout()}
@@ -3001,7 +3001,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               const optionalFields = section.fields.filter((field) => !field.required);
               return optionalFields.length ? <section key={section.id} className={styles.formSection}><h2>{section.label} (optional)</h2><div className={styles.fields}>{optionalFields.map((field) => renderField(field))}</div></section> : null;
             })}
-          {scene?.needsActor && <section className={styles.formSection}><div className={styles.sectionHead}><div><h2>Your presenter</h2><p className={styles.help}>One avatar and its voice throughout your video.</p></div><button className={styles.button} disabled={editingDisabled} onClick={() => setModal("actors")}><UserRound size={16} /><span>{actor ? "Change avatar" : "Choose avatar"}</span></button></div>{actor ? <div className={styles.row}><img loading="lazy" decoding="async" src={actor.imageUrl} alt={actor.name} width={64} height={70} style={{ objectFit: "contain", borderRadius: 8 }} /><div><strong>{actor.name}</strong><p className={styles.help}><span>{actor.voice.label || "Voice profile"}</span><span> · </span><span>{languageLabel(actor.voice.language)}</span></p>{actor.voice.refAudio && <audio src={actor.voice.refAudio} controls preload="none" aria-label={`${actor.name} voice sample`} style={{ height: 30, maxWidth: 220 }} />}</div></div> : <p className={styles.help}>Choose a presenter to continue. The presenter card includes its voice profile.</p>}</section>}
+          {scene?.needsActor && <section className={styles.formSection}><div className={styles.sectionHead}><div><h2>Your actor</h2><p className={styles.help}>One actor and its voice throughout your video.</p></div><button className={styles.button} disabled={editingDisabled} onClick={() => setModal("actors")}><UserRound size={16} /><span>{actor ? "Change avatar" : "Choose avatar"}</span></button></div>{actor ? <div className={styles.row}><img loading="lazy" decoding="async" src={actor.imageUrl} alt={actor.name} width={64} height={70} style={{ objectFit: "contain", borderRadius: 8 }} /><div><strong>{actor.name}</strong><p className={styles.help}><span>{actor.voice.label || "Voice profile"}</span><span> · </span><span>{languageLabel(actor.voice.language)}</span></p>{actor.voice.refAudio && <audio src={actor.voice.refAudio} controls preload="none" aria-label={`${actor.name} voice sample`} style={{ height: 30, maxWidth: 220 }} />}</div></div> : <p className={styles.help}>Choose an actor to continue. The actor card includes its voice profile.</p>}</section>}
             <section className={styles.formSection}><h2>Video settings</h2><p>Choose the format, language and style for this video.</p>{catalog?.billing && <div className={styles.notice}><span>{catalog.billing.creditsPerShot}</span><span> credits per generated clip. Your total depends on how many clips and new versions you generate.</span></div>}<div className={styles.parameterGrid}><div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={editingDisabled} value={task.input.modelId || activeModel?.id || ""} options={editorModelOptions} onChange={(value) => updateInput((input) => {
       const model = catalog?.models.find((candidate) => candidate.id === value);
       const options = { ...input.options };
@@ -3059,8 +3059,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         {view === "multi" && <section className={styles.section} aria-labelledby="workspace-multi-title">
           <header>
             <p className={styles.eyebrow}>AI Multi</p>
-            <h1 id="workspace-multi-title" style={{ margin: "4px 0 6px" }}>Several characters, one conversation</h1>
-            <p className={styles.help} style={{ maxWidth: 760 }}>Cast the characters, attach a product if they talk about one, then describe how they interact. This model accepts up to {multiReferenceMax} reference photos in total (characters + product).</p>
+            <h1 id="workspace-multi-title" style={{ margin: "4px 0 6px" }}>Several actors, one conversation</h1>
+            <p className={styles.help} style={{ maxWidth: 760 }}>Cast the actors, attach a product if they talk about one, then describe how they interact. This model accepts up to {multiReferenceMax} reference photos in total (actors + product).</p>
           </header>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "18px 0 6px" }}>
             {castActors.map((actor, index) => <div key={actor.actorId} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, border: "1px solid var(--line, #e3e6ec)", borderRadius: 12, minWidth: 180 }}>
@@ -3075,15 +3075,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </div>
               <button type="button" className={styles.iconButton} aria-label={`Remove ${actor.name}`} onClick={() => removeCastActor(actor.actorId)}><X size={14} /></button>
             </div>)}
-            <button type="button" className={styles.button} disabled={multiCastIds.length >= multiCapacity} onClick={() => setMultiCastPickerOpen(true)} title={multiCastIds.length >= multiCapacity ? `This model allows ${multiReferenceMax} references in total` : "Add a character"}>
-              <UserRound size={16} /><span>Add character</span>
+            <button type="button" className={styles.button} disabled={multiCastIds.length >= multiCapacity} onClick={() => setMultiCastPickerOpen(true)} title={multiCastIds.length >= multiCapacity ? `This model allows ${multiReferenceMax} references in total` : "Add actor"}>
+              <UserRound size={16} /><span>Add actor</span>
             </button>
           </div>
-          <p className={styles.help} style={{ margin: "0 0 14px" }}>{multiCapacity <= 0 ? "This model's reference budget is used up — remove a product photo or pick a model with more references." : `${castActors.length} character${castActors.length === 1 ? "" : "s"} · ${multiProductImages} product reference${multiProductImages === 1 ? "" : "s"} · ${Math.max(0, multiCapacity)} slot${multiCapacity === 1 ? "" : "s"} left`}</p>
+          <p className={styles.help} style={{ margin: "0 0 14px" }}>{multiCapacity <= 0 ? "This model's reference budget is used up — remove a product photo or pick a model with more references." : `${castActors.length} actor${castActors.length === 1 ? "" : "s"} · ${multiProductImages} product reference${multiProductImages === 1 ? "" : "s"} · ${Math.max(0, multiCapacity)} slot${multiCapacity === 1 ? "" : "s"} left`}</p>
           <HomeComposer
             tab="AI Video" showTabs={false} onTabChange={setComposerTab} prompt={prompt} onPromptChange={handleComposerPrompt}
             stepLabels={["Cast", "Product (optional)", "Script", "Generate"]}
-            placeholderOverride="Describe how the presenters interact with each other — e.g. “the host shows the product to the guest, she reacts, then they both recommend it”."
+            placeholderOverride="Describe how the actors interact with each other — e.g. “the host shows the product to the guest, she reacts, then they both recommend it”."
             catalog={catalog} actors={catalog?.actors ?? []} modelId={composerModel} onModelChange={setComposerModel}
             aspect={composerAspect} onAspectChange={setComposerAspect} duration={composerDuration} onDurationChange={setComposerDuration}
             resolution={composerResolution} onResolutionChange={setComposerResolution} creditsNote={composerCreditsNote}
@@ -3200,7 +3200,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
         {view === "actors" && presenterStudioEnabled && <>
           <div className={styles.creatorHeading}>
-            <div><span className={styles.creatorEyebrow}>PRESENTER STUDIO</span><h1>AI Avatar</h1><p>Choose a presenter, add your product photo and share the message you want them to cover.</p></div>
+            <div><span className={styles.creatorEyebrow}>ACTOR STUDIO</span><h1>AI Avatar</h1><p>Choose a presenter, add your product photo and share the message you want them to cover.</p></div>
             {customer && <span className={styles.creatorDraftHint}>Your work saves as a draft first</span>}
           </div>
           <div className={styles.creatorStudio}>
@@ -3214,7 +3214,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                 {!customer && <a className={styles.creatorLogin} href={loginHref}>Log in to upload a product photo</a>}
               </div>
               <div className={styles.creatorPortrait}>
-                {avatarSelection ? <img src={avatarSelection.imageUrl} alt={avatarSelection.name} /> : <div className={styles.creatorPortraitEmpty}><UserRound size={42} /><strong>Choose a presenter</strong><span>Preview your selected presenter here</span></div>}
+                {avatarSelection ? <img src={avatarSelection.imageUrl} alt={avatarSelection.name} /> : <div className={styles.creatorPortraitEmpty}><UserRound size={42} /><strong>Choose an actor</strong><span>Preview your selected actor here</span></div>}
                 {avatarSelection && <span className={styles.creatorPortraitTag}><span className={styles.creatorStatusDot} />Presenter selected</span>}
               </div>
               <div className={styles.creatorSelection}>
@@ -3490,7 +3490,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       </section></div>;
     })()}
     {modal === "product" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={styles.modal} role="dialog" aria-modal="true" aria-label="Add your product"><div className={styles.modalHeader}><h2>Add your product</h2><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div><p className={styles.help} style={{ margin: "0 0 10px" }}>Or import product details from a product page</p><ProductUrlImport siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginHref} onImported={importProduct} onImportedMany={importProducts} />{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}</section></div>}
-    {modal === "actors" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={`${styles.modal} ${presenterStudioEnabled ? styles.actorPickerModal : ""}`} role="dialog" aria-modal="true" aria-label="Choose a presenter"><div className={styles.modalHeader}><div><h2>{presenterStudioEnabled ? "Choose a presenter" : "Choose your avatar"}</h2>{presenterStudioEnabled && <p className={styles.help}>Preview voice profiles and choose who appears in your video.</p>}</div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}{renderActors(Boolean(task) || (presenterStudioEnabled && view === "actors"))}{!task && (!presenterStudioEnabled || view !== "actors") && <div className={styles.notice}>Choose a video scene first to select the presenter for your saved task.</div>}</section></div>}
+    {modal === "actors" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={`${styles.modal} ${presenterStudioEnabled ? styles.actorPickerModal : ""}`} role="dialog" aria-modal="true" aria-label="Choose an actor"><div className={styles.modalHeader}><div><h2>{presenterStudioEnabled ? "Choose an actor" : "Choose your avatar"}</h2>{presenterStudioEnabled && <p className={styles.help}>Preview voice profiles and choose who appears in your video.</p>}</div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}{renderActors(Boolean(task) || (presenterStudioEnabled && view === "actors"))}{!task && (!presenterStudioEnabled || view !== "actors") && <div className={styles.notice}>Choose a video scene first to select the actor for your saved task.</div>}</section></div>}
     {modal === "recreate" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Recreate a featured video">
       <div className={styles.modalHeader}><div><h2>Recreate a featured video</h2><p className={styles.help}>Pick an example. We prefill a short prompt and its reference frames — adjust them to your product.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
       <div className={styles.modalShowcaseGrid}>

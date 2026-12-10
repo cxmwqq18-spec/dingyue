@@ -6,9 +6,9 @@ import type { ActorAsset } from "@/lib/aidreamcapes-workspace/types";
 import styles from "./presenters-library.module.css";
 
 /**
- * Presenter library: the built-in cast on the left, the customer's own
- * presenters on the right. Assets only lists the customer's own uploads, so
- * this page is the single home for every presenter.
+ * Actor library: the built-in cast on the left, the customer's own actors on
+ * the right. Assets only lists the customer's own uploads, so this page is the
+ * single home for every actor.
  */
 export function PresentersLibrary({ actors = [], customerId, busy = false, onDelete, onLogin }: {
   actors?: ActorAsset[];
@@ -50,19 +50,19 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
   );
 
   const activeList = filter(tab === "builtin" ? builtin : owned);
-  const activeEmpty = tab === "builtin" ? "No built-in presenter matches this search." : "You haven't created a presenter yet.";
+  const activeEmpty = tab === "builtin" ? "No built-in actor matches this search." : "You haven't created an actor yet.";
   const tabs = [
-    { id: "builtin" as const, label: "Built-in presenters", count: builtin.length },
-    { id: "owned" as const, label: "My presenters", count: owned.length }
+    { id: "builtin" as const, label: "Built-in actors", count: builtin.length },
+    { id: "owned" as const, label: "My actors", count: owned.length }
   ];
 
   if (!customerId) {
     return <section className={styles.panel}>
       <header className={styles.head}>
         <div>
-          <p className={styles.eyebrow}>Presenter library</p>
-          <h1>AI Presenters</h1>
-          <p className={styles.intro}>Browse the built-in presenters. Log in to keep your own presenters here.</p>
+          <p className={styles.eyebrow}>AI Actors</p>
+          <h1>AI Actors</h1>
+          <p className={styles.intro}>Browse the built-in actors. Log in to keep your own actors here.</p>
         </div>
       </header>
       <a className={styles.login} href="#" onClick={(event) => { event.preventDefault(); onLogin?.(); }}>Log in to continue</a>
@@ -72,16 +72,16 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
   return <section className={styles.panel}>
     <header className={styles.head}>
       <div>
-        <p className={styles.eyebrow}>Presenter library</p>
-        <h1>AI Presenters</h1>
-        <p className={styles.intro}>Built-in presenters are ready to use. Your own presenters stay private to your account.</p>
+        <p className={styles.eyebrow}>AI Actors</p>
+        <h1>AI Actors</h1>
+        <p className={styles.intro}>Built-in actors are ready to use. Your own actors stay private to your account.</p>
       </div>
       <label className={styles.search}>
         <Search size={16} aria-hidden="true" />
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search presenters" aria-label="Search presenters" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search actors" aria-label="Search actors" />
       </label>
     </header>
-    <div className={styles.tabs} role="tablist" aria-label="Presenter source">
+    <div className={styles.tabs} role="tablist" aria-label="Actor source">
       {tabs.map((entry) => <button
         aria-controls="presenter-grid"
         aria-selected={tab === entry.id}
