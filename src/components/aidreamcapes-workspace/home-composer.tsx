@@ -94,6 +94,8 @@ export interface HomeComposerProps {
   /** Presenter chosen for the AI Video tab; the presenter appears on camera. */
   presenterId?: string;
   presenter?: ActorAsset | null;
+  /** Cast list for AI Multi: every cast actor is mentionable (@act1, @act2 …). */
+  mentionActors?: ActorAsset[];
   onPresenterChange?: (actor: ActorAsset | null) => void;
   /** AI Multi renders its own cast strip, so the composer hides this control. */
   hidePresenterButton?: boolean;
@@ -247,7 +249,7 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, presenterId, presenter, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, creditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -300,13 +302,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     const pendingImages = pendingReferences.filter((item) => item.kind === "image").map((item, index) => ({ index: images.length + index + 1, label: named(item.localUrl, item.name || `img${images.length + index + 1}`), url: item.localUrl, kind: "image" as const, status: "uploading" as const }));
     const pendingVideos = pendingReferences.filter((item) => item.kind === "video").map((item, index) => ({ index: videos.length + index + 1, label: named(item.localUrl, item.name || `vid${videos.length + index + 1}`), url: item.localUrl, kind: "video" as const, status: "uploading" as const }));
     const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, label: named(item.localUrl, item.name || `aud${audios.length + index + 1}`), url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
-    // The chosen actor is on camera, so it must be mentionable too: `@act1`
-    // round-trips as a chip and stays a plain token in the prompt.
-    const actors = presenter
-      ? [{ index: 1, label: named(presenter.name || "actor", "actor1"), url: presenter.imageUrl, kind: "actor" as const }]
-      : [];
+    // Actors on camera must be mentionable too: `@act1`, `@act2` … round-trip as
+    // chips and stay plain tokens in the prompt. AI Multi passes its whole cast.
+    const actorList = mentionActors?.length ? mentionActors : presenter ? [presenter] : [];
+    const actors = actorList.map((actor, index) => ({
+      index: index + 1,
+      label: named(actor.name || `actor${index + 1}`, `actor${index + 1}`),
+      url: actor.imageUrl,
+      kind: "actor" as const
+    }));
     return [...actors, ...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
-  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter]);
+  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter, mentionActors]);
   const citeCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
