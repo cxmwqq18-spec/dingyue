@@ -899,6 +899,12 @@ export interface PlatformAiProvider {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
+  /** 上游计费形态（仅后台展示）：按次 / 按秒。 */
+  billingMode?: "per_request" | "per_second";
+  /** 上游计费表达式原文，用于后台核对。 */
+  billingExpr?: string;
+  /** 最后一次从上游读会计费元数据的时间。 */
+  upstreamPricingSyncedAt?: string;
   /** 所属模型族；空值表示尚未归组（前端不展示）。 */
   groupId?: string;
   /** 族内标注（720p / fast / bukalian…），仅后台可见。 */
@@ -946,6 +952,8 @@ export interface PlatformAiRelay {
   label: string;
   baseUrl: string;
   apiKey?: string;
+  /** 只读计费元数据令牌；仅服务端使用，列表接口只返回掩码。 */
+  pricingApiToken?: string;
   protocol: "newapi";
   enabled: boolean;
   lastSyncedAt?: string;

@@ -96,6 +96,10 @@ type AiProviderRow = {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
+  /** 上游计费形态（只读，来自中转计费元数据）：按次 / 按秒。 */
+  billingMode?: "per_request" | "per_second";
+  billingExpr?: string | null;
+  upstreamPricingSyncedAt?: string | null;
   status: {
     configured: boolean;
     enabled: boolean;
@@ -190,6 +194,10 @@ type ProviderFormState = {
   priceVideoInputPerSecond: number;
   priceAudioInput: number;
   priceAudioInputPerSecond: number;
+  /** 上游计费元数据（只读展示，保存时不回传）。 */
+  billingMode?: "per_request" | "per_second";
+  billingExpr?: string;
+  upstreamPricingSyncedAt?: string;
   groupId: string | null;
   variantLabel: string;
   isDefaultVariant: boolean;
@@ -268,7 +276,10 @@ function providerForm(provider: AiProviderRow): ProviderFormState {
     priceVideoInput: provider.priceVideoInput ?? 0,
     priceVideoInputPerSecond: provider.priceVideoInputPerSecond ?? 0,
     priceAudioInput: provider.priceAudioInput ?? 0,
-    priceAudioInputPerSecond: provider.priceAudioInputPerSecond ?? 0
+    priceAudioInputPerSecond: provider.priceAudioInputPerSecond ?? 0,
+    billingMode: provider.billingMode ?? "per_request",
+    billingExpr: provider.billingExpr ?? undefined,
+    upstreamPricingSyncedAt: provider.upstreamPricingSyncedAt ?? undefined
   };
 }
 
@@ -313,6 +324,11 @@ function providerCapabilityText(provider: AiProviderRow) {
   }
   if (provider.providerType === "audio") return "独立音频供应商 · 仅配置";
   return "Chat Completions";
+}
+
+/** 上游计费形态的展示文案；未同步过元数据的通道不展示。 */
+function billingModeLabel(mode?: "per_request" | "per_second") {
+  return mode === "per_second" ? "Per second" : "Per request";
 }
 
 /** 列表上的价格摘要：显示基础价与已配置的档位数量。 */
@@ -790,6 +806,7 @@ function ProviderEditor({
                     <p className="text-[13px] font-semibold text-[#1d2939]">模型级计价</p>
                     <p className="mt-0.5 text-[11px] leading-5 text-[#667085]">{form.priceEnabled ? "本模型价格覆盖主题价，工作台会直接展示下面的积分。" : "当前沿用主题价与应用价，下面的档位价不会生效。"}</p>
                     {formulaNote ? <p className="mt-1 text-[11px] leading-5 text-[#245bd3]">{formulaNote}</p> : null}
+                    {form.upstreamPricingSyncedAt ? <p className="mt-1 text-[11px] leading-5 text-[#667085]">上游计费：<span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">{billingModeLabel(form.billingMode)}</span>{form.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{form.billingExpr}</span> : null}</p> : null}
                   </div>
                   <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式（USD/秒 × 时长 × 分辨率倍数 × 毛利）试算，保存后才生效">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
                   <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式试算（USD/秒 × 时长 × 分辨率倍数 × 毛利），填入表单但不保存">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
@@ -1346,7 +1363,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
         </div> : <WorkbenchTableShell>
           <WorkbenchTableHeader className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" columns={["模型 / 供应商", "类型 / 优先级", "API Base URL", "状态", "操作"]} />
           {filtered.length ? filtered.map((provider) => <WorkbenchTableRow className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" key={provider.id}>
-            <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div></div>
+            <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div>{provider.upstreamPricingSyncedAt || provider.billingExpr ? <div className="mt-1 text-[11px] leading-5"><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={provider.billingExpr ?? undefined}>{billingModeLabel(provider.billingMode)}</span>{provider.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{provider.billingExpr}</span> : null}</div> : null}</div>
             <div className="flex flex-wrap items-center gap-2"><StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} /><span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span></div>
             <div className="truncate font-mono text-[12px] text-[#667085]" title={provider.aiUrl}>{provider.aiUrl || "未配置"}</div>
             <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>

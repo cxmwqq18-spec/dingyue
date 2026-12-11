@@ -4,6 +4,7 @@ import { prisma, runPrismaReadWithReconnect } from "@/lib/prisma";
 import { defaultProviderCapabilities } from "@/lib/ai-model-capability-defaults";
 import { maskAiProviderKey } from "@/lib/ai-provider-config";
 import type { RelayModelClassification } from "@/lib/relay-model-catalog";
+import type { RelayPricingRow } from "@/lib/relay-pricing";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import { logoForVendor, modelFamilyFor } from "@/lib/ai-model-family";
 import { addAuditLogRelational, relationalUid, toPlatformAiProvider } from "./prisma-mappers";
@@ -20,6 +21,7 @@ function toPlatformAiRelay(record: {
   label: string;
   baseUrl: string;
   apiKey?: string | null;
+  pricingApiToken?: string | null;
   protocol: string;
   enabled: boolean;
   lastSyncedAt?: Date | null;
@@ -35,6 +37,7 @@ function toPlatformAiRelay(record: {
     label: record.label,
     baseUrl: record.baseUrl,
     apiKey: record.apiKey ?? undefined,
+    pricingApiToken: record.pricingApiToken ?? undefined,
     protocol: "newapi",
     enabled: record.enabled,
     lastSyncedAt: record.lastSyncedAt ? new Date(record.lastSyncedAt).toISOString() : undefined,
@@ -69,6 +72,7 @@ export async function upsertPlatformAiRelayRelational(params: {
   label: string;
   baseUrl: string;
   apiKey?: string;
+  pricingApiToken?: string;
   enabled?: boolean;
   actor?: string;
 }): Promise<PlatformAiRelay> {
@@ -80,6 +84,7 @@ export async function upsertPlatformAiRelayRelational(params: {
       label: params.label.trim(),
       baseUrl: params.baseUrl.trim(),
       apiKey: params.apiKey?.trim() || undefined,
+      pricingApiToken: params.pricingApiToken?.trim() || undefined,
       protocol: "newapi",
       enabled: params.enabled ?? true,
       updatedBy: params.actor
@@ -88,6 +93,8 @@ export async function upsertPlatformAiRelayRelational(params: {
       label: params.label.trim(),
       baseUrl: params.baseUrl.trim(),
       apiKey: params.apiKey?.trim() || existing?.apiKey || undefined,
+      // 计费令牌与调用 Key 同一规则：留空表示保留已保存的值，避免编辑其他字段时被清空。
+      pricingApiToken: params.pricingApiToken?.trim() || existing?.pricingApiToken || undefined,
       enabled: params.enabled ?? existing?.enabled ?? true,
       updatedBy: params.actor
     }
@@ -116,6 +123,7 @@ export async function upsertPlatformAiRelayRelational(params: {
       baseUrl: record.baseUrl,
       enabled: record.enabled,
       apiKeyUpdated: Boolean(params.apiKey?.trim()),
+      pricingTokenUpdated: Boolean(params.pricingApiToken?.trim()),
       channelsSynced
     }
   });
@@ -157,6 +165,9 @@ export type RelaySyncPlanEntry = {
   needsReview: boolean;
   reason: string;
   providerId?: string;
+  /** Upstream billing shape, derived from the relay pricing metadata. */
+  billingMode?: "per_request" | "per_second";
+  billingExpr?: string;
   /** Capabilities the sync will seed on create (durations/aspects/resolutions). */
   capabilities?: { durations: number[]; aspects: string[]; resolutions: string[]; source: string; needsReview: boolean };
 };
@@ -168,15 +179,22 @@ export type RelaySyncPlan = {
   updated: number;
   unchanged: number;
   removed: number;
+  /** Upstream billing metadata coverage: non-fatal, the model sync stands either way. */
+  pricing?: { ok: boolean; matched: number; total: number; message: string };
 };
 
 /**
  * 依据中转目录计算与当前关系数据的差异。
  * 只做计划，不写库；写库由 syncPlatformAiRelayModelsRelational 执行。
+ *
+ * `pricing` 是上游计费元数据（按 model_name 精确匹配）：只写进预览供操作员确认，
+ * 未命中或读取失败都不影响模型差异本身。
  */
 export async function planPlatformAiRelaySyncRelational(params: {
   relayId: string;
   models: RelayModelClassification[];
+  pricing?: Map<string, RelayPricingRow> | null;
+  pricingNote?: { ok: boolean; message: string; total: number };
 }): Promise<RelaySyncPlan> {
   const relay = await prisma.platformAiRelay.findUnique({ where: { id: params.relayId } });
   if (!relay) throw new Error("ai_relay_not_found");
@@ -187,6 +205,13 @@ export async function planPlatformAiRelaySyncRelational(params: {
   const aliasByModelId = new Map(aliases.map((alias) => [alias.modelId, alias.providerId]));
   const seen = new Set<string>();
   const entries: RelaySyncPlanEntry[] = [];
+  let pricingMatched = 0;
+  const pricingFor = (modelId: string) => {
+    const row = params.pricing?.get(modelId);
+    if (!row) return undefined;
+    pricingMatched += 1;
+    return { billingMode: row.billingMode, billingExpr: row.billingExpr || undefined };
+  };
 
   for (const model of params.models) {
     seen.add(model.modelId);
@@ -210,7 +235,8 @@ export async function planPlatformAiRelaySyncRelational(params: {
         action: changed ? "update" : "unchanged",
         needsReview: model.needsReview,
         reason: credentialsChanged ? `凭据已同步为当前中转 key；${model.reason}` : model.reason,
-        providerId: matched.id
+        providerId: matched.id,
+        ...pricingFor(model.modelId)
       });
       continue;
     }
@@ -224,6 +250,7 @@ export async function planPlatformAiRelaySyncRelational(params: {
       action: "create",
       needsReview: model.needsReview || defaults.needsReview,
       reason: defaults.needsReview ? `${model.reason}；能力参数待确认` : model.reason,
+      ...pricingFor(model.modelId),
       capabilities: {
         durations: defaults.videoDurations,
         aspects: defaults.videoAspectRatios,
@@ -256,7 +283,10 @@ export async function planPlatformAiRelaySyncRelational(params: {
     created: entries.filter((entry) => entry.action === "create").length,
     updated: entries.filter((entry) => entry.action === "update").length,
     unchanged: entries.filter((entry) => entry.action === "unchanged").length,
-    removed: entries.filter((entry) => entry.action === "remove").length
+    removed: entries.filter((entry) => entry.action === "remove").length,
+    pricing: params.pricingNote
+      ? { ok: params.pricingNote.ok, matched: pricingMatched, total: params.pricingNote.total, message: params.pricingNote.message }
+      : undefined
   };
 }
 
@@ -358,6 +388,11 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       });
     };
 
+    // 上游计费元数据只同步这三个字段，其它人工维护字段（优先级/启用/时长/价格）不碰。
+    const pricingData = (entry: RelaySyncPlanEntry) => (entry.billingMode
+      ? { billingMode: entry.billingMode, billingExpr: entry.billingExpr ?? null, upstreamPricingSyncedAt: new Date() }
+      : {});
+
     for (const entry of params.entries) {
       if (entry.action === "remove") {
         const matched = (entry.providerId ? existing.find((provider) => provider.id === entry.providerId) : undefined)
@@ -378,6 +413,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               apiKey: relay.apiKey?.trim() || matched.apiKey,
               syncState: "synced",
               lastSeenAt: new Date(),
+              ...pricingData(creator),
               updatedBy: params.actor
             }
           });
@@ -400,7 +436,18 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       if (entry.action === "unchanged") {
         unchangedCount += 1;
         const matched = existingByModelId.get(entry.upstreamModelId);
-        if (matched) await tx.platformAiProvider.update({ where: { id: matched.id }, data: { lastSeenAt: new Date(), syncState: "synced" } });
+        if (matched) {
+          // 模型没变化，但上游计费元数据可能变了：只补这三个字段，其余保持不动。
+          const pricing = pricingData(entry);
+          const pricingChanged = Boolean(entry.billingMode) && (
+            matched.billingMode !== entry.billingMode
+            || (matched.billingExpr ?? null) !== (entry.billingExpr ?? null)
+          );
+          await tx.platformAiProvider.update({
+            where: { id: matched.id },
+            data: { lastSeenAt: new Date(), syncState: "synced", ...(pricingChanged ? pricing : {}) }
+          });
+        }
         continue;
       }
 
@@ -421,6 +468,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               apiKey: relay.apiKey?.trim() || matched.apiKey,
               syncState: "synced",
               lastSeenAt: new Date(),
+              ...pricingData(entry),
               updatedBy: params.actor
             }
           });
@@ -442,6 +490,15 @@ export async function syncPlatformAiRelayModelsRelational(params: {
 
       if (entry.action === "create") {
         if (consumedRenames.has(entry.upstreamModelId)) {
+          // 改名接管：新名字已经写进被复用的通道，计费元数据同样要落到这一行。
+          const renamedProviderId = [...renameSourceByProviderId.entries()]
+            .find(([, creator]) => creator.upstreamModelId === entry.upstreamModelId)?.[0];
+          if (renamedProviderId) {
+            await tx.platformAiProvider.update({
+              where: { id: renamedProviderId },
+              data: { ...pricingData(entry), updatedBy: params.actor }
+            });
+          }
           updatedCount += 1;
           continue;
         }
@@ -474,6 +531,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             upstreamModelId: entry.upstreamModelId,
             syncState: "synced",
             lastSeenAt: new Date(),
+            ...pricingData(entry),
             updatedBy: params.actor
           }
         });
@@ -586,6 +644,9 @@ export async function getPlatformAiRelayOverviewRelational() {
       baseUrl: relay.baseUrl,
       apiKeyPreview: maskAiProviderKey(relay.apiKey),
       apiKeyConfigured: Boolean(relay.apiKey?.trim()),
+      // 计费令牌同样只回掩码，明文仅在显式 reveal 时返回。
+      pricingTokenPreview: maskAiProviderKey(relay.pricingApiToken),
+      pricingTokenConfigured: Boolean(relay.pricingApiToken?.trim()),
       protocol: relay.protocol,
       enabled: relay.enabled,
       lastSyncedAt: relay.lastSyncedAt,

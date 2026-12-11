@@ -195,6 +195,11 @@ model PlatformAiProvider {
   priceVideoInputPerSecond Int @default(0)
   priceAudioInput       Int   @default(0)
   priceAudioInputPerSecond Int @default(0)
+  /// Upstream billing shape from the relay pricing metadata (display only).
+  /// Customer pricing still comes from the price* fields above.
+  billingMode         String   @default("per_request") // per_request | per_second
+  billingExpr         String?
+  upstreamPricingSyncedAt DateTime?
   groupId             String?
   variantLabel        String?
   isDefaultVariant    Boolean  @default(false)
@@ -230,6 +235,9 @@ model PlatformAiRelay {
   label              String
   baseUrl            String
   apiKey             String?
+  /// Read-only upstream pricing/config token (New API access token). Stored
+  /// server-side only and masked in list APIs, same as apiKey.
+  pricingApiToken    String?
   protocol           String   @default("newapi")
   enabled            Boolean  @default(true)
   lastSyncedAt       DateTime?

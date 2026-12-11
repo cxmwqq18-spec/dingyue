@@ -1483,6 +1483,9 @@ export function toPlatformAiProvider(record: {
   priceVideoInputPerSecond?: number | null;
   priceAudioInput?: number | null;
   priceAudioInputPerSecond?: number | null;
+  billingMode?: string | null;
+  billingExpr?: string | null;
+  upstreamPricingSyncedAt?: Date | string | null;
   groupId?: string | null;
   variantLabel?: string | null;
   isDefaultVariant?: boolean | null;
@@ -1540,6 +1543,9 @@ export function toPlatformAiProvider(record: {
     priceVideoInputPerSecond: Number.isFinite(Number(record.priceVideoInputPerSecond)) ? Math.max(0, Math.trunc(Number(record.priceVideoInputPerSecond))) : 0,
     priceAudioInput: Number.isFinite(Number(record.priceAudioInput)) ? Math.max(0, Math.trunc(Number(record.priceAudioInput))) : 0,
     priceAudioInputPerSecond: Number.isFinite(Number(record.priceAudioInputPerSecond)) ? Math.max(0, Math.trunc(Number(record.priceAudioInputPerSecond))) : 0,
+    billingMode: record.billingMode === "per_second" ? "per_second" : "per_request",
+    billingExpr: record.billingExpr ?? undefined,
+    upstreamPricingSyncedAt: toIsoString(record.upstreamPricingSyncedAt) ?? undefined,
     groupId: record.groupId ?? undefined,
     variantLabel: record.variantLabel ?? undefined,
     isDefaultVariant: Boolean(record.isDefaultVariant),

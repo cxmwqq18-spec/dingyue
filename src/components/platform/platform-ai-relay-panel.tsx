@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CloudDownload, Eye, EyeOff, Link2, RefreshCw, Save, Trash2 } from "lucide-react";
+import { CloudDownload, Eye, EyeOff, Link2, ReceiptText, RefreshCw, Save, Trash2 } from "lucide-react";
 import { WorkbenchActionButton, WorkbenchTableHeader, WorkbenchTableRow, WorkbenchTableShell } from "@/components/admin/design-workbench";
 import { ErpCheckboxRow, ErpField, ErpFormGrid, ErpInput, ErpSection, ErpToolbar, ErpToolbarField } from "@/components/admin/erp-primitives";
 import { StatusPill } from "@/components/ui";
@@ -15,6 +15,8 @@ type RelayRow = {
   baseUrl: string;
   apiKeyPreview: string;
   apiKeyConfigured: boolean;
+  pricingTokenPreview?: string;
+  pricingTokenConfigured?: boolean;
   protocol: string;
   enabled: boolean;
   lastSyncedAt?: string;
@@ -55,6 +57,8 @@ type RelayPlanEntry = {
   needsReview: boolean;
   reason: string;
   providerId?: string;
+  billingMode?: "per_request" | "per_second";
+  billingExpr?: string;
 };
 
 type RelayPlan = {
@@ -64,6 +68,16 @@ type RelayPlan = {
   updated: number;
   unchanged: number;
   removed: number;
+  pricing?: { ok: boolean; matched: number; total: number; message: string };
+};
+
+type PricingPreview = {
+  ok: boolean;
+  total: number;
+  matched: number;
+  catalogueSize: number;
+  message: string;
+  samples: Array<{ modelName: string; billingMode: "per_request" | "per_second"; billingExpr: string; upstreamBillingMode: string }>;
 };
 
 const actionLabel: Record<RelayPlanEntry["action"], string> = {
@@ -97,12 +111,15 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
   const [message, setMessage] = useState("配置中转平台后，可一键读取上游模型目录并同步为平台通道。API Key 只保存在服务端。");
   const [editing, setEditing] = useState<RelayRow | null>(null);
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ label: "", baseUrl: "", apiKey: "", enabled: true });
+  const [form, setForm] = useState({ label: "", baseUrl: "", apiKey: "", pricingApiToken: "", enabled: true });
   const [saving, setSaving] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [plan, setPlan] = useState<RelayPlan | null>(null);
+  const [pricing, setPricing] = useState<PricingPreview | null>(null);
   const [keyVisible, setKeyVisible] = useState(false);
+  const [pricingTokenVisible, setPricingTokenVisible] = useState(false);
   const [revealingKey, setRevealingKey] = useState(false);
+  const [readingPricingId, setReadingPricingId] = useState<string | null>(null);
   // SSR 已注入首屏数据时跳过挂载请求；手动「刷新」与变更后的加载仍然可用。
   const [hasInitialPayload] = useState(Boolean(initialPayload));
 
@@ -120,7 +137,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
 
   async function request(endpoint: string, init: RequestInit) {
     const response = await fetch(endpoint, { ...init, credentials: "same-origin", headers: platformJsonHeaders(init.headers) });
-    const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; plan?: RelayPlan; apiKey?: string; relay?: RelayRow; relays?: RelayRow[]; providers?: Record<string, RelayProviderRow[]> };
+    const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; plan?: RelayPlan; apiKey?: string; pricingApiToken?: string; pricing?: PricingPreview; relay?: RelayRow; relays?: RelayRow[]; providers?: Record<string, RelayProviderRow[]> };
     if (!response.ok) {
       if (response.status === 401 && result.error === "platform_login_required") router.push("/platform/login");
       throw new Error(relayErrorLabel(result.error, result.message));
@@ -131,16 +148,20 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
   function startCreate() {
     setCreating(true);
     setEditing(null);
-    setForm({ label: "", baseUrl: "", apiKey: "", enabled: true });
+    setForm({ label: "", baseUrl: "", apiKey: "", pricingApiToken: "", enabled: true });
     setKeyVisible(false);
+    setPricingTokenVisible(false);
+    setPricing(null);
     setMessage("填写中转平台地址与 API Key，保存后即可读取上游模型目录。");
   }
 
   function startEdit(relay: RelayRow) {
     setCreating(false);
     setEditing(relay);
-    setForm({ label: relay.label, baseUrl: relay.baseUrl, apiKey: "", enabled: relay.enabled });
+    setForm({ label: relay.label, baseUrl: relay.baseUrl, apiKey: "", pricingApiToken: "", enabled: relay.enabled });
     setKeyVisible(false);
+    setPricingTokenVisible(false);
+    setPricing(null);
     setMessage("API Key 留空表示保留已保存的密钥。");
   }
 
@@ -148,6 +169,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
     setCreating(false);
     setEditing(null);
     setKeyVisible(false);
+    setPricingTokenVisible(false);
   }
 
   async function revealApiKey() {
@@ -169,6 +191,47 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
     }
   }
 
+  async function revealPricingToken() {
+    if (pricingTokenVisible) { setPricingTokenVisible(false); return; }
+    if (form.pricingApiToken.trim()) { setPricingTokenVisible(true); return; }
+    if (!editing) { setMessage("新增时请直接粘贴计费访问令牌。"); return; }
+    setRevealingKey(true);
+    setMessage("正在读取已保存的计费访问令牌…");
+    try {
+      const result = await request("/api/platform/ai-relays", { method: "POST", body: JSON.stringify({ action: "reveal_pricing", relayId: editing.id }) });
+      const token = result.pricingApiToken;
+      if (!token) { setMessage("该中转平台尚未保存计费访问令牌。"); return; }
+      setForm((current) => ({ ...current, pricingApiToken: token }));
+      setPricingTokenVisible(true);
+      setMessage("已显示当前保存的计费访问令牌；如需更换，把新的令牌完整粘贴进来再保存。");
+    } catch (error) {
+      setMessage(`读取失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setRevealingKey(false);
+    }
+  }
+
+  async function readPricing(relay: RelayRow) {
+    setReadingPricingId(relay.id);
+    setPricing(null);
+    try {
+      const result = await request("/api/platform/ai-relays", {
+        method: "POST",
+        body: JSON.stringify({ action: "pricing_preview", relayId: relay.id })
+      });
+      const preview = result.pricing ?? null;
+      setPricing(preview);
+      if (!preview) { setMessage("上游未返回计费元数据。"); return; }
+      setMessage(preview.ok
+        ? `${preview.message}；目录 ${preview.catalogueSize} 个模型，命中 ${preview.matched} 个计费元数据。`
+        : `${preview.message}${relay.pricingTokenConfigured ? "" : "请先在上方保存计费访问令牌。"}`);
+    } catch (error) {
+      setMessage(`读取计费元数据失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally {
+      setReadingPricingId(null);
+    }
+  }
+
   async function save() {
     if (!form.label.trim()) { setMessage("请输入中转平台名称。"); return; }
     if (!form.baseUrl.trim()) { setMessage("请输入中转平台地址。"); return; }
@@ -182,6 +245,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
           label: form.label.trim(),
           baseUrl: form.baseUrl.trim(),
           apiKey: form.apiKey.trim() || undefined,
+          pricingApiToken: form.pricingApiToken.trim() || undefined,
           enabled: form.enabled
         })
       });
@@ -322,6 +386,12 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
                 <button aria-label={keyVisible ? "隐藏 API Key" : "显示 API Key"} className="admin_btn inline-flex h-[38px] shrink-0 items-center gap-1 px-3" disabled={revealingKey} onClick={() => void revealApiKey()} type="button">{keyVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{revealingKey ? "读取中" : keyVisible ? "隐藏" : "显示"}</button>
               </div>
             </ErpField>
+            <ErpField label="计费访问令牌" hint="只读权限的访问令牌（New API 安全设置里创建），用于读取上游计费形态；与调用用的 API Key 不是同一个。" span="full">
+              <div className="flex gap-2">
+                <ErpInput autoComplete="new-password" className="min-w-0 flex-1 font-mono" onChange={(event) => setForm((current) => ({ ...current, pricingApiToken: event.target.value }))} placeholder={editing ? "留空保留当前令牌（点「显示」可查看）" : "粘贴计费访问令牌（可留空，之后补）"} type={pricingTokenVisible ? "text" : "password"} value={form.pricingApiToken} />
+                <button aria-label={pricingTokenVisible ? "隐藏计费访问令牌" : "显示计费访问令牌"} className="admin_btn inline-flex h-[38px] shrink-0 items-center gap-1 px-3" disabled={revealingKey} onClick={() => void revealPricingToken()} type="button">{pricingTokenVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{revealingKey ? "读取中" : pricingTokenVisible ? "隐藏" : "显示"}</button>
+              </div>
+            </ErpField>
           </ErpFormGrid>
           <div className="mt-4"><ErpCheckboxRow checked={form.enabled} label="启用该中转平台" onChange={(value) => setForm((current) => ({ ...current, enabled: value }))} /></div>
           <div className="mt-4 flex justify-end gap-2">
@@ -339,11 +409,12 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
               <WorkbenchTableRow className="md:grid-cols-[minmax(180px,0.8fr)_minmax(200px,1fr)_minmax(150px,0.6fr)_minmax(220px,0.9fr)_minmax(280px,1.2fr)]" key={relay.id}>
                 <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{relay.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#98a2b3]">{relay.apiKeyConfigured ? relay.apiKeyPreview : "no API key"}</div></div>
                 <div className="truncate font-mono text-[12px] text-[#667085]" title={relay.baseUrl}>{relay.baseUrl}</div>
-                <div className="flex flex-wrap gap-2"><StatusPill label={`${synced.length} 通道`} tone={synced.length ? "good" : "neutral"} />{relay.enabled ? <StatusPill label="启用" tone="good" /> : <StatusPill label="停用" tone="warn" />}</div>
+                <div className="flex flex-wrap gap-2"><StatusPill label={`${synced.length} 通道`} tone={synced.length ? "good" : "neutral"} />{relay.enabled ? <StatusPill label="启用" tone="good" /> : <StatusPill label="停用" tone="warn" />}{relay.pricingTokenConfigured ? <StatusPill label="计费令牌已存" tone="good" /> : <StatusPill label="无计费令牌" tone="neutral" />}</div>
                 <div className="text-[12px] leading-5 text-[#667085]">{relay.lastSyncedAt ? <span className="font-mono text-[11px]">{new Date(relay.lastSyncedAt).toLocaleString("zh-CN")}</span> : <span className="text-[#98a2b3]">尚未同步</span>}{relay.lastSyncStatus === "failed" ? <span className="mt-1 block text-[11px] text-[#b42318]">{relay.lastSyncError ?? "同步失败"}</span> : null}</div>
                 <div className="flex flex-wrap gap-2">
                   <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] disabled:opacity-55" disabled={syncingId === relay.id} onClick={() => void preview(relay)} type="button"><CloudDownload className="h-3.5 w-3.5" />{syncingId === relay.id ? "读取中" : "预览差异"}</button>
                   <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] disabled:opacity-55" disabled={syncingId === relay.id} onClick={() => void sync(relay)} type="button"><RefreshCw className="h-3.5 w-3.5" />{syncingId === relay.id ? "同步中" : "立即同步"}</button>
+                  <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] disabled:opacity-55" disabled={readingPricingId === relay.id} onClick={() => void readPricing(relay)} type="button"><ReceiptText className="h-3.5 w-3.5" />{readingPricingId === relay.id ? "读取中" : "读取计费元数据"}</button>
                   <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => startEdit(relay)} type="button"><Link2 className="h-3.5 w-3.5" />编辑</button>
                   <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={syncingId === relay.id} onClick={() => void remove(relay)} type="button"><Trash2 className="h-3.5 w-3.5" />删除</button>
                 </div>
@@ -362,14 +433,36 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
             <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setPlan(null)} type="button">关闭</button>
           </div>
           <WorkbenchTableShell>
-            <WorkbenchTableHeader className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" columns={["上游模型 ID", "能力类型", "适配协议", "动作", "说明"]} />
+            <WorkbenchTableHeader className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(120px,0.7fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" columns={["上游模型 ID", "能力类型", "适配协议", "上游计费", "动作", "说明"]} />
             {plan.entries.map((entry) => (
-              <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" key={`${entry.action}:${entry.upstreamModelId}`}>
+              <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(120px,0.7fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" key={`${entry.action}:${entry.upstreamModelId}`}>
                 <div className="truncate font-mono text-[12px] text-[#18212f]">{entry.upstreamModelId || "(未知)"}</div>
                 <div><StatusPill label={platformAiProviderTypeLabel(entry.providerType)} tone={entry.providerType === "video" ? "neutral" : "good"} /></div>
                 <div className="truncate font-mono text-[11px] text-[#667085]">{entry.apiProtocol}</div>
+                <div className="min-w-0 text-[11px] leading-5">{entry.billingMode ? <><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={entry.billingExpr}>{entry.billingMode === "per_second" ? "Per second" : "Per request"}</span>{entry.billingExpr ? <div className="mt-0.5 break-all font-mono text-[10px] text-[#98a2b3]">{entry.billingExpr}</div> : null}</> : <span className="text-[#98a2b3]">—</span>}</div>
                 <div><StatusPill label={actionLabel[entry.action]} tone={entry.action === "create" ? "good" : entry.action === "remove" ? "warn" : "neutral"} /></div>
                 <div className="text-[12px] leading-5 text-[#8a94a6]">{entry.needsReview ? "需人工确认能力：" : ""}{entry.reason}</div>
+              </WorkbenchTableRow>
+            ))}
+          </WorkbenchTableShell>
+          {plan.pricing ? <p className="mt-2 text-[11px] leading-5 text-[#667085]">{plan.pricing.ok ? `上游计费元数据：读取 ${plan.pricing.total} 条，命中本次目录 ${plan.pricing.matched} 个模型。` : `上游计费元数据未同步：${plan.pricing.message}`}</p> : null}
+        </div>
+      ) : null}
+
+      {pricing ? (
+        <div className="mt-4 rounded-[8px] border border-[#e6ebf2] bg-white p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-[14px] font-semibold text-[#1d2939]">{`上游计费元数据（共 ${pricing.total} 条 · 目录命中 ${pricing.matched}/${pricing.catalogueSize}）`}</h3>
+            <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setPricing(null)} type="button">关闭</button>
+          </div>
+          <p className="mb-3 text-[11px] leading-5 text-[#667085]">{pricing.message}。这里只用于判断模型是按次还是按秒计费；客户价格仍按平台积分规则计算。</p>
+          <WorkbenchTableShell>
+            <WorkbenchTableHeader className="md:grid-cols-[minmax(200px,1.2fr)_minmax(120px,0.6fr)_minmax(260px,1.6fr)]" columns={["上游模型 ID", "计费形态", "上游表达式"]} />
+            {pricing.samples.map((sample) => (
+              <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(120px,0.6fr)_minmax(260px,1.6fr)]" key={`pricing:${sample.modelName}`}>
+                <div className="truncate font-mono text-[12px] text-[#18212f]">{sample.modelName}</div>
+                <div><StatusPill label={sample.billingMode === "per_second" ? "Per second" : "Per request"} tone={sample.billingMode === "per_second" ? "warn" : "neutral"} /></div>
+                <div className="break-all font-mono text-[11px] text-[#667085]">{sample.billingExpr || "—"}</div>
               </WorkbenchTableRow>
             ))}
           </WorkbenchTableShell>
