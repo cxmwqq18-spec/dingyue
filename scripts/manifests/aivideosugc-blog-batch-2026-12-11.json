@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-11",
+  "siteId": "site_aidreamcapes",
+  "target": "production",
+  "mode": "applied",
+  "baseHash": "adc0ad2ca58836d284fa346ee749f873d8ce052d07a31ec16f3156ea3d021ef6",
+  "slugs": [
+    "/blog/fast-fashion-marketing-testing-20-clothing-skus-in-one-day",
+    "/blog/home-decor-ads-how-to-skip-the-studio-and-build-digital-sets",
+    "/blog/instagram-reels-ads-turning-product-photography-into-video",
+    "/blog/omnichannel-video-strategy-centralizing-assets-for-meta-and-tiktok"
+  ],
+  "cycle": {
+    "predecessor": "/blog/why-ai-ugc-fails-for-financial-services-marketing",
+    "head": "/blog/why-ai-ugc-fails-for-health-and-fitness-brands"
+  },
+  "note": "Content-only addition. Rollback: delete the four rows, remove their hub cards, restore the predecessor next and the head prev links."
+}
