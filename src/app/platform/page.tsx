@@ -447,11 +447,11 @@ async function PlatformModuleContent({
   if (activeModule === "gateway") {
     return (
       <div className="grid gap-4">
+        <PlatformAiRelayPanel initialPayload={relayPayload} />
+
         <ErpSection description="平台级 AI 供应商配置，按 AI 生图和 AI 生成视频两类独立维护优先 provider 和 fallback 队列。" eyebrow="ai provider" title="AI 配置面板">
           <PlatformAiProviderPanel initialStatus={platformAiProviderStatus} />
         </ErpSection>
-
-        <PlatformAiRelayPanel initialPayload={relayPayload} />
 
         <ErpSection description="Home 展示的精选案例：客户点「Use this video」只会预填提示词与一张参考帧，不会复制原视频。" eyebrow="home showcase" title="精选案例">
           <PlatformCuratedVideoPanel />
