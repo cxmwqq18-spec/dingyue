@@ -1,0 +1,41 @@
+{
+  "packVersion": "hfw-2026-12-11",
+  "siteId": "site_aidreamcapes",
+  "skills": [
+    {
+      "slug": "product-shot-catalog",
+      "file": "product-shot-catalog.md",
+      "version": "hf-product-shot-2026-12-11-v1",
+      "sha256": "9fd08204fa36452db74abdd0577eac753d5132575b7a523721144e31ed0da87b",
+      "isDefault": false
+    },
+    {
+      "slug": "ugc-creator-video",
+      "file": "ugc-creator-video.md",
+      "version": "hf-ugc-video-2026-12-11-v1",
+      "sha256": "5a3cf19ded02a7fd3697d83f9766236b1f5e06a736dd41eeb1d7a2863b34523d",
+      "isDefault": false
+    },
+    {
+      "slug": "faceless-explainer",
+      "file": "faceless-explainer.md",
+      "version": "hf-faceless-explainer-2026-12-11-v1",
+      "sha256": "e979529381462d0f1962c0992c30539943da715c724c61d59389cacae2cc15ab",
+      "isDefault": false
+    },
+    {
+      "slug": "reel-typography",
+      "file": "reel-typography.md",
+      "version": "hf-reel-typography-2026-12-11-v1",
+      "sha256": "644b26883ace658ddea1847444f30d545e2fd75d539ad77613f7e959410e0b8a",
+      "isDefault": false
+    },
+    {
+      "slug": "post-looks",
+      "file": "post-looks.md",
+      "version": "hf-post-looks-2026-12-11-v1",
+      "sha256": "7c857eb0c27a2fcd64d0842208ea0fdf30b1b2f93bf62a7f7009be67632f78a6",
+      "isDefault": false
+    }
+  ]
+}
