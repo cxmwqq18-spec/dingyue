@@ -945,7 +945,7 @@ function ActorDirectoryPage({ data, r }: Props) {
                   <div className="actor-grid">
                     {group.map((actor, actorIndex) => <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={actor.scene} data-use={actor.use} key={actor.id}>
                       {/* Only the first card of the first scene group is the page's LCP candidate, so it is the one image that asks for priority. */}
-                      <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={actor.image} r={r} {...aidreamcapesV2ResponsiveImageProps(actor.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
+                      <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(actor.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
                       <div className="actor-card-copy">
                         <h3>{actor.name}</h3>
                         <p className="actor-style">{actor.style}</p>
@@ -1035,7 +1035,7 @@ function ActorCategoryPage({ data, r }: Props) {
         <style>{actorDirectoryCss}</style>
         <ul className="actor-grid actorgroup-list">
           {actors.map((actor, index) => <li className="actor-card" key={actor.id}>
-            <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={actor.image} r={r} />
+            <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} />
             <div className="actor-card-copy">
               <h3>{actor.name}</h3>
               <p className="actor-style">{actor.style}</p>
@@ -1077,7 +1077,7 @@ function ActorDetailPage({ data, r }: Props) {
       <div className="wrap">
         <style>{actorDetailCss}</style>
         <div className="actor-detail">
-          <Img className="actor-detail-media" eager fallbackAlt={actorImageAlt(actor)} image={actor.image} r={r} />
+          <Img className="actor-detail-media" eager fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} />
           <div className="actor-detail-info">
             <Intro paras={list<string>(data.intro)} r={r} />
             <dl className="actor-detail-facts">
