@@ -82,6 +82,15 @@ export function classifyRelayModel(modelId: string, endpointTypes: readonly stri
     return { modelId, capability: "text", protocol: "openai-compatible", modelFamily: "auto", needsReview: true, reason: "模型 ID 为空" };
   }
 
+  // 中转平台会把个别对话模型挂到 openai-video 接口名下（例如 gpt-3.5-turbo），
+  // 名字层面它就是聊天模型。接口声明不能把对话模型变成客户的视频通道，
+  // 所以在读取 endpoint types 之前先按模型名拦截；TTS/图像/多模态变体除外。
+  const looksLikeChatModel = /^(gpt-3\.5|gpt-4(?:o|-|$)|claude-|deepseek-|glm-|qwen-max|qwen-plus|kimi-|moonshot-|ernie-)/.test(normalized)
+    && !/tts|audio|transcri|image|vision|realtime/.test(normalized);
+  if (looksLikeChatModel) {
+    return { modelId, capability: "text", protocol: "openai-compatible", modelFamily: "auto", needsReview: true, reason: "对话模型（即使上游声明了视频接口）" };
+  }
+
   // The relay publishes what protocol each model speaks. It is the only
   // capability signal in /v1/models, so trust it before the name rules: an
   // `image-generation` model is an image model even when its name is unknown.
