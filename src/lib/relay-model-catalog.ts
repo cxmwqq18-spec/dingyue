@@ -88,7 +88,9 @@ export function classifyRelayModel(modelId: string, endpointTypes: readonly stri
   const types = endpointTypes.map((type) => type.trim().toLowerCase()).filter(Boolean);
   const declaresImage = types.some((type) => type === "image-generation" || type === "image");
   const declaresAudio = types.some((type) => /audio|speech|transcription|tts|music/.test(type));
-  const declaresVideo = types.some((type) => type === "video-generation" || type === "video");
+  // New API advertises video models as "openai-video"; treating only the bare
+  // "video" token as video left real video models classified as text.
+  const declaresVideo = types.some((type) => type === "video-generation" || type === "video" || type === "openai-video");
   if (declaresImage) {
     return { modelId, capability: "image", protocol: "openai-compatible", modelFamily: "auto", needsReview: false, reason: "上游声明 image-generation" };
   }
