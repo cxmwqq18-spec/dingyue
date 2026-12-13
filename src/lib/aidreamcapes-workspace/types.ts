@@ -7,7 +7,17 @@ export const AIVIDEOSUGC_SITE_ID = "site_aidreamcapes" as const;
  */
 export const WORKSPACE_PROMPT_MAX_LENGTH = 10000;
 export type SceneId = "presenter_showcase" | "process_demo" | "texture_closeup" | "text_to_video";
-export type VideoDuration = 6 | 10 | 15 | 30;
+/**
+ * A planned clip length in whole seconds. The tiers a channel really sells come
+ * from its capability (`durations`), and a per-second channel also accepts any
+ * integer inside its `[minDuration,maxDuration]` window; this type stays a
+ * plain number so both shapes travel through the same input contract.
+ */
+export type VideoDuration = number;
+/** `range` = any integer second in the channel window; `tiers` = only `durations`. */
+export type WorkspaceDurationMode = "range" | "tiers";
+/** Upstream billing shape. Decides channel preference, never the customer price. */
+export type WorkspaceBillingMode = "per_request" | "per_second";
 export type SubtitleStyle = "classic" | "bold" | "minimal";
 export type SubtitleTextSize = "small" | "medium" | "large";
 export type SubtitleTextPosition = "bottom" | "middle" | "top";
@@ -178,7 +188,15 @@ export interface WorkspaceFeatureJob {
 }
 export interface ModelCapability {
   id: string; label: string; model: string; available: boolean; reason?: string;
-  durations: number[]; aspects: VideoAspect[]; resolutions: string[]; nativeSpeech: boolean; audioReference: boolean;
+  /** 该通道按档出售的时长（价格锚点）；range 通道的档位价也在这里。 */
+  durations: number[];
+  /** range：可直选 [minDuration,maxDuration] 内任意整秒；tiers：只能用 durations。 */
+  durationMode: WorkspaceDurationMode;
+  minDuration: number;
+  maxDuration: number;
+  /** 上游计费形态，决定同一时长下优先派发哪类通道。 */
+  billingMode: WorkspaceBillingMode;
+  aspects: VideoAspect[]; resolutions: string[]; nativeSpeech: boolean; audioReference: boolean;
   /** 该通道每个时长档的积分价（后台 priceVideoDurations 口径，720p 基准）；未定价的档位不出现。 */
   durationCredits?: Record<string, number>;
   referenceImageMax: number; videoReferenceMax: number; audioReferenceMax: number;
@@ -196,6 +214,10 @@ export interface WorkspaceModelFamily {
   available: boolean;
   reason?: string;
   durations: number[];
+  /** 族内任一通道支持连续时长时，整个族按 [minDuration,maxDuration] 选择。 */
+  durationMode: WorkspaceDurationMode;
+  minDuration: number;
+  maxDuration: number;
   aspects: VideoAspect[];
   resolutions: string[];
   nativeSpeech: boolean;
@@ -217,6 +239,8 @@ export interface WorkspaceCatalog {
   defaultFamilyKey?: string;
   languages: { value: VideoLanguage; label: string }[]; aspects: VideoAspect[];
   durations: { value: VideoDuration; label: string; credits: number | null; generationAvailable: boolean; reason?: string }[];
+  /** 全局连续时长窗口（任一可用通道为 range 时提供），非族视图也用它。 */
+  durationRange?: { mode: WorkspaceDurationMode; minDuration: number; maxDuration: number };
   limitations: string[];
   billing?: { creditsPerShot: number; currency: "credits"; note: string };
   composition?: { available: boolean; credits: number | null; reason?: string };

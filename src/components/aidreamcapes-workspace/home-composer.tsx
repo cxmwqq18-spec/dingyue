@@ -166,10 +166,21 @@ export function homeComposerVideoOptions(catalog: WorkspaceCatalog | undefined, 
     ? catalog!.durations.filter((item) => family.durations.includes(item.value))
     : catalog?.durations.filter((item) => !model || model.durations.includes(item.value)) ?? [];
   const resolutions = family ? family.resolutions : model?.resolutions ?? [];
+  // Per-second families sell any whole second inside their vendor window; tier
+  // families (8s-only Veo, 5/10s Kling) only sell the lengths they declare.
+  const durationMode = family?.durationMode ?? model?.durationMode ?? "tiers";
+  const durationRange = durationMode === "range"
+    ? {
+        min: Math.max(1, Math.min(family?.minDuration ?? model?.minDuration ?? durations[0]?.value ?? 1)),
+        max: Math.max(1, family?.maxDuration ?? model?.maxDuration ?? durations[durations.length - 1]?.value ?? 1)
+      }
+    : undefined;
   const selectedAspect = aspects.includes(aspect) ? aspect : aspects[0];
-  const selectedDuration = durations.some((item) => item.value === duration) ? duration : durations[0]?.value;
+  const selectedDuration = durationRange
+    ? Math.min(durationRange.max, Math.max(durationRange.min, Math.round(duration)))
+    : durations.some((item) => item.value === duration) ? duration : durations[0]?.value;
   const selectedResolution = resolution && resolutions.includes(resolution) ? resolution : resolutions[0];
-  return { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution };
+  return { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange };
 }
 
 function referenceMediaName(url: string, fallback: string): string {
@@ -254,9 +265,15 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
   const draftMode = activeTab === "AI Video Agent";
-  const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
+  const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
+  const setDurationSeconds = (seconds: number) => {
+    if (!durationRange) return;
+    const next = Math.min(durationRange.max, Math.max(durationRange.min, Math.round(seconds)));
+    if (!Number.isFinite(next)) return;
+    applySpec({ duration: next });
+  };
   const tooManyReferences = videoMode && videoReferenceUrls.length > referenceLimit;
   const missingReference = videoMode && !videoReferenceUrls.length;
   const uploading = pendingReferences.some((item) => item.status === "working");
@@ -651,7 +668,24 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
           /></div>
-          <div className={styles.setting}><Timer size={15} aria-hidden="true" /><WorkspaceSelect
+          {durationRange ? <div className={`${styles.setting} ${styles.durationSetting}`}><Timer size={15} aria-hidden="true" /><div className={styles.durationStepper} role="group" aria-label="Video duration in seconds">
+            <button type="button" className={styles.durationStep} disabled={disabled || selectedDuration <= durationRange.min} onClick={() => setDurationSeconds((selectedDuration ?? durationRange.min) - 1)} aria-label="Shorter video">−</button>
+            <input
+              className={styles.durationInput}
+              type="number"
+              inputMode="numeric"
+              min={durationRange.min}
+              max={durationRange.max}
+              step={1}
+              value={selectedDuration ?? durationRange.min}
+              disabled={disabled || !model?.available}
+              aria-label={`Video duration in seconds, ${durationRange.min} to ${durationRange.max}`}
+              onChange={(event) => setDurationSeconds(Number(event.target.value))}
+              onBlur={(event) => setDurationSeconds(Number(event.target.value) || selectedDuration || durationRange.min)}
+            />
+            <span className={styles.durationUnit}>s</span>
+            <button type="button" className={styles.durationStep} disabled={disabled || selectedDuration >= durationRange.max} onClick={() => setDurationSeconds((selectedDuration ?? durationRange.min) + 1)} aria-label="Longer video">+</button>
+          </div></div> : <div className={styles.setting}><Timer size={15} aria-hidden="true" /><WorkspaceSelect
             ariaLabel="Video duration"
             disabled={disabled || !durations.length}
             value={selectedDuration != null ? String(selectedDuration) : ""}
@@ -660,7 +694,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             bare
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
-          /></div>
+          /></div>}
           {onResolutionChange && resolutions.length > 0 && <div className={styles.setting}><Monitor size={15} aria-hidden="true" /><WorkspaceSelect
             ariaLabel="Video resolution"
             disabled={disabled || !resolutions.length}

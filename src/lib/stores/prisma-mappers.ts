@@ -1444,6 +1444,13 @@ function readPriceMatrix(value: unknown): Record<string, number> {
   return matrix;
 }
 
+/** Optional positive whole-second bound (duration windows); null/0 → undefined. */
+function optionalPositiveSeconds(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) && numeric > 0 ? numeric : undefined;
+}
+
 export function toPlatformAiProvider(record: {
   id: string;
   label: string;
@@ -1486,6 +1493,8 @@ export function toPlatformAiProvider(record: {
   billingMode?: string | null;
   billingExpr?: string | null;
   upstreamPricingSyncedAt?: Date | string | null;
+  minDuration?: number | null;
+  maxDuration?: number | null;
   groupId?: string | null;
   variantLabel?: string | null;
   isDefaultVariant?: boolean | null;
@@ -1546,6 +1555,8 @@ export function toPlatformAiProvider(record: {
     billingMode: record.billingMode === "per_second" ? "per_second" : "per_request",
     billingExpr: record.billingExpr ?? undefined,
     upstreamPricingSyncedAt: toIsoString(record.upstreamPricingSyncedAt) ?? undefined,
+    minDuration: optionalPositiveSeconds(record.minDuration),
+    maxDuration: optionalPositiveSeconds(record.maxDuration),
     groupId: record.groupId ?? undefined,
     variantLabel: record.variantLabel ?? undefined,
     isDefaultVariant: Boolean(record.isDefaultVariant),

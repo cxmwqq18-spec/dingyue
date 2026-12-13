@@ -28,6 +28,8 @@ export type BillingProviderRow = {
   videoModelFamily?: string | null;
   priceEnabled?: boolean | null;
   priceCredits?: number | null;
+  /** 上游计费形态：per_second 通道对未列档位的时长按秒折算。 */
+  billingMode?: string | null;
   priceVideoDurations?: unknown;
   priceVideoResolutions?: unknown;
   priceImageQualities?: unknown;
@@ -76,6 +78,7 @@ export function providerCreditsForRequest(
   const breakdown = resolveAiProviderPrice({
     priceEnabled: provider.priceEnabled,
     priceCredits: provider.priceCredits,
+    billingMode: provider.billingMode ?? null,
     priceVideoDurations: provider.priceVideoDurations,
     priceVideoResolutions: provider.priceVideoResolutions,
     priceImageQualities: provider.priceImageQualities,

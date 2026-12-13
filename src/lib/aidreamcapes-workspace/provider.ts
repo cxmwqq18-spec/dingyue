@@ -12,8 +12,9 @@ import { settleGenerationJobRelational } from "@/lib/stores/job-store";
 import { type WorkerBaseUrls } from "@/lib/worker";
 import { videoProviderAvailabilityReason } from "@/lib/video-provider-availability";
 import type { PlatformAiProvider } from "@/lib/types";
-import { videoDurationCreditCost, videoResolutionCreditCost, normalizeVideoDurationSecondsForFrameCount, normalizeVideoResolution } from "@/lib/video-frame-config";
+import { videoResolutionCreditCost, normalizeVideoDurationSecondsForFrameCount, normalizeVideoResolution } from "@/lib/video-frame-config";
 import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family";
+import { isRelayMisclassifiedVideoModel } from "@/lib/ai-model-capability-defaults";
 import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
 import { refreshAiProviderSelectionStrategyCache } from "@/lib/stores/ai-selection-settings";
 import { providerCreditsForRequest, selectBillingProvider } from "@/lib/ai-provider-billing";
@@ -22,9 +23,10 @@ import type { VideoModelFamily } from "@/lib/video-frame-config";
 import { SCENES, WORKSPACE_ASPECTS, WORKSPACE_DURATIONS, WORKSPACE_LANGUAGES, assertWorkspaceSite, sceneSchema } from "./catalogs";
 import { compileShot, compileStoryboard, referencePool, resolveShotReferences, validateTaskInput } from "./pipeline";
 import { pickFallbackProvider, recordChannelFallback } from "@/lib/ai-channel-fallback";
-import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type VideoDuration, type WorkspaceCatalog, type WorkspaceModelFamily, type WorkspaceTask } from "./types";
+import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBriefSnapshot, type RefKind, type SceneId, type Storyboard, type StoryboardShot, type TaskInput, type VideoAspect, type WorkspaceCatalog, type WorkspaceModelFamily, type WorkspaceTask } from "./types";
 import type { WorkspacePreset } from "./preset-contract";
-import { isKnownWorkspaceLanguage, modelSupportsWorkspaceDuration, toWorkspaceModelCapability, workspaceCapabilityError, workspaceOutputOptions } from "./capabilities";
+import { isKnownWorkspaceLanguage, modelSupportsDurationSeconds, resolveProviderDuration, toWorkspaceModelCapability, workspaceAllowedDurationSeconds, workspaceCapabilityError, workspaceDurationOptions, workspaceOutputOptions } from "./capabilities";
+import { orderChannelsByBillingPreference } from "./families";
 import { assertWorkspaceExternalOperation, isWorkspaceStabilityMockMode, mockStructuredDecision } from "./stability";
 import { dispatchWorkspaceJob } from "./dispatch";
 import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia, workspaceAssetStorageKeyMatches } from "./asset-contracts";
@@ -84,6 +86,63 @@ function modelCapability(provider: PlatformAiProvider): ModelCapability {
 }
 
 /**
+ * The single place a workspace request turns its specs into a channel.
+ *
+ * The composer quote, the task quote and the charged submit all call this, in
+ * the same order, so the channel a customer sees is the channel that is quoted
+ * and the channel that is charged. Order inside a family:
+ *
+ *   1. billing-mode preference for the chosen duration (per-request for 15/30,
+ *      per-second for every other length — see preferredBillingModesForDuration)
+ *   2. the configured channel strategy (preferred → default variant → priority
+ *      → price), which is what sortProvidersForSelection already encodes.
+ */
+export function resolveWorkspaceChannel(args: {
+  providers: PlatformAiProvider[];
+  models: ModelCapability[];
+  modelId?: string;
+  duration: number;
+  aspect: string;
+  resolution?: string | null;
+  /** Extra hard requirement (presenter scenes need native speech + audio ref). */
+  requireCapability?: (model: ModelCapability) => boolean;
+}): { provider: PlatformAiProvider; capability: ModelCapability } | { reason: string } {
+  const { providers, models, duration, aspect } = args;
+  const meetsRequirements = (model: ModelCapability) => args.requireCapability?.(model) ?? true;
+  if (args.modelId) {
+    const model = models.find((candidate) => candidate.id === args.modelId);
+    if (!model || !model.available) return { reason: "workspace_video_provider_unavailable" };
+    // A stale client (or a forged request) can still name a channel that does
+    // not serve the chosen specs. Reject the combination instead of quietly
+    // pricing the nearest tier.
+    if (!model.aspects.includes(aspect as VideoAspect)) return { reason: "workspace_model_aspect_unsupported" };
+    if (!modelSupportsDurationSeconds(model, duration)) return { reason: "workspace_model_duration_unsupported" };
+    if (args.resolution && !model.resolutions.includes(args.resolution)) return { reason: "workspace_model_resolution_unsupported" };
+    if (!meetsRequirements(model)) return { reason: "workspace_native_speech_unsupported" };
+    const provider = providers.find((candidate) => candidate.id === model.id);
+    return provider ? { provider, capability: model } : { reason: "workspace_video_provider_unavailable" };
+  }
+  const candidates = models.filter((model) => model.available
+    && meetsRequirements(model)
+    && model.aspects.includes(aspect as VideoAspect)
+    && modelSupportsDurationSeconds(model, duration)
+    && (!args.resolution || model.resolutions.includes(args.resolution)));
+  if (!candidates.length) {
+    const runnable = models.filter((model) => model.available && meetsRequirements(model));
+    return { reason: runnable.length ? "workspace_model_duration_unsupported" : "workspace_video_provider_unavailable" };
+  }
+  const candidateIds = new Set(candidates.map((model) => model.id));
+  const ordered = orderChannelsByBillingPreference(
+    sortProvidersForSelection(providers.filter((provider) => candidateIds.has(provider.id))),
+    duration
+  );
+  const provider = ordered[0];
+  if (!provider) return { reason: "workspace_video_provider_unavailable" };
+  const capability = candidates.find((model) => model.id === provider.id);
+  return capability ? { provider, capability } : { reason: "workspace_video_provider_unavailable" };
+}
+
+/**
  * 单镜头计费：优先使用模型通道价格（平台 AI 网关维护），未定价时回落到主题价口径。
  * 报价（quoteWorkspaceAction）与扣费（submitShotGeneration）都必须调用本函数。
  */
@@ -107,14 +166,31 @@ function workspaceShotCredits(params: {
     outputCount: 1
   });
   if (modelPrice) return modelPrice.unitCredits;
-  // The shared theme pricing table covers 6/10/15 only. A direct 30s clip
-  // fallback is priced as two 15s units instead of silently using the 15s tier.
-  const durationUnits = params.durationSeconds === 30 ? 2 : 1;
-  const pricedSeconds = params.durationSeconds === 30 ? 15 : params.durationSeconds;
+  // Theme fallback keeps its per-second basis for every length, including the
+  // seconds a per-second channel now sells (7s, 13s …). The configured tiers
+  // still win when they exist, so 6/10/15/30 stay exactly the approved prices;
+  // anything else is base × seconds / 6, the same rule the shared table uses.
   return videoResolutionCreditCost(
-    videoDurationCreditCost(params.theme.creditCost, pricedSeconds, params.modelFamily, params.theme.modelPricing) * durationUnits,
+    workspaceThemeDurationCredits(params.theme, params.durationSeconds, params.modelFamily),
     params.resolution
   );
+}
+
+/** Theme-priced clip cost for an arbitrary whole-second length. */
+function workspaceThemeDurationCredits(
+  theme: { creditCost: number; modelPricing?: unknown },
+  durationSeconds: number,
+  modelFamily: VideoModelFamily
+): number {
+  const seconds = Math.max(1, Math.trunc(Number(durationSeconds) || 0));
+  const configured = theme.modelPricing && typeof theme.modelPricing === "object"
+    ? (theme.modelPricing as Record<string, Record<string, unknown>>)[modelFamily]?.[String(seconds)]
+    : undefined;
+  const configuredValue = typeof configured === "number" || typeof configured === "string" ? Number(configured) : Number.NaN;
+  if (Number.isFinite(configuredValue)) return Math.max(0, Math.trunc(configuredValue));
+  const base = Number(theme.creditCost);
+  const creditsPerSixSeconds = Number.isFinite(base) ? Math.max(0, Math.trunc(base)) : 0;
+  return Math.max(0, Math.ceil(creditsPerSixSeconds * seconds / 6));
 }
 
 /** 时长档位的展示价：取已定价模型中该时长的最低可用价；无模型价则返回 null 交由上层回落。 */
@@ -163,6 +239,12 @@ async function aidreamcapesModelFamilies(
     const availableCapabilities = capabilities.filter((model) => model.available);
     const pool = availableCapabilities.length ? availableCapabilities : capabilities;
     const union = <T,>(values: T[][]): T[] => [...new Set(values.flat())];
+    // Family duration shape: the union of the tiers its channels sell, and a
+    // continuous window as soon as one channel renders arbitrary seconds. The
+    // window covers every tier so a 15s/30s pick still lands on the cheaper
+    // per-request channel (see resolveWorkspaceChannel).
+    const durationOptions = workspaceDurationOptions(pool);
+    const familyRange = durationOptions.range;
     // "From" price = the cheapest tier any enabled channel in the family sells,
     // not the channel base price (a 6s tier can be cheaper than the base).
     const priced = channels
@@ -182,6 +264,9 @@ async function aidreamcapesModelFamilies(
       available,
       ...(available ? {} : { reason: capabilities.find((model) => model.reason)?.reason ?? "workspace_family_unavailable" }),
       durations: union(pool.map((model) => model.durations)),
+      durationMode: familyRange ? "range" : "tiers",
+      minDuration: familyRange?.minDuration ?? durationOptions.tiers[0] ?? 1,
+      maxDuration: familyRange?.maxDuration ?? durationOptions.tiers.at(-1) ?? 1,
       aspects: union(pool.map((model) => model.aspects)),
       resolutions: union(pool.map((model) => model.resolutions)),
       nativeSpeech: pool.some((model) => model.nativeSpeech),
@@ -211,6 +296,26 @@ async function assertFamilyEnabled(provider: PlatformAiProvider): Promise<string
 /** 旧共享视频通道：保留原费率作为其他站点的平台回退价，本工作台不展示、不选择。 */
 const AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID = "aiprov_mvjo1842_gt4f4c";
 
+/**
+ * The video channels this workspace may show, quote and dispatch.
+ *
+ * Excluded:
+ * - the legacy shared channel (its rate card does not match the published
+ *   pricing page, it stays only as another site's platform fallback);
+ * - ids the relay advertising as video that are actually chat models
+ *   (`gpt-3.5-turbo` & co): they can never render a clip, so the customer
+ *   picker must not offer them as a family.
+ */
+async function listWorkspaceVideoProviders(): Promise<PlatformAiProvider[]> {
+  // Read through the same tolerant row reader as the catalog: it projects the
+  // whole row (to_jsonb) so a column the running process has not picked up yet
+  // (a fresh migration, an older client) still resolves instead of silently
+  // collapsing a channel to tier-only.
+  const providers = await listWorkspaceProviderRows({ providerType: "video" });
+  return providers.filter((provider) => provider.id !== AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID
+    && !isRelayMisclassifiedVideoModel(provider.modelType));
+}
+
 export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCatalog> {
   assertWorkspaceSite(siteId);
   if (isWorkspaceStabilityMockMode()) {
@@ -219,11 +324,13 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     return {
       scenes: structuredClone(SCENES), actors,
       models: [{ id: "aivideosugc-stability-mock", label: "Stability fixture", model: "mock", available: false, reason,
-        durations: [...WORKSPACE_DURATIONS], aspects: [...WORKSPACE_ASPECTS], resolutions: ["720p"], nativeSpeech: false, audioReference: false,
+        durations: [...WORKSPACE_DURATIONS], durationMode: "tiers" as const, minDuration: 6, maxDuration: 30, billingMode: "per_request" as const,
+        aspects: [...WORKSPACE_ASPECTS], resolutions: ["720p"], nativeSpeech: false, audioReference: false,
         referenceImageMax: 0, videoReferenceMax: 0, audioReferenceMax: 0, firstFrame: false, lastFrame: false, multiReference: false,
         features: { output4k: false, videoExtension: false, actorReplacement: false, advancedShotTools: false } }],
       languages: structuredClone(WORKSPACE_LANGUAGES), aspects: [...WORKSPACE_ASPECTS],
       durations: WORKSPACE_DURATIONS.map((value) => ({ value, label: `${value}s`, credits: value === 15 ? 60 : 120, generationAvailable: false, reason })),
+      durationRange: { mode: "tiers" as const, minDuration: 6, maxDuration: 30 },
       composition: { available: false, credits: null, reason: "workspace_stability_mock_image_dispatch_disabled" },
       subtitles: { available: true },
       quickStarts: [
@@ -244,7 +351,8 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     // The legacy shared video channel keeps its old rate card as the platform
     // fallback for other sites; this workspace only exposes the dedicated
     // priced channel whose rate card matches the published pricing page.
-    listWorkspaceProviderRows({ providerType: "video" }).then((rows) => rows.filter((provider) => provider.id !== AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID)),
+    listWorkspaceProviderRows({ providerType: "video" }).then((rows) => rows.filter((provider) => provider.id !== AIVIDEOSUGC_LEGACY_VIDEO_PROVIDER_ID
+      && !isRelayMisclassifiedVideoModel(provider.modelType))),
     prisma.siteAiApp.findFirst({ where: { siteId, enabled: true, aiApp: { slug: "video_generator" } }, select: { creditCost: true } }),
     listWorkspaceProviderRows({ providerType: "image" }),
     prisma.siteAiApp.findFirst({ where: { siteId, enabled: true, aiApp: { slug: "image_generator" } }, select: { creditCost: true } }),
@@ -290,6 +398,7 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
     ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
     languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
     durations: outputOptions.durations.map((value) => ({ value, label: `${value}s`, credits: durationCredits.get(value) ?? null, generationAvailable: available, reason: available ? undefined : "workspace_billing_configuration_required" })),
+    ...(outputOptions.durationRange ? { durationRange: outputOptions.durationRange } : {}),
     composition: { available: compositionAvailable, credits: imageApp?.creditCost ?? null, reason: compositionAvailable ? undefined : "workspace_composition_provider_unavailable" },
     subtitles: { available: subtitlesAvailable, reason: subtitlesAvailable ? undefined : process.env.AIVIDEOSUGC_ASR_PROVIDER_ID?.trim() ? "workspace_speech_timing_provider_unavailable" : "workspace_speech_timing_provider_required" },
     quickStarts: [
@@ -495,17 +604,27 @@ export async function submitShotGeneration(args: {
   const theme = await prisma.videoTheme.findFirst({ where: { id: videoThemeId, siteId: args.siteId, status: "active" }, select: { id: true, creditCost: true, modelPricing: true } });
   if (!theme) throw new WorkspaceError("workspace_video_theme_binding_invalid", 422);
   const sceneId = args.sceneId ?? (args.shot.actorId ? "presenter_showcase" : "process_demo");
-  const providers = await listPlatformAiProvidersRelational({ providerType: "video" });
+  const providers = await listWorkspaceVideoProviders();
   const modelCapabilities = providers.map(modelCapability);
   if (!isKnownWorkspaceLanguage(args.input.options.language)) throw new WorkspaceError("workspace_language_invalid", 422);
   const capabilityError = workspaceCapabilityError({ sceneId, input: args.input, models: modelCapabilities, shotDuration: args.shot.duration, requireAvailable: true });
   if (capabilityError) throw new WorkspaceError(capabilityError, capabilityError === "workspace_video_provider_unavailable" ? 503 : 422);
   validateTaskInput(sceneId, args.input, args.actors, false, modelCapabilities);
-  let capability = args.input.modelId
-    ? modelCapabilities.find((model) => model.id === args.input.modelId)!
-    : modelCapabilities.find((model) => model.available && (!sceneSchema(sceneId).needsActor || (model.nativeSpeech && model.audioReference && model.referenceImageMax > 0)) && model.aspects.includes(args.input.options.aspect) && modelSupportsWorkspaceDuration(model, args.input.options.duration, args.shot.duration))!;
-  let provider = providers.find((candidate) => candidate.id === capability.id);
-  if (!provider) throw new WorkspaceError("workspace_video_provider_unavailable", 503);
+  let capability: ModelCapability;
+  const resolved = resolveWorkspaceChannel({
+    providers,
+    models: modelCapabilities,
+    modelId: args.input.modelId || undefined,
+    duration: args.input.options.duration,
+    aspect: args.input.options.aspect,
+    resolution: args.input.options.resolution ?? null,
+    requireCapability: sceneSchema(sceneId).needsActor
+      ? (model) => model.nativeSpeech && model.audioReference && model.referenceImageMax > 0
+      : undefined
+  });
+  if ("reason" in resolved) throw new WorkspaceError(resolved.reason, resolved.reason === "workspace_video_provider_unavailable" ? 503 : 422);
+  capability = resolved.capability;
+  let provider = resolved.provider;
   // 报价时选中的通道如果在冷却中（或刚被禁用），在同族、同规格、同价的兄弟通道上派发，
   // 而不是让客户直接失败；不同价绝不静默替换。
   if (process.env.AI_CHANNEL_FALLBACK !== "0") {
@@ -546,12 +665,13 @@ export async function submitShotGeneration(args: {
   if (audioUrls.length > capability.audioReferenceMax) throw new WorkspaceError("workspace_audio_reference_unsupported", 422);
   const audioAssetIds = await Promise.all(audioUrls.map((url) => assetIdForReference({ ...args, url, kind: "audio" })));
   const prompt = compileShot({ sceneId, input: { ...args.input, options: { ...args.input.options, subtitle: false } }, shot: args.shot, storyboard: args.storyboard, actors: args.actors });
-  // Direct mode sends the selected duration as one clip; legacy mode keeps the
-  // previous per-shot provider tier.
-  const providerDuration = args.input.direct ? args.shot.duration : capability.durations.find((duration) => duration >= args.shot.duration);
+  // Direct mode sends the selected duration as one clip (a per-second channel
+  // renders exactly the chosen second); legacy mode keeps the previous
+  // per-shot provider tier.
+  const providerDuration = resolveProviderDuration(capability, args.shot.duration, args.input.direct === true);
   if (!providerDuration) throw new WorkspaceError("workspace_shot_duration_unsupported", 422);
   const modelFamily = videoProviderModelFamilyForProvider(provider);
-  const billedDuration = normalizeVideoDurationSecondsForFrameCount(providerDuration, imageAssetIds.length, 15, modelFamily, args.input.direct ? [15, 30] : undefined);
+  const billedDuration = normalizeVideoDurationSecondsForFrameCount(providerDuration, imageAssetIds.length, providerDuration, modelFamily, workspaceAllowedDurationSeconds(providerDuration));
   // 分辨率必须与报价一致：任务里选的档位就是真正派发给上游的档位。
   const resolution = normalizeVideoResolution(args.input.options.resolution);
   // 计价统一入口：优先用模型通道价格，未定价时回落到主题价。
@@ -583,6 +703,9 @@ export async function submitShotGeneration(args: {
       providerSelection: { mode: "fixed_provider", providerId: provider.id, fallbackEnabled: false },
       fields: { videoThemeId: theme.id, promptNote: prompt, durationSeconds: providerDuration, aspectRatio: args.input.options.aspect, resolution, modelOverride: provider.modelType, videoModelFamily: modelFamily },
       workspace: { taskId: args.taskId, shotId: args.shot.shotId, plannedDuration: args.shot.duration, providerDuration, providerId: provider.id,
+        // The job's own duration normalizer must pass this exact length through
+        // (7s, 8s, 13s …), otherwise the charge and the quote price differ.
+        allowedDurations: workspaceAllowedDurationSeconds(providerDuration),
         direct: Boolean(args.input.direct), expectedCredits: billedCredits } } });
   if (created.reused && created.job.status !== "queued") return created;
   if (created.job.creditsReserved !== args.expectedCredits) {
@@ -658,25 +781,18 @@ export async function quoteComposerGeneration(args: {
 }): Promise<{ available: boolean; credits?: number; providerId?: string; reason?: string }> {
   assertWorkspaceSite(args.siteId);
   if (isWorkspaceStabilityMockMode()) return { available: true, credits: args.duration * 4, providerId: "aivideosugc-stability-mock" };
-  const providers = await listPlatformAiProvidersRelational({ providerType: "video" });
+  const providers = await listWorkspaceVideoProviders();
   const models = providers.map(modelCapability);
   // A direct task renders the selected duration as one clip. Legacy storyboard
   // quotes keep the per-15s tier because they still dispatch multiple shots.
   const planned = args.direct ? args.duration : args.duration / Math.ceil(args.duration / 15);
-  const capability = args.modelId
-    ? models.find((model) => model.id === args.modelId)
-    : models.find((model) => model.available && model.aspects.includes(args.aspect as VideoAspect) && modelSupportsWorkspaceDuration(model, args.duration as VideoDuration));
-  if (!capability || !capability.available) return { available: false, reason: "workspace_video_provider_unavailable" };
-  // A family resolves to a channel that fits the chosen specs; a stale client
-  // (or a forged request) can still name a channel that does not. Reject the
-  // combination instead of quietly pricing the nearest tier.
-  if (args.modelId) {
-    if (!capability.aspects.includes(args.aspect as VideoAspect)) return { available: false, reason: "workspace_model_aspect_unsupported" };
-    if (!capability.durations.includes(args.duration)) return { available: false, reason: "workspace_model_duration_unsupported" };
-    if (args.resolution && !capability.resolutions.includes(args.resolution)) return { available: false, reason: "workspace_model_resolution_unsupported" };
-  }
-  const provider = providers.find((candidate) => candidate.id === capability.id);
-  if (!provider) return { available: false, reason: "workspace_video_provider_unavailable" };
+  // Same resolver as the charged submit path, so the quoted channel is the
+  // channel that runs the shot (billing-mode preference included).
+  const resolved = resolveWorkspaceChannel({
+    providers, models, modelId: args.modelId, duration: args.duration, aspect: args.aspect, resolution: args.resolution ?? null
+  });
+  if ("reason" in resolved) return { available: false, reason: resolved.reason };
+  const { provider, capability } = resolved;
   const familyDisabled = await assertFamilyEnabled(provider);
   if (familyDisabled) return { available: false, reason: familyDisabled };
   const themeId = process.env.AIVIDEOSUGC_VIDEO_THEME_ID?.trim();
@@ -684,7 +800,7 @@ export async function quoteComposerGeneration(args: {
     ? await prisma.videoTheme.findFirst({ where: { id: themeId, siteId: args.siteId, status: "active" }, select: { id: true, creditCost: true, modelPricing: true } })
     : undefined;
   if (!theme) return { available: false, reason: "workspace_video_theme_binding_required" };
-  const duration = args.direct ? args.duration : (capability.durations.find((candidate) => candidate >= planned) ?? args.duration);
+  const duration = resolveProviderDuration(capability, planned, args.direct === true) ?? args.duration;
   const credits = workspaceShotCredits({
     provider,
     theme,
@@ -737,7 +853,7 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
   if (!args.task || args.task.siteId !== args.siteId || !shot) return { available: false, reason: "workspace_shot_not_found" };
   const [theme, providers] = await Promise.all([
     prisma.videoTheme.findFirst({ where: { id: themeId, siteId: args.siteId, status: "active" }, select: { id: true, creditCost: true, modelPricing: true } }),
-    listPlatformAiProvidersRelational({ providerType: "video" })
+    listWorkspaceVideoProviders()
   ]);
   const modelCapabilities = providers.map(modelCapability);
   if (!isKnownWorkspaceLanguage(args.task.input.options.language)) return { available: false, reason: "workspace_language_invalid" };
@@ -749,12 +865,23 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
     if (!voice) return { available: false, reason: "workspace_actor_voice_snapshot_missing" };
     if (!(voice.languages ?? [voice.language]).includes(args.task.input.options.language)) return { available: false, reason: "workspace_actor_language_unsupported" };
   }
-  const capability = args.task.input.modelId
-    ? modelCapabilities.find((model) => model.id === args.task!.input.modelId)!
-    : modelCapabilities.find((model) => model.available && (!sceneSchema(args.task!.sceneId).needsActor || (model.nativeSpeech && model.audioReference && model.referenceImageMax > 0)) && model.aspects.includes(args.task!.input.options.aspect) && modelSupportsWorkspaceDuration(model, args.task!.input.options.duration, shot.duration))!;
-  const provider = providers.find((candidate) => candidate.id === capability.id);
-  if (!provider) return { available: false, reason: "workspace_video_provider_unavailable" };
-  const plannedDuration = args.task.input.direct ? shot.duration : capability.durations.find((duration) => duration >= shot.duration);
+  // Same resolver as the composer quote and the charged submit path: the
+  // billing-mode preference for this length decides the channel.
+  const resolved = resolveWorkspaceChannel({
+    providers,
+    models: modelCapabilities,
+    modelId: args.task.input.modelId || undefined,
+    duration: args.task.input.options.duration,
+    aspect: args.task.input.options.aspect,
+    resolution: args.task.input.options.resolution ?? null,
+    requireCapability: sceneSchema(args.task.sceneId).needsActor
+      ? (model) => model.nativeSpeech && model.audioReference && model.referenceImageMax > 0
+      : undefined
+  });
+  if ("reason" in resolved) return { available: false, reason: resolved.reason };
+  const { provider } = resolved;
+  const capability = resolved.capability;
+  const plannedDuration = resolveProviderDuration(capability, shot.duration, args.task.input.direct === true);
   if (!plannedDuration) return { available: false, reason: "workspace_shot_duration_unsupported" };
   const family = videoProviderModelFamilyForProvider(provider);
   // 与 submitShotGeneration 使用同一计价函数，确保报价与实际扣费一致。
@@ -768,7 +895,7 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
       : kind === "texture" ? (directTaskImages.textureImages?.length ?? 0)
       : 1), 0)
     : shot.refKinds.length;
-  const duration = normalizeVideoDurationSecondsForFrameCount(plannedDuration, quotedImageCount, 15, family, args.task.input.direct ? [15, 30] : undefined);
+  const duration = normalizeVideoDurationSecondsForFrameCount(plannedDuration, quotedImageCount, plannedDuration, family, workspaceAllowedDurationSeconds(plannedDuration));
   const credits = workspaceShotCredits({
     provider,
     theme,

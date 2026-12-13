@@ -859,6 +859,16 @@ textarea.input { resize: vertical; min-height: 100px; }
 /* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
 .selectControl { width: 100%; }
 .selectControl > button { width: 100%; justify-content: space-between; text-align: left; }
+/* Continuous duration (per-second channels): stepper + number field, styled like
+   the other workspace inputs so the control row stays visually consistent. */
+.durationStepper { display: inline-flex; width: 100%; min-height: 39px; align-items: center; justify-content: space-between; gap: 2px; padding: 0 6px; border: 1px solid #dce0e7; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.durationStep { display: inline-grid; width: 24px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 5px; color: var(--ink); background: transparent; font-size: 15px; line-height: 1; cursor: pointer; }
+.durationStep:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.durationStep:disabled { color: var(--muted); opacity: .45; cursor: not-allowed; }
+.durationNumber { width: 42px; padding: 0; border: 0; color: var(--ink); background: transparent; font-size: 12px; font-weight: 600; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.durationNumber::-webkit-outer-spin-button, .durationNumber::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; appearance: none; }
+.durationNumber:focus { outline: none; }
+.durationUnit { color: var(--muted); font-size: 11px; }
 
 /* Compact themed dropdown inside a shot reference card. */
 .selectControlCompact { width: 100%; }

@@ -899,12 +899,15 @@ export interface PlatformAiProvider {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
-  /** 上游计费形态（仅后台展示）：按次 / 按秒。 */
+  /** 上游计费形态：按次 / 按秒；决定时长档偏好的通道，不改变价格。 */
   billingMode?: "per_request" | "per_second";
   /** 上游计费表达式原文，用于后台核对。 */
   billingExpr?: string;
   /** 最后一次从上游读会计费元数据的时间。 */
   upstreamPricingSyncedAt?: string;
+  /** 按秒计费通道真实可渲染的连续时长窗口；两者皆空表示只卖 videoDurations 档位。 */
+  minDuration?: number;
+  maxDuration?: number;
   /** 所属模型族；空值表示尚未归组（前端不展示）。 */
   groupId?: string;
   /** 族内标注（720p / fast / bukalian…），仅后台可见。 */

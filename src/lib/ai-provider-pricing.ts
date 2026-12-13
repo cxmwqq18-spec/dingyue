@@ -13,6 +13,8 @@ export type AiProviderPriceInput = {
   /** 是否启用模型级计价；未启用返回 null 表示"本模型未定价" */
   priceEnabled?: boolean | null;
   priceCredits?: number | null;
+  /** 上游计费形态；per_second 通道按秒折算未被档位表覆盖的时长。 */
+  billingMode?: string | null;
   priceVideoDurations?: unknown;
   priceVideoResolutions?: unknown;
   priceImageQualities?: unknown;
@@ -110,6 +112,16 @@ export function resolveAiProviderPrice(input: AiProviderPriceInput): AiProviderP
     if (durationPrice !== undefined) {
       unitCredits = durationPrice;
       appliedDimension = "duration";
+    } else if (input.billingMode === "per_second") {
+      // Per-second channels sell any whole second, but the tier table only
+      // lists the anchor lengths. Derive the price from the channel's own
+      // per-second rate (the 15s tier is the house standard) instead of
+      // charging a flat base price for a longer-or-shorter clip.
+      const perSecondPrice = perSecondDurationPrice(input.durationSeconds, durationMatrix, baseCredits);
+      if (perSecondPrice !== undefined) {
+        unitCredits = perSecondPrice;
+        appliedDimension = "duration";
+      }
     }
     // Duration × resolution is stored as a composite key ("15@1080p") so a
     // longer clip at a higher tier never collapses to one flat price.
@@ -180,6 +192,32 @@ export function resolveAiProviderPrice(input: AiProviderPriceInput): AiProviderP
     unitCredits: finalUnit,
     outputCount
   };
+}
+
+/**
+ * Price of an arbitrary whole-second clip on a per-second channel.
+ *
+ * Anchors on the channel's own published rate card: the 15s tier is the house
+ * standard (15s = 20 credits), the 30s tier its doubling, and otherwise the
+ * longest tier's own rate. `baseCredits` is the channel's 15s base price when
+ * no tier table exists. Returns undefined when there is nothing to anchor on,
+ * which leaves the caller on the base price exactly as before.
+ */
+function perSecondDurationPrice(seconds: unknown, matrix: Record<string, number>, baseCredits: number): number | undefined {
+  const parsed = Number(seconds);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 120) return undefined;
+  const anchors: Array<[number, number | undefined]> = [
+    [15, matrix["15"]],
+    [30, matrix["30"]],
+    [10, matrix["10"]],
+    [6, matrix["6"]]
+  ];
+  const anchor = anchors.find(([, price]) => typeof price === "number" && price > 0);
+  const rate = anchor
+    ? anchor[1]! / anchor[0]
+    : baseCredits > 0 ? baseCredits / 15 : undefined;
+  if (rate === undefined) return undefined;
+  return Math.max(1, Math.round(parsed * rate));
 }
 
 /** 便捷封装：只关心最终积分。 */

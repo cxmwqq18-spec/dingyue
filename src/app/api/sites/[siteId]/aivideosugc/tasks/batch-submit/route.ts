@@ -1,7 +1,8 @@
 import { after, type NextRequest } from "next/server";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
 import { assertOwnedImages, catalogForCustomer, jsonBody, workspaceFailure, workspaceResponse } from "@/lib/aidreamcapes-workspace/api";
-import { defaultTaskInput, sceneSchema, WORKSPACE_ASPECTS, WORKSPACE_DURATIONS } from "@/lib/aidreamcapes-workspace/catalogs";
+import { defaultTaskInput, sceneSchema, WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
+import { MAX_WORKSPACE_DURATION_SECONDS } from "@/lib/aidreamcapes-workspace/capabilities";
 import { validateTaskInput } from "@/lib/aidreamcapes-workspace/pipeline";
 import { createBatchDrafts, mockBatchRunner, resumeBatch, type BatchInputItem } from "@/lib/aidreamcapes-workspace/batch";
 import { productionBatchRunner } from "@/lib/aidreamcapes-workspace/batch-executor";
@@ -76,7 +77,9 @@ export async function POST(request: NextRequest, { params }: Context) {
         if (prompt.length < 1 || prompt.length > MAX_PROMPT_LENGTH) throw new WorkspaceError("workspace_prompt_invalid");
 
         const duration = item.duration === undefined ? 30 : Number(item.duration);
-        if (!Number.isSafeInteger(duration) || !(WORKSPACE_DURATIONS as readonly number[]).includes(duration)) throw new WorkspaceError("invalid_options");
+        // Any whole second; the resolved family/channel rejects lengths it does
+        // not sell (see quoteComposerGeneration below and validateTaskInput).
+        if (!Number.isSafeInteger(duration) || duration < 1 || duration > MAX_WORKSPACE_DURATION_SECONDS) throw new WorkspaceError("invalid_options");
         const aspect = typeof item.aspect === "string" ? item.aspect : "9:16";
         if (!(WORKSPACE_ASPECTS as readonly string[]).includes(aspect)) throw new WorkspaceError("invalid_options");
         const resolution = typeof item.resolution === "string" ? item.resolution : "1080p";

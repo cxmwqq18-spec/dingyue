@@ -195,11 +195,16 @@ model PlatformAiProvider {
   priceVideoInputPerSecond Int @default(0)
   priceAudioInput       Int   @default(0)
   priceAudioInputPerSecond Int @default(0)
-  /// Upstream billing shape from the relay pricing metadata (display only).
-  /// Customer pricing still comes from the price* fields above.
+  /// Upstream billing shape from the relay pricing metadata.
+  /// Controls channel preference per duration; customer pricing still comes
+  /// from the price* fields above.
   billingMode         String   @default("per_request") // per_request | per_second
   billingExpr         String?
   upstreamPricingSyncedAt DateTime?
+  /// Continuous length window a per-second channel really renders. Both null
+  /// means the channel only sells the discrete `videoDurations` tiers.
+  minDuration         Int?
+  maxDuration         Int?
   groupId             String?
   variantLabel        String?
   isDefaultVariant    Boolean  @default(false)

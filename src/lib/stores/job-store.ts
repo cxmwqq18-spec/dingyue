@@ -786,6 +786,7 @@ async function resolveModelPricedCreditsForJob(
       videoModelFamily: true,
       priceEnabled: true,
       priceCredits: true,
+      billingMode: true,
       priceVideoDurations: true,
       priceVideoResolutions: true,
       priceImageQualities: true,
@@ -1541,9 +1542,21 @@ async function createGenerationJobInTx(tx: Tx, params: {
     : null;
   if (creativePackId && !creativePack) throw new StoreError("creative_pack_not_found_for_site", 404);
   if (creativePack && creativePack.aiAppSlug !== params.aiAppSlug) throw new StoreError("creative_pack_tool_mismatch", 400);
-  // Direct workspace jobs send the selected provider tier (15 or 30) as one
-  // clip. The shared duration list stays 6/10/15 for every other flow.
-  const directWorkspaceJob = Boolean((params.requestJson?.workspace as { direct?: boolean } | undefined)?.direct);
+  // Direct workspace jobs send the resolved channel length (a per-second
+  // channel may sell 7s, 13s …; a tier channel sends its own tier such as 5s
+  // or 8s) as one clip. The shared duration list stays 6/10/15 for every other
+  // flow, and the workspace block carries the exact length to pass through.
+  const workspaceBlock = params.requestJson?.workspace as { direct?: boolean; allowedDurations?: unknown } | undefined;
+  const directWorkspaceJob = Boolean(workspaceBlock?.direct);
+  const directWorkspaceDurations = directWorkspaceJob
+    ? Array.from(new Set([
+        15,
+        30,
+        ...(Array.isArray(workspaceBlock?.allowedDurations)
+          ? workspaceBlock.allowedDurations.filter((value): value is number => Number.isSafeInteger(value) && Number(value) > 0 && Number(value) <= 120)
+          : [])
+      ]))
+    : undefined;
   const requestedVideoDurationSeconds = videoTheme
     ? normalizeVideoDurationSecondsForFrameCount(
         fields.durationSeconds ??
@@ -1557,7 +1570,7 @@ async function createGenerationJobInTx(tx: Tx, params: {
         requestedAssetIds.length,
         videoTheme.durationSeconds,
         requestedModelPreference ?? AUTO_VIDEO_MODEL_FAMILY,
-        directWorkspaceJob ? [15, 30] : undefined
+        directWorkspaceDurations
       )
     : undefined;
   const requestedVideoResolution = videoTheme

@@ -1,6 +1,6 @@
-import { CAMERA_FRAGMENTS, FRAMING_FRAGMENTS, STYLE_FRAGMENTS, WORKSPACE_ASPECTS, WORKSPACE_DURATIONS, WORKSPACE_LANGUAGES, sceneSchema } from "./catalogs";
+import { CAMERA_FRAGMENTS, FRAMING_FRAGMENTS, STYLE_FRAGMENTS, WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, sceneSchema } from "./catalogs";
 import { WorkspaceError, WORKSPACE_PROMPT_MAX_LENGTH, type ActorAsset, type ActorGender, type ActorVoiceSnapshot, type ModelCapability, type RefKind, type SceneId, type ShotSnapshot, type Storyboard, type StoryboardShot, type TaskInput, type VideoLanguage } from "./types";
-import { assertWorkspaceCapabilitySupport } from "./capabilities";
+import { assertWorkspaceCapabilitySupport, MAX_WORKSPACE_DURATION_SECONDS } from "./capabilities";
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const genderPattern = (gender: ActorGender) => gender === "female"
@@ -69,7 +69,7 @@ export function validateTaskInput(sceneId: SceneId, input: TaskInput, actors: Ac
   const schema = sceneSchema(sceneId);
   if (!input || typeof input !== "object" || !input.options || !input.fields || !input.images) throw new WorkspaceError("workspace_input_invalid");
   if (input.creativeDirection !== undefined && (typeof input.creativeDirection !== "string" || input.creativeDirection.length > WORKSPACE_PROMPT_MAX_LENGTH)) throw new WorkspaceError("workspace_creative_direction_invalid");
-  if (!(WORKSPACE_DURATIONS as readonly number[]).includes(input.options.duration)) throw new WorkspaceError("workspace_duration_invalid");
+  if (!Number.isSafeInteger(input.options.duration) || input.options.duration < 1 || input.options.duration > MAX_WORKSPACE_DURATION_SECONDS) throw new WorkspaceError("workspace_duration_invalid");
   if (input.options.subtitleStyle !== undefined && !["classic", "bold", "minimal"].includes(input.options.subtitleStyle)) throw new WorkspaceError("workspace_subtitle_style_invalid");
   if (!(WORKSPACE_ASPECTS as readonly string[]).includes(input.options.aspect)) throw new WorkspaceError("workspace_aspect_invalid");
   if (input.options.resolution !== undefined && !/^\d{3,4}p$/.test(input.options.resolution)) throw new WorkspaceError("workspace_resolution_invalid");

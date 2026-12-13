@@ -58,7 +58,7 @@ const MusicCatalogPicker = dynamic(() => import("./music-catalog-picker").then((
 
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
-import { modelSupportsWorkspaceDuration } from "@/lib/aidreamcapes-workspace/capabilities";
+import { modelSupportsDurationSeconds, modelSupportsWorkspaceDuration } from "@/lib/aidreamcapes-workspace/capabilities";
 import { subtitleOpErrorText, subtitleOpLabel } from "@/lib/aidreamcapes-workspace/subtitle-ops";
 import { WorkspaceTools, ProductVideoPage, UrlToVideoPage, BatchDraftPage, workspaceModuleIcons, type ProductImportRecord, type ProductInlineRun } from "./module-pages";
 import { useImageDraft } from "./use-image-draft";
@@ -573,12 +573,18 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const avatarModel = avatarModels.find((item) => item.id === avatarModelId) ?? avatarModels[0];
   const avatarModelUnavailable = Boolean(catalog?.models.some((item) => item.available) && !avatarModels.length);
   const avatarAspects = avatarModel?.aspects ?? [...WORKSPACE_ASPECTS];
+  const avatarDurationRange = avatarModel?.durationMode === "range"
+    ? { min: avatarModel.minDuration, max: avatarModel.maxDuration }
+    : undefined;
   const avatarDurations = avatarModel
     ? (catalog?.durations.filter((item) => modelSupportsWorkspaceDuration(avatarModel, item.value)).map((item) => item.value) ?? [])
     : catalog?.durations.map((item) => item.value) ?? [6, 10, 15, 30];
+  const avatarDurationAvailable = Boolean(avatarDurationRange) || avatarDurations.length > 0;
   const avatarLanguageOptions = catalog?.languages.filter((language) => (avatarSelection?.voice.languages ?? [avatarSelection?.voice.language]).includes(language.value)) ?? [];
   const selectedAvatarAspect = avatarAspects.includes(avatarAspect) ? avatarAspect : avatarAspects[0] ?? "9:16";
-  const selectedAvatarDuration = avatarDurations.includes(avatarDuration) ? avatarDuration : avatarDurations[0] ?? 15;
+  const selectedAvatarDuration = avatarDurationRange
+    ? Math.min(avatarDurationRange.max, Math.max(avatarDurationRange.min, avatarDuration))
+    : avatarDurations.includes(avatarDuration) ? avatarDuration : avatarDurations[0] ?? 15;
   const avatarResolutions = avatarModel?.resolutions ?? [];
   const selectedAvatarResolution = avatarResolutions.includes(avatarResolution) ? avatarResolution : avatarResolutions[0] ?? "";
   const selectedAvatarLanguage = avatarLanguageOptions.some((item) => item.value === avatarLanguage) ? avatarLanguage : avatarLanguageOptions[0]?.value ?? avatarSelection?.voice.language ?? "en";
@@ -881,7 +887,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             if (typeof handoff.prompt === "string" && handoff.prompt.length <= WORKSPACE_PROMPT_MAX_LENGTH) setPrompt(handoff.prompt);
             if (typeof handoff.title === "string" && handoff.title.length <= 160) setComposerTitle(handoff.title);
             if (typeof handoff.aspect === "string" && WORKSPACE_ASPECTS.includes(handoff.aspect as TaskInput["options"]["aspect"])) setComposerAspect(handoff.aspect as TaskInput["options"]["aspect"]);
-            if ([6, 10, 15, 30].includes(Number(handoff.duration))) setComposerDuration(Number(handoff.duration) as TaskInput["options"]["duration"]);
+            if (Number.isSafeInteger(Number(handoff.duration)) && Number(handoff.duration) > 0 && Number(handoff.duration) <= 120) setComposerDuration(Number(handoff.duration));
             if (typeof handoff.modelId === "string" && handoff.modelId.length <= 2048 && initialCatalog?.models.some((item) => item.id === handoff.modelId)) setComposerModel(handoff.modelId);
             if (handoff.view === "batch" && typeof handoff.batchSceneId === "string" && initialCatalog?.scenes.some((item) => item.id === handoff.batchSceneId)) {
               setBatchSceneId(handoff.batchSceneId);
@@ -1344,7 +1350,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         the shared composer state, so a choice made here carries everywhere. */}
         <div className={styles.parameterGrid} style={{ marginTop: 18 }}>
           <div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={busy} value={composerModel || activeModel?.id || ""} options={editorModelOptions} onChange={selectEditorModel} placeholder="No model connected" /></div>
-          <div className={styles.field}><span className={styles.fieldLabel}>Duration</span><WorkspaceSelect ariaLabel="Video duration" disabled={busy} value={String(composerDuration)} options={editorDurationOptions} onChange={(value) => setComposerDuration(Number(value) as TaskInput["options"]["duration"])} /></div>
+          <div className={styles.field}><span className={styles.fieldLabel}>Duration</span>{composerDurationRange ? <DurationInput ariaLabel="Video duration in seconds" value={Math.min(composerDurationRange.max, Math.max(composerDurationRange.min, composerDuration))} min={composerDurationRange.min} max={composerDurationRange.max} disabled={busy} onChange={(seconds) => setComposerDuration(seconds)} /> : <WorkspaceSelect ariaLabel="Video duration" disabled={busy} value={String(composerDuration)} options={editorDurationOptions} onChange={(value) => setComposerDuration(Number(value) as TaskInput["options"]["duration"])} />}</div>
           <div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={busy} value={composerAspect} options={editorAspectOptions} onChange={(value) => setComposerAspect(value as TaskInput["options"]["aspect"])} /></div>
           {composerModelResolutions.length > 0 && <div className={styles.field}><span className={styles.fieldLabel}>Resolution</span><WorkspaceSelect ariaLabel="Video resolution" disabled={busy} value={composerResolution || composerModelResolutions[0]} options={composerModelResolutions.map((value) => ({ value, label: value }))} onChange={(value) => setComposerResolution(value)} /></div>}
         </div>
@@ -2475,6 +2481,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Storyboard editor options follow the selected channel, so the parameter set
   // and the credit label always match what the platform configured for it.
   const editorModel = catalog?.models.find((model) => model.id === (task?.input.modelId || activeModel?.id)) ?? activeModel;
+  // Per-second channels sell any whole second inside their vendor window; only
+  // tier channels show the discrete list. The editor and the composer footer
+  // both follow the channel that is actually selected.
+  const editorDurationRange = editorModel?.durationMode === "range"
+    ? { min: editorModel.minDuration, max: editorModel.maxDuration }
+    : undefined;
+  const composerSelectedModel = catalog?.models.find((model) => model.id === (composerModel || activeModel?.id)) ?? activeModel;
+  const composerDurationRange = composerSelectedModel?.durationMode === "range"
+    ? { min: composerSelectedModel.minDuration, max: composerSelectedModel.maxDuration }
+    : undefined;
   const editorDurationOptions = (catalog?.durations ?? [])
     .filter((item) => !editorModel || editorModel.durations.includes(item.value))
     .map((item) => {
@@ -3006,10 +3022,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const model = catalog?.models.find((candidate) => candidate.id === value);
       const options = { ...input.options };
       // Keep the saved shot inside the channel's own parameter set.
-      if (model && !model.durations.includes(options.duration)) options.duration = (model.durations[0] ?? options.duration) as TaskInput["options"]["duration"];
+      // Keep the saved length inside the channel's own shape: a range channel
+      // clamps into its window, a tier channel snaps to a declared tier.
+      if (model && !modelSupportsDurationSeconds(model, options.duration)) {
+        options.duration = (model.durationMode === "range"
+          ? Math.min(model.maxDuration, Math.max(model.minDuration, options.duration))
+          : model.durations[0] ?? options.duration) as TaskInput["options"]["duration"];
+      }
       if (model && !model.aspects.includes(options.aspect)) options.aspect = (model.aspects[0] ?? options.aspect) as TaskInput["options"]["aspect"];
       return { ...input, modelId: value, options };
-    })} placeholder="No model connected" /></div><div className={styles.field}><span className={styles.fieldLabel}>Duration</span><WorkspaceSelect ariaLabel="Duration" disabled={editingDisabled} value={String(task.input.options.duration)} options={editorDurationOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, duration: Number(value) as TaskInput["options"]["duration"] } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={editingDisabled} value={task.input.options.aspect} options={editorAspectOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, aspect: value as TaskInput["options"]["aspect"] } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Style</span><WorkspaceSelect ariaLabel="Style" disabled={editingDisabled} value={task.input.options.style} options={editorStyleOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, style: value } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Language</span><WorkspaceSelect ariaLabel="Language" disabled={editingDisabled} value={task.input.options.language} options={editorLanguageOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, language: value as TaskInput["options"]["language"] } }))} /></div><label className={styles.field}><span className={styles.fieldLabel}>Captions</span><WorkspaceSelect ariaLabel="Captions" className={styles.selectControl} disabled={editingDisabled || !scene?.needsActor} value={String(task.input.options.subtitle)} options={[{ value: "false", label: "Without captions" }, { value: "true", label: "With captions", disabled: catalog?.subtitles?.available === false }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitle: value === "true" } }))} />{!scene?.needsActor ? <span className={styles.help}>This scene has no spoken dialogue.</span> : catalog?.subtitles?.available === false ? <span className={styles.help}>Captions are not available for this connection yet.</span> : null}</label>{task.input.options.subtitle && scene?.needsActor && <label className={styles.field}><span className={styles.fieldLabel}>Caption style</span><WorkspaceSelect ariaLabel="Subtitle style" className={styles.selectControl} disabled={editingDisabled} value={task.input.options.subtitleStyle ?? "classic"} options={[{ value: "classic", label: "Classic" }, { value: "bold", label: "Bold" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitleStyle: value as TaskInput["options"]["subtitleStyle"] } }))} /></label>}</div>{catalog?.durations.find((item) => item.value === task.input.options.duration)?.reason && <div className={styles.notice}>{catalog.durations.find((item) => item.value === task.input.options.duration)?.reason ? humanError(catalog.durations.find((item) => item.value === task.input.options.duration)?.reason) : ""}</div>}{scene?.needsActor && !actorSpeechSupported && <div className={styles.notice}>{humanError("native_audio_required")}</div>}</section>
+    })} placeholder="No model connected" /></div><div className={styles.field}><span className={styles.fieldLabel}>Duration</span>{editorDurationRange ? <DurationInput ariaLabel="Duration in seconds" value={Math.min(editorDurationRange.max, Math.max(editorDurationRange.min, task.input.options.duration))} min={editorDurationRange.min} max={editorDurationRange.max} disabled={editingDisabled} onChange={(seconds) => updateInput((input) => ({ ...input, options: { ...input.options, duration: seconds } }))} /> : <WorkspaceSelect ariaLabel="Duration" disabled={editingDisabled} value={String(task.input.options.duration)} options={editorDurationOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, duration: Number(value) as TaskInput["options"]["duration"] } }))} />}</div><div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={editingDisabled} value={task.input.options.aspect} options={editorAspectOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, aspect: value as TaskInput["options"]["aspect"] } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Style</span><WorkspaceSelect ariaLabel="Style" disabled={editingDisabled} value={task.input.options.style} options={editorStyleOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, style: value } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Language</span><WorkspaceSelect ariaLabel="Language" disabled={editingDisabled} value={task.input.options.language} options={editorLanguageOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, language: value as TaskInput["options"]["language"] } }))} /></div><label className={styles.field}><span className={styles.fieldLabel}>Captions</span><WorkspaceSelect ariaLabel="Captions" className={styles.selectControl} disabled={editingDisabled || !scene?.needsActor} value={String(task.input.options.subtitle)} options={[{ value: "false", label: "Without captions" }, { value: "true", label: "With captions", disabled: catalog?.subtitles?.available === false }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitle: value === "true" } }))} />{!scene?.needsActor ? <span className={styles.help}>This scene has no spoken dialogue.</span> : catalog?.subtitles?.available === false ? <span className={styles.help}>Captions are not available for this connection yet.</span> : null}</label>{task.input.options.subtitle && scene?.needsActor && <label className={styles.field}><span className={styles.fieldLabel}>Caption style</span><WorkspaceSelect ariaLabel="Subtitle style" className={styles.selectControl} disabled={editingDisabled} value={task.input.options.subtitleStyle ?? "classic"} options={[{ value: "classic", label: "Classic" }, { value: "bold", label: "Bold" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitleStyle: value as TaskInput["options"]["subtitleStyle"] } }))} /></label>}</div>{catalog?.durations.find((item) => item.value === task.input.options.duration)?.reason && <div className={styles.notice}>{catalog.durations.find((item) => item.value === task.input.options.duration)?.reason ? humanError(catalog.durations.find((item) => item.value === task.input.options.duration)?.reason) : ""}</div>}{scene?.needsActor && !actorSpeechSupported && <div className={styles.notice}>{humanError("native_audio_required")}</div>}</section>
             <MusicTrackPicker siteId={siteId} selectedUrl={task.input.musicUrl} onSelect={(musicUrl) => updateInput((input) => ({ ...input, musicUrl }))} csrfToken={csrfToken} disabled={editingDisabled} />
             {customer && <MusicCatalogPicker siteId={siteId} task={task} csrfToken={csrfToken} disabled={editingDisabled || dirty.current} onTaskUpdated={(next) => { if (currentRef.current?.taskId === next.taskId) acceptTask(next); }} />}
             </details>
@@ -3259,14 +3281,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                   options={avatarAspects.map((aspect) => ({ value: aspect, label: aspect }))}
                   onChange={(value) => setAvatarAspect(value as TaskInput["options"]["aspect"])}
                 /></label>
-                <label className={styles.creatorSetting}><span>Duration</span><WorkspaceSelect
+                <label className={styles.creatorSetting}><span>Duration</span>{avatarDurationRange ? <DurationInput
+                  ariaLabel="Duration in seconds"
+                  className={styles.selectControl}
+                  value={selectedAvatarDuration}
+                  min={avatarDurationRange.min}
+                  max={avatarDurationRange.max}
+                  disabled={working}
+                  onChange={(seconds) => setAvatarDuration(seconds)}
+                /> : <WorkspaceSelect
                   ariaLabel="Duration"
                   className={styles.selectControl}
-                  disabled={working || !avatarDurations.length}
+                  disabled={working || !avatarDurationAvailable}
                   value={String(selectedAvatarDuration)}
                   options={avatarDurations.map((duration) => ({ value: String(duration), label: `${duration} seconds` }))}
                   onChange={(value) => setAvatarDuration(Number(value) as TaskInput["options"]["duration"])}
-                /></label>
+                />}</label>
                 <label className={styles.creatorSetting}><span>Resolution</span><WorkspaceSelect
                   ariaLabel="Resolution"
                   className={styles.selectControl}
@@ -3287,7 +3317,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </div>
               <div className={styles.creatorActions}>
                 <span>{avatarModel ? `${avatarModel.durations.join(" / ")}s · ${avatarModel.aspects.join(" / ")} · ${(avatarModel.resolutions[0] ?? "").toUpperCase() || "720p"}` : "Save a draft now; generation depends on model availability"}</span>
-                {customer ? <button className={`${styles.button} ${styles.primary}`} disabled={working || !avatarSelection || !avatarProductImages.length || !avatarScript.trim() || avatarModelUnavailable || Boolean(avatarModel && (!avatarAspects.length || !avatarDurations.length))} onClick={() => void openAvatarSubmitConfirm()}><span>{busy ? "Checking cost…" : "Generate video"}</span>{busy ? <Loader2 size={16} className={styles.spin} /> : <ArrowRight size={16} />}</button> : <a className={`${styles.button} ${styles.primary}`} href={loginHref}><span>Log in to continue</span><ArrowRight size={16} /></a>}
+                {customer ? <button className={`${styles.button} ${styles.primary}`} disabled={working || !avatarSelection || !avatarProductImages.length || !avatarScript.trim() || avatarModelUnavailable || Boolean(avatarModel && (!avatarAspects.length || !avatarDurationAvailable))} onClick={() => void openAvatarSubmitConfirm()}><span>{busy ? "Checking cost…" : "Generate video"}</span>{busy ? <Loader2 size={16} className={styles.spin} /> : <ArrowRight size={16} />}</button> : <a className={`${styles.button} ${styles.primary}`} href={loginHref}><span>Log in to continue</span><ArrowRight size={16} /></a>}
               </div>
               <p className={styles.creatorSaveNote}>Confirming submits the video for generation right away — you will see the estimated cost first, and progress appears below and in your Library.</p>
             </section>
@@ -3821,6 +3851,34 @@ function upstreamProviderMessage(code: string): string {
     return message.replace(/\s+/g, " ").trim().slice(0, 180);
   } catch { return ""; }
 }
+/**
+ * Continuous length control: a per-second channel renders any whole second in
+ * its vendor window, so the customer gets a stepper + number field instead of a
+ * fixed list. Clamped to the channel's own window on every change.
+ */
+function DurationInput({ value, min, max, disabled, onChange, ariaLabel, className }: {
+  value: number; min: number; max: number; disabled?: boolean; onChange: (seconds: number) => void; ariaLabel: string; className?: string;
+}) {
+  const clamp = (seconds: number) => Math.min(max, Math.max(min, Math.round(seconds)));
+  return <div className={`${styles.durationStepper} ${className ?? ""}`} role="group" aria-label={ariaLabel}>
+    <button type="button" className={styles.durationStep} disabled={disabled || value <= min} aria-label="Shorter video" onClick={() => onChange(clamp(value - 1))}>−</button>
+    <input
+      className={styles.durationNumber}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={1}
+      value={value}
+      disabled={disabled}
+      aria-label={`${ariaLabel}, ${min} to ${max}`}
+      onChange={(event) => { const next = Number(event.target.value); if (Number.isFinite(next)) onChange(clamp(next)); }}
+    />
+    <span className={styles.durationUnit}>s</span>
+    <button type="button" className={styles.durationStep} disabled={disabled || value >= max} aria-label="Longer video" onClick={() => onChange(clamp(value + 1))}>+</button>
+  </div>;
+}
+
 function humanError(code?: string) {
   if (!code) return "";
   if (code === "workspace_ffprobe_unavailable") return "The final assembly step hit a temporary server issue. Your generated clips are saved and no credits were charged for the assembly — open the task and retry the render.";

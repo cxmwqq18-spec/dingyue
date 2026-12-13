@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { getCustomerAssetsRelational, toThemeRuntimeAssetRelational } from "@/lib/stores/asset-store";
 import { WorkspaceError, WORKSPACE_PROMPT_MAX_LENGTH, type TaskInput, type Storyboard, type ActorAsset, type SceneId } from "./types";
+import { MAX_WORKSPACE_DURATION_SECONDS } from "./capabilities";
 import { listActors, type StoredTask } from "./store";
 import { compileStoryboard } from "./pipeline";
 import { getWorkspaceActors, getWorkspaceCatalog } from "./provider";
@@ -86,7 +87,10 @@ export function parseInput(value: unknown): TaskInput {
     else throw new WorkspaceError("invalid_field");
   }
   const opt = raw.options as TaskInput["options"];
-  if (![6, 10, 15, 30].includes(opt.duration) || !["9:16", "1:1", "16:9"].includes(opt.aspect) || !["zh", "en", "es", "pt", "ja", "ko", "th", "vi", "id"].includes(opt.language) || typeof opt.style !== "string" || typeof opt.subtitle !== "boolean" || (opt.subtitleStyle !== undefined && !["classic", "bold", "minimal"].includes(opt.subtitleStyle))) throw new WorkspaceError("invalid_options");
+  // Any whole second the resolved channel really renders is a valid request;
+  // family/channel support is enforced later against the live capabilities.
+  const durationSeconds = Number(opt.duration);
+  if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 1 || durationSeconds > MAX_WORKSPACE_DURATION_SECONDS || !["9:16", "1:1", "16:9"].includes(opt.aspect) || !["zh", "en", "es", "pt", "ja", "ko", "th", "vi", "id"].includes(opt.language) || typeof opt.style !== "string" || typeof opt.subtitle !== "boolean" || (opt.subtitleStyle !== undefined && !["classic", "bold", "minimal"].includes(opt.subtitleStyle))) throw new WorkspaceError("invalid_options");
   if (opt.resolution !== undefined && (typeof opt.resolution !== "string" || !/^\d{3,4}p$/.test(opt.resolution))) throw new WorkspaceError("invalid_options");
   const referenceList = (value: unknown, limit: number): string[] | undefined => {
     if (value === undefined) return undefined;
@@ -95,7 +99,7 @@ export function parseInput(value: unknown): TaskInput {
   };
   const referenceVideos = referenceList(raw.referenceVideos, 8);
   const referenceAudios = referenceList(raw.referenceAudios, 8);
-  const input: TaskInput = { images, fields, options: { duration: opt.duration, aspect: opt.aspect, ...(opt.resolution ? { resolution: opt.resolution } : {}), style: opt.style, language: opt.language, subtitle: opt.subtitle, subtitleStyle: opt.subtitleStyle ?? "classic" }, ...(referenceVideos?.length ? { referenceVideos } : {}), ...(referenceAudios?.length ? { referenceAudios } : {}) };
+  const input: TaskInput = { images, fields, options: { duration: durationSeconds, aspect: opt.aspect, ...(opt.resolution ? { resolution: opt.resolution } : {}), style: opt.style, language: opt.language, subtitle: opt.subtitle, subtitleStyle: opt.subtitleStyle ?? "classic" }, ...(referenceVideos?.length ? { referenceVideos } : {}), ...(referenceAudios?.length ? { referenceAudios } : {}) };
   if (raw.creativeDirection !== undefined) {
     if (typeof raw.creativeDirection !== "string" || raw.creativeDirection.length > WORKSPACE_PROMPT_MAX_LENGTH) throw new WorkspaceError("invalid_creative_direction");
     input.creativeDirection = raw.creativeDirection.trim();

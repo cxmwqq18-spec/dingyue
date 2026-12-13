@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
 import { workspaceResponse, workspaceFailure, jsonBody } from "@/lib/aidreamcapes-workspace/api";
-import { WORKSPACE_DURATIONS } from "@/lib/aidreamcapes-workspace/catalogs";
+import { MAX_WORKSPACE_DURATION_SECONDS } from "@/lib/aidreamcapes-workspace/capabilities";
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
 import { quoteComposerGeneration } from "@/lib/aidreamcapes-workspace/provider";
 
@@ -13,7 +13,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!auth.ok) return auth.response;
     const body = await jsonBody(request) as { direct?: boolean; modelId?: string; duration?: number; aspect?: string; resolution?: string; imageInputCount?: number; videoInputCount?: number; audioInputCount?: number };
     const duration = Number(body.duration);
-    if (!Number.isSafeInteger(duration) || !(WORKSPACE_DURATIONS as readonly number[]).includes(duration)) throw new WorkspaceError("invalid_options");
+    // Any whole second is quotable; the resolved family/channel decides whether
+    // it is actually sold (a tier-only channel still rejects a 7s request).
+    if (!Number.isSafeInteger(duration) || duration < 1 || duration > MAX_WORKSPACE_DURATION_SECONDS) throw new WorkspaceError("invalid_options");
     const quote = await quoteComposerGeneration({
       siteId,
       customerId: auth.current.customer.id,
