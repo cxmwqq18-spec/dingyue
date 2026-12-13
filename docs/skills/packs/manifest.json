@@ -5,36 +5,43 @@
     {
       "slug": "product-shot-catalog",
       "file": "product-shot-catalog.md",
-      "version": "hf-product-shot-2026-12-11-v1",
-      "sha256": "9fd08204fa36452db74abdd0577eac753d5132575b7a523721144e31ed0da87b",
+      "version": "hf-product-shot-2026-12-14-v2",
+      "sha256": "049a50d4f610a4c4596250c694c44b0ca428307e4287d01467479e47558a4a46",
       "isDefault": false
     },
     {
       "slug": "ugc-creator-video",
       "file": "ugc-creator-video.md",
-      "version": "hf-ugc-video-2026-12-11-v1",
-      "sha256": "5a3cf19ded02a7fd3697d83f9766236b1f5e06a736dd41eeb1d7a2863b34523d",
+      "version": "hf-ugc-video-2026-12-14-v2",
+      "sha256": "88cf55df44631dc97e3eb39c4ea54e96b0d38898510e2cb61a5c5ad26ce6343a",
       "isDefault": false
     },
     {
       "slug": "faceless-explainer",
       "file": "faceless-explainer.md",
-      "version": "hf-faceless-explainer-2026-12-11-v1",
-      "sha256": "e979529381462d0f1962c0992c30539943da715c724c61d59389cacae2cc15ab",
+      "version": "hf-faceless-explainer-2026-12-14-v2",
+      "sha256": "ca946723c2ce0b8356dd48d2829bae98a708cf62fe651d4b596025222c96b13d",
       "isDefault": false
     },
     {
       "slug": "reel-typography",
       "file": "reel-typography.md",
-      "version": "hf-reel-typography-2026-12-11-v1",
-      "sha256": "644b26883ace658ddea1847444f30d545e2fd75d539ad77613f7e959410e0b8a",
+      "version": "hf-reel-typography-2026-12-14-v2",
+      "sha256": "7c76df99db1591f33f3378eab03e036e500228796ba7ecdfbff4ff03a661a8a5",
       "isDefault": false
     },
     {
       "slug": "post-looks",
       "file": "post-looks.md",
-      "version": "hf-post-looks-2026-12-11-v1",
-      "sha256": "7c857eb0c27a2fcd64d0842208ea0fdf30b1b2f93bf62a7f7009be67632f78a6",
+      "version": "hf-post-looks-2026-12-14-v2",
+      "sha256": "59f2f611f9d083bf5794c3f986f0b9cea43ec5d7544236f0eaf3330d8cf3cf82",
+      "isDefault": false
+    },
+    {
+      "slug": "ad-campaign",
+      "file": "ad-campaign.md",
+      "version": "hf-ad-campaign-2026-12-14-v2",
+      "sha256": "894c59a6e585a726016c49174361f01a724c4dbabffbbd3d3ec8baf424d5bdbc",
       "isDefault": false
     }
   ]

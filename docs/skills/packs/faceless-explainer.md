@@ -2,8 +2,8 @@
 name: faceless-explainer
 title: Faceless explainer
 slug: faceless-explainer
-summary: Channel types, per-line voice budget, shot blocks and caption alignment for narrated video.
-version: hf-faceless-explainer-2026-12-11-v1
+summary: Narrated explainer without an on-camera host. Fits the script to your time and keeps shots, voice and captions aligned.
+version: hf-faceless-explainer-2026-12-14-v2
 appliesTo: [general, how_to_demo]
 sourceRefs: [catalog-workflows.md]
 ---

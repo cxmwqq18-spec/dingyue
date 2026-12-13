@@ -2,8 +2,8 @@
 name: product-shot-catalog
 title: Product shot catalog
 slug: product-shot-catalog
-summary: Pick the shot type from commercial intent, with preserve rules, lighting and one motion tier.
-version: hf-product-shot-2026-12-11-v1
+summary: Choose the shot for your goal - hero shot, one benefit, before/after, how-to, detail or launch - with product-preserving rules built in.
+version: hf-product-shot-2026-12-14-v2
 appliesTo: [general, product_ad, cinematic_launch, how_to_demo]
 sourceRefs: [catalog-presets.md]
 ---

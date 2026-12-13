@@ -43,14 +43,14 @@ try {
     assert.match(site.primaryDomain, /aivideosugc\.com$/);
     const protectedBefore = hash(await tx.promptSkill.findMany({ orderBy: { id: 'asc' } }));
     const existing = await tx.promptSkill.findUnique({ where: { siteId_slug: { siteId, slug: SKILL_SLUG } } });
-    const desired = { id: SKILL_ROW_ID, siteId, slug: SKILL_SLUG, title: 'Wan3.0 e-commerce video', summary: 'Seven-discipline Wan3.0 e-commerce video prompt structure (style, goal, product, scene, timeline, sound, constraints).', skillMd, version, isDefault: true, status: 'active' };
+    const desired = { id: SKILL_ROW_ID, siteId, slug: SKILL_SLUG, title: 'Wan3.0 e-commerce video', summary: 'General product video. Covers product, scene, shot order, sound and constraints. Pick this if you are not sure.', skillMd, version, isDefault: true, status: 'active' };
     const operations = [];
     if (!existing) {
       operations.push({ entity: 'prompt_skill', id: SKILL_ROW_ID, action: 'insert', version, previousValue: null, value: { ...desired, skillMd: `<${skillMd.length} chars>` } });
       if (applying) {
         await tx.promptSkill.create({ data: desired });
       }
-    } else if (existing.skillMd !== skillMd || existing.version !== version || !existing.isDefault || existing.status !== 'active') {
+    } else if (existing.skillMd !== skillMd || existing.version !== version || existing.title !== desired.title || existing.summary !== desired.summary || !existing.isDefault || existing.status !== 'active') {
       operations.push({ entity: 'prompt_skill', id: SKILL_ROW_ID, action: 'update', version, previousValue: { version: existing.version, skillMdChars: existing.skillMd.length }, value: { version, skillMdChars: skillMd.length } });
       if (applying) {
         const result = await tx.promptSkill.updateMany({ where: { id: existing.id, siteId, slug: SKILL_SLUG, updatedAt: existing.updatedAt }, data: { title: desired.title, summary: desired.summary, skillMd, version, isDefault: true, status: 'active' } });

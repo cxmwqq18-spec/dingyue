@@ -2,8 +2,8 @@
 name: ugc-creator-video
 title: UGC creator video
 slug: ugc-creator-video
-summary: Six creator-led formats with a truth gate, spoken pacing and shot-to-line alignment.
-version: hf-ugc-video-2026-12-11-v1
+summary: Creator-style review, unboxing, try-on or tutorial. Keeps claims to what you can actually prove.
+version: hf-ugc-video-2026-12-14-v2
 appliesTo: [ugc_review, tiktok_ad, social_reels]
 sourceRefs: [catalog-workflows.md]
 ---

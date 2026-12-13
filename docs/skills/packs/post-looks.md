@@ -2,8 +2,8 @@
 name: post-looks
 title: Post looks
 slug: post-looks
-summary: One-dimension-only edits for colour, lighting and layered reveals, with everything else preserved.
-version: hf-post-looks-2026-12-11-v1
+summary: Colour, lighting or layered-reveal changes only. Everything else stays exactly as it is.
+version: hf-post-looks-2026-12-14-v2
 appliesTo: [general, product_ad, cinematic_launch, social_reels, ugc_review]
 sourceRefs: [catalog-workflows.md]
 ---

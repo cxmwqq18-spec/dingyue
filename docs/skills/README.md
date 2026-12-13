@@ -42,7 +42,8 @@
 | `ugc-creator-video` | UGC creator video | 六形态选型 + 真实性闸门 + 口播节奏 | 3770 |
 | `faceless-explainer` | Faceless explainer | 频道类型 + 逐句配音配额 + 画面块对齐 | 3540 |
 | `reel-typography` | Reel typography | 效果选型 + 取值优先级 + 遮挡规则 | 3091 |
-| `post-looks` | Post looks | 只改一维 + 保留项模板 + 分层出场 | 2994 |
+| `post-looks` | Post looks | 只改一维 + 保留项模板 + 分层出场 | 3075 |
+| `ad-campaign` | Video ad campaign | 钩子档位 + 单一卖点与证明 + CTA 档位 + 事实三层 | 4120 |
 
 `title` 是前台下拉框直接渲染的文案，因此全部使用英文，与工作台其它界面文案一致（站点面向海外流量）。技能正文仍为中文：它是注入 system 的内部作业指令，不进入顾客可见界面。
 
@@ -64,7 +65,8 @@
 | P0 | `ugc-creator-video` | UGC creator video | `/ugc-video` 六形态 + 4 个快捷命令 | 已本地落库（3770 字符） |
 | P0 | `faceless-explainer` | Faceless explainer | `/faceless-video` + 2 个风格快捷命令 | 已本地落库（3540 字符） |
 | P1 | `reel-typography` | Reel typography | `/reel-effects` 家族 8 项 | 已本地落库（3091 字符） |
-| P1 | `post-looks` | Post looks | `/grade-hf`、`/lighting-hf`、`/layer-reveal-hf` | 已本地落库（2994 字符） |
+| P1 | `post-looks` | Post looks | `/grade-hf`、`/lighting-hf`、`/layer-reveal-hf` | 已本地落库（3075 字符） |
+| P1 | `ad-campaign` | Video ad campaign | `/ad-multiplier`、`/marketing-adapt-video`、`/marketing-campaign-manager`、`/marketing-research-to-ads` 等 10 项 | 已本地落库（4120 字符） |
 | P2 | `static-ad-campaign` | — | `/marketing-*` 9 项 + `/ads-studio` | 不导入：目标是静态图广告，与「视频提示词改写」弱相关 |
 | P2 | `character-sequences` | — | 17 个角色预设 | 不导入：题材与站点业务不匹配 |
 

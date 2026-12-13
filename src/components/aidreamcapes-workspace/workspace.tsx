@@ -3502,7 +3502,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       </div>
     </section></div>}
     {modal === "skills" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Choose a skill">
-      <div className={styles.modalHeader}><div><h2>Choose a skill</h2><p className={styles.help}>Skills are prompt-template packages. The selected skill is applied when you optimize or generate.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
+      <div className={styles.modalHeader}><div><h2>Choose a skill</h2><p className={styles.help}>A skill is a prompt template. The one you pick is used when you optimize your prompt.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
       <label className={styles.searchBox}><Search size={14} aria-hidden="true" /><input type="search" value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></label>
       <div className={styles.skillList}>
         {promptSkills.filter((skill) => !skillSearch.trim() || `${skill.title} ${skill.summary}`.toLowerCase().includes(skillSearch.trim().toLowerCase())).map((skill) => <button key={skill.slug} type="button" className={`${styles.skillItem} ${composerSkillSlug === skill.slug ? styles.skillItemActive : ""}`} onClick={() => { setComposerSkillSlug(skill.slug); closeModal(); }}>

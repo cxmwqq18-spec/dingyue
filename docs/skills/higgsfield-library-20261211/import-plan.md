@@ -478,3 +478,65 @@ All 10 checks passed. Table left unchanged.
 ### 未验证项（需真实调用）
 
 带登录会话触发一次优化，确认英文输入返回英文提示词。本轮只验证了数据、版本、接口可达与鉴权，未做付费推理调用。
+
+## 十五、代码发布记录（2026-12-12，方案 A）
+
+内容发布完成后发现：语言规则在 **system 前缀（代码）** 里，数据库侧只改了技能正文，两者矛盾。经站主确认「方案 A：连同一个未推送的内容提交一起发布」后执行代码发布。
+
+### 过程中的实际情况
+
+本地分支在 `faa9c1495` 处与 `origin/main` 分叉，落后 18 个提交，且分支上有一个他人的未推送提交 `59195c039 content(aivideosugc): publish four owner blog articles`（只含脚本与 manifest，不含内容行）。直接 push 被拒。
+
+处理方式：用隔离 worktree 从 `origin/main` 重建，cherry-pick 两个提交后推送，未触碰当前工作区与他人未提交改动。
+
+```text
+base            : 98fd5af98 (origin/main)
+cherry-pick 1   : 6e04e571b feat(prompt-skills): follow the customer's input language
+cherry-pick 2   : ab5657537 content(aivideosugc): publish four owner blog articles for 2026-12-11
+pushed main     : 98fd5af98..ab5657537
+```
+
+### 发布前并行检查（第二次）
+
+| # | 检查项 | 结果 |
+| --- | --- | --- |
+| 1 | `current` / `.deployed-commit` | `98fd5af…-seo`，与首次检查一致 |
+| 2 | 服务器构建/部署进程 | 无 |
+| 3 | 最近 release 目录 | 最新仍为 12-11 23:47，无新目录 |
+| 4 | `origin/main` | 已推入本次提交（预期变化，非并行信号） |
+| 5 | 本地 reflog | 仅本会话操作 |
+
+结论：无并行发布，可继续。
+
+### 构建与部署
+
+```text
+构建：node scripts/build-aidreamcapes-prebuilt.mjs --commit=ab5657537…
+      → .next-build/BUILD_ID 生成，.build-commit=ab5657537…（本地预构建，不占生产内存）
+部署：node scripts/deploy-aidreamcapes-release.mjs --commit=ab5657537… \
+        --prebuilt-build=<worktree>/.next-build --apply --confirm=deploy-aidreamcapes
+结果：deployed_commit=ab5657537…  current=…/releases/ab5657537…-seo  edge_purge=ok
+      releases on disk 8 → keep 7 / delete 1（f3f3c43b…-seo）
+```
+
+### 修改前后对比
+
+| 项目 | 修改前 | 修改后 | 验证方式 |
+| --- | --- | --- | --- |
+| 生产 release | `98fd5af…-seo` | `ab5657537…-seo` | `readlink current` |
+| 优化器输出格式指令 | `ONE paste-ready **Chinese** prompt…` | `ONE paste-ready prompt…` + `same language as the user's source prompt` | 生产 release 内 `grep`：新规则 1 处、旧硬编码 0 处 |
+| 语言能力 | 强制中文输出 | 跟随顾客输入语言 | 同上（结构性验证） |
+| 生产库技能 | 6 条（内容发布后） | 6 条（代码发布不影响数据） | 生产库读回 |
+| 前台可用性 | 正常 | 正常 | `/` → 200；`/app` → 307（未登录跳登录） |
+| 技能接口 | 401 | 401 | 未登录访问仍被鉴权拦截，非 500 |
+| 服务 | active | active | `systemctl is-active aidreamcapes.service` |
+
+### 回退
+
+- **代码**：重新部署 `98fd5af980b9ca6580a0857127349c4cfe1c7ac5`（上一 release 目录仍在，保留 7 个版本）；或把 `current` 指回 `98fd5af…-seo` 并重启 `aidreamcapes.service`。
+- **数据**：5 个新技能改 `status='retired'`；默认技能用上一版常量重跑生产 seed。
+- 两项互不依赖，可分别回退。
+
+### 本地环境遗留
+
+当前工作区仍在 `feat/aivideosugc-home-video-ssr-20261208` 分支（HEAD `efe5fb1a4`），落后 `origin/main` 18 个提交以上；这是本次之前就存在的分叉，未做改动。后续在该工作区发布前应先 `git fetch && git rebase origin/main`，否则 prebuilt 构建会因 `HEAD != origin/main` 直接拒绝。

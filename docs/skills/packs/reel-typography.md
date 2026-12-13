@@ -2,8 +2,8 @@
 name: reel-typography
 title: Reel typography
 slug: reel-typography
-summary: Caption and on-screen text effects with parameter semantics and a strict value-source priority.
-version: hf-reel-typography-2026-12-11-v1
+summary: Captions and on-screen text for a talking-head clip. Words and numbers come only from what is said.
+version: hf-reel-typography-2026-12-14-v2
 appliesTo: [ugc_review, tiktok_ad, social_reels]
 sourceRefs: [catalog-workflows.md]
 ---

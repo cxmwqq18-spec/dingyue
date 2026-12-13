@@ -101,6 +101,7 @@ DATABASE_TARGET=production node scripts/import-prompt-skills.mjs --apply-product
 | `faceless-explainer` | Faceless explainer | 频道类型与逐句配音配额 |
 | `reel-typography` | Reel typography | 字幕与文字特效的取值优先级 |
 | `post-looks` | Post looks | 只改一维的负向约束模板 |
+| `ad-campaign` | Video ad campaign | 广告片的钩子/证明/CTA 与事实分层 |
 
 ## 七、语言约定
 
