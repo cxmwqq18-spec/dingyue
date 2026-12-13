@@ -88,6 +88,11 @@ function planProvider(provider) {
     modelId: provider.modelType,
     providerType: provider.providerType
   });
+  const billingMode = billingModeFor(provider, capability);
+  // A per-request channel bills once per call, so it must only advertise the
+  // fixed tiers it actually renders. Writing a free duration window onto it let
+  // a 7s request be quoted at the 15s per-request price.
+  const supportsFreeDuration = billingMode === "per_second";
   const proposed = {
     videoDurations: [...capability.videoDurations].sort((left, right) => left - right),
     videoResolutions: [...capability.videoResolutions],
@@ -96,9 +101,9 @@ function planProvider(provider) {
     maxVideoInputs: capability.maxVideoInputs,
     maxAudioInputs: capability.maxAudioInputs,
     videoNativeSpeech: capability.videoNativeSpeech,
-    minDuration: capability.minDuration,
-    maxDuration: capability.maxDuration,
-    billingMode: billingModeFor(provider, capability)
+    minDuration: supportsFreeDuration ? capability.minDuration : null,
+    maxDuration: supportsFreeDuration ? capability.maxDuration : null,
+    billingMode
   };
   const changes = [];
   for (const field of ["videoDurations", "videoResolutions", "videoAspectRatios"]) {
