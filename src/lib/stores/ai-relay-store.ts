@@ -126,7 +126,7 @@ export async function upsertPlatformAiRelayRelational(params: {
       pricingTokenUpdated: Boolean(params.pricingApiToken?.trim()),
       channelsSynced
     }
-  });
+  }, { syncPlatformState: false });
   clearPlatformReadCache();
   return toPlatformAiRelay(record);
 }
@@ -150,7 +150,7 @@ export async function deletePlatformAiRelayRelational(params: { relayId: string;
     targetType: "platform_ai_relay",
     targetId: record.id,
     metadata: { label: record.label, baseUrl: record.baseUrl }
-  });
+  }, { syncPlatformState: false });
   clearPlatformReadCache();
   return toPlatformAiRelay(record);
 }
@@ -587,7 +587,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       unchanged: result.unchanged,
       removedModels: (result.removedProviders ?? []).map((item) => item.modelId).join(", ")
     }
-  });
+  }, { syncPlatformState: false });
   clearPlatformReadCache();
   return { relayId: params.relayId, ...result };
 }
