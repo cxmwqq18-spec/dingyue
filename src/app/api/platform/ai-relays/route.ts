@@ -144,7 +144,11 @@ export async function POST(request: NextRequest) {
   }
   // 只同步上游公开的模型：内部变体（-15s、workflow、dola-* 等）不进入平台目录，
   // 并在预览里逐条列出，避免把隐藏的视频模型当成正式通道。
-  const { visible, hidden } = splitRelayModelsByVisibility(listing.models);
+  // Only generation channels are synced: text chat and audio models stay in the
+  // relay catalogue but never become platform channels.
+  const generationOnly = splitRelayModelsByVisibility(listing.models);
+  const { hidden } = generationOnly;
+  const visible = generationOnly.visible.filter((model) => model.capability === "image" || model.capability === "video");
   if (!visible.length) {
     const message = "上游目录只返回隐藏模型，已跳过本次同步。";
     await markPlatformAiRelaySyncFailedRelational({ relayId: relay.id, error: message, actor: permission.current.platformAdmin.id });
