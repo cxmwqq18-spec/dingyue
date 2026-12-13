@@ -529,7 +529,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             {hidePresenterButton ? null : <div className={styles.referenceUploadColumn}>
               <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI actor">
                 {presenter
-                  ? <img className={styles.presenterThumb} src={presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
+                  ? <img className={styles.presenterThumb} src={presenter.portraitFallbackUrl ?? presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
                 <span>{presenter ? presenter.name : "Choose AI actor"}</span>
               </button>
@@ -548,7 +548,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <div className={styles.referenceUploadColumn}>
               <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI presenter for this image">
                 {presenter
-                  ? <img className={styles.presenterThumb} src={presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
+                  ? <img className={styles.presenterThumb} src={presenter.portraitFallbackUrl ?? presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
                 <span>{presenter ? presenter.name : "Choose AI actor"}</span>
               </button>

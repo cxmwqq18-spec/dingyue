@@ -3067,7 +3067,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               <span style={{ position: "relative", width: 44, height: 58, flex: "none", borderRadius: 8, background: "var(--canvas, #f4f5f9)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "var(--muted, #73777d)", overflow: "hidden" }}>
                 {actor.name.slice(0, 2).toUpperCase()}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={actor.imageUrl} alt="" width={44} height={58} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                <img src={actor.portraitFallbackUrl ?? actor.imageUrl} alt="" width={44} height={58} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
               </span>
               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <b style={{ fontSize: 13 }}>{actor.name}</b>

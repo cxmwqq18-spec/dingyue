@@ -34,7 +34,7 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
     <li key={actor.actorId} className={styles.card}>
       <span className={styles.portrait}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={actor.imageUrl} alt={actor.name} width={96} height={120} loading="lazy" decoding="async" />
+        <img src={actor.portraitFallbackUrl ?? actor.imageUrl} alt={actor.name} width={96} height={120} loading="lazy" decoding="async" />
       </span>
       <span className={styles.body}>
         <strong className={styles.name}>{actor.name}</strong>

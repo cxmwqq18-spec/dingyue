@@ -43,7 +43,7 @@ export function PresenterPicker({ open, actors = [], selectedId, onClose, onSele
           >
             <span className={styles.portrait}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={actor.imageUrl} alt="" loading="lazy" decoding="async" />
+              <img src={actor.portraitFallbackUrl ?? actor.imageUrl} alt="" loading="lazy" decoding="async" />
             </span>
             <span className={styles.name}>{actor.name}</span>
             <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange].filter(Boolean).join(" · ")}</span>
