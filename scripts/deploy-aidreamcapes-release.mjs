@@ -55,6 +55,9 @@ const sourcePaths = ["package.json", "package-lock.json", "next.config.mjs", "ne
 const productionAssetPaths = [
   // Self-hosted font subsets referenced by the root layout stylesheet.
   "public/fonts",
+  // Workspace model-picker brand tiles (new in 2026-12): without this the
+  // stale-public guard hashes files that only exist in the new commit and aborts.
+  "public/assets/model-logos",
   "public/assets/sites/site_aidreamcapes/workspace/actors/voices",
   "public/media/site_aidreamcapes/workspace/actors/library",
   // Width variants for the first viewport and the hub card images. They are
