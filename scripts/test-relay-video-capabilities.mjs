@@ -165,7 +165,7 @@ const loose = parseRelayVideoSettings({
 });
 check("camelCase + string values", [loose.capabilities.durations, loose.capabilities.resolutions, loose.capabilities.aspectRatios,
   loose.capabilities.maxImagesPerRequest, loose.capabilities.maxVideoInputs, loose.capabilities.maxAudioInputs],
-[([6, 10]), ["720p"], ["16:9", "1:1"], 4, 0, 2]);
+[([6, 10]), ["720p"], ["16:9", "1:1"], 4, null, 2]); // 未发布的参考上限为 null（同步保留现有值）
 
 // ---------------------------------------------------------------------------
 // Merge with the existing row: only published dimensions move; refs default to 0.

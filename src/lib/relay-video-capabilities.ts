@@ -59,9 +59,10 @@ export type RelayVideoCapabilities = {
   durationMode: RelayDurationMode;
   aspectRatios: string[];
   resolutions: string[];
-  maxImagesPerRequest: number;
-  maxVideoInputs: number;
-  maxAudioInputs: number;
+  /** null = 上游未发布该字段，同步时保留通道现有值（不回退成 0）。 */
+  maxImagesPerRequest: number | null;
+  maxVideoInputs: number | null;
+  maxAudioInputs: number | null;
 };
 
 export type RelayVideoCapabilityParse = {
@@ -226,19 +227,23 @@ export function parseRelayVideoSettings(input: {
     }
   }
 
-  const numberOrZero = (value: unknown) => {
+  // 缺失返回 null：上游很多老模型只发布时长/清晰度，不发布参考素材上限，
+  // 这时必须保留通道现有值，不能把参考图能力清零。
+  const numberOrNull = (value: unknown) => {
+    if (value === undefined || value === null || value === "") return null;
     const parsed = toInteger(value);
-    return parsed !== undefined && parsed > 0 ? parsed : 0;
+    return parsed !== undefined && parsed >= 0 ? parsed : null;
   };
   const rawImageRefs = pick(record, "max_image_refs", "maxImageRefs", "max_images");
   const rawVideoRefs = pick(record, "max_video_refs", "maxVideoRefs", "max_videos");
   const rawAudioRefs = pick(record, "max_audio_refs", "maxAudioRefs", "max_audios");
-  const maxImagesPerRequest = numberOrZero(rawImageRefs);
-  const maxVideoInputs = numberOrZero(rawVideoRefs);
-  const maxAudioInputs = numberOrZero(rawAudioRefs);
+  const maxImagesPerRequest = numberOrNull(rawImageRefs);
+  const maxVideoInputs = numberOrNull(rawVideoRefs);
+  const maxAudioInputs = numberOrNull(rawAudioRefs);
   // 一个连档位和参考上限都没有的空对象等同于“上游没发布能力元数据”：
   // 退回 null，让同步保留通道现有能力，而不是把参考上限清成 0。
-  const publishesNothing = !durationOptions.length && !aspectRatios.length && !resolutions.length
+  const publishesRefs = maxImagesPerRequest !== null || maxVideoInputs !== null || maxAudioInputs !== null;
+  const publishesNothing = !durationOptions.length && !aspectRatios.length && !resolutions.length && !publishesRefs
     && rawImageRefs === undefined && rawVideoRefs === undefined && rawAudioRefs === undefined;
   if (publishesNothing) return null;
 
@@ -346,9 +351,9 @@ export function planRelayVideoCapabilityUpdate(input: {
     maxDuration: hasDurations ? parse.capabilities.maxDuration : current.maxDuration ?? null,
     videoAspectRatios: hasAspects ? [...parse.capabilities.aspectRatios] : [...current.videoAspectRatios],
     videoResolutions: hasResolutions ? [...parse.capabilities.resolutions] : [...current.videoResolutions],
-    maxImagesPerRequest: parse.capabilities.maxImagesPerRequest,
-    maxVideoInputs: parse.capabilities.maxVideoInputs,
-    maxAudioInputs: parse.capabilities.maxAudioInputs,
+    maxImagesPerRequest: parse.capabilities.maxImagesPerRequest ?? current.maxImagesPerRequest,
+    maxVideoInputs: parse.capabilities.maxVideoInputs ?? current.maxVideoInputs,
+    maxAudioInputs: parse.capabilities.maxAudioInputs ?? current.maxAudioInputs,
     changed: [],
     filteredResolutions: [...parse.filteredResolutions],
     notes
