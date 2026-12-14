@@ -11,7 +11,7 @@
  */
 export type ModelLogoKey =
   | "seedance" | "kling" | "openai" | "gemini" | "google" | "wan" | "minimax" | "xai"
-  | "vidu" | "pixverse" | "qwen" | "flux" | "magi" | "happyhorse" | "generic";
+  | "vidu" | "pixverse" | "qwen" | "flux" | "magi" | "happyhorse" | "meta" | "midjourney" | "generic";
 
 type BrandMark = {
   label: string;
@@ -79,6 +79,24 @@ const BRANDS: Record<string, BrandMark> = {
   generic: { label: "Generic", title: "Model", monogram: "M", color: "#667085" }
 };
 
+/**
+ * 2026-12-14 owner request: reuse the icon set published by the relay's model
+ * square so the picker shows exactly the marks customers see upstream. The
+ * files are自托管在 public/assets/model-logos（带宽高、含渐变），不热链第三方。
+ */
+Object.assign(BRANDS, {
+  openai: { label: "OpenAI", title: "OpenAI", src: "/assets/model-logos/openai.svg" },
+  gemini: { label: "Gemini", title: "Google", src: "/assets/model-logos/gemini.svg" },
+  google: { label: "Google", title: "Google", src: "/assets/model-logos/gemini.svg" },
+  seedance: { label: "Seedance", title: "Doubao / Seedance", src: "/assets/model-logos/doubao.svg" },
+  kling: { label: "Kling", title: "Kling", src: "/assets/model-logos/kling.svg" },
+  minimax: { label: "MiniMax", title: "MiniMax", src: "/assets/model-logos/minimax.svg" },
+  xai: { label: "xAI", title: "Grok", src: "/assets/model-logos/grok.svg" },
+  happyhorse: { label: "HappyHorse", title: "Hedra", src: "/assets/model-logos/hedra.svg" },
+  meta: { label: "Meta", title: "Meta", src: "/assets/model-logos/meta.svg" },
+  midjourney: { label: "Midjourney", title: "Midjourney", src: "/assets/model-logos/midjourney.svg" }
+} satisfies Record<string, BrandMark>);
+
 /** Select options for the admin group editor. */
 export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> = [
   { value: "seedance", label: "Seedance / ByteDance" },
@@ -95,6 +113,8 @@ export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> =
   { value: "magi", label: "MAGI / Sand AI" },
   { value: "happyhorse", label: "HappyHorse / Alibaba" },
   { value: "flux", label: "FLUX / Black Forest Labs" },
+  { value: "meta", label: "Meta / Muse" },
+  { value: "midjourney", label: "Midjourney" },
   { value: "generic", label: "通用（字母占位）" }
 ];
 
@@ -117,6 +137,8 @@ const NAME_KEYWORDS: Array<[RegExp, string]> = [
   [/magi/, "magi"],
   [/happy ?horse|快乐马/, "happyhorse"],
   [/flux|black ?forest/, "flux"],
+  [/muse/, "meta"],
+  [/midjourney|(^|[\s_-])mj([\s_-]|$)/, "midjourney"],
   [/gpt|dall-?e|openai|sora/, "openai"]
 ];
 
@@ -150,7 +172,11 @@ export function ModelLogo({ name, size = 20, className }: { name?: string | null
           backgroundImage: `url(${brand.src})`,
           backgroundPosition: "center",
           backgroundRepeat: "no-repeat",
-          backgroundSize: "contain",
+          // A white plate keeps single-colour marks (OpenAI, Grok, Midjourney,
+          // Hedra, FLUX) readable on the dark workspace theme, the same way the
+          // relay model square renders them.
+          backgroundColor: "#fff",
+          backgroundSize: "78%",
           borderRadius: Math.round(size * 0.24),
           display: "inline-block",
           height: size,
