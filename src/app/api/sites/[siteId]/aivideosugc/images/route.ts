@@ -53,15 +53,20 @@ export async function POST(request: NextRequest, { params }: Context) {
       return asset.id;
     });
     const baseUrls = resolveWorkerBaseUrls(publicUrlForRequest(request, "/").origin);
+    // The quoted channel is the channel that runs the image: job creation prices
+    // it, and the dispatch payload pins the same provider so the worker cannot
+    // resolve a different one by priority.
+    const providerSelection = { mode: "fixed_provider" as const, providerId: pricing.providerId, fallbackEnabled: false };
     const result = await submitGenerationJob({ siteId, customerId, aiAppSlug: "image_generator", entryPoint: "customer_workspace", authContext: { kind: "customer", actorId: customerId },
       idempotencyKey: `ugc-image:${key}`, baseUrls, skipWorkerDispatch: true, includeWorkerPayload: true,
-      params: { assetIds, fields: { userDirection: task.input.fields.detail, aspectRatio: task.input.options.aspect }, providerSelection: { mode: "fixed_provider", providerId: pricing.providerId, fallbackEnabled: false }, workspace: { kind: "image", expectedCredits, ...(priceAppSlug ? { priceApp: priceAppSlug } : {}) } } });
+      params: { assetIds, fields: { userDirection: task.input.fields.detail, aspectRatio: task.input.options.aspect }, providerSelection, workspace: { kind: "image", expectedCredits, ...(task.input.modelId ? { modelId: task.input.modelId } : {}), ...(priceAppSlug ? { priceApp: priceAppSlug } : {}) } } });
     if (result.reused && result.job.status !== "queued") return workspaceResponse({ ok: true, job: { id: result.job.id, status: result.job.status, creditsReserved: result.job.creditsReserved }, customerBalance: result.customerBalance, reused: true }, 202);
     if (result.job.creditsReserved !== expectedCredits) {
       await settleGenerationJobRelational({ siteId, jobId: result.job.id, requestId: `req_${result.job.id}`, status: "failed", error: "workspace_quote_price_changed" });
       throw new WorkspaceError("workspace_quote_price_changed", 409);
     }
-    const dispatched = await dispatchWorkspaceJob({ siteId, customerId, job: result.job, siteAiApp: result.siteAiApp, baseUrls, failureCode: "workspace_image_generation_failed" });
+    const dispatched = await dispatchWorkspaceJob({ siteId, customerId, job: result.job, siteAiApp: result.siteAiApp, baseUrls, failureCode: "workspace_image_generation_failed",
+      requestJson: { ...result.job.requestJson, providerSelection, workspace: { ...(result.job.requestJson.workspace as Record<string, unknown> | undefined), providerId: pricing.providerId } } });
     return workspaceResponse({ ok: true, job: { id: result.job.id, status: result.job.status, creditsReserved: result.job.creditsReserved }, customerBalance: result.customerBalance,
       reused: result.reused || dispatched.admission.state !== "claimed", dispatchNote: dispatched.note }, 202);
   } catch (error) { return workspaceFailure(error); }

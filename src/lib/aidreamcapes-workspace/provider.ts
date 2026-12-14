@@ -27,6 +27,7 @@ import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBrie
 import type { WorkspacePreset } from "./preset-contract";
 import { isKnownWorkspaceLanguage, modelSupportsDurationSeconds, resolveProviderDuration, toWorkspaceModelCapability, workspaceAllowedDurationSeconds, workspaceCapabilityError, workspaceDurationOptions, workspaceOutputOptions } from "./capabilities";
 import { orderChannelsByBillingPreference } from "./families";
+import { imageModelFamilies, resolveImageModelProvider } from "./image-models";
 import { assertWorkspaceExternalOperation, isWorkspaceStabilityMockMode, mockStructuredDecision } from "./stability";
 import { dispatchWorkspaceJob } from "./dispatch";
 import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia, workspaceAssetStorageKeyMatches } from "./asset-contracts";
@@ -392,10 +393,14 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
   const { families, defaultFamilyKey } = familyPickerEnabled ? await aidreamcapesModelFamilies(providers, models) : { families: [] as WorkspaceModelFamily[], defaultFamilyKey: undefined };
   const available = Boolean(app && models.some((model) => model.available) && process.env.AIVIDEOSUGC_PER_SHOT_BILLING_APPROVED === "1" && process.env.AIVIDEOSUGC_VIDEO_THEME_ID);
   const compositionAvailable = Boolean(imageApp && imageProviders.some((provider) => provider.enabled && provider.apiKey && provider.aiUrl && provider.maxImagesPerRequest >= 2));
+  // 生图模型族：只读关联表（PlatformAiModelGroup providerType=image），与视频族
+  // 开关无关。价目与 quote/charge 共用同一个计价函数，避免展示价与扣费不一致。
+  const imageModels = await imageModelFamilies({ providers: imageProviders, appCredits: imageApp?.creditCost ?? null, appEnabled: Boolean(imageApp) });
   // 时长展示价：优先取模型通道价格（模型页维护），无模型价时回落到既有主题价口径。
   const durationCredits = workspaceDurationCredits(providers, outputOptions.durations);
   return { scenes: structuredClone(SCENES), actors: actors.map((actor) => ({ ...actor, portraitFallbackUrl: aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models,
     ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
+    imageModels,
     languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
     durations: outputOptions.durations.map((value) => ({ value, label: `${value}s`, credits: durationCredits.get(value) ?? null, generationAvailable: available, reason: available ? undefined : "workspace_billing_configuration_required" })),
     ...(outputOptions.durationRange ? { durationRange: outputOptions.durationRange } : {}),
@@ -833,8 +838,19 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
       prisma.siteAiApp.findFirst({ where: { siteId: args.siteId, enabled: true, aiApp: { slug: args.priceAppSlug ?? "image_generator" } }, select: { id: true, creditCost: true } }),
       listPlatformAiProvidersRelational({ providerType: "image" })
     ]);
-    const provider = selectBillingProvider({ providers, providerType: "image" })
-      ?? providers.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && (args.action !== "compose_shot" || provider.maxImagesPerRequest >= 2));
+    // 「按所选模型生图」：只有生图动作把 task.input.modelId 当作图像通道；合成
+    // 动作的 modelId 属于视频通道，不能被当成图像模型解析。
+    const requestedModelId = args.action === "generate_image" ? args.task?.input.modelId?.trim() : undefined;
+    let provider: PlatformAiProvider | undefined;
+    if (requestedModelId) {
+      // 与作曲家报价、扣费共用同一个解析器：选中的族/通道就是报价与派发的通道。
+      const resolved = await resolveImageModelProvider({ modelId: requestedModelId, aspect: args.task?.input.options.aspect, providers });
+      if ("reason" in resolved) return { available: false, reason: resolved.reason };
+      provider = resolved.provider;
+    } else {
+      provider = (selectBillingProvider({ providers, providerType: "image" })
+        ?? providers.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && (args.action !== "compose_shot" || provider.maxImagesPerRequest >= 2))) as PlatformAiProvider | undefined;
+    }
     if (!app || !provider) return { available: false, reason: "workspace_composition_provider_unavailable" };
     // Model-level image prices (quality × resolution) win over the flat app
     // price; the charge path runs through the same function, so quote and

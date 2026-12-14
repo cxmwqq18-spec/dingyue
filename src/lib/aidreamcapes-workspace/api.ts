@@ -36,8 +36,13 @@ export async function imageTask(customerId: string, body: Record<string, unknown
   if (!urls.length) throw new WorkspaceError("image_reference_required");
   const aspect = body.aspect ?? "1:1";
   if (!["1:1", "9:16", "16:9"].includes(String(aspect))) throw new WorkspaceError("invalid_aspect");
+  // Optional image model choice: a family key (`seedream-4.5`) or a channel id
+  // (`aiprov_…`). It rides inside the task input so the signed quote binds to
+  // the model and the same resolver prices, charges and dispatches it.
+  const modelId = body.modelId === undefined ? undefined : typeof body.modelId === "string" && body.modelId.trim() && body.modelId.length <= 2048 ? body.modelId.trim() : null;
+  if (modelId === null) throw new WorkspaceError("invalid_image_model");
   const direction = [tools[toolId], body.prompt.trim()].filter(Boolean).join("\n");
-  const input: TaskInput = { fields: { detail: direction, toolId }, images: { productImages: urls }, options: { aspect: aspect as TaskInput["options"]["aspect"], duration: 15, style: "natural", language: "en", subtitle: false } };
+  const input: TaskInput = { fields: { detail: direction, toolId }, images: { productImages: urls }, options: { aspect: aspect as TaskInput["options"]["aspect"], duration: 15, style: "natural", language: "en", subtitle: false }, ...(modelId ? { modelId } : {}) };
   await assertOwnedImages(AIVIDEOSUGC_SITE_ID, customerId, input, []);
   const id = createHash("sha256").update(JSON.stringify({ customerId, input })).digest("hex");
   const now = new Date().toISOString();

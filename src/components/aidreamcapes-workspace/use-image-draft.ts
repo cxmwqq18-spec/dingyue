@@ -28,6 +28,7 @@ export function useImageDraft(siteId: string, customerId: string | undefined, in
         if (typeof value.prompt === "string" && value.prompt.length <= WORKSPACE_PROMPT_MAX_LENGTH &&
             ["custom", "white-background", "change-background", "lifestyle-photos", "model-photos"].includes(value.toolId) &&
             ["1:1", "9:16", "16:9"].includes(value.aspect) && Array.isArray(value.assetUrls) && value.assetUrls.length <= 4 &&
+            (value.modelId === undefined || (typeof value.modelId === "string" && value.modelId.length <= 2048)) &&
             value.assetUrls.every((url) => typeof url === "string" && url.length <= 2048)) {
           setInput(value);
           if (guestInput) sessionStorage.removeItem(guestKey);

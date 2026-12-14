@@ -230,8 +230,34 @@ export interface WorkspaceModelFamily {
   channels: string[];
 }
 
+/** 客户可见的生图模型族（AI Image 标签页的模型选择器）。 */
+export interface WorkspaceImageModelFamily {
+  key: string;
+  displayName: string;
+  vendor?: string;
+  /** Brand mark key (see components/model-logo.tsx). */
+  logo?: string;
+  subtitle?: string;
+  available: boolean;
+  reason?: string;
+  /** 族内通道的输出分辨率（如 1K / 4K）；无信息时不出现。 */
+  resolutions?: string[];
+  /** 作曲家支持的生图比例（按通道能力过滤）。 */
+  aspects: VideoAspect[];
+  /** 单张图的积分价（族内最低，含通道模型价与应用价）。 */
+  credits?: number;
+  /** 本工作台生图流程始终需要至少一张参考图。 */
+  needsReference: boolean;
+  /** 单次请求可携带的参考图上限（不超过 4）。 */
+  maxImages: number;
+  /** 可用通道（按选择策略排序），仅供解析，不直接渲染。 */
+  channels: string[];
+}
+
 export interface WorkspaceCatalog {
   scenes: SceneSchema[]; actors: ActorAsset[]; models: ModelCapability[];
+  /** 生图模型族；与视频族开关无关，始终按关联表返回。 */
+  imageModels?: WorkspaceImageModelFamily[];
   /** 族视图；未开启开关或没有可用族时为空。 */
   families?: WorkspaceModelFamily[];
   /** 前端是否用族选择器（服务端开关）。 */

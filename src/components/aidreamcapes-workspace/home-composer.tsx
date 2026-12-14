@@ -22,7 +22,8 @@ import styles from "./home-composer.module.css";
 export type HomeComposerTab = "AI Video Agent" | "AI Video" | "AI Image";
 type Aspect = TaskInput["options"]["aspect"];
 type Duration = TaskInput["options"]["duration"];
-export type HomeComposerImageInput = { prompt: string; assetUrls: string[]; aspect: Aspect; toolId: WorkspaceImageTool };
+/** `modelId` is the chosen image model family key; absent = platform default. */
+export type HomeComposerImageInput = { prompt: string; assetUrls: string[]; aspect: Aspect; toolId: WorkspaceImageTool; modelId?: string };
 export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string; actorId?: string };
 
 export interface HomeComposerProps {
@@ -94,6 +95,8 @@ export interface HomeComposerProps {
   onReoptimize?: () => void;
   /** 当前模型+参数组合的积分预估文案（由父组件请求报价接口后传入）。 */
   creditsNote?: string;
+  /** AI Image 标签页的积分预估文案（同样来自 /images/quote）。 */
+  imageCreditsNote?: string;
   /** Presenter chosen for the AI Video tab; the presenter appears on camera. */
   presenterId?: string;
   presenter?: ActorAsset | null;
@@ -337,7 +340,7 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, creditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, creditsNote, imageCreditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -542,6 +545,31 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const imageAspects = WORKSPACE_ASPECTS;
   const imageStyleOptions = imageStyles.map((style) => ({ value: style.id, label: style.label }));
   const imageAspectOptions = imageAspects.map((value) => ({ value, label: value }));
+  // AI Image 模型：与视频一样，客户看到的是"族"，服务端解析到具体通道。
+  const imageModels = useMemo(() => catalog?.imageModels ?? [], [catalog?.imageModels]);
+  const selectedImageModel = imageModels.find((item) => item.key === imageInput.modelId);
+  const imageModelOptions = imageModels.map((item) => ({
+    value: item.key,
+    label: item.displayName,
+    disabled: !item.available,
+    hint: item.available
+      ? [item.credits !== undefined ? `From ${item.credits} ${item.credits === 1 ? "credit" : "credits"}` : undefined, item.subtitle].filter(Boolean).join(" · ") || undefined
+      : "Unavailable",
+    icon: <ModelLogo name={item.logo ?? item.displayName} size={18} />
+  }));
+  // The picker, the quote and the job must name the same channel: without an
+  // explicit choice the composer selects the first available family instead of
+  // leaving the server to auto-pick a different one.
+  useEffect(() => {
+    if (!imageMode) return;
+    if (!imageModels.length) return;
+    if (imageInput.modelId && imageModels.some((item) => item.key === imageInput.modelId)) return;
+    const fallback = imageModels.find((item) => item.available);
+    if (!fallback) return;
+    onImageInputChange({ ...imageInput, modelId: fallback.key });
+  }, [imageInput, imageMode, imageModels, onImageInputChange]);
+  const imageModelUnavailable = Boolean(selectedImageModel && !selectedImageModel.available);
+  const noImageModel = imageMode && imageModels.length === 0;
   const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
   const familyMode = Boolean(catalog?.familyPickerEnabled);
   const visibleFamilies = familyMode && families.some((item) => item.available) ? families.filter((item) => item.available) : families;
@@ -720,6 +748,16 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       <div className={styles.footer}>
         <div className={styles.controls}>
         {imageMode ? <>
+          <div className={`${styles.setting} ${styles.modelSetting}`}>{selectedImageModel && hasModelMark(selectedImageModel.logo ?? selectedImageModel.displayName) ? <ModelLogo name={selectedImageModel.logo ?? selectedImageModel.displayName} size={18} /> : <Sparkles size={15} aria-hidden="true" />}<WorkspaceSelect
+            ariaLabel="Image model"
+            disabled={disabled || !imageModels.length}
+            value={selectedImageModel?.key ?? ""}
+            options={imageModelOptions}
+            onChange={(value) => onImageInputChange({ ...imageInput, modelId: value })}
+            bare
+            buttonClassName={`${styles.settingSelect} ${styles.modelSelect}`}
+            placeholder="No model connected"
+          /><span className={`${styles.modelDot} ${selectedImageModel?.available ? "" : styles.unavailable}`} aria-label={selectedImageModel?.available ? "Model available" : "Model unavailable"} /></div>
           <div className={styles.setting}><ImageIcon size={15} aria-hidden="true" /><span>Style</span><WorkspaceSelect
             ariaLabel="Image style"
             disabled={disabled}
@@ -789,12 +827,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ? "Step 1 · Add a photo to start."
               : videoMode && !validVideo
                 ? "Choose an available model for these settings."
-                : !hasMention && hasReference
-                  ? "Step 2 · Type @ in the prompt to place your photo (optional)."
-                  : currentStep === 4
-                    ? "Step 4 · Review the cost, then generate."
-                    : ""}</span>
+                : imageMode && noImageModel
+                  ? "Image generation isn't available right now."
+                  : imageMode && imageModelUnavailable
+                    ? "This model can't generate images right now. Choose another one."
+                    : !hasMention && hasReference
+                      ? "Step 2 · Type @ in the prompt to place your photo (optional)."
+                      : currentStep === 4
+                        ? "Step 4 · Review the cost, then generate."
+                        : ""}</span>
           {!imageMode && creditsNote && <span className={styles.footerNote} role="status">{creditsNote}</span>}
+          {imageMode && imageCreditsNote && <span className={styles.footerNote} role="status">{imageCreditsNote}</span>}
           {!canUpload && (videoMode || imageMode) && loginHref && <a className={styles.loginLink} href={loginHref} onClick={(event) => {
             if (!onLogin || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();

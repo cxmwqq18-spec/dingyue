@@ -23,7 +23,7 @@ import { confirmedBriefFromSnapshot, type ConfirmedProductBrief, type ImportedPr
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { BatchDraftDialog, type BatchDraftItem } from "./batch-draft-dialog";
 import { startWorkspacePolling } from "./polling";
-import { HomeComposer, homeComposerVideoOptions, type HomeComposerTab, type HomeComposerVideoSelection, type PendingReference } from "./home-composer";
+import { HomeComposer, homeComposerVideoOptions, type HomeComposerImageInput, type HomeComposerTab, type HomeComposerVideoSelection, type PendingReference } from "./home-composer";
 import { AssetsLibrary } from "./assets-library";
 import { PresentersLibrary } from "./presenters-library";
 import { PresenterPicker } from "./presenter-picker";
@@ -506,9 +506,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [creatingClone, setCreatingClone] = useState(false);
   const [actorDraft, setActorDraft] = useState({ name: "", gender: "female" as "female" | "male", ageRange: "25-30", imageUrl: "", languages: ["en"] as TaskInput["options"]["language"][] });
   const [quotes, setQuotes] = useState<Record<string, ActionQuote>>({});
-  const [imageInput, setImageInput] = useState<{ prompt: string; assetUrls: string[]; aspect: TaskInput["options"]["aspect"]; toolId: WorkspaceImageTool }>({ prompt: initialPreset?.kind === "photo" ? initialPreset.prompt : initialView === "images" ? initialHandoff?.prompt ?? "" : "", assetUrls: initialPreset?.kind === "photo" ? (initialPreset.referenceImageUrls ?? []).slice(0, 4) : [], aspect: initialPreset?.kind === "photo" ? initialPreset.aspect : initialView === "images" ? initialHandoff?.aspect ?? "1:1" : "1:1", toolId: initialPreset?.kind === "photo" ? initialPreset.imageTool : initialImageTool });
+  const [imageInput, setImageInput] = useState<HomeComposerImageInput>({ prompt: initialPreset?.kind === "photo" ? initialPreset.prompt : initialView === "images" ? initialHandoff?.prompt ?? "" : "", assetUrls: initialPreset?.kind === "photo" ? (initialPreset.referenceImageUrls ?? []).slice(0, 4) : [], aspect: initialPreset?.kind === "photo" ? initialPreset.aspect : initialView === "images" ? initialHandoff?.aspect ?? "1:1" : "1:1", toolId: initialPreset?.kind === "photo" ? initialPreset.imageTool : initialImageTool });
   useImageDraft(siteId, customer?.id, imageInput, setImageInput, initialPreset?.kind === "photo" || (initialView === "images" && Boolean(initialHandoff?.prompt)));
   const [imageQuote, setImageQuote] = useState<ActionQuote | null>(null);
+  // AI Image: the composer footer shows the quoted price of the chosen model.
+  const composerImageCreditsNote = imageQuote?.available && imageQuote.credits != null
+    ? `Estimated cost: ${creditLabel(imageQuote.credits)}`
+    : imageQuote?.reason
+      ? humanError(imageQuote.reason)
+      : undefined;
   const [imageResults, setImageResults] = useState<ImageResult>({ jobs: [], assets: [] });
   const [balance, setBalance] = useState(customer?.balance);
   const [starterOffer, setStarterOffer] = useState<StarterOfferState | null>(null);
@@ -976,14 +982,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }, [customerId, request, scene?.needsActor, step, task?.revision, task?.taskId, taskRunning, view]);
 
   useEffect(() => {
-    if (view !== "images" || !customer || (imageInput.toolId === "custom" && !imageInput.prompt.trim()) || !imageInput.assetUrls.length) { setImageQuote(null); return; }
+    // The AI Image tab of the Home composer quotes too, so a model change there
+    // updates the estimated cost before the customer reaches the image page.
+    const imageSurface = view === "images" || (view === "home" && composerTab === "AI Image");
+    if (!imageSurface || !customer || (imageInput.toolId === "custom" && !imageInput.prompt.trim()) || !imageInput.assetUrls.length) { setImageQuote(null); return; }
     let cancelled = false;
     setImageQuote(null);
     const timer = setTimeout(() => {
       void request<{ quote: ActionQuote }>("/images/quote", { method: "POST", body: JSON.stringify(imageInput) }).then((result) => { if (!cancelled) setImageQuote(result.quote); }).catch((error) => { if (!cancelled) setImageQuote({ available: false, credits: null, currency: "credits", reason: error.message }); });
     }, 650);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [customer, imageInput, request, view]);
+  }, [customer, imageInput, request, view, composerTab]);
 
   useEffect(() => {
     if (view !== "images" || !customerId) return;
@@ -2706,6 +2715,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             videoTypeId={composerVideoType} onVideoTypeChange={setComposerVideoType}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={setComposerSkillSlug}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()}
+            imageCreditsNote={composerImageCreditsNote}
           />
           {importedBriefNotice()}
           {customer && starterOffer?.state === "eligible" && starterOffer.priceId && <section className={styles.panel} aria-live="polite">
