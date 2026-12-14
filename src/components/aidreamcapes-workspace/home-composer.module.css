@@ -145,6 +145,14 @@
 .optimizerRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 21px 10px; }
 .optimizerRow .controlButton { flex: 0 0 auto; }
 
+/* Photos changed after the adopted prompt was optimized: light nudge to re-optimize. */
+.referenceMismatch { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid #f0c48a; border-radius: 10px; background: #fff8ee; color: #8a4b08; font-size: 12px; line-height: 1.45; }
+.referenceMismatch > span { flex: 1 1 auto; min-width: 0; }
+.referenceMismatchAction { flex: none; padding: 0; border: 0; background: transparent; color: #8a4b08; font-size: 12px; font-weight: 650; text-decoration: underline; cursor: pointer; }
+.referenceMismatchAction:disabled { color: var(--muted, #73777d); cursor: not-allowed; }
+:global([class*="workspace_dark"]) .referenceMismatch { border-color: #6b4a1f; background: #2a2118; color: #f0c48a; }
+:global([class*="workspace_dark"]) .referenceMismatchAction { color: #f0c48a; }
+
 /* ===== @ 引导条 + 引用次数徽标 ===== */
 .guide {
   display: flex;
