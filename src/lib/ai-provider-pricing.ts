@@ -175,6 +175,14 @@ export function resolveAiProviderPrice(input: AiProviderPriceInput): AiProviderP
     }
   }
 
+  // 上游按秒成本随分辨率等比放大（1080p ≈ 1.35×，4K ≈ 2.5×），售价必须同步，
+  // 否则客户选高分辨率就会倒挂。只在价格来自时长/基础价时应用；若通道显式
+  // 配置了分辨率价（appliedDimension === "resolution"），以显式价为准。
+  if (input.capabilityType === "video" && appliedDimension !== "resolution" && unitCredits > 0) {
+    const factor = resolutionPriceFactor(input.resolution);
+    if (factor !== 1) unitCredits = Math.max(1, Math.round(unitCredits * factor));
+  }
+
   // 输入模态一律为附加项，不覆盖基础价。
   let inputSurcharge = 0;
   inputSurcharge += nonNegative(input.priceImageInput) * nonNegative(input.imageInputCount);
@@ -238,4 +246,27 @@ export function summarizeAiProviderPriceDimensions(source: {
     imageQualities: readAiProviderPriceMatrix(source.priceImageQualities),
     imageResolutions: readAiProviderPriceMatrix(source.priceImageResolutions)
   };
+}
+
+/**
+ * 分辨率售价系数（2026-12-14 owner 决定）。
+ *
+ * 依据上游按秒计费表达式：同一模型 1080p 成本约为 720p 的 1.2–1.35 倍，
+ * 2K/4K 更高。客户售价按同一比例放大，避免“分辨率越高越亏”。
+ * 需要调整时只改这张表，历史报价与扣费共用同一函数。
+ */
+const RESOLUTION_PRICE_FACTORS: Record<string, number> = {
+  "360p": 0.55,
+  "480p": 0.7,
+  "540p": 0.8,
+  "720p": 1,
+  "768p": 1,
+  "1080p": 1.35,
+  "2k": 1.9,
+  "4k": 2.5
+};
+
+function resolutionPriceFactor(resolution: unknown): number {
+  const key = String(resolution ?? "").trim().toLowerCase();
+  return RESOLUTION_PRICE_FACTORS[key] ?? 1;
 }
