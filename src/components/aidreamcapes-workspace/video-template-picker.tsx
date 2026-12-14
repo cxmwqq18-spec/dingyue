@@ -29,7 +29,9 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
       .then((response) => response.ok ? response.json() : null)
       .then((payload: { templates?: unknown } | null) => {
         if (cancelled) return;
-        if (!Array.isArray(payload?.templates)) { setTemplates(WORKSPACE_VIDEO_TEMPLATES); return; }
+        // 站点还没发布模板（表为空）时回退到内置模板库：否则弹框只有标题，
+        // 客户点进来是一片空白。
+        if (!Array.isArray(payload?.templates) || payload.templates.length === 0) { setTemplates(WORKSPACE_VIDEO_TEMPLATES); return; }
         setTemplates((payload.templates as WorkspaceVideoTemplate[]).filter((row) => row && typeof row.id === "string" && typeof row.prompt === "string" && typeof row.cover === "string"));
       })
       .catch(() => { if (!cancelled) setTemplates(WORKSPACE_VIDEO_TEMPLATES); })
@@ -76,6 +78,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
         </div>
 
         {loading && templates.length === 0 ? <p className={styles.headingNote}>Loading templates…</p> : null}
+        {!loading && templates.length === 0 ? <p className={styles.empty}>No templates are available right now.</p> : null}
         <div className={styles.grid}>
           {templates.map((template, index) => {
             const selected = selectedId === template.id;

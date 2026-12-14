@@ -804,7 +804,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           <Film size={15} aria-hidden="true" /><span>{workspaceVideoTemplate((videoTypeId ?? "general") as Parameters<typeof workspaceVideoTemplate>[0]).title}</span><LayoutGrid size={13} aria-hidden="true" />
         </button>}
         {onOptimizePrompt && <div className={styles.optimizerPanel}>
-          {promptSkills.length > 1 && onPromptSkillChange && <WorkspaceSelect
+          {promptSkills.length > 1 && onPromptSkillChange && !skillLabel && <WorkspaceSelect
             ariaLabel="Optimization skill"
             disabled={disabled}
             value={promptSkillSlug || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}

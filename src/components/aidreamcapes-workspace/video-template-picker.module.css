@@ -68,9 +68,21 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-content: start;
   gap: 14px;
+  /* 固定最小高度：模板为空时弹框不再塌成一条标题栏。 */
+  min-height: 240px;
   overflow: auto;
   padding: 2px;
+}
+
+.empty {
+  display: grid;
+  min-height: 240px;
+  margin: 0;
+  place-items: center;
+  color: var(--muted, #73777d);
+  font-size: 13px;
 }
 
 .card {

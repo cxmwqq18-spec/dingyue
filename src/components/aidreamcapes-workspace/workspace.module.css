@@ -261,7 +261,11 @@ textarea.input { resize: vertical; min-height: 100px; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .actorContent audio { width: 100%; height: 30px; margin-top: 9px; }
 .modalOverlay { position: fixed; inset: 0; background: #1d193866; backdrop-filter: blur(3px); z-index: 100; display: flex; justify-content: center; align-items: center; padding: 20px; }
-.modal { width: min(820px, 100%); max-height: 90dvh; overflow-y: auto; background: var(--surface); border-radius: 16px; padding: 25px; color: var(--ink); }
+.modal { width: min(820px, 100%); max-height: 90dvh; overflow-y: auto; background: var(--surface); border-radius: 16px; padding: 25px; color: var(--ink);   /* Fixed footprint so an empty dialog never collapses into a thin bar. */
+  min-height: 320px;
+  max-height: min(84vh, 760px);
+  overflow: auto;
+}
 .modalHeader { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .closeOverlay { display: none; }
 .mobileMenu { display: none; }
@@ -873,3 +877,12 @@ textarea.input { resize: vertical; min-height: 100px; }
 /* Compact themed dropdown inside a shot reference card. */
 .selectControlCompact { width: 100%; }
 .selectControlCompact > button { width: 100%; justify-content: space-between; text-align: left; padding: 3px 6px; font-size: 11px; min-height: 27px; }
+
+.modalEmpty {
+  display: grid;
+  min-height: 240px;
+  margin: 0;
+  place-items: center;
+  color: var(--muted, #73777d);
+  font-size: 13px;
+}
