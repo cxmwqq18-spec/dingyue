@@ -313,7 +313,7 @@ export async function planPlatformAiRelaySyncRelational(params: {
     };
   }) => {
     if (input.model.capability !== "image") return null;
-    const parsed = parseRelayImageSettings({ imageSettings: input.imageSettings });
+    const parsed = parseRelayImageSettings({ imageSettings: input.imageSettings, modelId: input.model.modelId });
     return parsed ? planRelayImageCapabilityUpdate({ parse: parsed, current: input.current }) : null;
   };
   const imageCapabilityPayload = (target: RelayImageCapabilityTarget): RelaySyncImageCapabilities => ({

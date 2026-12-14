@@ -126,7 +126,19 @@ export function hasRelayImageSettings(value: unknown): boolean {
  *
  * 返回 null 表示这一行没有可用能力元数据：同步必须保留通道现有值。
  */
-export function parseRelayImageSettings(input: { imageSettings: unknown }): RelayImageCapabilityParse | null {
+/**
+ * 运营下架的高价画质档（2026-12-15，owner 选 A）。
+ *
+ * GPT Image 2.6 的 xhigh / max 两档上游是固定价 $2.5 / $5.4（2K/4K 为
+ * $3.7 / $7.7），是普通画质的 25–77 倍。售价必须跟着涨到 28–86 积分，客户
+ * 很容易误点。下架这两档，普通画质仍是 1 积分；需要高清大图时用
+ * Seedream 4K（$0.6）或 Nano Banana 8K（$0.2）。
+ */
+export const RELAY_UNSOLD_IMAGE_QUALITY_RULES: Array<[RegExp, string[]]> = [
+  [/^gpt-image/i, ["xhigh", "max"]]
+];
+
+export function parseRelayImageSettings(input: { imageSettings: unknown; modelId?: string }): RelayImageCapabilityParse | null {
   const record = asRecord(input.imageSettings);
   if (!record) return null;
 
@@ -148,10 +160,21 @@ export function parseRelayImageSettings(input: { imageSettings: unknown }): Rela
     rawResolutions.map(normalizeImageResolutionLabel).filter(Boolean),
     imageResolutionKey
   );
-  const qualities = uniqueBy(
+  const parsedQualities = uniqueBy(
     toStringList(pick(record, "quality_options", "qualityOptions")).map((value) => value.trim().toLowerCase()).filter(Boolean),
     imageQualityKey
   );
+  const unsoldQualities = new Set<string>();
+  const modelKey = String(input.modelId ?? "").trim();
+  for (const [pattern, blocked] of RELAY_UNSOLD_IMAGE_QUALITY_RULES) {
+    if (pattern.test(modelKey)) for (const quality of blocked) unsoldQualities.add(quality);
+  }
+  const qualities = unsoldQualities.size
+    ? parsedQualities.filter((quality) => !unsoldQualities.has(imageQualityKey(quality)))
+    : parsedQualities;
+  if (qualities.length !== parsedQualities.length) {
+    notes.push(`暂不上架画质：${parsedQualities.filter((quality) => unsoldQualities.has(imageQualityKey(quality))).join(", ")}`);
+  }
 
   const rawAspects = toStringList(pick(record, "aspect_ratios", "aspectRatios", "aspect_ratio_options"));
   const aspectRatios: string[] = [];
