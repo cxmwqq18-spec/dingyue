@@ -50,6 +50,15 @@ export type MediaDetailCard = {
   /** Assets the example was built from, when the card lists them explicitly. */
   referenceImages?: { src: string; alt?: string }[];
   referenceVideos?: { src: string; poster?: { src: string; alt?: string } }[];
+  /**
+   * Watch-page-only content. Detail pages never read this block, so watch
+   * copy can be edited without changing the detail page.
+   */
+  watch?: {
+    summary?: string;
+    chapters?: { time: string; title: string }[];
+    transcript?: { time: string; line: string }[];
+  };
 };
 
 export type MediaDetailReferenceImage = { src: string; alt?: string };

@@ -11,6 +11,7 @@ import { MEDIA_DETAIL_PUBLIC_ORIGIN, mediaDetailDescription, mediaDetailTitle, m
 import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import { canonicalizeAidreamcapesLegacyMediaHref } from "@/lib/aidreamcapes-v2-legacy-links";
 import { loadAidreamcapesChrome, resolveMediaDetail, retiredMediaPageRedirect } from "@/lib/aidreamcapes-workspace/media-detail.server";
+import { buildWatchPageContent, WATCH_VIEW_TRIAL_SLUGS } from "@/lib/aidreamcapes-workspace/watch-chapters";
 import { getCurrentCustomerForSite } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { resolveMediaPlacements } from "@/lib/aidreamcapes-workspace/media-placement.server";
@@ -182,6 +183,12 @@ export async function renderAidreamcapesMediaWatchPage({ slug, basePath = "" }: 
   if (!detail.card.video?.src) permanentRedirect(`${basePath === "/" ? "" : basePath}${detail.path}`);
   if (detail.slug !== slug) permanentRedirect(`${basePath === "/" ? "" : basePath}${mediaWatchPath("video", detail.slug)}`);
   const prefix = basePath === "/" ? "" : basePath;
+  // Trial allowlist: only listed watch pages get the decoupled watch view.
+  // Every other page keeps its current output, including the full prompt, so
+  // already-indexed watch pages are not changed by the trial.
+  const watchTrial = WATCH_VIEW_TRIAL_SLUGS.has(detail.slug);
+  const watchContent = watchTrial ? buildWatchPageContent(detail.card) : undefined;
+  const watchDetail = watchTrial ? { ...detail, card: { ...detail.card, prompt: "" } } : detail;
   const headerAccount = customer ? { href: `${prefix}/account`, label: "My account" } : undefined;
   const headerCustomer = customer
     ? {
@@ -193,7 +200,8 @@ export async function renderAidreamcapesMediaWatchPage({ slug, basePath = "" }: 
     : undefined;
   return (
     <AidreamcapesMediaWatchPage
-      detail={detail}
+      detail={watchDetail}
+      watchContent={watchContent}
       headerAccount={headerAccount}
       headerCustomer={headerCustomer}
       navigation={chrome.navigation as AidreamcapesV2Navigation}

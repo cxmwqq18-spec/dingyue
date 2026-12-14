@@ -3,6 +3,7 @@ import { StorefrontJsonLd } from "@/components/storefront/storefront-json-ld";
 import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-link";
 import { WorkspaceEntryBehavior } from "@/components/aidreamcapes-workspace/entry-behavior";
 import type { MediaDetail } from "@/lib/aidreamcapes-workspace/media-detail.server";
+import type { WatchPageContent } from "@/lib/aidreamcapes-workspace/watch-chapters";
 import { aidreamcapesVideoPilotDetailHref } from "@/lib/aidreamcapes-video-pilot";
 import {
   MEDIA_DETAIL_PUBLIC_ORIGIN,
@@ -70,6 +71,7 @@ function RelatedVideos({ detail, r }: { detail: MediaDetail; r: V2Resolvers }) {
 
 export function AidreamcapesMediaWatchPage({
   detail,
+  watchContent,
   navigation,
   r,
   company,
@@ -80,6 +82,7 @@ export function AidreamcapesMediaWatchPage({
   siteId
 }: {
   detail: MediaDetail;
+  watchContent?: WatchPageContent;
   navigation: AidreamcapesV2Navigation;
   r: V2Resolvers;
   company?: V2Company;
@@ -98,6 +101,9 @@ export function AidreamcapesMediaWatchPage({
   const duration = isoDuration(Number(card.duration) || undefined);
   const published = detail.publishedAt ?? detail.ownerUpdatedAt;
   const description = mediaDetailDescription(card, detail.kind, "watch");
+  const chapters = watchContent?.chapters ?? [];
+  const transcript = watchContent?.transcript ?? [];
+  const transcriptText = transcript.length ? transcript.map((item) => `${item.time} ${item.line}`).join("\n") : undefined;
   const crumbs = [
     { label: "Home", href: r.href("/") },
     { label: "AI Video Generation", href: r.href("/ai-video-generation") },
@@ -135,6 +141,7 @@ export function AidreamcapesMediaWatchPage({
           url: `${MEDIA_DETAIL_PUBLIC_ORIGIN}/`
         },
         potentialAction: { "@type": "WatchAction", target: watchUrl },
+        ...(transcriptText ? { transcript: transcriptText } : {}),
         isFamilyFriendly: true,
         inLanguage: "en",
         encodingFormat: "video/mp4"
@@ -228,7 +235,27 @@ export function AidreamcapesMediaWatchPage({
             {detail.watchContent?.steps?.length ? <><h3>How to recreate it</h3><ol>{detail.watchContent.steps.map((item) => <li key={item}>{item}</li>)}</ol></> : null}
           </section>
         ) : null}
-        {card.prompt ? (
+        {chapters.length ? (
+          <section className="v-watch-deep">
+            <h2>Chapters</h2>
+            <ol>
+              {chapters.map((item) => (
+                <li key={`${item.time}-${item.title}`}><strong>{item.time}</strong> {item.title}</li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+        {transcript.length ? (
+          <section className="v-watch-deep">
+            <h2>Transcript</h2>
+            <ol>
+              {transcript.map((item) => (
+                <li key={`${item.time}-${item.line}`}><strong>{item.time}</strong> {item.line}</li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+        {!watchContent && card.prompt ? (
           <details className="v-watch-prompt">
             <summary>Prompt behind this example</summary>
             <pre>{card.prompt}</pre>
@@ -258,6 +285,11 @@ export function AidreamcapesMediaWatchPage({
           </WorkspaceEntryLink>
           <a className="btn" href={detailHref}>View the template page</a>
         </div>
+        {watchContent ? (
+          <p className="v-watch-note">
+            Full prompt and reference assets are on the <a href={detailHref}>template page</a>.
+          </p>
+        ) : null}
         <p className="v-watch-note">The workspace opens with this template already selected. You can change the product, format and length.</p>
       </article>
       <RelatedVideos detail={detail} r={r} />
