@@ -171,11 +171,12 @@ export async function POST(request: NextRequest) {
     pricingNote
   });
   const hiddenNote = hidden.length ? `，跳过 ${hidden.length} 个隐藏模型` : "";
+  const preservedNote = plan.preservedNonGeneration ? `，保留 ${plan.preservedNonGeneration} 个非生成通道` : "";
   const pricingNoteText = pricing.ok
     ? `，计费元数据命中 ${plan.pricing?.matched ?? 0}/${visible.length} 个模型`
     : `，计费元数据未同步（${pricing.message}）`;
   if (body.action === "preview") {
-    return NextResponse.json({ ok: true, plan, hidden, message: `${listing.message}${hiddenNote}${pricingNoteText}` });
+    return NextResponse.json({ ok: true, plan, hidden, message: `${listing.message}${hiddenNote}${preservedNote}${pricingNoteText}` });
   }
 
   const applied = await syncPlatformAiRelayModelsRelational({
@@ -187,7 +188,7 @@ export async function POST(request: NextRequest) {
   const overview = await getPlatformAiRelayOverviewRelational();
   return NextResponse.json({
     ok: true,
-    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}${hiddenNote}${pricingNoteText}`,
+    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}${hiddenNote}${preservedNote}${pricingNoteText}`,
     plan,
     hidden,
     applied,

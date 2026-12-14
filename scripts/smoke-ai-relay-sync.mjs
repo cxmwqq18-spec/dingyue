@@ -144,6 +144,39 @@ try {
   if (resynced.json.applied.unchanged !== upstreamModels.length) throw new Error(`resync unchanged mismatch: ${JSON.stringify(resynced.json.applied)}`);
   results.push({ step: "resync_idempotent", ok: true, applied: resynced.json.applied });
 
+  // 5b. 回归（2026-12-14）：文本通道不属于同步范围，同步不得把它判成“上游已下线”
+  const textProviderId = `aiprov_smoke_text_${Date.now().toString(36)}`;
+  await prisma.platformAiProvider.create({
+    data: {
+      id: textProviderId,
+      label: "Smoke Text Channel",
+      aiUrl: upstreamBaseUrl,
+      apiKey: "smoke-text-key",
+      modelType: "gpt-5.5",
+      providerType: "text",
+      relayId,
+      upstreamModelId: "gpt-5.5",
+      enabled: true,
+      preferred: false,
+      priority: 0
+    }
+  });
+  try {
+    const resyncWithText = await request("/api/platform/ai-relays", {
+      method: "POST",
+      cookie,
+      headers: authHeaders,
+      body: { action: "sync", relayId }
+    });
+    const preserved = await prisma.platformAiProvider.findUnique({ where: { id: textProviderId }, select: { enabled: true, syncState: true } });
+    if (!preserved?.enabled) throw new Error(`relay sync disabled a text provider (syncState=${preserved?.syncState})`);
+    const reported = resyncWithText.json.plan?.preservedNonGeneration;
+    if (typeof reported !== "number" || reported < 1) throw new Error(`plan did not report preserved non-generation providers: ${JSON.stringify(reported)}`);
+    results.push({ step: "text_provider_preserved", ok: true, preservedNonGeneration: reported });
+  } finally {
+    await prisma.platformAiProvider.delete({ where: { id: textProviderId } }).catch(() => {});
+  }
+
   // 6. 人工编辑过的字段在同步时必须保留（compare-and-set）
   const edited = await request("/api/platform/ai-providers", {
     method: "PUT",

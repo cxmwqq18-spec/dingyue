@@ -201,6 +201,8 @@ export type RelaySyncPlan = {
   updated: number;
   unchanged: number;
   removed: number;
+  /** text/audio channels on this relay that the sync deliberately leaves alone. */
+  preservedNonGeneration: number;
   /** Upstream billing metadata coverage: non-fatal, the model sync stands either way. */
   pricing?: { ok: boolean; matched: number; total: number; message: string };
 };
@@ -377,11 +379,12 @@ export async function planPlatformAiRelaySyncRelational(params: {
     });
   }
 
+  let preservedNonGeneration = 0;
   for (const provider of existing) {
     // 中转同步只拥有生成通道：路由只把 image/video 模型交进来，text/audio 永远不会出现在
     // 「本次上游清单」里。若不在这里跳过，它们会被判成「上游已下线」并全部停用
     // （2026-12-14：一次同步停用了 74 个文本通道，Agent 对话与提示词优化全部 503）。
-    if (provider.providerType !== "image" && provider.providerType !== "video") continue;
+    if (provider.providerType !== "image" && provider.providerType !== "video") { preservedNonGeneration += 1; continue; }
     const upstreamModelId = provider.upstreamModelId ?? "";
     if (upstreamModelId && seen.has(upstreamModelId)) continue;
     entries.push({
@@ -404,6 +407,7 @@ export async function planPlatformAiRelaySyncRelational(params: {
     updated: entries.filter((entry) => entry.action === "update").length,
     unchanged: entries.filter((entry) => entry.action === "unchanged").length,
     removed: entries.filter((entry) => entry.action === "remove").length,
+    preservedNonGeneration,
     pricing: params.pricingNote
       ? { ok: params.pricingNote.ok, matched: pricingMatched, total: params.pricingNote.total, message: params.pricingNote.message }
       : undefined
