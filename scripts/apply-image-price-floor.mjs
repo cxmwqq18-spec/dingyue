@@ -80,8 +80,10 @@ function costFor(expr, { resolution, quality, aspect }) {
     mode: "text-to-image",
     request_count: 1,
     image_count: 1,
-    resolution: String(resolution ?? "").toLowerCase(),
-    quality: String(quality ?? "").toLowerCase(),
+    // 上游表达式按原始大小写比较（"4K" ≠ "4k"）；这里必须传存储值，
+    // 否则 2K/4K 会掉进 default 分支，把 1 积分的图按 2/3 积分卖。
+    resolution: String(resolution ?? ""),
+    quality: String(quality ?? ""),
     size: aspect,
     aspect_ratio: aspect
   });
