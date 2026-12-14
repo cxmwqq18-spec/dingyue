@@ -31,13 +31,12 @@ type WorkspaceSelectProps = {
 
 const THEME_VARIABLES = ["--ink", "--muted", "--line", "--surface", "--canvas", "--purple"];
 
-// Menu sizing: wide enough for a real model name, never wider than a panel.
+// Menu sizing: the menu grows until the longest option label fits on one line,
+// and stops at the viewport edge. A model name is never shortened.
 const MENU_MIN_WIDTH = 260;
-const MENU_MAX_WIDTH = 360;
 const MENU_GUTTER = 8;
-// Hints longer than this read better on their own truncated line than squeezed
-// against the label.
-const INLINE_HINT_LIMIT = 22;
+// Slack so a label never lands exactly on the clipping edge.
+const MENU_WIDTH_SLACK = 4;
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -67,6 +66,10 @@ export function WorkspaceSelect({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number; theme: string } | null>(null);
   const typeAhead = useRef({ query: "", at: 0 });
+  // Width the option labels need, measured once per open. Plain state would
+  // retrigger the measure effect, so the value lives in a ref and positioning
+  // is recalculated explicitly.
+  const contentWidth = useRef(0);
 
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selectedLabel = selectedIndex >= 0 ? options[selectedIndex].label : placeholder ?? "";
@@ -86,10 +89,10 @@ export function WorkspaceSelect({
     // control sits near the bottom edge.
     const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
     const height = Math.max(140, Math.min(320, openUp ? spaceAbove - 12 : spaceBelow - 12));
-    // Match the trigger, then clamp: the menu is never clipped by a viewport
-    // edge and never grows past the readable width.
-    const maxWidth = Math.min(MENU_MAX_WIDTH, window.innerWidth * 0.92, window.innerWidth - MENU_GUTTER * 2);
-    const width = Math.min(Math.max(MENU_MIN_WIDTH, rect.width), maxWidth);
+    // Match the trigger, then grow to the measured label width: a full model
+    // name is always readable. The only cap is the viewport edge.
+    const maxWidth = Math.min(window.innerWidth * 0.92, window.innerWidth - MENU_GUTTER * 2);
+    const width = Math.min(Math.max(MENU_MIN_WIDTH, rect.width, contentWidth.current), maxWidth);
     const left = Math.max(MENU_GUTTER, Math.min(rect.left, window.innerWidth - width - MENU_GUTTER));
     setPosition({
       ...(openUp ? { bottom: Math.round(window.innerHeight - rect.top + 6) } : { top: Math.round(rect.bottom + 6) }),
@@ -111,6 +114,39 @@ export function WorkspaceSelect({
       window.removeEventListener("resize", onScroll);
     };
   }, [open, updatePosition]);
+
+  // Widen the menu until the longest option label fits. The label box fills the
+  // row, so the difference between the menu and the label is exactly the fixed
+  // chrome (menu padding, mark column, gaps, check column) for this menu.
+  // `position` is a dependency because the menu only mounts once the trigger
+  // has been measured; the element identity guard keeps this to one measure per
+  // open instead of one per scroll frame.
+  const measuredMenu = useRef<HTMLDivElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!open) {
+      measuredMenu.current = null;
+      return;
+    }
+    const menu = menuRef.current;
+    if (!menu || measuredMenu.current === menu) return;
+    const labels = menu.querySelectorAll<HTMLElement>("[data-select-label]");
+    const first = labels[0];
+    const context = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    if (!first || !context) return;
+    measuredMenu.current = menu;
+    const chrome = menu.clientWidth - first.clientWidth;
+    let widest = 0;
+    labels.forEach((node) => {
+      const computed = getComputedStyle(node);
+      context.font = `${computed.fontStyle} ${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`;
+      widest = Math.max(widest, context.measureText(node.textContent ?? "").width);
+    });
+    const desired = Math.ceil(widest + chrome + MENU_WIDTH_SLACK);
+    if (desired > contentWidth.current + 1) {
+      contentWidth.current = desired;
+      updatePosition();
+    }
+  }, [open, options, position, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -231,10 +267,6 @@ export function WorkspaceSelect({
         {options.length ? options.map((option, index) => {
           const isSelected = option.value === value;
           const isActive = index === activeIndex;
-          // Short hints share the label line; long ones drop to their own
-          // truncated line so the label always stays readable on one line.
-          const stackedHint = option.hint && option.hint.length > INLINE_HINT_LIMIT ? option.hint : undefined;
-          const inlineHint = option.hint && !stackedHint ? option.hint : undefined;
           return <div
             key={option.value}
             id={`${listId}-option-${index}`}
@@ -249,10 +281,12 @@ export function WorkspaceSelect({
             {hasOptionIcons ? <span aria-hidden="true" className={`${styles.optionIcon} ${option.icon ? "" : styles.optionIconEmpty}`}>{option.icon ?? null}</span> : null}
             <span className={styles.optionBody}>
               <span className={styles.optionLine}>
-                <span className={styles.optionLabel} title={option.label}>{option.label}</span>
-                {inlineHint ? <span className={styles.optionMeta} title={inlineHint}>{inlineHint}</span> : null}
+                {/* The menu is sized to this text, so the name never shortens. */}
+                <span className={styles.optionLabel} data-select-label="" title={option.label}>{option.label}</span>
               </span>
-              {stackedHint ? <span className={styles.optionHint} title={stackedHint}>{stackedHint}</span> : null}
+              {/* Hints (price, subtitle) always get their own line and wrap, so
+                  "From N credits" is never cut in half by the model name. */}
+              {option.hint ? <span className={styles.optionHint} title={option.hint}>{option.hint}</span> : null}
             </span>
             <span className={styles.optionCheck} aria-hidden="true">{isSelected ? <Check size={15} /> : null}</span>
           </div>;

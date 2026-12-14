@@ -3,7 +3,7 @@
 import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
-import { ModelLogo } from "@/components/model-logo";
+import { ModelLogo, hasModelMark } from "@/components/model-logo";
 import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { workspaceVideoTemplate, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
@@ -263,6 +263,80 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
   </div>;
 }
 
+/**
+ * One duration control for every family. A per-second family walks whole
+ * seconds inside its vendor window; a tier family walks its published tier
+ * list in order (5 → 10 → 15, then stops) and snaps a typed value to the
+ * nearest tier. Typed input is buffered so a two-digit value can be entered
+ * before it is committed on blur or Enter.
+ */
+function DurationStepper({ value, min, max, tiers, disabled = false, onChange, ariaLabel }: {
+  value: number;
+  min: number;
+  max: number;
+  /** Published tiers for a tier family; undefined for a per-second family. */
+  tiers?: number[];
+  disabled?: boolean;
+  onChange: (seconds: number) => void;
+  ariaLabel: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const steps = tiers && tiers.length ? tiers : null;
+  const lower = steps ? steps[0] : min;
+  const upper = steps ? steps[steps.length - 1] : max;
+  const nearestTier = (seconds: number) => steps!.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, steps![0]);
+  const index = steps ? steps.findIndex((item) => item === value) : -1;
+  const canDecrease = steps ? index > 0 : value > lower;
+  const canIncrease = steps ? (index >= 0 ? index < steps.length - 1 : value < upper) : value < upper;
+  const commit = (seconds: number) => {
+    setDraft(null);
+    if (!Number.isFinite(seconds)) return;
+    const rounded = Math.round(seconds);
+    const next = steps ? nearestTier(rounded) : Math.min(upper, Math.max(lower, rounded));
+    if (next !== value) onChange(next);
+  };
+  const step = (direction: -1 | 1) => {
+    if (steps) {
+      const target = steps[steps.indexOf(nearestTier(value)) + direction];
+      if (target != null) commit(target);
+      return;
+    }
+    commit(value + direction);
+  };
+  return <div className={styles.durationStepper} role="group" aria-label={ariaLabel}>
+    <button type="button" className={styles.durationStep} disabled={disabled || !canDecrease} onClick={() => step(-1)} aria-label="Shorter video">−</button>
+    <input
+      className={styles.durationInput}
+      type="number"
+      inputMode="numeric"
+      min={lower}
+      max={upper}
+      step={1}
+      value={draft ?? String(value)}
+      disabled={disabled}
+      aria-label={steps ? `${ariaLabel}, ${steps.join(", ")} seconds` : `${ariaLabel}, ${lower} to ${upper}`}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        // A per-second family commits while typing (as before); a tier family
+        // waits for blur so "7" is not snapped away on the first keystroke.
+        if (steps) return;
+        const typed = Number(raw);
+        if (raw.trim() !== "" && Number.isFinite(typed)) commit(typed);
+      }}
+      onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+      onBlur={(event) => {
+        const raw = event.target.value;
+        const typed = Number(raw);
+        if (raw.trim() === "" || !Number.isFinite(typed)) { setDraft(null); return; }
+        commit(typed);
+      }}
+    />
+    <span className={styles.durationUnit}>s</span>
+    <button type="button" className={styles.durationStep} disabled={disabled || !canIncrease} onClick={() => step(1)} aria-label="Longer video">+</button>
+  </div>;
+}
+
 export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, creditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
@@ -271,10 +345,20 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
+  // Tier families sell only their declared lengths, so the stepper walks that
+  // list; a per-second family keeps its continuous window.
+  const durationTiers = durationRange ? [] : [...new Set(durations.map((item) => item.value))].sort((left, right) => left - right);
+  const durationLower = durationRange?.min ?? durationTiers[0] ?? selectedDuration ?? 1;
+  const durationUpper = durationRange?.max ?? durationTiers[durationTiers.length - 1] ?? durationLower;
   const setDurationSeconds = (seconds: number) => {
-    if (!durationRange) return;
-    const next = Math.min(durationRange.max, Math.max(durationRange.min, Math.round(seconds)));
-    if (!Number.isFinite(next)) return;
+    if (!Number.isFinite(seconds)) return;
+    const rounded = Math.round(seconds);
+    const next = durationRange
+      ? Math.min(durationRange.max, Math.max(durationRange.min, rounded))
+      : durationTiers.length
+        ? durationTiers.reduce((best, item) => Math.abs(item - rounded) < Math.abs(best - rounded) ? item : best, durationTiers[0])
+        : undefined;
+    if (next == null) return;
     applySpec({ duration: next });
   };
   const tooManyReferences = videoMode && videoReferenceUrls.length > referenceLimit;
@@ -469,7 +553,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         hint: item.available
           ? [item.subtitle, item.fromCredits !== undefined ? `From ${item.fromCredits} credits` : undefined].filter(Boolean).join(" · ")
           : "Unavailable",
-        icon: <ModelLogo name={item.logo} size={18} />
+        icon: <ModelLogo name={item.logo ?? item.displayName} size={18} />
       }))
     : (catalog?.models ?? []).map((item) => ({
         value: item.id,
@@ -489,7 +573,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     if (channel) onModelChange(channel);
   };
   const aspectOptions = aspects.map((value) => ({ value, label: value }));
-  const durationOptions = durations.map((item) => ({ value: String(item.value), label: item.label }));
   const videoFileMax = model?.videoReferenceMax ?? 0;
   const audioFileMax = model?.audioReferenceMax ?? 0;
   const imageRefMax = catalog?.imageReferenceMax ?? 4;
@@ -656,7 +739,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={styles.settingSelect}
           /></div>
         </> : <>
-          <div className={`${styles.setting} ${styles.modelSetting}`}>{familyMode && family?.logo ? <ModelLogo name={family.logo} size={18} /> : <Sparkles size={15} aria-hidden="true" />}<WorkspaceSelect
+          <div className={`${styles.setting} ${styles.modelSetting}`}>{familyMode && hasModelMark(family?.logo ?? family?.displayName) ? <ModelLogo name={family?.logo ?? family?.displayName} size={18} /> : <Sparkles size={15} aria-hidden="true" />}<WorkspaceSelect
             ariaLabel="Video model"
             disabled={disabled || !catalog?.models.length}
             value={familyMode ? family?.key ?? "" : model?.id ?? ""}
@@ -676,33 +759,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
           /></div>
-          {durationRange ? <div className={`${styles.setting} ${styles.durationSetting}`}><Timer size={15} aria-hidden="true" /><div className={styles.durationStepper} role="group" aria-label="Video duration in seconds">
-            <button type="button" className={styles.durationStep} disabled={disabled || selectedDuration <= durationRange.min} onClick={() => setDurationSeconds((selectedDuration ?? durationRange.min) - 1)} aria-label="Shorter video">−</button>
-            <input
-              className={styles.durationInput}
-              type="number"
-              inputMode="numeric"
-              min={durationRange.min}
-              max={durationRange.max}
-              step={1}
-              value={selectedDuration ?? durationRange.min}
-              disabled={disabled || !model?.available}
-              aria-label={`Video duration in seconds, ${durationRange.min} to ${durationRange.max}`}
-              onChange={(event) => setDurationSeconds(Number(event.target.value))}
-              onBlur={(event) => setDurationSeconds(Number(event.target.value) || selectedDuration || durationRange.min)}
-            />
-            <span className={styles.durationUnit}>s</span>
-            <button type="button" className={styles.durationStep} disabled={disabled || selectedDuration >= durationRange.max} onClick={() => setDurationSeconds((selectedDuration ?? durationRange.min) + 1)} aria-label="Longer video">+</button>
-          </div></div> : <div className={styles.setting}><Timer size={15} aria-hidden="true" /><WorkspaceSelect
-            ariaLabel="Video duration"
-            disabled={disabled || !durations.length}
-            value={selectedDuration != null ? String(selectedDuration) : ""}
-            options={durationOptions}
-            onChange={(value) => applySpec({ duration: Number(value) as Duration })}
-            bare
-            buttonClassName={styles.settingSelect}
-            placeholder="Unavailable"
-          /></div>}
+          {/* One duration control everywhere: per-second families walk whole
+              seconds, tier families walk their published tiers. */}
+          <div className={`${styles.setting} ${styles.durationSetting}`}><Timer size={15} aria-hidden="true" /><DurationStepper
+            value={selectedDuration ?? durationLower}
+            min={durationLower}
+            max={durationUpper}
+            tiers={durationTiers.length ? durationTiers : undefined}
+            disabled={disabled || !model?.available || (!durationRange && !durationTiers.length)}
+            onChange={(seconds) => setDurationSeconds(seconds)}
+            ariaLabel="Video duration in seconds"
+          /></div>
           {onResolutionChange && resolutions.length > 0 && <div className={styles.setting}><Monitor size={15} aria-hidden="true" /><WorkspaceSelect
             ariaLabel="Video resolution"
             disabled={disabled || !resolutions.length}

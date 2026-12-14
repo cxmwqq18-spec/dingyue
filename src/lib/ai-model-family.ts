@@ -193,6 +193,10 @@ export function logoForVendor(vendor?: string | null): string | undefined {
   if (vendor === "Google") return "gemini";
   if (vendor === "MiniMax") return "minimax";
   if (vendor === "xAI" || vendor === "xai") return "xai";
+  if (vendor === "Vidu" || vendor === "vidu") return "vidu";
+  if (vendor === "PixVerse" || vendor === "pixverse" || vendor === "Pixverse") return "pixverse";
+  if (vendor === "Sand AI" || vendor === "SandAI" || vendor === "Sand.ai") return "magi";
+  if (vendor === "Black Forest Labs" || vendor === "BFL") return "flux";
   return undefined;
 }
 

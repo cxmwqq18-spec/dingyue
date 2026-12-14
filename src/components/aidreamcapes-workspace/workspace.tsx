@@ -1353,7 +1353,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         the shared composer state, so a choice made here carries everywhere. */}
         <div className={styles.parameterGrid} style={{ marginTop: 18 }}>
           <div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={busy} value={composerModel || activeModel?.id || ""} options={editorModelOptions} onChange={selectEditorModel} placeholder="No model connected" /></div>
-          <div className={styles.field}><span className={styles.fieldLabel}>Duration</span>{composerDurationRange ? <DurationInput ariaLabel="Video duration in seconds" value={Math.min(composerDurationRange.max, Math.max(composerDurationRange.min, composerDuration))} min={composerDurationRange.min} max={composerDurationRange.max} disabled={busy} onChange={(seconds) => setComposerDuration(seconds)} /> : <WorkspaceSelect ariaLabel="Video duration" disabled={busy} value={String(composerDuration)} options={editorDurationOptions} onChange={(value) => setComposerDuration(Number(value) as TaskInput["options"]["duration"])} />}</div>
+          <div className={styles.field}><span className={styles.fieldLabel}>Duration</span><DurationInput ariaLabel="Video duration in seconds" value={composerDurationRange ? Math.min(composerDurationRange.max, Math.max(composerDurationRange.min, composerDuration)) : nearestTierValue(composerDuration, composerDurationTiers)} min={composerDurationRange?.min ?? composerDurationTiers[0] ?? composerDuration} max={composerDurationRange?.max ?? composerDurationTiers[composerDurationTiers.length - 1] ?? composerDuration} tiers={composerDurationRange ? undefined : composerDurationTiers} disabled={busy} onChange={(seconds) => setComposerDuration(seconds)} /></div>
           <div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={busy} value={composerAspect} options={editorAspectOptions} onChange={(value) => setComposerAspect(value as TaskInput["options"]["aspect"])} /></div>
           {composerModelResolutions.length > 0 && <div className={styles.field}><span className={styles.fieldLabel}>Resolution</span><WorkspaceSelect ariaLabel="Video resolution" disabled={busy} value={composerResolution || composerModelResolutions[0]} options={composerModelResolutions.map((value) => ({ value, label: value }))} onChange={(value) => setComposerResolution(value)} /></div>}
         </div>
@@ -2499,9 +2499,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Storyboard editor options follow the selected channel, so the parameter set
   // and the credit label always match what the platform configured for it.
   const editorModel = catalog?.models.find((model) => model.id === (task?.input.modelId || activeModel?.id)) ?? activeModel;
-  // Per-second channels sell any whole second inside their vendor window; only
-  // tier channels show the discrete list. The editor and the composer footer
-  // both follow the channel that is actually selected.
+  // Per-second channels sell any whole second inside their vendor window; tier
+  // channels walk their published tier list in the same stepper. The editor and
+  // the composer footer both follow the channel that is actually selected.
   const editorDurationRange = editorModel?.durationMode === "range"
     ? { min: editorModel.minDuration, max: editorModel.maxDuration }
     : undefined;
@@ -2509,12 +2509,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const composerDurationRange = composerSelectedModel?.durationMode === "range"
     ? { min: composerSelectedModel.minDuration, max: composerSelectedModel.maxDuration }
     : undefined;
-  const editorDurationOptions = (catalog?.durations ?? [])
-    .filter((item) => !editorModel || editorModel.durations.includes(item.value))
-    .map((item) => {
-      const credits = editorModel?.durationCredits?.[String(item.value)] ?? item.credits;
-      return { value: String(item.value), label: credits != null ? `${item.label} · ${creditLabel(credits)}` : item.label };
-    });
+  const durationTiersFor = (model: typeof editorModel) => [...new Set((catalog?.durations ?? [])
+    .filter((item) => !model || model.durations.includes(item.value))
+    .map((item) => item.value))].sort((left, right) => left - right);
+  const editorDurationTiers = durationTiersFor(editorModel);
+  const composerDurationTiers = durationTiersFor(composerSelectedModel);
   const editorAspectOptions = (catalog?.aspects ?? [])
     .filter((item) => !editorModel || editorModel.aspects.includes(item))
     .map((item) => ({ value: item, label: item }));
@@ -3049,7 +3048,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       }
       if (model && !model.aspects.includes(options.aspect)) options.aspect = (model.aspects[0] ?? options.aspect) as TaskInput["options"]["aspect"];
       return { ...input, modelId: value, options };
-    })} placeholder="No model connected" /></div><div className={styles.field}><span className={styles.fieldLabel}>Duration</span>{editorDurationRange ? <DurationInput ariaLabel="Duration in seconds" value={Math.min(editorDurationRange.max, Math.max(editorDurationRange.min, task.input.options.duration))} min={editorDurationRange.min} max={editorDurationRange.max} disabled={editingDisabled} onChange={(seconds) => updateInput((input) => ({ ...input, options: { ...input.options, duration: seconds } }))} /> : <WorkspaceSelect ariaLabel="Duration" disabled={editingDisabled} value={String(task.input.options.duration)} options={editorDurationOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, duration: Number(value) as TaskInput["options"]["duration"] } }))} />}</div><div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={editingDisabled} value={task.input.options.aspect} options={editorAspectOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, aspect: value as TaskInput["options"]["aspect"] } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Style</span><WorkspaceSelect ariaLabel="Style" disabled={editingDisabled} value={task.input.options.style} options={editorStyleOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, style: value } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Language</span><WorkspaceSelect ariaLabel="Language" disabled={editingDisabled} value={task.input.options.language} options={editorLanguageOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, language: value as TaskInput["options"]["language"] } }))} /></div><label className={styles.field}><span className={styles.fieldLabel}>Captions</span><WorkspaceSelect ariaLabel="Captions" className={styles.selectControl} disabled={editingDisabled || !scene?.needsActor} value={String(task.input.options.subtitle)} options={[{ value: "false", label: "Without captions" }, { value: "true", label: "With captions", disabled: catalog?.subtitles?.available === false }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitle: value === "true" } }))} />{!scene?.needsActor ? <span className={styles.help}>This scene has no spoken dialogue.</span> : catalog?.subtitles?.available === false ? <span className={styles.help}>Captions are not available for this connection yet.</span> : null}</label>{task.input.options.subtitle && scene?.needsActor && <label className={styles.field}><span className={styles.fieldLabel}>Caption style</span><WorkspaceSelect ariaLabel="Subtitle style" className={styles.selectControl} disabled={editingDisabled} value={task.input.options.subtitleStyle ?? "classic"} options={[{ value: "classic", label: "Classic" }, { value: "bold", label: "Bold" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitleStyle: value as TaskInput["options"]["subtitleStyle"] } }))} /></label>}</div>{catalog?.durations.find((item) => item.value === task.input.options.duration)?.reason && <div className={styles.notice}>{catalog.durations.find((item) => item.value === task.input.options.duration)?.reason ? humanError(catalog.durations.find((item) => item.value === task.input.options.duration)?.reason) : ""}</div>}{scene?.needsActor && !actorSpeechSupported && <div className={styles.notice}>{humanError("native_audio_required")}</div>}</section>
+    })} placeholder="No model connected" /></div><div className={styles.field}><span className={styles.fieldLabel}>Duration</span><DurationInput ariaLabel="Duration in seconds" value={editorDurationRange ? Math.min(editorDurationRange.max, Math.max(editorDurationRange.min, task.input.options.duration)) : nearestTierValue(task.input.options.duration, editorDurationTiers)} min={editorDurationRange?.min ?? editorDurationTiers[0] ?? task.input.options.duration} max={editorDurationRange?.max ?? editorDurationTiers[editorDurationTiers.length - 1] ?? task.input.options.duration} tiers={editorDurationRange ? undefined : editorDurationTiers} disabled={editingDisabled} onChange={(seconds) => updateInput((input) => ({ ...input, options: { ...input.options, duration: seconds } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Aspect ratio</span><WorkspaceSelect ariaLabel="Aspect ratio" disabled={editingDisabled} value={task.input.options.aspect} options={editorAspectOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, aspect: value as TaskInput["options"]["aspect"] } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Style</span><WorkspaceSelect ariaLabel="Style" disabled={editingDisabled} value={task.input.options.style} options={editorStyleOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, style: value } }))} /></div><div className={styles.field}><span className={styles.fieldLabel}>Language</span><WorkspaceSelect ariaLabel="Language" disabled={editingDisabled} value={task.input.options.language} options={editorLanguageOptions} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, language: value as TaskInput["options"]["language"] } }))} /></div><label className={styles.field}><span className={styles.fieldLabel}>Captions</span><WorkspaceSelect ariaLabel="Captions" className={styles.selectControl} disabled={editingDisabled || !scene?.needsActor} value={String(task.input.options.subtitle)} options={[{ value: "false", label: "Without captions" }, { value: "true", label: "With captions", disabled: catalog?.subtitles?.available === false }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitle: value === "true" } }))} />{!scene?.needsActor ? <span className={styles.help}>This scene has no spoken dialogue.</span> : catalog?.subtitles?.available === false ? <span className={styles.help}>Captions are not available for this connection yet.</span> : null}</label>{task.input.options.subtitle && scene?.needsActor && <label className={styles.field}><span className={styles.fieldLabel}>Caption style</span><WorkspaceSelect ariaLabel="Subtitle style" className={styles.selectControl} disabled={editingDisabled} value={task.input.options.subtitleStyle ?? "classic"} options={[{ value: "classic", label: "Classic" }, { value: "bold", label: "Bold" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => updateInput((input) => ({ ...input, options: { ...input.options, subtitleStyle: value as TaskInput["options"]["subtitleStyle"] } }))} /></label>}</div>{catalog?.durations.find((item) => item.value === task.input.options.duration)?.reason && <div className={styles.notice}>{catalog.durations.find((item) => item.value === task.input.options.duration)?.reason ? humanError(catalog.durations.find((item) => item.value === task.input.options.duration)?.reason) : ""}</div>}{scene?.needsActor && !actorSpeechSupported && <div className={styles.notice}>{humanError("native_audio_required")}</div>}</section>
             <MusicTrackPicker siteId={siteId} selectedUrl={task.input.musicUrl} onSelect={(musicUrl) => updateInput((input) => ({ ...input, musicUrl }))} csrfToken={csrfToken} disabled={editingDisabled} />
             {customer && <MusicCatalogPicker siteId={siteId} task={task} csrfToken={csrfToken} disabled={editingDisabled || dirty.current} onTaskUpdated={(next) => { if (currentRef.current?.taskId === next.taskId) acceptTask(next); }} />}
             </details>
@@ -3874,26 +3873,68 @@ function upstreamProviderMessage(code: string): string {
  * its vendor window, so the customer gets a stepper + number field instead of a
  * fixed list. Clamped to the channel's own window on every change.
  */
-function DurationInput({ value, min, max, disabled, onChange, ariaLabel, className }: {
-  value: number; min: number; max: number; disabled?: boolean; onChange: (seconds: number) => void; ariaLabel: string; className?: string;
+/** Nearest published tier for a stored duration, so a channel switch never
+ * shows a length the channel does not sell. */
+function nearestTierValue(seconds: number, tiers: number[]): number {
+  if (!tiers.length) return seconds;
+  return tiers.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, tiers[0]);
+}
+
+function DurationInput({ value, min, max, tiers, disabled, onChange, ariaLabel, className }: {
+  value: number; min: number; max: number; tiers?: number[]; disabled?: boolean; onChange: (seconds: number) => void; ariaLabel: string; className?: string;
 }) {
-  const clamp = (seconds: number) => Math.min(max, Math.max(min, Math.round(seconds)));
+  const steps = tiers && tiers.length ? tiers : null;
+  const lower = steps ? steps[0] : min;
+  const upper = steps ? steps[steps.length - 1] : max;
+  const [draft, setDraft] = useState<string | null>(null);
+  const nearestTier = (seconds: number) => steps!.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, steps![0]);
+  const index = steps ? steps.indexOf(nearestTier(value)) : -1;
+  const canDecrease = steps ? index > 0 : value > lower;
+  const canIncrease = steps ? (index >= 0 ? index < steps.length - 1 : value < upper) : value < upper;
+  const commit = (seconds: number) => {
+    setDraft(null);
+    if (!Number.isFinite(seconds)) return;
+    const rounded = Math.round(seconds);
+    const next = steps ? nearestTier(rounded) : Math.min(upper, Math.max(lower, rounded));
+    if (next !== value) onChange(next);
+  };
+  const move = (direction: -1 | 1) => {
+    if (steps) {
+      const target = steps[index + direction];
+      if (target != null) commit(target);
+      return;
+    }
+    commit(value + direction);
+  };
   return <div className={`${styles.durationStepper} ${className ?? ""}`} role="group" aria-label={ariaLabel}>
-    <button type="button" className={styles.durationStep} disabled={disabled || value <= min} aria-label="Shorter video" onClick={() => onChange(clamp(value - 1))}>−</button>
+    <button type="button" className={styles.durationStep} disabled={disabled || !canDecrease} aria-label="Shorter video" onClick={() => move(-1)}>−</button>
     <input
       className={styles.durationNumber}
       type="number"
       inputMode="numeric"
-      min={min}
-      max={max}
+      min={lower}
+      max={upper}
       step={1}
-      value={value}
+      value={draft ?? String(value)}
       disabled={disabled}
-      aria-label={`${ariaLabel}, ${min} to ${max}`}
-      onChange={(event) => { const next = Number(event.target.value); if (Number.isFinite(next)) onChange(clamp(next)); }}
+      aria-label={steps ? `${ariaLabel}, ${steps.join(", ")}` : `${ariaLabel}, ${lower} to ${upper}`}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        if (steps) return;
+        const typed = Number(raw);
+        if (raw.trim() !== "" && Number.isFinite(typed)) commit(typed);
+      }}
+      onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+      onBlur={(event) => {
+        const raw = event.target.value;
+        const typed = Number(raw);
+        if (raw.trim() === "" || !Number.isFinite(typed)) { setDraft(null); return; }
+        commit(typed);
+      }}
     />
     <span className={styles.durationUnit}>s</span>
-    <button type="button" className={styles.durationStep} disabled={disabled || value >= max} aria-label="Longer video" onClick={() => onChange(clamp(value + 1))}>+</button>
+    <button type="button" className={styles.durationStep} disabled={disabled || !canIncrease} aria-label="Longer video" onClick={() => move(1)}>+</button>
   </div>;
 }
 

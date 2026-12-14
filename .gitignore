@@ -101,3 +101,9 @@ public/assets/sites/site_aidreamcapes/about/team/*
 !public/assets/sites/site_aidreamcapes/blog/
 public/assets/sites/site_aidreamcapes/blog/*
 !public/assets/sites/site_aidreamcapes/blog/*.webp
+# Workspace model-picker brand tiles ship with the code: the picker serves them
+# from this site (never a vendor host), so a release must not 404 a mark.
+!public/assets/model-logos/
+public/assets/model-logos/*
+!public/assets/model-logos/*.svg
+!public/assets/model-logos/*.png

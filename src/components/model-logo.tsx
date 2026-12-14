@@ -3,13 +3,26 @@
  *
  * Families store a small key (`seedance`, `kling`, …) instead of an image URL,
  * so the workspace never depends on a third-party asset host and a logo cannot
- * 404 after an upload is cleaned. The paths come from Simple Icons (CC0); a
- * brand without a mark falls back to a monogram tile.
+ * 404 after an upload is cleaned. Drawable marks are inline Simple Icons paths
+ * (CC0) tinted with `currentColor`; brands whose official mark is a coloured
+ * app tile ship as a local file under `public/assets/model-logos/` and are
+ * painted as a background image, so the site still serves them itself. A brand
+ * without a mark falls back to a monogram tile.
  */
 export type ModelLogoKey =
-  | "seedance" | "kling" | "openai" | "gemini" | "google" | "wan" | "minimax" | "xai" | "generic";
+  | "seedance" | "kling" | "openai" | "gemini" | "google" | "wan" | "minimax" | "xai"
+  | "vidu" | "pixverse" | "qwen" | "flux" | "magi" | "happyhorse" | "generic";
 
-type BrandMark = { label: string; title: string; path?: string; monogram?: string; color?: string };
+type BrandMark = {
+  label: string;
+  title: string;
+  /** Inline path, drawn with `currentColor`. */
+  path?: string;
+  /** Locally served brand asset (SVG/PNG app tile). */
+  src?: string;
+  monogram?: string;
+  color?: string;
+};
 
 const BRANDS: Record<string, BrandMark> = {
   openai: {
@@ -55,6 +68,14 @@ const BRANDS: Record<string, BrandMark> = {
     title: "xAI",
     path: "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"
   },
+  // Locally served official brand tiles. Each file lives in
+  // public/assets/model-logos/ so the workspace never hotlinks a vendor host.
+  vidu: { label: "Vidu", title: "Vidu", src: "/assets/model-logos/vidu.svg" },
+  pixverse: { label: "PixVerse", title: "PixVerse", src: "/assets/model-logos/pixverse.svg" },
+  qwen: { label: "Qwen", title: "Qwen", src: "/assets/model-logos/qwen.svg" },
+  flux: { label: "FLUX", title: "FLUX", src: "/assets/model-logos/flux.svg" },
+  magi: { label: "MAGI", title: "MAGI", src: "/assets/model-logos/magi.svg" },
+  happyhorse: { label: "HappyHorse", title: "HappyHorse", src: "/assets/model-logos/happyhorse.png" },
   generic: { label: "Generic", title: "Model", monogram: "M", color: "#667085" }
 };
 
@@ -67,7 +88,13 @@ export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> =
   { value: "google", label: "Google / Nano Banana" },
   { value: "gemini", label: "Gemini" },
   { value: "wan", label: "Wan / Alibaba" },
+  { value: "qwen", label: "Qwen / Alibaba" },
   { value: "xai", label: "xAI / Grok" },
+  { value: "vidu", label: "Vidu" },
+  { value: "pixverse", label: "PixVerse" },
+  { value: "magi", label: "MAGI / Sand AI" },
+  { value: "happyhorse", label: "HappyHorse / Alibaba" },
+  { value: "flux", label: "FLUX / Black Forest Labs" },
   { value: "generic", label: "通用（字母占位）" }
 ];
 
@@ -79,13 +106,18 @@ export const MODEL_LOGO_OPTIONS: Array<{ value: ModelLogoKey; label: string }> =
 const NAME_KEYWORDS: Array<[RegExp, string]> = [
   [/seedance|seedream|jimeng|即梦/, "seedance"],
   [/kling|kuaishou|可灵/, "kling"],
-  [/seedream|nanobanana|nano banana/, "google"],
   [/veo|gemini|imagen/, "gemini"],
+  [/nanobanana|nano ?banana/, "google"],
   [/grok|xai/, "xai"],
-  [/wan\b|wanx|qwen|通义|阿里/, "wan"],
+  [/wan\b|wanx|通义|阿里/, "wan"],
+  [/qwen|千问/, "qwen"],
   [/minimax|hailuo|海螺/, "minimax"],
-  [/gpt|dall-?e|openai|sora/, "openai"],
-  [/kling/, "kling"]
+  [/vidu/, "vidu"],
+  [/pixverse/, "pixverse"],
+  [/magi/, "magi"],
+  [/happy ?horse|快乐马/, "happyhorse"],
+  [/flux|black ?forest/, "flux"],
+  [/gpt|dall-?e|openai|sora/, "openai"]
 ];
 
 function resolveBrandKey(name?: string | null): string {
@@ -95,9 +127,38 @@ function resolveBrandKey(name?: string | null): string {
   return "generic";
 }
 
+/**
+ * True when a real brand mark exists, so a caller can fall back to a generic
+ * icon (or nothing) instead of painting a monogram.
+ */
+export function hasModelMark(name?: string | null): boolean {
+  return resolveBrandKey(name) !== "generic";
+}
+
 export function ModelLogo({ name, size = 20, className }: { name?: string | null; size?: number; className?: string }) {
   const key = resolveBrandKey(name);
   const brand = BRANDS[key] ?? BRANDS.generic;
+  if (brand.src) {
+    // A background image keeps the tile sharp at 18–20px without an <img>
+    // element, and the artwork (a self-contained app tile) stays legible on
+    // both light and dark surfaces.
+    return (
+      <span
+        aria-hidden="true"
+        className={className}
+        style={{
+          backgroundImage: `url(${brand.src})`,
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+          backgroundSize: "contain",
+          borderRadius: Math.round(size * 0.24),
+          display: "inline-block",
+          height: size,
+          width: size
+        }}
+      />
+    );
+  }
   if (brand.path) {
     return (
       <svg aria-hidden="true" className={className} fill="currentColor" height={size} viewBox="0 0 24 24" width={size}>
