@@ -135,13 +135,15 @@ export function hasRelayVideoSettings(value: unknown): boolean {
 }
 
 /**
- * `dense` = 覆盖 min..max 的每个整数，或值数量本身足够多（>= 8），
- * 判定为“上游其实支持任意整数秒”，只有这种通道才允许写连续窗口。
+ * `dense` = 从 min 到 max **逐秒连续**，才算“上游支持任意整数秒”。
+ *
+ * 只看“值够多”会把稀疏列表误判成区间：`[1..10, 20, 30, 40, 50, 60]`
+ * （muse-video）会被当成 1–60 秒自由窗口，客户选 45s 就按 1.33/秒卖出，
+ * 而上游 45s 的成本是 1.8/秒，直接亏损。稀疏列表必须按离散档位处理。
  */
 export function isDenseDurationList(values: readonly number[]): boolean {
   const unique = [...new Set(values)].sort((left, right) => left - right);
-  if (unique.length === 0) return false;
-  if (unique.length >= 8) return true;
+  if (unique.length < 2) return false;
   return unique[unique.length - 1] - unique[0] + 1 === unique.length;
 }
 
@@ -259,9 +261,12 @@ export function parseRelayVideoSettings(input: {
     durations = [];
     notes.push("上游未发布时长档位");
   } else if (denseDurations && input.billingMode === "per_second") {
-    // 上游支持任意秒：窗口就是上游给出的范围，不再夹紧（工作台的上限更宽）。
-    minDuration = durationOptions[0];
-    maxDuration = durationOptions[durationOptions.length - 1];
+    // 上游支持任意秒：窗口取上游范围，并夹紧到工作台允许售卖的 3..30 秒。
+    minDuration = Math.max(RELAY_MIN_SELLABLE_DURATION, durationOptions[0]);
+    maxDuration = Math.min(RELAY_MAX_SELLABLE_DURATION, durationOptions[durationOptions.length - 1]);
+    if (minDuration !== durationOptions[0] || maxDuration !== durationOptions[durationOptions.length - 1]) {
+      notes.push(`时长窗口夹紧到 ${minDuration}-${maxDuration}s（上游 ${durationOptions[0]}-${durationOptions[durationOptions.length - 1]}s）`);
+    }
     durationMode = "range";
     durations = priceAnchorsForWindow(minDuration, maxDuration);
     notes.push(`按秒计费且上游支持任意秒：窗口 ${minDuration}-${maxDuration}s，价格锚点 ${durations.join("/")}`);

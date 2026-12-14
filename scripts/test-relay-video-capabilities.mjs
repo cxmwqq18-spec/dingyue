@@ -103,7 +103,8 @@ const ROWS = [
       max_video_refs: 3,
       max_audio_refs: 3
     },
-    expected: { durations: [2, 5, 6, 8, 10, 15, 30], min: 2, max: 30, mode: "range", resolutions: ["1080p"], images: 10, videos: 3, audios: 3 },
+    // 上游 2–30，工作台从 3 秒起卖，因此窗口夹紧到 3–30。
+    expected: { durations: [3, 5, 6, 8, 10, 15, 30], min: 3, max: 30, mode: "range", resolutions: ["1080p"], images: 10, videos: 3, audios: 3 },
     filtered: []
   }
 ];
@@ -133,7 +134,8 @@ check("empty video_settings object → null",
   parseRelayVideoSettings({ videoSettings: {}, billingMode: "per_second" }), null);
 check("dense detection: 3..16", isDenseDurationList([3, 4, 5, 6, 7, 8]), true);
 check("dense detection: 5/10/15", isDenseDurationList([5, 10, 15]), false);
-check("dense detection: >= 8 sparse values", isDenseDurationList([4, 6, 8, 10, 12, 14, 16, 18]), true);
+// 稀疏列表（哪怕值很多）不是“任意秒”，否则 muse 的 1..10+20..60 会变成 1-60 窗口。
+check("dense detection: sparse values are not a window", isDenseDurationList([4, 6, 8, 10, 12, 14, 16, 18]), false);
 
 // A per-request channel never gets a free duration window, even with a dense list.
 const perRequestDense = parseRelayVideoSettings({
