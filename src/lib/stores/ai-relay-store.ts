@@ -211,6 +211,8 @@ export type RelaySyncPlan = {
  *
  * `pricing` 是上游计费元数据（按 model_name 精确匹配）：只写进预览供操作员确认，
  * 未命中或读取失败都不影响模型差异本身。
+ *
+ * 下线判定只覆盖 image/video：同步不拥有 text/audio 通道，它们不参与「上游已下线」。
  */
 export async function planPlatformAiRelaySyncRelational(params: {
   relayId: string;
@@ -376,6 +378,10 @@ export async function planPlatformAiRelaySyncRelational(params: {
   }
 
   for (const provider of existing) {
+    // 中转同步只拥有生成通道：路由只把 image/video 模型交进来，text/audio 永远不会出现在
+    // 「本次上游清单」里。若不在这里跳过，它们会被判成「上游已下线」并全部停用
+    // （2026-12-14：一次同步停用了 74 个文本通道，Agent 对话与提示词优化全部 503）。
+    if (provider.providerType !== "image" && provider.providerType !== "video") continue;
     const upstreamModelId = provider.upstreamModelId ?? "";
     if (upstreamModelId && seen.has(upstreamModelId)) continue;
     entries.push({
