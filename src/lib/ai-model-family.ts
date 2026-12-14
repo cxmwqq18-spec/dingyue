@@ -102,7 +102,13 @@ const VENDORS: ReadonlyArray<[RegExp, string]> = [
   [/^gpt-image/, "OpenAI"],
   [/^vidu/, "Vidu"],
   [/^pixverse/, "PixVerse"],
-  [/^minimax/, "MiniMax"]
+  [/^minimax/, "MiniMax"],
+  [/^flux/, "Black Forest Labs"],
+  [/^qwen/, "Qwen"],
+  [/^magi/, "Sand AI"],
+  [/^(muse|meta)/, "Meta"],
+  [/^(midjourney|mj-)/, "Midjourney"],
+  [/^happyhorse/, "Alibaba"]
 ];
 
 /** "Seedance 2.0", "Kling Omni 4.0", "GPT Image 2". */
@@ -197,6 +203,9 @@ export function logoForVendor(vendor?: string | null): string | undefined {
   if (vendor === "PixVerse" || vendor === "pixverse" || vendor === "Pixverse") return "pixverse";
   if (vendor === "Sand AI" || vendor === "SandAI" || vendor === "Sand.ai") return "magi";
   if (vendor === "Black Forest Labs" || vendor === "BFL") return "flux";
+  if (vendor === "Qwen") return "qwen";
+  if (vendor === "Meta") return "meta";
+  if (vendor === "Midjourney") return "midjourney";
   return undefined;
 }
 

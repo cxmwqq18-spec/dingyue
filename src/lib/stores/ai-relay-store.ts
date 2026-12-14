@@ -573,12 +573,52 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           await recordEvent("renamed", matched.id, { from: matched.upstreamModelId, to: creator.upstreamModelId });
           continue;
         }
-        await tx.platformAiProvider.update({
-          where: { id: matched.id },
-          data: { enabled: false, syncState: "upstream_removed", updatedBy: params.actor }
+        // 上游确实下架：直接移除通道，避免目录里长期堆积已不存在的模型。
+        // 删除前把整行快照写进事件，审计与回滚都有据可查；文本/音频不在本同步范围内。
+        await recordEvent("removed", matched.id, {
+          modelId: entry.upstreamModelId,
+          providerType: matched.providerType,
+          label: matched.label,
+          snapshot: JSON.stringify({
+            id: matched.id,
+            label: matched.label,
+            aiUrl: matched.aiUrl,
+            modelType: matched.modelType,
+            upstreamModelId: matched.upstreamModelId,
+            providerType: matched.providerType,
+            apiProtocol: matched.apiProtocol,
+            priority: matched.priority,
+            preferred: matched.preferred,
+            enabled: matched.enabled,
+            groupId: matched.groupId,
+            priceEnabled: matched.priceEnabled,
+            priceCredits: matched.priceCredits
+          })
         });
+        // 站点白名单里以数组形式引用通道 ID，删除前先摘掉，避免留下悬空引用。
+        const allowListDomains = await tx.siteDomain.findMany({
+          where: { allowedAiProviderIds: { has: matched.id } },
+          select: { id: true, allowedAiProviderIds: true }
+        });
+        for (const domain of allowListDomains) {
+          await tx.siteDomain.update({
+            where: { id: domain.id },
+            data: { allowedAiProviderIds: domain.allowedAiProviderIds.filter((providerId) => providerId !== matched.id) }
+          });
+        }
+        await tx.platformAiChannelAlias.deleteMany({ where: { providerId: matched.id } });
+        await tx.platformAiProvider.delete({ where: { id: matched.id } });
+        if (matched.preferred) {
+          const fallback = await tx.platformAiProvider.findFirst({
+            where: { providerType: matched.providerType, enabled: true },
+            orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+            select: { id: true }
+          });
+          if (fallback) {
+            await tx.platformAiProvider.update({ where: { id: fallback.id }, data: { preferred: true, updatedBy: params.actor } });
+          }
+        }
         removed.push({ id: matched.id, modelId: entry.upstreamModelId, providerType: matched.providerType });
-        await recordEvent("removed", matched.id, { modelId: entry.upstreamModelId });
         continue;
       }
 
@@ -754,6 +794,10 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       }
     }
 
+    // 下架通道后可能留下没有成员的模型组：一并清掉，后台不再显示空组。
+    await tx.platformAiModelGroup.deleteMany({
+      where: { providerType: { in: ["image", "video"] }, providers: { none: {} } }
+    });
     return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, capabilityUpdated: capabilityUpdatedCount, providerIds: created, removedProviders: removed };
   }, relayTransactionOptions);
 
