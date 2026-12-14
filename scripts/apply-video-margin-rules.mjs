@@ -23,10 +23,13 @@ const modelCards = {
   "seedance-2-5-promo": { "5": 10, "6": 10, "8": 15, "10": 17, "15": 26, "30": 51 },
   "kling-3.0-turbo": { "5": 12, "6": 12, "8": 15, "10": 15, "15": 29, "30": 58 },
   "happyhorse-1.1": { "5": 12, "6": 13, "8": 20, "10": 21, "15": 31, "30": 62 },
+  "kling-v3-omni-cankao": { "5": 10, "6": 11, "8": 15, "10": 20, "15": 29, "30": 58 },
   "flux-3-video": { "5": 20, "6": 20, "8": 35, "10": 35, "15": 54, "30": 108 }
 };
 
 const drop1080p = ["minimax-hailuo-2.3", "flux-3-video"];
+// 上游只认 768p/1080p 的模型不能挂 720p：上游会把 720p 当 1080p 计费（7.8/秒）。
+const setResolutions = { "minimax-hailuo-2.3": ["768p"] };
 
 const apply = process.argv.includes("--apply");
 const confirmed = process.argv.includes(`--confirm=${CONFIRM_NAME}`);
@@ -52,17 +55,29 @@ const providers = await prisma.platformAiProvider.findMany({
   select: { id: true, label: true, modelType: true, videoResolutions: true, priceVideoDurations: true, priceEnabled: true }
 });
 
+const normalize = (value) => String(value || "").toLowerCase().replace(/[._]/g, "-");
+const cardKeys = Object.fromEntries(Object.entries(modelCards).map(([key, card]) => [normalize(key), card]));
+const dropKeys = new Set(drop1080p.map(normalize));
+const resolutionKeys = Object.fromEntries(Object.entries(setResolutions).map(([key, value]) => [normalize(key), value]));
+
 const updates = [];
 for (const provider of providers) {
-  const key = Object.keys(modelCards).find((name) => provider.label === name || provider.modelType === name);
+  const key = cardKeys[normalize(provider.label)] ?? cardKeys[normalize(provider.modelType)];
   if (key) {
     updates.push({
       provider,
-      reason: `card ${JSON.stringify(modelCards[key])}`,
-      data: { priceEnabled: true, priceCredits: 20, priceVideoDurations: modelCards[key], priceReviewedAt: new Date() }
+      reason: `card ${JSON.stringify(key)}`,
+      data: { priceEnabled: true, priceCredits: 20, priceVideoDurations: key, priceReviewedAt: new Date() }
     });
   }
-  const dropKey = drop1080p.find((name) => provider.label === name || provider.modelType === name);
+  const fixedRes = resolutionKeys[normalize(provider.label)] ?? resolutionKeys[normalize(provider.modelType)];
+  if (fixedRes) {
+    const current = (provider.videoResolutions ?? []).map(String);
+    if (JSON.stringify(current) !== JSON.stringify(fixedRes)) {
+      updates.push({ provider, reason: `resolutions ${JSON.stringify(current)} → ${JSON.stringify(fixedRes)}`, data: { videoResolutions: fixedRes } });
+    }
+  }
+  const dropKey = dropKeys.has(normalize(provider.label)) || dropKeys.has(normalize(provider.modelType));
   if (dropKey && (provider.videoResolutions ?? []).some((value) => String(value).toLowerCase() === "1080p")) {
     updates.push({
       provider,
