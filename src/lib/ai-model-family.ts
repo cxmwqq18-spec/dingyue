@@ -96,7 +96,7 @@ const VENDORS: ReadonlyArray<[RegExp, string]> = [
   [/^gpt-/, "OpenAI"],
   [/^kling/, "Kuaishou"],
   [/^wan/, "Alibaba"],
-  [/^veo/, "Google"],
+  [/^veo|^(gemini|nano-banana|imagen)/, "Google"],
   [/^sora/, "OpenAI"],
   [/^grok/, "xAI"],
   [/^gpt-image/, "OpenAI"],
@@ -107,7 +107,7 @@ const VENDORS: ReadonlyArray<[RegExp, string]> = [
   [/^qwen/, "Qwen"],
   [/^magi/, "Sand AI"],
   [/^(muse|meta)/, "Meta"],
-  [/^(midjourney|mj-)/, "Midjourney"],
+  [/^(midjourney|mj[-_])/, "Midjourney"],
   [/^happyhorse/, "Alibaba"]
 ];
 
