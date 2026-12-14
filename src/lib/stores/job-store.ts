@@ -1576,6 +1576,17 @@ async function createGenerationJobInTx(tx: Tx, params: {
   const requestedVideoResolution = videoTheme
     ? normalizeVideoResolution(fields.resolution ?? params.requestJson?.resolution)
     : undefined;
+  // Image jobs also price the output tier: the workspace image submit sends
+  // `resolution` / `quality` from the composer's pickers, and both the quote
+  // and this reservation must resolve the same matrix entry. Video jobs keep
+  // their existing resolution source (the theme) so their prices do not move.
+  const requestedImageResolution = videoTheme || platformProviderTypeForAppType(siteAiApp.aiApp.appType) !== "image"
+    ? undefined
+    : typeof fields.resolution === "string" && fields.resolution.trim()
+      ? fields.resolution.trim()
+      : typeof params.requestJson?.resolution === "string" && params.requestJson.resolution.trim()
+        ? params.requestJson.resolution.trim()
+        : undefined;
   const outputCount = videoTheme ? 1 : isThemeModeRequest(params.requestJson) ? requestedOutputCount(params.requestJson) : 1;
 
   // 模型级计价：只有显式开启 priceEnabled 的通道才接管价格，否则沿用主题价/应用价。
@@ -1587,7 +1598,7 @@ async function createGenerationJobInTx(tx: Tx, params: {
     audioAssetIds: stringArray(params.requestJson?.audioAssetIds),
     videoTheme,
     durationSeconds: requestedVideoDurationSeconds,
-    resolution: requestedVideoResolution,
+    resolution: requestedVideoResolution ?? requestedImageResolution ?? null,
     outputCount,
     firstVideoTrial: params.firstVideoTrial
   });

@@ -884,6 +884,12 @@ export interface PlatformAiProvider {
   videoAspectRatios?: string[];
   /** 该通道支持的视频分辨率档位，例如 480p / 720p / 1080p。 */
   videoResolutions?: string[];
+  /** 上游 `image_settings` 发布的生图分辨率档位（展示大小写：1K / 2K / 4K）。 */
+  imageResolutions?: string[];
+  /** 上游发布的生图画质档位（小写：low / medium / high / xhigh / max / pro …）。 */
+  imageQualities?: string[];
+  /** 上游发布的画幅列表（1:1、3:2、21:9 …）；空表示上游未发布。 */
+  imageAspectRatios?: string[];
   videoNativeSpeech?: boolean | null;
   relayId?: string;
   upstreamModelId?: string;

@@ -47,7 +47,7 @@ export interface TaskInput {
    * and the whole selected duration is sent as one clip.
    */
   direct?: boolean;
-  options: { duration: VideoDuration; aspect: VideoAspect; resolution?: string; style: string; language: VideoLanguage; subtitle: boolean; subtitleStyle?: SubtitleStyle };
+  options: { duration: VideoDuration; aspect: VideoAspect; resolution?: string; quality?: string; style: string; language: VideoLanguage; subtitle: boolean; subtitleStyle?: SubtitleStyle };
   referenceVideos?: string[];
   referenceAudios?: string[];
   actorId?: string;
@@ -240,8 +240,14 @@ export interface WorkspaceImageModelFamily {
   subtitle?: string;
   available: boolean;
   reason?: string;
-  /** 族内通道的输出分辨率（如 1K / 4K）；无信息时不出现。 */
+  /** 族内通道的输出分辨率（如 1K / 2K / 4K），稳定顺序；无信息时不出现。 */
   resolutions?: string[];
+  /** 族内通道的画质档位（如 low / medium / high）；无信息时不出现。 */
+  qualities?: string[];
+  /** 预选分辨率（上游默认或首个可售档）。 */
+  defaultResolution?: string;
+  /** 预选画质（上游默认或首个可售档）。 */
+  defaultQuality?: string;
   /** 作曲家支持的生图比例（按通道能力过滤）。 */
   aspects: VideoAspect[];
   /** 单张图的积分价（族内最低，含通道模型价与应用价）。 */

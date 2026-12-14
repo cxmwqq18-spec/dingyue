@@ -27,6 +27,12 @@ export type RelayPricingRow = {
    * channel's current capability values.
    */
   videoSettings?: unknown;
+  /**
+   * Upstream `image_settings` verbatim (resolution/quality/aspect options and
+   * reference limits). Image rows only; missing on legacy rows, in which case
+   * the sync keeps the channel's current values.
+   */
+  imageSettings?: unknown;
   pricingVersion?: string;
 };
 
@@ -61,18 +67,22 @@ function toPricingRow(item: unknown): RelayPricingRow | null {
     billing_expr?: unknown;
     video_settings?: unknown;
     videoSettings?: unknown;
+    image_settings?: unknown;
+    imageSettings?: unknown;
     pricing_version?: unknown;
   } | null;
   const modelName = [record?.model_name, record?.model].find((value): value is string => typeof value === "string" && Boolean(value.trim()));
   if (!modelName) return null;
   const billingExpr = typeof record?.billing_expr === "string" ? record.billing_expr : "";
   const videoSettings = record?.video_settings ?? record?.videoSettings;
+  const imageSettings = record?.image_settings ?? record?.imageSettings;
   return {
     modelName: modelName.trim(),
     upstreamBillingMode: typeof record?.billing_mode === "string" ? record.billing_mode : "",
     billingExpr,
     billingMode: deriveRelayBillingMode(billingExpr),
     videoSettings: videoSettings ?? undefined,
+    imageSettings: imageSettings ?? undefined,
     pricingVersion: typeof record?.pricing_version === "string" ? record.pricing_version : undefined
   };
 }

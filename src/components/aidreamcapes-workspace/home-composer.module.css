@@ -21,6 +21,14 @@
 .composer .promptField textarea:focus-visible { outline: none; box-shadow: none; }
 .imagePromptField { padding-top: 22px; }
 .imagePromptField textarea { min-height: 224px; font-size: 16px; line-height: 1.75; }
+
+/* Quick-start presets above the image prompt: one tap writes an editable brief. */
+.imagePresets { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 10px; }
+.imagePreset { display: inline-flex; min-height: 32px; align-items: center; padding: 0 12px; border: 1px solid var(--line, #e3e6ec); border-radius: 999px; color: var(--ink, #101623); background: var(--surface, #fff); font-size: 12px; font-weight: 550; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease; }
+.imagePreset:hover:not(:disabled) { border-color: var(--composer-accent); color: var(--composer-accent); }
+.imagePreset:disabled { cursor: default; opacity: .55; }
+.imagePresetActive, .imagePresetActive:hover:not(:disabled) { border-color: var(--composer-accent); color: var(--composer-accent); background: color-mix(in srgb, var(--composer-accent) 10%, var(--surface, #fff)); }
+.imagePreset:focus-visible { outline: 2px solid var(--composer-accent); outline-offset: 2px; }
 .characterCount { display: block; text-align: right; font-size: 11px; color: var(--muted, #73777d); margin-top: 2px; }
 
 /* Template the prompt came from: cover, title and the spec that was applied. */

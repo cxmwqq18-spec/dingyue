@@ -175,6 +175,14 @@ model PlatformAiProvider {
   imageResolution    String   @default("1K")
   imageQuality       String   @default("low")
   imageOutputFormat  String   @default("png")
+  /// Output tiers the upstream `image_settings` publishes for this channel.
+  /// Display casing is normalised (1K / 2K / 4K, low / medium / high); lookups
+  /// always compare case-insensitively. Empty = upstream publishes none.
+  imageResolutions   String[] @default([])
+  imageQualities     String[] @default([])
+  /// Aspect ratios the upstream publishes (1:1, 3:2, 21:9 …). The composer
+  /// still sells only the workspace ratios, but quotes validate against this.
+  imageAspectRatios  String[] @default([])
   apiProtocol        String   @default("auto")
   videoModelFamily   String   @default("auto")
   videoDurations     Int[]    @default([6, 10, 15])

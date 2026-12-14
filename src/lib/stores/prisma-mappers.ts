@@ -48,6 +48,22 @@ function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : value;
 }
 
+/** Relay-published string lists (`imageResolutions` & co) keep order, drop empties. */
+function normalizeRelayStringList(value: readonly string[] | null | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of value) {
+    const text = typeof entry === "string" ? entry.trim() : "";
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(text);
+  }
+  return result;
+}
+
 function jsonRecord(value: Prisma.JsonValue | null | undefined): Record<string, unknown> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   return value as Record<string, unknown>;
@@ -1475,6 +1491,9 @@ export function toPlatformAiProvider(record: {
   videoDurations?: number[] | null;
   videoAspectRatios?: string[] | null;
   videoResolutions?: string[] | null;
+  imageResolutions?: string[] | null;
+  imageQualities?: string[] | null;
+  imageAspectRatios?: string[] | null;
   videoNativeSpeech?: boolean | null;
   relayId?: string | null;
   upstreamModelId?: string | null;
@@ -1513,6 +1532,9 @@ export function toPlatformAiProvider(record: {
   const videoDurations = normalizeAiProviderVideoDurations(record.videoDurations);
   const videoAspectRatios = normalizeAiProviderVideoAspectRatios(record.videoAspectRatios);
   const videoResolutions = normalizeAiProviderVideoResolutions(record.videoResolutions);
+  const imageResolutions = normalizeRelayStringList(record.imageResolutions);
+  const imageQualities = normalizeRelayStringList(record.imageQualities);
+  const imageAspectRatios = normalizeRelayStringList(record.imageAspectRatios);
   return {
     id: record.id,
     label: record.label,
@@ -1537,6 +1559,9 @@ export function toPlatformAiProvider(record: {
     videoDurations,
     videoAspectRatios,
     videoResolutions,
+    imageResolutions,
+    imageQualities,
+    imageAspectRatios,
     videoNativeSpeech: record.videoNativeSpeech ?? null,
     relayId: record.relayId ?? undefined,
     upstreamModelId: record.upstreamModelId ?? undefined,

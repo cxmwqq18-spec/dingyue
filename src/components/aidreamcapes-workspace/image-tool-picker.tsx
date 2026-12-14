@@ -1,13 +1,9 @@
 "use client";
 
 import styles from "./image-tool-picker.module.css";
+import type { WorkspaceImageTool } from "@/lib/aidreamcapes-workspace/image-tools";
 
-export type WorkspaceImageTool =
-  | "custom"
-  | "white-background"
-  | "change-background"
-  | "lifestyle-photos"
-  | "model-photos";
+export type { WorkspaceImageTool };
 
 export type ImageToolPickerProps = {
   value: WorkspaceImageTool;

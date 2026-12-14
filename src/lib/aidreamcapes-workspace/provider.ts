@@ -27,7 +27,7 @@ import { WorkspaceError, type ActorAsset, type ModelCapability, type ProductBrie
 import type { WorkspacePreset } from "./preset-contract";
 import { isKnownWorkspaceLanguage, modelSupportsDurationSeconds, resolveProviderDuration, toWorkspaceModelCapability, workspaceAllowedDurationSeconds, workspaceCapabilityError, workspaceDurationOptions, workspaceOutputOptions } from "./capabilities";
 import { orderChannelsByBillingPreference } from "./families";
-import { imageModelFamilies, resolveImageModelProvider } from "./image-models";
+import { imageChannelSupportsQuality, imageChannelSupportsResolution, imageModelFamilies, resolveImageModelProvider } from "./image-models";
 import { assertWorkspaceExternalOperation, isWorkspaceStabilityMockMode, mockStructuredDecision } from "./stability";
 import { dispatchWorkspaceJob } from "./dispatch";
 import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia, workspaceAssetStorageKeyMatches } from "./asset-contracts";
@@ -841,15 +841,35 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
     // 「按所选模型生图」：只有生图动作把 task.input.modelId 当作图像通道；合成
     // 动作的 modelId 属于视频通道，不能被当成图像模型解析。
     const requestedModelId = args.action === "generate_image" ? args.task?.input.modelId?.trim() : undefined;
+    // The output tier the customer picked (image tab sends both). The quote
+    // prices from the channel's resolution/quality matrices and rejects a tier
+    // the chosen channel does not publish.
+    const requestedResolution = args.action === "generate_image" ? args.task?.input.options.resolution : undefined;
+    const requestedQuality = args.action === "generate_image" ? args.task?.input.options.quality : undefined;
     let provider: PlatformAiProvider | undefined;
     if (requestedModelId) {
       // 与作曲家报价、扣费共用同一个解析器：选中的族/通道就是报价与派发的通道。
-      const resolved = await resolveImageModelProvider({ modelId: requestedModelId, aspect: args.task?.input.options.aspect, providers });
+      const resolved = await resolveImageModelProvider({
+        modelId: requestedModelId,
+        aspect: args.task?.input.options.aspect,
+        resolution: requestedResolution,
+        quality: requestedQuality,
+        providers
+      });
       if ("reason" in resolved) return { available: false, reason: resolved.reason };
       provider = resolved.provider;
     } else {
       provider = (selectBillingProvider({ providers, providerType: "image" })
         ?? providers.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && (args.action !== "compose_shot" || provider.maxImagesPerRequest >= 2))) as PlatformAiProvider | undefined;
+      // Auto-selected channel: the requested tier still has to be one the
+      // channel publishes, otherwise the price would silently fall back to the
+      // base image price.
+      if (provider && requestedResolution && !imageChannelSupportsResolution(provider, requestedResolution)) {
+        return { available: false, reason: "workspace_image_model_resolution_unsupported" };
+      }
+      if (provider && requestedQuality && !imageChannelSupportsQuality(provider, requestedQuality)) {
+        return { available: false, reason: "workspace_image_model_quality_unsupported" };
+      }
     }
     if (!app || !provider) return { available: false, reason: "workspace_composition_provider_unavailable" };
     // Model-level image prices (quality × resolution) win over the flat app
@@ -857,10 +877,12 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
     // charge stay identical.
     const modelPrice = providerCreditsForRequest(provider, {
       capabilityType: "image",
+      resolution: requestedResolution ?? null,
+      quality: requestedQuality ?? null,
       imageInputCount: (args.task?.input.images.productImages ?? []).length
     });
     const credits = modelPrice ? modelPrice.unitCredits : app.creditCost;
-    return { available: true, credits, providerId: provider.id, priceBinding: crypto.createHash("sha256").update(JSON.stringify({ action: args.action, appId: app.id, credits, providerId: provider.id, model: provider.modelType })).digest("hex") };
+    return { available: true, credits, providerId: provider.id, priceBinding: crypto.createHash("sha256").update(JSON.stringify({ action: args.action, appId: app.id, credits, providerId: provider.id, model: provider.modelType, resolution: requestedResolution ?? null, quality: requestedQuality ?? null })).digest("hex") };
   }
   if (process.env.AIVIDEOSUGC_PER_SHOT_BILLING_APPROVED !== "1") return { available: false, reason: "workspace_billing_configuration_required" };
   const themeId = process.env.AIVIDEOSUGC_VIDEO_THEME_ID?.trim();

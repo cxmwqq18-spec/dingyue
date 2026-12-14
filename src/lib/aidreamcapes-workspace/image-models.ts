@@ -68,6 +68,29 @@ export function imageChannelUnavailableReason(provider: PlatformAiProvider, now 
   return "workspace_image_model_unavailable";
 }
 
+function tierKey(value: unknown): string {
+  return String(value ?? "").trim().replace(/\s+/g, "").toLowerCase();
+}
+
+/**
+ * Does the channel publish this output resolution? A channel that publishes no
+ * list only renders its single configured `imageResolution`.
+ */
+export function imageChannelSupportsResolution(provider: PlatformAiProvider, resolution: string | null | undefined): boolean {
+  const requested = tierKey(resolution);
+  if (!requested) return true;
+  const published = (provider.imageResolutions ?? []).map(tierKey).filter(Boolean);
+  return published.length ? published.includes(requested) : tierKey(provider.imageResolution) === requested;
+}
+
+/** Same contract for the quality tier. */
+export function imageChannelSupportsQuality(provider: PlatformAiProvider, quality: string | null | undefined): boolean {
+  const requested = tierKey(quality);
+  if (!requested) return true;
+  const published = (provider.imageQualities ?? []).map(tierKey).filter(Boolean);
+  return published.length ? published.includes(requested) : tierKey(provider.imageQuality || "low") === requested;
+}
+
 /** The single "this channel may run an image right now" predicate. */
 export function isUsableImageChannel(provider: PlatformAiProvider, now = Date.now()): boolean {
   return Boolean(provider.enabled)
@@ -98,10 +121,71 @@ function familyImageCredits(provider: PlatformAiProvider, appCredits: number | n
 }
 
 function familyResolutions(channels: PlatformAiProvider[]): string[] {
-  const values = channels
-    .map((provider) => String(provider.imageResolution ?? "").trim().toUpperCase())
-    .filter(Boolean);
-  return [...new Set(values)];
+  // Upstream `image_settings` publishes the real tiers (1K/2K/4K, sometimes
+  // lowercase). Union them in a deterministic tier order; channels that only
+  // carry a single configured `imageResolution` still contribute that value.
+  const published = channels.flatMap((provider) => (provider.imageResolutions ?? []).length
+    ? provider.imageResolutions!
+    : provider.imageResolution ? [provider.imageResolution] : []);
+  const seen = new Map<string, string>();
+  for (const raw of published) {
+    const label = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!label) continue;
+    if (!seen.has(label.toLowerCase())) seen.set(label.toLowerCase(), label);
+  }
+  return [...seen.values()].sort((left, right) => {
+    const leftTier = Number(left.match(/^(\d+(?:\.\d+)?)K$/i)?.[1] ?? Number.NaN);
+    const rightTier = Number(right.match(/^(\d+(?:\.\d+)?)K$/i)?.[1] ?? Number.NaN);
+    if (Number.isFinite(leftTier) && Number.isFinite(rightTier)) return leftTier - rightTier;
+    if (Number.isFinite(leftTier)) return -1;
+    if (Number.isFinite(rightTier)) return 1;
+    return left.localeCompare(right);
+  });
+}
+
+/** Union of the published quality tiers, first-seen order (upstream order). */
+function familyQualities(channels: PlatformAiProvider[]): string[] {
+  const seen = new Map<string, string>();
+  for (const provider of channels) {
+    for (const raw of provider.imageQualities ?? []) {
+      const label = String(raw ?? "").trim().toLowerCase();
+      if (!label || seen.has(label)) continue;
+      seen.set(label, label);
+    }
+  }
+  return [...seen.values()];
+}
+
+/**
+ * Union of the ratios the family can serve: the upstream `image_settings` list
+ * intersected with the ratios this composer sells (1:1 / 9:16 / 16:9), and the
+ * channel's pinned `imageAspectRatio` still wins. Upstream rich lists (3:2,
+ * 21:9 …) are stored on the channel but cannot be quoted by the composer, so
+ * they are never advertised here.
+ */
+function familyImageAspects(channels: PlatformAiProvider[]): VideoAspect[] {
+  const seen = new Set<string>();
+  for (const provider of channels) {
+    const published = (provider.imageAspectRatios ?? [])
+      .map((value) => String(value ?? "").trim().replace(/\s+/g, ""))
+      .filter(Boolean);
+    for (const aspect of IMAGE_MODEL_ASPECTS) {
+      if (published.length && !published.includes(aspect)) continue;
+      if (!imageChannelSupportsAspect(provider, aspect)) continue;
+      seen.add(aspect);
+    }
+  }
+  return IMAGE_MODEL_ASPECTS.filter((aspect) => seen.has(aspect));
+}
+
+/**
+ * Preselect a resolution/quality: the channel's configured default when the
+ * upstream really publishes it, otherwise the first (lowest) published tier.
+ */
+function pickDefaultTier(published: string[], configured: string | null | undefined): string | undefined {
+  if (!published.length) return undefined;
+  const wanted = String(configured ?? "").trim().toLowerCase();
+  return published.find((value) => value.toLowerCase() === wanted) ?? published[0];
 }
 
 /**
@@ -130,12 +214,15 @@ export async function imageModelFamilies(args: {
     if (!all.some((provider) => isImageGenerationModel(provider.modelType))) continue;
     const usable = all.filter((provider) => isUsableImageChannel(provider, now));
     const pool = usable.length ? usable : all;
-    const aspects = IMAGE_MODEL_ASPECTS.filter((aspect) => pool.some((provider) => imageChannelSupportsAspect(provider, aspect)));
     const prices = usable
       .map((provider) => familyImageCredits(provider, args.appCredits))
       .filter((value): value is number => value !== undefined);
     const credits = prices.length ? Math.min(...prices) : undefined;
-    const resolutions = familyResolutions(usable);
+    const resolutions = familyResolutions(pool);
+    const qualities = familyQualities(pool);
+    const aspects = familyImageAspects(pool);
+    const defaultResolution = pickDefaultTier(resolutions, (pool[0] ?? all[0])?.imageResolution);
+    const defaultQuality = pickDefaultTier(qualities, (pool[0] ?? all[0])?.imageQuality);
     const maxImages = Math.min(IMAGE_MODEL_REFERENCE_CAP, Math.max(0, ...pool.map((provider) => Math.max(1, provider.maxImagesPerRequest))));
     let reason: string | undefined;
     if (!args.appEnabled) reason = "workspace_generation_app_missing";
@@ -151,6 +238,9 @@ export async function imageModelFamilies(args: {
       available,
       ...(reason ? { reason } : {}),
       ...(resolutions.length ? { resolutions } : {}),
+      ...(qualities.length ? { qualities } : {}),
+      ...(defaultResolution ? { defaultResolution } : {}),
+      ...(defaultQuality ? { defaultQuality } : {}),
       aspects: aspects.length ? aspects : IMAGE_MODEL_ASPECTS,
       ...(available && credits !== undefined ? { credits } : {}),
       needsReference: true,
@@ -173,6 +263,9 @@ export async function imageModelFamilies(args: {
 export async function resolveImageModelProvider(args: {
   modelId: string;
   aspect?: string | null;
+  /** Requested output tier; must be one the chosen channel publishes. */
+  resolution?: string | null;
+  quality?: string | null;
   providers: PlatformAiProvider[];
   now?: number;
 }): Promise<{ provider: PlatformAiProvider } | { reason: string }> {
@@ -183,11 +276,17 @@ export async function resolveImageModelProvider(args: {
     .findMany({ where: { providerType: "image" }, select: { id: true, key: true, enabled: true } })
     .catch(() => []);
   const enabledGroup = (groupId: string | undefined) => !groupId || groups.some((group) => group.id === groupId && group.enabled);
+  const supportsTier = (provider: PlatformAiProvider) =>
+    imageChannelSupportsResolution(provider, args.resolution) && imageChannelSupportsQuality(provider, args.quality);
+  const tierReason = (provider: PlatformAiProvider) => imageChannelSupportsResolution(provider, args.resolution)
+    ? "workspace_image_model_quality_unsupported"
+    : "workspace_image_model_resolution_unsupported";
   const direct = args.providers.find((provider) => provider.id === modelId);
   if (direct) {
     if (!enabledGroup(direct.groupId)) return { reason: "workspace_model_family_disabled" };
     if (!isUsableImageChannel(direct, now)) return { reason: imageChannelUnavailableReason(direct, now) };
     if (!imageChannelSupportsAspect(direct, args.aspect)) return { reason: "workspace_image_model_aspect_unsupported" };
+    if (!supportsTier(direct)) return { reason: tierReason(direct) };
     return { provider: direct };
   }
   const group = groups.find((candidate) => candidate.key === modelId && candidate.enabled);
@@ -196,5 +295,7 @@ export async function resolveImageModelProvider(args: {
   if (!usable.length) return { reason: "workspace_image_model_unavailable" };
   const fitting = usable.filter((provider) => imageChannelSupportsAspect(provider, args.aspect));
   if (!fitting.length) return { reason: "workspace_image_model_aspect_unsupported" };
-  return { provider: fitting[0] };
+  const tierFitting = fitting.filter(supportsTier);
+  if (!tierFitting.length) return { reason: tierReason(fitting[0]) };
+  return { provider: tierFitting[0] };
 }

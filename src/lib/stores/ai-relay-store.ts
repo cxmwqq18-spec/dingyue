@@ -6,6 +6,7 @@ import { maskAiProviderKey } from "@/lib/ai-provider-config";
 import type { RelayModelClassification } from "@/lib/relay-model-catalog";
 import type { RelayPricingRow } from "@/lib/relay-pricing";
 import { parseRelayVideoSettings, planRelayVideoCapabilityUpdate } from "@/lib/relay-video-capabilities";
+import { parseRelayImageSettings, planRelayImageCapabilityUpdate, type RelayImageCapabilityTarget } from "@/lib/relay-image-capabilities";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import { logoForVendor, modelFamilyFor } from "@/lib/ai-model-family";
 import { addAuditLogRelational, relationalUid, toPlatformAiProvider } from "./prisma-mappers";
@@ -192,6 +193,23 @@ export type RelaySyncPlanEntry = {
   capabilities?: RelaySyncCapabilities;
   /** Non-empty when upstream `video_settings` change fields on an existing channel. */
   capabilityChanges?: string[];
+  /** Image output tiers from upstream `image_settings` (image channels only). */
+  imageCapabilities?: RelaySyncImageCapabilities;
+  /** Non-empty when upstream `image_settings` change fields on an existing channel. */
+  imageCapabilityChanges?: string[];
+};
+
+/** 上游 `image_settings` 映射出的生图档位（写库前的预览形状）。 */
+export type RelaySyncImageCapabilities = {
+  resolutions: string[];
+  qualities: string[];
+  aspects: string[];
+  maxImages: number;
+  defaultResolution?: string;
+  defaultQuality?: string;
+  /** 上游发布但平台暂不上架的画幅，供预览与审计。 */
+  unsoldAspects: string[];
+  notes: string[];
 };
 
 export type RelaySyncPlan = {
@@ -240,7 +258,8 @@ export async function planPlatformAiRelaySyncRelational(params: {
     return {
       billingMode: row.billingExpr.trim() ? row.billingMode : undefined,
       billingExpr: row.billingExpr || undefined,
-      videoSettings: row.videoSettings
+      videoSettings: row.videoSettings,
+      imageSettings: row.imageSettings
     };
   };
   /** 把上游 video_settings 合并到通道现有能力；没有 video_settings 时返回 null（保留现值）。 */
@@ -279,6 +298,35 @@ export async function planPlatformAiRelaySyncRelational(params: {
     needsReview
   });
 
+  /**
+   * 生图档位：上游 `image_settings` 优先；缺失时保留通道现值（或能力表默认）。
+   * 与视频能力分开计算，避免一次同步把图像的参考图上限写进视频字段。
+   */
+  const imageCapabilityTargetFor = (input: {
+    model: RelayModelClassification;
+    imageSettings: unknown;
+    current: {
+      imageResolutions: string[];
+      imageQualities: string[];
+      imageAspectRatios: string[];
+      maxImagesPerRequest: number;
+    };
+  }) => {
+    if (input.model.capability !== "image") return null;
+    const parsed = parseRelayImageSettings({ imageSettings: input.imageSettings });
+    return parsed ? planRelayImageCapabilityUpdate({ parse: parsed, current: input.current }) : null;
+  };
+  const imageCapabilityPayload = (target: RelayImageCapabilityTarget): RelaySyncImageCapabilities => ({
+    resolutions: target.resolutions,
+    qualities: target.qualities,
+    aspects: target.aspectRatios,
+    maxImages: target.maxImagesPerRequest ?? 1,
+    ...(target.defaultResolution ? { defaultResolution: target.defaultResolution } : {}),
+    ...(target.defaultQuality ? { defaultQuality: target.defaultQuality } : {}),
+    unsoldAspects: target.unsoldAspects,
+    notes: target.notes
+  });
+
   for (const model of params.models) {
     seen.add(model.modelId);
     const matched = existingByModelId.get(model.modelId)
@@ -306,15 +354,29 @@ export async function planPlatformAiRelaySyncRelational(params: {
         }
       });
       const capabilityChanges = target?.changed ?? [];
+      const imageTarget = imageCapabilityTargetFor({
+        model,
+        imageSettings: pricing?.imageSettings,
+        current: {
+          imageResolutions: matched.imageResolutions,
+          imageQualities: matched.imageQualities,
+          imageAspectRatios: matched.imageAspectRatios,
+          maxImagesPerRequest: matched.maxImagesPerRequest
+        }
+      });
+      const imageCapabilityChanges = imageTarget?.changed ?? [];
       const changed = matched.providerType !== model.capability
         || normalizeAiProviderProtocol(matched.apiProtocol) !== normalizeAiProviderProtocol(model.protocol)
         || (model.capability === "video" && matched.videoModelFamily !== model.modelFamily)
         || credentialsChanged
-        || capabilityChanges.length > 0;
+        || capabilityChanges.length > 0
+        || imageCapabilityChanges.length > 0;
       const reasons: string[] = [];
       if (credentialsChanged) reasons.push("凭据已同步为当前中转 key");
       if (capabilityChanges.length) reasons.push(`上游能力变更：${capabilityChanges.join("/")}`);
+      if (imageCapabilityChanges.length) reasons.push(`上游生图档位变更：${imageCapabilityChanges.join("/")}`);
       if (target?.filteredResolutions.length) reasons.push(`暂不上架清晰度：${target.filteredResolutions.join("/")}`);
+      if (imageTarget?.unsoldAspects.length) reasons.push(`暂不上架画幅：${imageTarget.unsoldAspects.join("/")}`);
       entries.push({
         upstreamModelId: model.modelId,
         label: matched.label,
@@ -326,7 +388,8 @@ export async function planPlatformAiRelaySyncRelational(params: {
         reason: reasons.length ? `${reasons.join("；")}；${model.reason}` : model.reason,
         providerId: matched.id,
         ...pricing,
-        ...(target ? { capabilities: capabilityPayload(target, model.needsReview), capabilityChanges } : {})
+        ...(target ? { capabilities: capabilityPayload(target, model.needsReview), capabilityChanges } : {}),
+        ...(imageTarget ? { imageCapabilities: imageCapabilityPayload(imageTarget), imageCapabilityChanges } : {})
       });
       continue;
     }
@@ -365,6 +428,19 @@ export async function planPlatformAiRelaySyncRelational(params: {
         notes: [],
         needsReview: defaults.needsReview
       };
+    // 新建图像通道：上游 image_settings 优先；缺失时才用能力表的参考图上限，
+    // 分辨率/画质留空（通道自己的 imageResolution / imageQuality 默认值仍在）。
+    const imageTarget = imageCapabilityTargetFor({
+      model,
+      imageSettings: pricing?.imageSettings,
+      current: {
+        imageResolutions: [],
+        imageQualities: [],
+        imageAspectRatios: [],
+        maxImagesPerRequest: defaults.maxImagesPerRequest
+      }
+    });
+    const imageCapabilityChanges = imageTarget?.changed ?? [];
     entries.push({
       upstreamModelId: model.modelId,
       label: model.modelId,
@@ -375,7 +451,8 @@ export async function planPlatformAiRelaySyncRelational(params: {
       needsReview: model.needsReview || defaults.needsReview,
       reason: defaults.needsReview ? `${model.reason}；能力参数待确认` : model.reason,
       ...pricing,
-      capabilities
+      capabilities,
+      ...(imageTarget ? { imageCapabilities: imageCapabilityPayload(imageTarget), imageCapabilityChanges } : {})
     });
   }
 
@@ -423,6 +500,8 @@ export type RelaySyncApplyResult = {
   unchanged: number;
   /** 本次同步按上游 video_settings 改写的通道数（价格/启用/优先级不在此列）。 */
   capabilityUpdated: number;
+  /** 本次同步按上游 image_settings 改写的图像通道数。 */
+  imageCapabilityUpdated: number;
   providerIds: string[];
   /** 本次同步删除的通道（上游下线或隐藏变体），用于审计与界面提示。 */
   removedProviders?: Array<{ id: string; modelId: string; providerType: string }>;
@@ -465,6 +544,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
     let updatedCount = 0;
     let unchangedCount = 0;
     let capabilityUpdatedCount = 0;
+    let imageCapabilityUpdatedCount = 0;
 
     // 同一族里"下线 A + 新增 B"成对出现时按改名处理，避免每换一次名字就丢配置。
     // 配对必须在循环前算好：否则 create 可能先于 remove 执行，先建出重复行。
@@ -540,6 +620,21 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       };
     };
 
+    /**
+     * 上游 `image_settings` 只改这 3 个档位字段 + 参考图上限，且只在解析出变更时写：
+     * 价格（price*）、启用、优先级、优先标记、分组永远不由同步改写。
+     */
+    const imageCapabilityData = (entry: RelaySyncPlanEntry) => {
+      const capabilities = entry.imageCapabilities;
+      if (!capabilities || !entry.imageCapabilityChanges?.length) return {};
+      return {
+        imageResolutions: capabilities.resolutions,
+        imageQualities: capabilities.qualities,
+        imageAspectRatios: capabilities.aspects,
+        maxImagesPerRequest: capabilities.maxImages
+      };
+    };
+
     for (const entry of params.entries) {
       if (entry.action === "remove") {
         const matched = (entry.providerId ? existing.find((provider) => provider.id === entry.providerId) : undefined)
@@ -562,10 +657,12 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               lastSeenAt: new Date(),
               ...pricingData(creator),
               ...capabilityData(creator),
+              ...imageCapabilityData(creator),
               updatedBy: params.actor
             }
           });
           if (creator.capabilityChanges?.length) capabilityUpdatedCount += 1;
+          if (creator.imageCapabilityChanges?.length) imageCapabilityUpdatedCount += 1;
           await tx.platformAiChannelAlias.create({
             data: { id: relationalUid("aialias"), providerId: matched.id, relayId: params.relayId, modelId: matched.upstreamModelId ?? "" }
           }).catch(() => undefined);
@@ -635,13 +732,17 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           const capabilities = capabilityData(entry);
           const capabilitiesChanged = Object.keys(capabilities).length > 0;
           if (capabilitiesChanged) capabilityUpdatedCount += 1;
+          const imageCapabilities = imageCapabilityData(entry);
+          const imageCapabilitiesChanged = Object.keys(imageCapabilities).length > 0;
+          if (imageCapabilitiesChanged) imageCapabilityUpdatedCount += 1;
           await tx.platformAiProvider.update({
             where: { id: matched.id },
             data: {
               lastSeenAt: new Date(),
               syncState: "synced",
               ...(pricingChanged ? pricing : {}),
-              ...(capabilitiesChanged ? capabilities : {})
+              ...(capabilitiesChanged ? capabilities : {}),
+              ...(imageCapabilitiesChanged ? imageCapabilities : {})
             }
           });
         }
@@ -655,6 +756,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
         if (matched) {
           const renamedHere = (matched.upstreamModelId ?? "") !== entry.upstreamModelId;
           if (entry.capabilityChanges?.length) capabilityUpdatedCount += 1;
+          if (entry.imageCapabilityChanges?.length) imageCapabilityUpdatedCount += 1;
           await tx.platformAiProvider.update({
             where: { id: matched.id },
             data: {
@@ -668,6 +770,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               lastSeenAt: new Date(),
               ...pricingData(entry),
               ...capabilityData(entry),
+              ...imageCapabilityData(entry),
               updatedBy: params.actor
             }
           });
@@ -695,9 +798,10 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           if (renamedProviderId) {
             await tx.platformAiProvider.update({
               where: { id: renamedProviderId },
-              data: { ...pricingData(entry), ...capabilityData(entry), updatedBy: params.actor }
+              data: { ...pricingData(entry), ...capabilityData(entry), ...imageCapabilityData(entry), updatedBy: params.actor }
             });
             if (entry.capabilityChanges?.length) capabilityUpdatedCount += 1;
+            if (entry.imageCapabilityChanges?.length) imageCapabilityUpdatedCount += 1;
           }
           updatedCount += 1;
           continue;
@@ -742,7 +846,9 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             enabled: false,
             supportsGenerationN: false,
             supportsEditN: false,
-            maxImagesPerRequest: capabilities.maxImagesPerRequest,
+            maxImagesPerRequest: entry.providerType === "image"
+              ? entry.imageCapabilities?.maxImages ?? capabilities.maxImagesPerRequest
+              : capabilities.maxImagesPerRequest,
             maxVideoInputs: capabilities.maxVideoInputs,
             maxAudioInputs: capabilities.maxAudioInputs,
             apiProtocol: entry.apiProtocol,
@@ -753,6 +859,9 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             videoNativeSpeech: capabilities.videoNativeSpeech,
             minDuration: capabilities.minDuration,
             maxDuration: capabilities.maxDuration,
+            imageResolutions: entry.imageCapabilities?.resolutions ?? [],
+            imageQualities: entry.imageCapabilities?.qualities ?? [],
+            imageAspectRatios: entry.imageCapabilities?.aspects ?? [],
             relayId: relay.id,
             upstreamModelId: entry.upstreamModelId,
             syncState: "synced",
@@ -798,7 +907,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
     await tx.platformAiModelGroup.deleteMany({
       where: { providerType: { in: ["image", "video"] }, providers: { none: {} } }
     });
-    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, capabilityUpdated: capabilityUpdatedCount, providerIds: created, removedProviders: removed };
+    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, capabilityUpdated: capabilityUpdatedCount, imageCapabilityUpdated: imageCapabilityUpdatedCount, providerIds: created, removedProviders: removed };
   }, relayTransactionOptions);
 
   await addAuditLogRelational(prisma, {
@@ -816,6 +925,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       renamed: result.renamed,
       unchanged: result.unchanged,
       capabilityUpdated: result.capabilityUpdated,
+      imageCapabilityUpdated: result.imageCapabilityUpdated,
       removedModels: (result.removedProviders ?? []).map((item) => item.modelId).join(", ")
     }
   }, { syncPlatformState: false });

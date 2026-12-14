@@ -159,7 +159,13 @@ export function resolveAiProviderPrice(input: AiProviderPriceInput): AiProviderP
         unitCredits = qualityPrice;
         appliedDimension = "quality";
       }
-      const resolutionPrice = lookupMatrixPrice(imageResolutionMatrix, input.resolution);
+      // Resolution tiers arrive from the composer in display casing ("4K")
+      // while house price matrices use lower-case keys ("4k"); accept both so a
+      // tier price is never skipped because of letter case.
+      const resolutionPrice = lookupMatrixPrice(imageResolutionMatrix, input.resolution)
+        ?? (input.resolution && String(input.resolution).trim().toLowerCase() !== String(input.resolution).trim()
+          ? lookupMatrixPrice(imageResolutionMatrix, String(input.resolution).trim().toLowerCase())
+          : undefined);
       if (resolutionPrice !== undefined) {
         unitCredits = resolutionPrice;
         appliedDimension = "image_resolution";

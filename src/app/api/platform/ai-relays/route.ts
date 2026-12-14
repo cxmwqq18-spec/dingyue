@@ -131,7 +131,8 @@ export async function POST(request: NextRequest) {
           billingMode: row.billingMode,
           billingExpr: row.billingExpr,
           upstreamBillingMode: row.upstreamBillingMode,
-          videoSettings: row.videoSettings ?? null
+          videoSettings: row.videoSettings ?? null,
+          imageSettings: row.imageSettings ?? null
         }))
       }
       // 读取失败也返回 200：这是一次只读探测，前端需要在面板里展示上游原文而不是一个错误码。
@@ -188,7 +189,7 @@ export async function POST(request: NextRequest) {
   const overview = await getPlatformAiRelayOverviewRelational();
   return NextResponse.json({
     ok: true,
-    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}${hiddenNote}${preservedNote}${pricingNoteText}`,
+    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}，生图档位更新 ${applied.imageCapabilityUpdated}${hiddenNote}${preservedNote}${pricingNoteText}`,
     plan,
     hidden,
     applied,

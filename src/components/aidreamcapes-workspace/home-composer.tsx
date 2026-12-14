@@ -8,6 +8,7 @@ import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { workspaceVideoTemplate, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
+import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-workspace/image-tools";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { WorkspaceSelect } from "./workspace-select";
@@ -23,7 +24,17 @@ export type HomeComposerTab = "AI Video Agent" | "AI Video" | "AI Image";
 type Aspect = TaskInput["options"]["aspect"];
 type Duration = TaskInput["options"]["duration"];
 /** `modelId` is the chosen image model family key; absent = platform default. */
-export type HomeComposerImageInput = { prompt: string; assetUrls: string[]; aspect: Aspect; toolId: WorkspaceImageTool; modelId?: string };
+export type HomeComposerImageInput = {
+  prompt: string;
+  assetUrls: string[];
+  aspect: Aspect;
+  toolId: WorkspaceImageTool;
+  modelId?: string;
+  /** Output resolution published by the selected family (1K / 2K / 4K …). */
+  resolution?: string;
+  /** Output quality published by the selected family (low / medium / high …). */
+  quality?: string;
+};
 export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string; actorId?: string };
 
 export interface HomeComposerProps {
@@ -122,11 +133,25 @@ export interface HomeComposerProps {
 const tabs: { id: HomeComposerTab; label: string; icon: typeof Video }[] = [
   { id: "AI Video", label: "AI Video", icon: Video }, { id: "AI Video Agent", label: "Text to Video", icon: WandSparkles }, { id: "AI Image", label: "AI Image", icon: ImageIcon },
 ];
-const imageStyles: { id: WorkspaceImageTool; label: string }[] = [
-  { id: "custom", label: "Custom image" }, { id: "white-background", label: "White background" },
-  { id: "change-background", label: "Change background" }, { id: "lifestyle-photos", label: "Lifestyle photo" },
-  { id: "model-photos", label: "Model photo" },
-];
+
+/**
+ * The instruction a preset chip writes into the prompt. It is the same text the
+ * server injected for `toolId`, so the customer can see and edit exactly what
+ * is sent. Clicking another chip replaces the previous instruction instead of
+ * stacking them.
+ */
+function promptWithoutImageInstruction(prompt: string): string {
+  const trimmed = prompt.trim();
+  for (const instruction of Object.values(IMAGE_TOOL_INSTRUCTIONS)) {
+    if (trimmed.toLowerCase().startsWith(instruction.toLowerCase())) return trimmed.slice(instruction.length).trim();
+  }
+  return trimmed;
+}
+
+function activeImagePreset(prompt: string): WorkspaceImageTool | undefined {
+  const trimmed = prompt.trim().toLowerCase();
+  return IMAGE_PRESET_CHIPS.find((chip) => trimmed.startsWith(IMAGE_TOOL_INSTRUCTIONS[chip.id].toLowerCase()))?.id;
+}
 
 /** Keep displayed settings and submitted settings inside the selected model's capabilities. */
 
@@ -543,11 +568,15 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     if (canUpload) setMediaPickerOpen(true);
   }, [canUpload]);
   const imageAspects = WORKSPACE_ASPECTS;
-  const imageStyleOptions = imageStyles.map((style) => ({ value: style.id, label: style.label }));
   const imageAspectOptions = imageAspects.map((value) => ({ value, label: value }));
   // AI Image 模型：与视频一样，客户看到的是"族"，服务端解析到具体通道。
   const imageModels = useMemo(() => catalog?.imageModels ?? [], [catalog?.imageModels]);
   const selectedImageModel = imageModels.find((item) => item.key === imageInput.modelId);
+  // Output tiers the selected family really publishes (upstream image_settings).
+  const imageResolutions = useMemo(() => selectedImageModel?.resolutions ?? [], [selectedImageModel]);
+  const imageQualities = useMemo(() => selectedImageModel?.qualities ?? [], [selectedImageModel]);
+  const selectedImageResolution = imageResolutions.find((value) => value.toLowerCase() === String(imageInput.resolution ?? "").trim().toLowerCase());
+  const selectedImageQuality = imageQualities.find((value) => value.toLowerCase() === String(imageInput.quality ?? "").trim().toLowerCase());
   const imageModelOptions = imageModels.map((item) => ({
     value: item.key,
     label: item.displayName,
@@ -568,8 +597,40 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     if (!fallback) return;
     onImageInputChange({ ...imageInput, modelId: fallback.key });
   }, [imageInput, imageMode, imageModels, onImageInputChange]);
+  // Keep the submitted tier inside what the selected family publishes: fill the
+  // upstream default when the picker changes, drop a tier the new family does
+  // not sell. Without this the quote would reject a stale 4K from another model.
+  useEffect(() => {
+    if (!imageMode || !selectedImageModel) return;
+    const nextResolution = imageResolutions.length
+      ? selectedImageResolution ?? selectedImageModel.defaultResolution ?? imageResolutions[0]
+      : undefined;
+    const nextQuality = imageQualities.length
+      ? selectedImageQuality ?? selectedImageModel.defaultQuality ?? imageQualities[0]
+      : undefined;
+    const resolutionChanged = (imageInput.resolution ?? undefined) !== nextResolution;
+    const qualityChanged = (imageInput.quality ?? undefined) !== nextQuality;
+    if (!resolutionChanged && !qualityChanged) return;
+    const next = { ...imageInput };
+    if (nextResolution) next.resolution = nextResolution;
+    else delete next.resolution;
+    if (nextQuality) next.quality = nextQuality;
+    else delete next.quality;
+    onImageInputChange(next);
+  }, [imageInput, imageMode, imageQualities, imageResolutions, onImageInputChange, selectedImageModel, selectedImageQuality, selectedImageResolution]);
   const imageModelUnavailable = Boolean(selectedImageModel && !selectedImageModel.available);
   const noImageModel = imageMode && imageModels.length === 0;
+  // Quick-start chips: the active chip is the one whose instruction the prompt
+  // still starts with (the customer may append their own description below it).
+  const imageActivePreset = activeImagePreset(imageInput.prompt);
+  const applyImagePreset = (id: Exclude<WorkspaceImageTool, "custom">) => {
+    const instruction = IMAGE_TOOL_INSTRUCTIONS[id];
+    const rest = promptWithoutImageInstruction(imageInput.prompt);
+    const nextPrompt = `${instruction}${rest ? `\n\n${rest}` : ""}`.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
+    // `toolId` stays "custom": the instruction already lives in the editable
+    // prompt, so the server must not prepend it a second time.
+    onImageInputChange({ ...imageInput, toolId: "custom", prompt: nextPrompt });
+  };
   const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
   const familyMode = Boolean(catalog?.familyPickerEnabled);
   const visibleFamilies = familyMode && families.some((item) => item.available) ? families.filter((item) => item.available) : families;
@@ -687,6 +748,20 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             </div>
           </>} />}
         </div>
+        {imageMode && <div className={styles.imagePresets} role="group" aria-label="Quick-start image presets">
+          {IMAGE_PRESET_CHIPS.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              className={`${styles.imagePreset} ${imageActivePreset === chip.id ? styles.imagePresetActive : ""}`}
+              aria-pressed={imageActivePreset === chip.id}
+              disabled={disabled}
+              onClick={() => applyImagePreset(chip.id)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>}
         <MentionPrompt
           value={promptValue}
           onChange={(next) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)); }}
@@ -758,15 +833,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={`${styles.settingSelect} ${styles.modelSelect}`}
             placeholder="No model connected"
           /><span className={`${styles.modelDot} ${selectedImageModel?.available ? "" : styles.unavailable}`} aria-label={selectedImageModel?.available ? "Model available" : "Model unavailable"} /></div>
-          <div className={styles.setting}><ImageIcon size={15} aria-hidden="true" /><span>Style</span><WorkspaceSelect
-            ariaLabel="Image style"
-            disabled={disabled}
-            value={imageInput.toolId}
-            options={imageStyleOptions}
-            onChange={(value) => onImageInputChange({ ...imageInput, toolId: value as WorkspaceImageTool })}
-            bare
-            buttonClassName={styles.settingSelect}
-          /></div>
           <div className={styles.setting}><Ratio size={15} aria-hidden="true" /><span>Ratio</span><WorkspaceSelect
             ariaLabel="Image aspect ratio"
             disabled={disabled || !imageAspects.length}
@@ -776,6 +842,24 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             bare
             buttonClassName={styles.settingSelect}
           /></div>
+          {imageResolutions.length > 0 && <div className={styles.setting}><Monitor size={15} aria-hidden="true" /><span>Resolution</span><WorkspaceSelect
+            ariaLabel="Image resolution"
+            disabled={disabled || !imageResolutions.length}
+            value={selectedImageResolution ?? imageResolutions[0]}
+            options={imageResolutions.map((value) => ({ value, label: value }))}
+            onChange={(value) => onImageInputChange({ ...imageInput, resolution: value })}
+            bare
+            buttonClassName={styles.settingSelect}
+          /></div>}
+          {imageQualities.length > 0 && <div className={styles.setting}><Sparkles size={15} aria-hidden="true" /><span>Quality</span><WorkspaceSelect
+            ariaLabel="Image quality"
+            disabled={disabled || !imageQualities.length}
+            value={selectedImageQuality ?? imageQualities[0]}
+            options={imageQualities.map((value) => ({ value, label: value }))}
+            onChange={(value) => onImageInputChange({ ...imageInput, quality: value })}
+            bare
+            buttonClassName={styles.settingSelect}
+          /></div>}
         </> : <>
           <div className={`${styles.setting} ${styles.modelSetting}`}>{familyMode && hasModelMark(family?.logo ?? family?.displayName) ? <ModelLogo name={family?.logo ?? family?.displayName} size={18} /> : <Sparkles size={15} aria-hidden="true" />}<WorkspaceSelect
             ariaLabel="Video model"

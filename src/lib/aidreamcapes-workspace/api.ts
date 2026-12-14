@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { AIVIDEOSUGC_SITE_ID, type WorkspaceTask } from "./types";
 import { customerAssetIdFromDownloadUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia } from "./asset-contracts";
 import { assertWorkspaceSite } from "./catalogs";
+import { IMAGE_TOOL_INSTRUCTIONS, IMAGE_TOOL_KEYS, type WorkspaceImageTool } from "./image-tools";
 
 export async function catalogForCustomer(siteId: string, customerId?: string, catalogPromise?: ReturnType<typeof getWorkspaceCatalog>) {
   const [catalog, customerActors] = await Promise.all([
@@ -21,28 +22,45 @@ export async function catalogForCustomer(siteId: string, customerId?: string, ca
 }
 
 export async function imageTask(customerId: string, body: Record<string, unknown>): Promise<WorkspaceTask> {
-  const tools: Record<string, string> = {
-    custom: "",
-    "white-background": "Isolate the product from the uploaded reference on a clean, uniform pure-white background (RGB 255,255,255). Preserve the actual product's shape, colors, label and visible details.",
-    "change-background": "Replace the background of the uploaded product photo using the user's description. Preserve the actual product's appearance and visible details.",
-    "lifestyle-photos": "Place the actual uploaded product in a natural lifestyle setting described by the user. Preserve its appearance and visible details. Do not invent product claims.",
-    "model-photos": "Create a model presentation of the actual uploaded product using the user's description. Preserve product appearance and details. Do not invent product functionality or claim a specific person's identity.",
-  };
+  // Same text the composer's quick-start chips write into the prompt; the
+  // preset prefix stays server-side so an older client that still sends a
+  // `toolId` gets the identical instruction as before.
   const toolId = body.toolId ?? "custom";
-  if (typeof toolId !== "string" || !Object.hasOwn(tools, toolId)) throw new WorkspaceError("image_tool_invalid");
+  if (typeof toolId !== "string" || !IMAGE_TOOL_KEYS.includes(toolId as WorkspaceImageTool)) throw new WorkspaceError("image_tool_invalid");
+  const toolInstruction = toolId === "custom" ? "" : IMAGE_TOOL_INSTRUCTIONS[toolId as Exclude<WorkspaceImageTool, "custom">];
   if (typeof body.prompt !== "string" || body.prompt.length > WORKSPACE_PROMPT_MAX_LENGTH || (toolId === "custom" && !body.prompt.trim())) throw new WorkspaceError("image_prompt_required");
   const urls = body.assetUrls === undefined ? [] : body.assetUrls;
   if (!Array.isArray(urls) || urls.length > 4 || urls.some(url => typeof url !== "string" || url.length > 2048)) throw new WorkspaceError("invalid_images");
   if (!urls.length) throw new WorkspaceError("image_reference_required");
   const aspect = body.aspect ?? "1:1";
   if (!["1:1", "9:16", "16:9"].includes(String(aspect))) throw new WorkspaceError("invalid_aspect");
+  // Output tier: the value is only checked for shape here; whether the chosen
+  // channel publishes it is validated by the shared channel resolver inside the
+  // quote (workspace_image_model_resolution_unsupported / ..._quality_unsupported).
+  const resolution = body.resolution === undefined || body.resolution === ""
+    ? undefined
+    : typeof body.resolution === "string" && body.resolution.trim().length <= 32 ? body.resolution.trim() : null;
+  if (resolution === null) throw new WorkspaceError("invalid_resolution");
+  const quality = body.quality === undefined || body.quality === ""
+    ? undefined
+    : typeof body.quality === "string" && body.quality.trim().length <= 32 ? body.quality.trim().toLowerCase() : null;
+  if (quality === null) throw new WorkspaceError("invalid_quality");
   // Optional image model choice: a family key (`seedream-4.5`) or a channel id
   // (`aiprov_…`). It rides inside the task input so the signed quote binds to
   // the model and the same resolver prices, charges and dispatches it.
   const modelId = body.modelId === undefined ? undefined : typeof body.modelId === "string" && body.modelId.trim() && body.modelId.length <= 2048 ? body.modelId.trim() : null;
   if (modelId === null) throw new WorkspaceError("invalid_image_model");
-  const direction = [tools[toolId], body.prompt.trim()].filter(Boolean).join("\n");
-  const input: TaskInput = { fields: { detail: direction, toolId }, images: { productImages: urls }, options: { aspect: aspect as TaskInput["options"]["aspect"], duration: 15, style: "natural", language: "en", subtitle: false }, ...(modelId ? { modelId } : {}) };
+  const direction = [toolInstruction, body.prompt.trim()].filter(Boolean).join("\n");
+  const options: TaskInput["options"] = {
+    aspect: aspect as TaskInput["options"]["aspect"],
+    duration: 15,
+    style: "natural",
+    language: "en",
+    subtitle: false,
+    ...(resolution ? { resolution } : {}),
+    ...(quality ? { quality } : {})
+  };
+  const input: TaskInput = { fields: { detail: direction, toolId }, images: { productImages: urls }, options, ...(modelId ? { modelId } : {}) };
   await assertOwnedImages(AIVIDEOSUGC_SITE_ID, customerId, input, []);
   const id = createHash("sha256").update(JSON.stringify({ customerId, input })).digest("hex");
   const now = new Date().toISOString();

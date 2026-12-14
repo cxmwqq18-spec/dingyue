@@ -1,0 +1,1075 @@
+{
+ "source": "yinglingapi.com",
+ "generated_at": "2026-12-11T08:48:41.547562+00:00",
+ "note": "image rows captured from the relay /api/pricing; used as the local stand-in upstream payload",
+ "models": [
+  {
+   "model_name": "doubao-seedream-4-5",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"resolution\") == \"4k\" ? tier(\"resolution=4k\", fixed(0.6)) : tier(\"default\", fixed(0.5))) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "2:1",
+     "1:2",
+     "21:9",
+     "3:1",
+     "1:3",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "resolution_options": [
+     "2k",
+     "4k"
+    ],
+    "default_resolution": "2k",
+    "max_images": 4
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "doubao-seedream-5-0",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.3)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "16:9",
+     "9:16",
+     "1:1",
+     "21:9",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "5:4",
+     "4:5",
+     "2:1",
+     "1:2",
+     "3:1",
+     "1:3",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "resolution_options": [
+     "2k",
+     "4k"
+    ],
+    "default_resolution": "2k",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "doubao-seedream-5-0-flash",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.116)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "4:3",
+     "3:4",
+     "16:9",
+     "9:16",
+     "3:2",
+     "2:3",
+     "5:4",
+     "4:5",
+     "21:9",
+     "9:21",
+     "2:1",
+     "1:2",
+     "3:1",
+     "1:3"
+    ],
+    "default_aspect_ratio": "1:1",
+    "resolution_options": [
+     "2k"
+    ],
+    "default_resolution": "2k",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 0,
+   "sync_official": 1
+  },
+  {
+   "model_name": "doubao-seedream-5-0-pro",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"size\") == \"auto\" ? tier(\"size=auto\", fixed(0.8)) : param(\"size\") == \"9:16\" ? tier(\"size=9:16\", fixed(0.3)) : param(\"size\") == \"4:3\" ? tier(\"size=4:3\", fixed(0.3)) : param(\"size\") == \"3:4\" ? tier(\"size=3:4\", fixed(0.3)) : param(\"size\") == \"3:2\" ? tier(\"size=3:2\", fixed(0.3)) : param(\"size\") == \"2:3\" ? tier(\"size=2:3\", fixed(0.3)) : param(\"size\") == \"21:9\" ? tier(\"size=21:9\", fixed(0.8)) : param(\"size\") == \"16:9\" ? tier(\"size=16:9\", fixed(0.3)) : tier(\"default\", fixed(0.3))) * image_count",
+   "image_settings": {
+    "resolution_options": [
+     "1k",
+     "2k"
+    ],
+    "default_resolution": "2k",
+    "size_options": [
+     "1:1",
+     "4:3",
+     "3:4",
+     "16:9",
+     "9:16",
+     "3:2",
+     "2:3",
+     "21:9",
+     "auto"
+    ],
+    "default_size": "1:1",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "doubao-seedream-5-5",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.3)) * image_count",
+   "image_settings": {
+    "resolution_options": [
+     "2k"
+    ],
+    "default_resolution": "2k",
+    "size_options": [
+     "1:1",
+     "4:3",
+     "3:4",
+     "16:9",
+     "9:16",
+     "3:2",
+     "2:3",
+     "5:4",
+     "4:5",
+     "21:9",
+     "auto"
+    ],
+    "default_size": "1:1",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "face-repaint",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(1.3)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "9:16",
+     "16:9",
+     "1:1"
+    ],
+    "default_aspect_ratio": "9:16",
+    "max_images": 1
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "flux-2",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "21:9"
+    ],
+    "default_aspect_ratio": "1:1",
+    "max_images": 7
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "flux-3",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.6)) * image_count",
+   "image_settings": {
+    "resolution_options": [
+     "1k",
+     "2k",
+     "4k"
+    ],
+    "default_resolution": "1k",
+    "size_options": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "21:9",
+     "9:21",
+     "auto"
+    ],
+    "default_size": "1:1",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "flux-kontext",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"quality\") == \"max\" ? tier(\"quality=max\", fixed(0.8)) : tier(\"default\", fixed(0.1))) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "pro",
+     "max"
+    ],
+    "default_quality": "pro",
+    "max_images": 4
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gemini-3-pro-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9",
+     "auto"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_size": "1K",
+    "max_images": 14
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gemini-3.1-flash-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9",
+     "auto",
+     "1:4",
+     "4:1",
+     "1:8",
+     "8:1"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "0.5K",
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_size": "2K",
+    "max_images": 14
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gemini-3.1-flash-lite-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K"
+    ],
+    "default_size": "1K",
+    "max_images": 14
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gemini-nano-banana-2.1-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9",
+     "1:4",
+     "4:1",
+     "8:1"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_size": "1K",
+    "max_images": 14
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gemini-nano-banana-3-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9",
+     "1:4",
+     "4:1",
+     "1:8",
+     "8:1"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K",
+     "2K",
+     "4K",
+     "8K"
+    ],
+    "default_size": "1K",
+    "max_images": 14
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 1
+  },
+  {
+   "model_name": "gpt-image-1.5-all",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"size\") == \"1536x1024\" ? tier(\"size=1536x1024\", fixed(0.2)) : param(\"size\") == \"1024x1536\" ? tier(\"size=1024x1536\", fixed(0.2)) : tier(\"default\", fixed(0.3))) * image_count",
+   "image_settings": {
+    "size_options": [
+     "1024x1024",
+     "1536x1024",
+     "1024x1536"
+    ],
+    "default_size": "1024x1024",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "21:9",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "auto",
+     "high",
+     "medium",
+     "low"
+    ],
+    "default_quality": "high",
+    "resolution_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_resolution": "4K",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2-c",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"size\") == \"1792x1024\" ? tier(\"size=1792x1024\", fixed(0.2)) : param(\"size\") == \"1024x1792\" ? tier(\"size=1024x1792\", fixed(0.2)) : tier(\"default\", fixed(0.1))) * image_count",
+   "image_settings": {
+    "quality_options": [
+     "auto",
+     "high",
+     "medium",
+     "low"
+    ],
+    "default_quality": "high",
+    "size_options": [
+     "1024x1024",
+     "1792x1024",
+     "1024x1792"
+    ],
+    "default_size": "1024x1024",
+    "max_images": 1
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2-official",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.3)) * image_count",
+   "image_settings": {
+    "quality_options": [
+     "low",
+     "medium",
+     "high"
+    ],
+    "default_quality": "low",
+    "resolution_options": [
+     "1k",
+     "2k",
+     "4k"
+    ],
+    "default_resolution": "1k",
+    "size_options": [
+     "1:1",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "2:1",
+     "1:2",
+     "3:1",
+     "1:3",
+     "21:9",
+     "9:21",
+     "auto"
+    ],
+    "default_size": "1:1",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2.5-flare",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "21:9",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "default_quality": "low",
+    "resolution_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_resolution": "4K",
+    "max_images": 17
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2.5-sunburst",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "21:9",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "default_quality": "low",
+    "resolution_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_resolution": "4K",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2.6-flare",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"quality\") == \"xhigh\" ? tier(\"quality=xhigh\", fixed(2.1)) : param(\"quality\") == \"medium\" ? tier(\"quality=medium\", fixed(0.1)) : param(\"quality\") == \"max\" ? tier(\"quality=max\", fixed(0.3)) : param(\"quality\") == \"high\" ? tier(\"quality=high\", fixed(0.1)) : tier(\"default\", fixed(0.1))) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "21:9",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "default_quality": "low",
+    "resolution_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_resolution": "1K",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "gpt-image-2.6-sunburst",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "(param(\"quality\") == \"xhigh\" ? tier(\"quality=xhigh\", fixed(2.1)) : param(\"quality\") == \"medium\" ? tier(\"quality=medium\", fixed(0.1)) : param(\"quality\") == \"max\" ? tier(\"quality=max\", fixed(0.3)) : param(\"quality\") == \"high\" ? tier(\"quality=high\", fixed(0.1)) : tier(\"default\", fixed(0.1))) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "21:9",
+     "9:21"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "default_quality": "low",
+    "resolution_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_resolution": "1K",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "grok-imagine-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4"
+    ],
+    "default_aspect_ratio": "1:1",
+    "max_images": 7
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "grok-imagine-image-2.0",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4"
+    ],
+    "default_aspect_ratio": "1:1",
+    "max_images": 5
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "kling-image-4.0",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.8)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "21:9"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "2K",
+     "4K",
+     "8K"
+    ],
+    "default_size": "2K",
+    "max_images": 10
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "kling-image-o3",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "9:16",
+     "16:9",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "21:9"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_size": "4K",
+    "max_images": 8
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "minimax-h3-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.5)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "auto",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "21:9",
+     "3:1",
+     "1:3"
+    ],
+    "default_aspect_ratio": "1:1",
+    "size_options": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "default_size": "1K",
+    "max_images": 16
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "mj_imagine",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.2)) * image_count",
+   "image_settings": {
+    "aspect_field": "aspect_ratio",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3",
+     "4:5",
+     "5:4",
+     "21:9"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "0.25",
+     "0.5",
+     "1",
+     "2"
+    ],
+    "default_quality": "1",
+    "max_images": 4
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "muse-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.1)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3"
+    ],
+    "default_aspect_ratio": "1:1",
+    "resolution_options": [
+     "2K"
+    ],
+    "default_resolution": "2K",
+    "max_images": 9
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "qwen-image-2.0",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.4)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "16:9",
+     "9:16"
+    ],
+    "default_aspect_ratio": "1:1",
+    "resolution_options": [
+     "1k",
+     "2k"
+    ],
+    "default_resolution": "2k",
+    "max_images": 3
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "qwen-image-3.0",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.4)) * image_count",
+   "image_settings": {
+    "aspect_field": "size",
+    "aspect_ratios": [
+     "1:1",
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "3:2",
+     "2:3"
+    ],
+    "default_aspect_ratio": "1:1",
+    "quality_options": [
+     "标准",
+     "pro"
+    ],
+    "default_quality": "标准",
+    "resolution_options": [
+     "1K",
+     "2K"
+    ],
+    "default_resolution": "2K",
+    "max_images": 3
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  },
+  {
+   "model_name": "wan2.7-image",
+   "vendor": "Buming",
+   "billing_mode": "tiered_expr",
+   "billing_expr": "tier(\"image\", fixed(0.4)) * image_count",
+   "image_settings": {
+    "quality_options": [
+     "standard",
+     "pro"
+    ],
+    "default_quality": "standard",
+    "resolution_options": [
+     "1k",
+     "2k"
+    ],
+    "default_resolution": "2k",
+    "size_options": [
+     "1:1",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "5:4",
+     "4:5",
+     "16:9",
+     "9:16",
+     "2:1",
+     "1:2",
+     "3:1",
+     "1:3",
+     "21:9",
+     "9:21",
+     "auto"
+    ],
+    "default_size": "1:1",
+    "max_images": 9
+   },
+   "video_settings": null,
+   "endpoints": "",
+   "status": 1,
+   "sync_official": 0
+  }
+ ]
+}
