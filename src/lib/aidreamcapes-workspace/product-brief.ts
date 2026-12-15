@@ -11,7 +11,7 @@ import {
   productDetailsFromHtml
 } from "@/lib/product-url-import";
 
-const MAX_HTML_BYTES = 2 * 1024 * 1024;
+const MAX_HTML_BYTES = 4 * 1024 * 1024;
 // Local development behind a fake-IP proxy needs more time and a relaxed DNS
 // guard; production keeps the public-only SSRF protection.
 const ALLOW_NON_PUBLIC = process.env.PRODUCT_IMPORT_ALLOW_NON_PUBLIC === "1";
@@ -401,16 +401,19 @@ export function parseProductBriefHtml(html: string, pageUrlInput: string | URL):
   const jsonLdTitle = products.map((product) => cleanText(product.name, 180)).find(Boolean);
   const ogTitle = cleanText(metaValue(metas, "og:title"), 180);
   const twitterTitle = cleanText(metaValue(metas, "twitter:title"), 180);
+  const productTitle = cleanText(head.match(/<[a-z0-9]+\b[^>]*\bid\s*=\s*["']productTitle["'][^>]*>([\s\S]*?)<\/[a-z0-9]+>/i)?.[1], 180);
   const htmlTitle = cleanText(head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1], 180);
   const title = jsonLdTitle
     ? sourced(jsonLdTitle, pageSourceUrl, "JSON-LD Product.name", "high")
     : ogTitle
       ? sourced(ogTitle, pageSourceUrl, "Open Graph og:title", "medium")
-      : twitterTitle
-        ? sourced(twitterTitle, pageSourceUrl, "Twitter card twitter:title", "medium")
-        : htmlTitle
-          ? sourced(htmlTitle, pageSourceUrl, "HTML title", "low")
-          : null;
+      : productTitle
+        ? sourced(productTitle, pageSourceUrl, "Product title element", "medium")
+        : twitterTitle
+          ? sourced(twitterTitle, pageSourceUrl, "Twitter card twitter:title", "medium")
+          : htmlTitle
+            ? sourced(htmlTitle, pageSourceUrl, "HTML title", "low")
+            : null;
 
   const jsonLdDescription = products.map((product) => cleanText(product.description, 600)).find(Boolean);
   const ogDescription = cleanText(metaValue(metas, "og:description"), 600);

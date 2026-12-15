@@ -60,6 +60,17 @@ const shopifyJson = JSON.stringify({
   variants: [{ title: "Default", price: 1999 }]
 });
 
+const amazonHtml = `<!doctype html><html><head>
+  <title>Amazon.com: Echo Dot</title>
+</head><body>
+  <img src="https://images-na.ssl-images-amazon.com/images/G/01/omaha/images/yoda/flyout_72dpi._V270255989_.png" alt="">
+  <span id="productTitle" class="a-size-large">  Amazon Echo Dot (5th gen)  </span>
+  <img id="landingImage" width="549" height="879"
+    src="https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SX300_.jpg"
+    data-old-hires="https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SL1500_.jpg"
+    data-a-dynamic-image="{&quot;https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SY355_.jpg&quot;:[355,222],&quot;https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SY879_.jpg&quot;:[879,549]}">
+</body></html>`;
+
 const httpsMock = {
   request(url, _options, callback) {
     const href = String(url);
@@ -83,6 +94,12 @@ const httpsMock = {
         } else if (href.endsWith("/images/photo.jpg")) {
           headers = { "content-type": "image/jpeg" };
           body = jpeg;
+        } else if (href.endsWith("/images/I/61V0QJrxh7L._AC_SL1500_.jpg")) {
+          headers = { "content-type": "image/jpeg" };
+          body = jpeg;
+        } else if (href.endsWith("/dp/B09TEST0")) {
+          headers = { "content-type": "text/html; charset=utf-8" };
+          body = Buffer.from(amazonHtml);
         } else if (href.endsWith("/products/widget.js")) {
           status = 301;
           headers = { location: "/products/widget-2.js", "content-type": "text/html" };
@@ -186,7 +203,16 @@ try {
     "Shopify JSON redirects and images are followed"
   );
 
-  console.log("PASS: product image import accepts WebP, img fallback, Shopify JSON and blocked/missing pages");
+  const amazonPreview = await brief.previewProductBrief("https://www.amazon.com/dp/B09TEST0");
+  assert.equal(amazonPreview.draft.title?.value, "Amazon Echo Dot (5th gen)", "Amazon productTitle wins over the generic page title");
+  const amazonImages = amazonPreview.draft.detectedImages.map((image) => image.value);
+  assert.equal(amazonImages[0], "https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SL1500_.jpg", "Amazon data-old-hires is the main product photo");
+  assert.ok(amazonImages.every((url) => !url.includes("flyout") && !url.includes("/images/G/")), "Amazon page chrome images are skipped");
+  const amazonPhoto = await productUrlModule.importImageFromUrl(amazonImages[0]);
+  assert.equal(amazonPhoto.mimeType, "image/jpeg");
+  assert.equal(amazonPhoto.bytes[0], 0xff);
+
+  console.log("PASS: product image import accepts WebP, img fallback, Shopify JSON, Amazon landing photos and blocked/missing pages");
 } finally {
   Module._load = originalLoad;
   fs.rmSync(temp, { recursive: true, force: true });

@@ -269,7 +269,7 @@ function tagAttributes(tag: string): Record<string, string> {
 }
 
 function cleanTitle(value: unknown): string | undefined {
-  const text = typeof value === "string" ? decodeEntities(value).replace(/\s+/g, " ").trim() : "";
+  const text = typeof value === "string" ? decodeEntities(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
   return text ? text.slice(0, 120) : undefined;
 }
 
@@ -321,7 +321,56 @@ function largestSrcsetUrl(value: string): string | undefined {
   return best?.url;
 }
 
-const IMAGE_URL_SKIP = /(?:^|[/_.-])(?:logo|icon|favicon|sprite|spacer|pixel|tracking|badge|avatar|placeholder)(?:[_.-]|$)/i;
+const IMAGE_URL_SKIP = /(?:^|[/_.-])(?:logo|icon|favicon|sprite|spacer|pixel|tracking|badge|avatar|placeholder|flyout|nav|transparent|spinner|loading)(?:[_.-]|$)/i;
+
+function resolveImageCandidate(raw: unknown, pageUrl: URL): URL | undefined {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value || /^(?:data|blob|javascript):/i.test(value)) return undefined;
+  try {
+    const url = normalizeProductPageUrl(new URL(value, pageUrl).toString());
+    const lower = url.pathname.toLowerCase();
+    if (lower.endsWith(".svg") || lower.endsWith(".ico")) return undefined;
+    if (/(?:^|\/)images\/g\//i.test(url.pathname)) return undefined;
+    if (IMAGE_URL_SKIP.test(url.pathname)) return undefined;
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Product-image markup that usually names the real gallery/hero photo even
+ * when the page has no Open Graph tags: Amazon's landingImage carries its
+ * dynamic renditions in data-a-dynamic-image and a high-res URL in
+ * data-old-hires; other storefronts use data-zoom/image attributes. */
+function productImageTagCandidates(html: string, pageUrl: URL): URL[] {
+  const urls: URL[] = [];
+  const push = (raw: unknown) => {
+    const url = resolveImageCandidate(raw, pageUrl);
+    if (url && !urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
+  };
+  for (const tag of Array.from(html.matchAll(/<img\b[^>]*>/gi), (match) => tagAttributes(match[0]))) {
+    push(tag["data-old-hires"]);
+    const dynamic = tag["data-a-dynamic-image"];
+    if (dynamic) {
+      try {
+        const parsed = JSON.parse(decodeEntities(dynamic)) as Record<string, unknown>;
+        const ranked = Object.entries(parsed)
+          .map(([url, size]) => {
+            const dims = Array.isArray(size) ? size.map(Number) : [0, 0];
+            return { url, area: (Number.isFinite(dims[0]) ? dims[0] : 0) * (Number.isFinite(dims[1]) ? dims[1] : 0) };
+          })
+          .sort((a, b) => b.area - a.area);
+        for (const entry of ranked.slice(0, 4)) push(entry.url);
+      } catch {
+        // Ignore malformed rendition metadata.
+      }
+    }
+    push(tag["data-zoom-image"]);
+    if (tag.id === "landingImage") push(tag.src);
+    if (urls.length >= 8) break;
+  }
+  return urls.slice(0, 8);
+}
 
 /** Photo candidates from body <img> tags. Used only when the page publishes no
  * Open Graph / JSON-LD product image; tiny icons and obvious chrome are skipped
@@ -342,16 +391,8 @@ function imageTagCandidates(html: string, pageUrl: URL): URL[] {
       tag["data-srcset"] ? largestSrcsetUrl(tag["data-srcset"]) : undefined
     ];
     for (const raw of rawCandidates) {
-      const value = typeof raw === "string" ? raw.trim() : "";
-      if (!value || /^(?:data|blob|javascript):/i.test(value)) continue;
-      try {
-        const url = normalizeProductPageUrl(new URL(value, pageUrl).toString());
-        if (url.pathname.toLowerCase().endsWith(".svg") || url.pathname.toLowerCase().endsWith(".ico")) continue;
-        if (IMAGE_URL_SKIP.test(url.pathname)) continue;
-        if (!urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
-      } catch {
-        // Skip links that are not public https images.
-      }
+      const url = resolveImageCandidate(raw, pageUrl);
+      if (url && !urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
     }
     if (urls.length >= 8) break;
   }
@@ -398,12 +439,16 @@ export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: st
     }
   }
   if (!imageUrls.length) {
-    for (const url of imageTagCandidates(head, pageUrl)) {
+    const preferred = productImageTagCandidates(head, pageUrl);
+    const fallback = preferred.length ? preferred : imageTagCandidates(head, pageUrl);
+    for (const url of fallback) {
       if (!imageUrls.some((existing) => existing.toString() === url.toString())) imageUrls.push(url);
     }
   }
+  const productTitleElement = cleanTitle(head.match(/<[a-z0-9]+\b[^>]*\bid\s*=\s*["']productTitle["'][^>]*>([\s\S]*?)<\/[a-z0-9]+>/i)?.[1]);
   const title = cleanTitle(products.map((product) => product.name).find((name) => typeof name === "string"))
     ?? cleanTitle(meta("og:title", "twitter:title"))
+    ?? productTitleElement
     ?? cleanTitle(head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
   return { title, imageUrls };
 }
