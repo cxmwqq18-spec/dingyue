@@ -11,7 +11,7 @@ import type { WorkspaceImageTool } from "./image-tool-picker";
 import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-workspace/image-tools";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
-import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-models";
+import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
