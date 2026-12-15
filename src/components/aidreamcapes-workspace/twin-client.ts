@@ -23,9 +23,18 @@ export const TWIN_PORTRAIT_PROMPT = [
   "Photorealistic professional presenter headshot with sharp focus, accurate colors and natural skin detail."
 ].join(" ");
 
+/**
+ * 生成主持人参考照用的生成模型（2026-12-15 owner 选 A）。
+ *
+ * 之前不传 modelId，走自动选择，结果落到最早建档的 `aliyun-image-superres`
+ * （图像超分工具）——只会把上传图原样放大，不会按提示词重新生成单人参考照。
+ * 固定为支持参考图编辑的 Gemini 3.1 Flash Image，保证换背景/构图并保留人脸。
+ */
+export const TWIN_PORTRAIT_MODEL = "gemini-3.1-flash-image";
+
 /** Request body for the shared image pipeline, priced by the twin_generator app. */
 export function twinImageBody(portraitUrl: string) {
-  return { toolId: "custom", prompt: TWIN_PORTRAIT_PROMPT, assetUrls: [portraitUrl], aspect: "1:1", priceApp: "twin_generator" } as const;
+  return { toolId: "custom", prompt: TWIN_PORTRAIT_PROMPT, assetUrls: [portraitUrl], aspect: "1:1", priceApp: "twin_generator", modelId: TWIN_PORTRAIT_MODEL } as const;
 }
 
 export function twinImageError(code?: string | null): string {
