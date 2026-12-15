@@ -11,6 +11,7 @@ import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-li
 import { aidreamcapesV2ResponsiveImageProps, aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import { Adc2VideoPreview } from "./video-preview-card";
 import { ACTOR_DETAIL_ROOT, actorDetailPath, actorFlatRedirectTarget } from "@/lib/aidreamcapes-workspace/media-detail";
+import { buildActorPilotContentByName } from "@/lib/aidreamcapes-workspace/pilot-content";
 import { listingPageHeading } from "@/lib/listing-pagination";
 /* eslint-disable react/jsx-key -- block lists are [id, element] tuples; orderedBlocks renders each one inside a keyed Fragment. */
 import type { SectionInstance } from "@/lib/types";
@@ -1064,12 +1065,21 @@ const actorDetailCss = `
 .adc2 .actor-detail-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .adc2 .actor-detail-actions p.start-note{width:100%}
 @media(max-width:860px){.adc2 .actor-detail{grid-template-columns:minmax(0,1fr);gap:24px}.adc2 .actor-detail-media{max-width:340px}}
+.adc2 .actor-pilot{margin-top:28px;padding:22px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.adc2 .actor-pilot h2{margin:18px 0 8px;font-size:1.05rem}
+.adc2 .actor-pilot h2:first-child{margin-top:0}
+.adc2 .actor-pilot p,.adc2 .actor-pilot li,.adc2 .actor-pilot dd{color:var(--ink-2);font-size:.95rem;line-height:1.65}
+.adc2 .actor-pilot ul{margin:0;padding-left:20px}
+.adc2 .actor-pilot dl{margin:0;display:grid;gap:12px}
+.adc2 .actor-pilot dt{font-weight:700;font-size:.95rem}
+.adc2 .actor-pilot dd{margin:3px 0 0}
 `;
 
 function ActorDetailPage({ data, r }: Props) {
   const actor = data.actor as V2ActorDetail | undefined;
   if (!actor) return null;
   const facts = list<[string, string]>(data.facts);
+  const pilot = buildActorPilotContentByName(actor.name);
   return <>
     <Crumbs items={actorFlatLinks(data.breadcrumbs)} r={r} />
     <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1} />
@@ -1090,6 +1100,18 @@ function ActorDetailPage({ data, r }: Props) {
             </div>
           </div>
         </div>
+        {pilot ? (
+          <div className="actor-pilot">
+            <h2>About {actor.name}</h2>
+            <p>{pilot.profile}</p>
+            <h2>Voice & delivery</h2>
+            <p>{pilot.voice}</p>
+            <h2>Sample scripts</h2>
+            <ul>{pilot.scripts.map((item) => <li key={item}>“{item}”</li>)}</ul>
+            <h2>Questions</h2>
+            <dl>{pilot.faq.map((item) => <div key={item.q}><dt>{item.q}</dt><dd>{item.a}</dd></div>)}</dl>
+          </div>
+        ) : null}
       </div>
     </section>
     <ActorPageFooter cta={data.cta as { title: string; lead: string; href: string } | undefined} data={data} r={r} />

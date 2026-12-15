@@ -21,6 +21,7 @@ import type { AidreamcapesFooterArticle } from "./latest-articles";
 import { AidreamcapesV2Shell, type AidreamcapesHeaderCustomer } from "./shell";
 import { MediaDetailPlay } from "./media-detail-play";
 import { MediaDetailPromptCopy } from "./media-detail-prompt-copy";
+import { buildDetailPilotContent, DETAIL_PILOT_SLUGS } from "@/lib/aidreamcapes-workspace/pilot-content";
 
 // Public media detail page. Complete server-rendered HTML: the card, its media,
 // the owning directory and the single workspace call to action. No client data
@@ -202,6 +203,7 @@ export function AidreamcapesMediaDetailPage({ detail, navigation, r, company, ar
     card.duration ? { label: "Length", value: `${card.duration}s` } : undefined,
     card.tool ? { label: "Tool", value: card.tool.replace(/-/g, " ") } : undefined,
   ].filter((item): item is { label: string; value: string } => Boolean(item));
+  const pilot = DETAIL_PILOT_SLUGS.has(detail.slug) ? buildDetailPilotContent(detail) : undefined;
 
   return (
     <AidreamcapesV2Shell articles={articles} articlesTitle={articlesTitle} company={company} headerAccount={headerAccount} headerCustomer={headerCustomer} mainId="media-detail" navigation={navigation} r={r} siteId={siteId}>
@@ -252,6 +254,14 @@ export function AidreamcapesMediaDetailPage({ detail, navigation, r, company, ar
 #media-detail .v-detail-prompt-text::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(148,140,170,.35)}
 #media-detail .v-detail-prompt-text::-webkit-scrollbar-track{background:transparent}
 #media-detail .v-detail-prompt-note{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-3);font-size:13px;line-height:1.55}
+#media-detail .v-detail-pilot{margin:26px 0 0;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+#media-detail .v-detail-pilot h2{margin:18px 0 8px;font-size:1.05rem}
+#media-detail .v-detail-pilot h2:first-child{margin-top:0}
+#media-detail .v-detail-pilot ol,#media-detail .v-detail-pilot ul{margin:0;padding-left:20px;color:var(--ink-2);font-size:.95rem;line-height:1.65}
+#media-detail .v-detail-pilot li{margin:4px 0}
+#media-detail .v-detail-pilot dl{margin:0;display:grid;gap:12px}
+#media-detail .v-detail-pilot dt{font-weight:700;font-size:.95rem}
+#media-detail .v-detail-pilot dd{margin:3px 0 0;color:var(--ink-2);font-size:.93rem;line-height:1.6}
 #media-detail .v-detail-categories{margin:0 0 26px;padding-top:18px;border-top:1px solid var(--line)}
 #media-detail .v-detail-categories dl{display:grid;gap:10px;margin:10px 0 0}
 #media-detail .v-detail-categories dl>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:start}
@@ -321,6 +331,31 @@ export function AidreamcapesMediaDetailPage({ detail, navigation, r, company, ar
               ? "Opens the workspace with this template already selected. You can change the product and format."
               : "Opens the workspace with this template already selected. You can change the product, format and length."}</p>
             {prompt ? <PromptPanel kind={detail.kind} prompt={prompt} /> : null}
+            {pilot ? (
+              <section className="v-detail-pilot" aria-label="How to use this example">
+                <h2>How to use this prompt</h2>
+                <ol>
+                  {pilot.howTo.map((item) => <li key={item}>{item}</li>)}
+                </ol>
+                <h2>What to change for your product</h2>
+                <ul>
+                  {pilot.whatToChange.map((item) => <li key={item}>{item}</li>)}
+                </ul>
+                <h2>Common mistakes</h2>
+                <ul>
+                  {pilot.mistakes.map((item) => <li key={item}>{item}</li>)}
+                </ul>
+                <h2>Questions</h2>
+                <dl>
+                  {pilot.faq.map((item) => (
+                    <div key={item.q}>
+                      <dt>{item.q}</dt>
+                      <dd>{item.a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
           </div>
         </div>
       </div>
