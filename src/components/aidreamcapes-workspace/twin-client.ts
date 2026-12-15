@@ -24,6 +24,18 @@ export const TWIN_PORTRAIT_PROMPT = [
 ].join(" ");
 
 /**
+ * Fixed direction for a presenter portrait placed into an uploaded scene.
+ * The first reference image is the person; the second is the background.
+ */
+export const TWIN_SCENE_PROMPT = [
+  "Place the exact adult person from the first image into the scene shown in the second image, as a presenter reference photo.",
+  "Preserve the person's exact face, hairstyle, hair colour, skin tone, natural skin texture, age, gender and ethnicity from the first image; do not change or replace their face.",
+  "Keep the same clothing and head-and-shoulders presenter framing from the first image, facing the camera, looking straight ahead, relaxed neutral expression.",
+  "Use the scene or background from the second image, matching its lighting, depth and perspective so the person looks photographed in that place; keep the scene as the background.",
+  "No text, no logos, no watermarks. Photorealistic professional presenter headshot with sharp focus, accurate colors and natural skin detail."
+].join(" ");
+
+/**
  * 生成主持人参考照用的生成模型（2026-12-15 owner 选 A）。
  *
  * 之前不传 modelId，走自动选择，结果落到最早建档的 `aliyun-image-superres`
@@ -32,9 +44,21 @@ export const TWIN_PORTRAIT_PROMPT = [
  */
 export const TWIN_PORTRAIT_MODEL = "gemini-3.1-flash-image";
 
-/** Request body for the shared image pipeline, priced by the twin_generator app. */
-export function twinImageBody(portraitUrl: string) {
-  return { toolId: "custom", prompt: TWIN_PORTRAIT_PROMPT, assetUrls: [portraitUrl], aspect: "1:1", priceApp: "twin_generator", modelId: TWIN_PORTRAIT_MODEL } as const;
+/**
+ * Request body for the shared image pipeline, priced by the twin_generator app.
+ * When a scene photo is provided it is sent as the second reference image and
+ * the fixed scene prompt is used; otherwise the portrait-only prompt is sent.
+ */
+export function twinImageBody(portraitUrl: string, sceneUrl?: string) {
+  const hasScene = Boolean(sceneUrl);
+  return {
+    toolId: "custom",
+    prompt: hasScene ? TWIN_SCENE_PROMPT : TWIN_PORTRAIT_PROMPT,
+    assetUrls: hasScene ? [portraitUrl, sceneUrl as string] : [portraitUrl],
+    aspect: "1:1",
+    priceApp: "twin_generator",
+    modelId: TWIN_PORTRAIT_MODEL
+  } as const;
 }
 
 export function twinImageError(code?: string | null): string {
