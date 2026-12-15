@@ -11,6 +11,7 @@ import type { WorkspaceImageTool } from "./image-tool-picker";
 import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-workspace/image-tools";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
+import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-models";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
@@ -593,7 +594,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     if (!imageMode) return;
     if (!imageModels.length) return;
     if (imageInput.modelId && imageModels.some((item) => item.key === imageInput.modelId)) return;
-    const fallback = imageModels.find((item) => item.available);
+    const fallback = pickDefaultWorkspaceImageModel(imageModels);
     if (!fallback) return;
     onImageInputChange({ ...imageInput, modelId: fallback.key });
   }, [imageInput, imageMode, imageModels, onImageInputChange]);
