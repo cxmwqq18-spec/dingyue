@@ -426,7 +426,16 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       used.add(label);
       return label;
     };
-    const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls).map((url, index) => ({ index: index + 1, label: named(url, `img${index + 1}`), url, kind: "image" as const }));
+    // Actors already have their own mention entry; their portrait (kept in the
+    // reference list so the model sees it) must not show up a second time as a
+    // plain image reference.
+    const actorPortraitUrls = new Set(
+      (mentionActors?.length ? mentionActors : presenter ? [presenter] : [])
+        .flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl].filter((url): url is string => Boolean(url)))
+    );
+    const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls)
+      .filter((url) => imageMode || !actorPortraitUrls.has(url))
+      .map((url, index) => ({ index: index + 1, label: named(url, `img${index + 1}`), url, kind: "image" as const }));
     if (!videoMode) return images;
     const videos = videoReferenceFiles.map((url, index) => ({ index: index + 1, label: named(url, `vid${index + 1}`), url, kind: "video" as const }));
     const audios = audioReferenceFiles.map((url, index) => ({ index: index + 1, label: named(url, `aud${index + 1}`), url, kind: "audio" as const }));

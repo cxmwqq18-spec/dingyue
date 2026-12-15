@@ -904,3 +904,10 @@ textarea.input { resize: vertical; min-height: 100px; }
   color: var(--muted, #73777d);
   font-size: 13px;
 }
+
+/* AI Multi cast row: the Add actor button is pinned on the left; actors grow to
+   its right so the button never moves when a cast member is added. */
+.castRow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin: 18px 0 6px; }
+.castAddButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 160px; height: 76px; padding: 0 18px; border: 1px dashed #c9ceda; border-radius: 12px; background: var(--surface, #fff); color: var(--ink, #101623); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.castAddButton:hover:not(:disabled) { border-color: var(--purple, #6035ff); background: rgba(96, 53, 255, .06); color: var(--purple, #6035ff); }
+.castAddButton:disabled { opacity: .45; cursor: not-allowed; }
