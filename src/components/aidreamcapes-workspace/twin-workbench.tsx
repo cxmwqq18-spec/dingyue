@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, Download, ImagePlus, Loader2, RefreshCw, Upload, X } from "lucide-react";
 import { csrfHeader } from "@/lib/client-csrf";
-import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult } from "./twin-client";
+import { activeTwinConsent, compressTwinImage, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult } from "./twin-client";
 import { WorkspaceSelect } from "./workspace-select";
 import styles from "./twin-workbench.module.css";
 
@@ -26,6 +26,9 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const [portrait, setPortrait] = useState("");
   const [scene, setScene] = useState("");
   const [audio, setAudio] = useState("");
+  const [uploadingPortrait, setUploadingPortrait] = useState<string | null>(null);
+  const [uploadingScene, setUploadingScene] = useState<string | null>(null);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
   const [gender, setGender] = useState("female");
   const [ageRange, setAgeRange] = useState("25-34");
   const [brokenPortraits, setBrokenPortraits] = useState<ReadonlySet<string>>(new Set());
@@ -91,33 +94,69 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   }
 
   async function uploadPortrait(file?: File) {
-    if (!file) return;
-    await mutate(async () => {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024) throw new Error("Choose a JPG, PNG or WebP portrait under 32 MB.");
-      const body = new FormData(); body.append("file", file); body.append("label", file.name.replace(/\.[^.]+$/, "")); body.append("role", "input"); body.append("subjectRole", "twin_portrait");
+    if (!file || !allowed || uploadingPortrait) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024) {
+      setMessage("Choose a JPG, PNG or WebP portrait under 32 MB.");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setMessage(""); setNotice("");
+    setUploadingPortrait(previewUrl);
+    try {
+      const upload = await compressTwinImage(file);
+      const body = new FormData(); body.append("file", upload); body.append("label", file.name.replace(/\.[^.]+$/, "")); body.append("role", "input"); body.append("subjectRole", "twin_portrait");
       const { asset } = await request<{ asset: TwinAsset }>(assetPath, { method: "POST", body });
+      if (!mounted.current) return;
       setAssets(previous => [asset, ...previous.filter(item => item.id !== asset.id)]); setPortrait(asset.id);
-    });
+    } catch (error) {
+      if (mounted.current) setMessage((error as Error).message);
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      if (mounted.current) setUploadingPortrait(null);
+    }
   }
 
   async function uploadScene(file?: File) {
-    if (!file) return;
-    await mutate(async () => {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024) throw new Error("Choose a JPG, PNG or WebP scene photo under 32 MB.");
-      const body = new FormData(); body.append("file", file); body.append("label", file.name.replace(/\.[^.]+$/, "")); body.append("role", "input"); body.append("subjectRole", "twin_scene");
+    if (!file || !allowed || uploadingScene) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024) {
+      setMessage("Choose a JPG, PNG or WebP scene photo under 32 MB.");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setMessage(""); setNotice("");
+    setUploadingScene(previewUrl);
+    try {
+      const upload = await compressTwinImage(file);
+      const body = new FormData(); body.append("file", upload); body.append("label", file.name.replace(/\.[^.]+$/, "")); body.append("role", "input"); body.append("subjectRole", "twin_scene");
       const { asset } = await request<{ asset: TwinAsset }>(assetPath, { method: "POST", body });
+      if (!mounted.current) return;
       setAssets(previous => [asset, ...previous.filter(item => item.id !== asset.id)]); setScene(asset.id);
-    });
+    } catch (error) {
+      if (mounted.current) setMessage((error as Error).message);
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      if (mounted.current) setUploadingScene(null);
+    }
   }
 
   async function uploadAudio(file?: File) {
-    if (!file) return;
-    await mutate(async () => {
-      if (!file.type.startsWith("audio/") || file.size > 20 * 1024 * 1024) throw new Error("Choose an audio recording under 20 MB and 5 minutes.");
+    if (!file || !allowed || uploadingAudio) return;
+    if (!file.type.startsWith("audio/") || file.size > 20 * 1024 * 1024) {
+      setMessage("Choose an audio recording under 20 MB and 5 minutes.");
+      return;
+    }
+    setMessage(""); setNotice("");
+    setUploadingAudio(true);
+    try {
       const body = new FormData(); body.append("file", file); body.append("workflow", "voice_twin");
       const { asset } = await request<{ asset: TwinAsset }>(`${base}/clones/assets`, { method: "POST", body });
+      if (!mounted.current) return;
       setAssets(previous => [asset, ...previous.filter(item => item.id !== asset.id)]); setAudio(asset.id);
-    });
+    } catch (error) {
+      if (mounted.current) setMessage((error as Error).message);
+    } finally {
+      if (mounted.current) setUploadingAudio(false);
+    }
   }
 
   async function deletePresenter(actor: TwinActor) {
@@ -149,7 +188,8 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const imageWaiting = Boolean(imageJob && (imagePending || (imageJob.status === "succeeded" && !imageAsset)));
   const imageCredits = imageQuote?.available && imageQuote.credits != null ? `${imageQuote.credits} credit${imageQuote.credits === 1 ? "" : "s"}` : "";
   const imageFailed = Boolean(imageJob && ["failed", "cancelled", "refunded"].includes(imageJob.status));
-  const canGenerate = Boolean(loaded && !busy && !imagePending && selectedPortrait && imageQuote?.available);
+  const uploading = Boolean(uploadingPortrait || uploadingScene || uploadingAudio);
+  const canGenerate = Boolean(loaded && !busy && !uploading && !imagePending && selectedPortrait && imageQuote?.available);
   const generatingPreview = portraitUrl || sceneUrl;
   const generateReason = imagePending ? "" : !loaded ? "Loading your workspace…" : !selectedPortrait ? "Upload a portrait photo to enable generation." : !imageQuote && !imageQuoteError ? "Checking the current price…" : "";
 
@@ -272,29 +312,40 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
           <fieldset disabled={!loaded || busy}>
             <label className={styles.field}><span>Actor name</span><input value={name} maxLength={80} required onChange={event => setName(event.target.value)} placeholder="Your actor name" /></label>
             <div className={styles.mediaField}>
-              <div className={styles.mediaHeading}><span>Portrait photo</span><span>{portraits.length} uploaded</span></div>
+              <div className={styles.mediaHeading}><span>Portrait photo</span><span>{selectedPortrait ? "1 photo" : "0 uploaded"}</span></div>
               <div className={styles.mediaGrid} role="group" aria-label="Choose a portrait from your uploads">
-                <label className={styles.mediaUpload}>
-                  <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload a portrait photo" onChange={event => { void uploadPortrait(event.target.files?.[0]); event.target.value = ""; }} />
-                  <span className={styles.mediaUploadIcon}><ImagePlus size={20} /></span><strong>Upload portrait</strong><small>JPG, PNG or WebP</small>
+                <label className={styles.mediaUpload} data-disabled={uploadingPortrait ? "true" : undefined}>
+                  <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label={selectedPortrait ? "Replace portrait photo" : "Upload a portrait photo"} disabled={Boolean(uploadingPortrait)} onChange={event => { void uploadPortrait(event.target.files?.[0]); event.target.value = ""; }} />
+                  <span className={styles.mediaUploadIcon}><ImagePlus size={20} /></span><strong>{selectedPortrait ? "Replace portrait" : "Upload portrait"}</strong><small>JPG, PNG or WebP</small>
                 </label>
-                {portraits.map(asset => <button key={asset.id} type="button" className={`${styles.mediaAsset} ${portrait === asset.id ? styles.mediaAssetSelected : ""}`} aria-pressed={portrait === asset.id} onClick={() => setPortrait(asset.id)}>
+                {uploadingPortrait ? <div className={`${styles.mediaAsset} ${styles.mediaAssetSelected} ${styles.sceneAsset} ${styles.uploadingAsset}`} role="status" aria-live="polite">
+                  {/* Local object URL preview shown while the portrait uploads. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <div className={styles.uploadingThumb}><img src={uploadingPortrait} alt="" /><span className={styles.uploadingScrim}><Loader2 className={styles.spinner} size={18} aria-hidden="true" /></span></div>
+                  <span>Uploading…</span>
+                </div> : selectedPortrait ? <div className={`${styles.mediaAsset} ${styles.mediaAssetSelected} ${styles.sceneAsset}`}>
                   {/* Private, authenticated customer assets cannot use the public image optimizer. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={asset.previewUrl} alt="" loading="lazy" onError={() => setBrokenPortraits(previous => new Set(previous).add(asset.id))} />
-                  <span>{asset.label || "Portrait"}</span>
-                </button>)}
+                  <img src={selectedPortrait.previewUrl} alt="" loading="lazy" onError={() => setBrokenPortraits(previous => new Set(previous).add(selectedPortrait.id))} />
+                  <span>{selectedPortrait.label || "Portrait"}</span>
+                  <button type="button" className={styles.sceneRemove} aria-label="Remove portrait photo" onClick={() => setPortrait("")}><X size={13} aria-hidden="true" /><span>Remove</span></button>
+                </div> : null}
               </div>
             </div>
             <div className={styles.mediaField}>
               <div className={styles.mediaHeading}><span>Scene photo (optional)</span><span>1 photo</span></div>
               <p className={styles.sceneHint}><span>Background or scene for the actor · JPG, PNG or WebP · 1 photo</span></p>
               <div className={styles.mediaGrid} role="group" aria-label="Choose a scene photo">
-                <label className={styles.mediaUpload}>
-                  <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label={sceneAsset ? "Replace scene photo" : "Upload a scene photo"} onChange={event => { void uploadScene(event.target.files?.[0]); event.target.value = ""; }} />
+                <label className={styles.mediaUpload} data-disabled={uploadingScene ? "true" : undefined}>
+                  <input className={styles.mediaInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label={sceneAsset ? "Replace scene photo" : "Upload a scene photo"} disabled={Boolean(uploadingScene)} onChange={event => { void uploadScene(event.target.files?.[0]); event.target.value = ""; }} />
                   <span className={styles.mediaUploadIcon}><ImagePlus size={20} /></span><strong>{sceneAsset ? "Replace scene" : "Upload scene"}</strong><small>JPG, PNG or WebP</small>
                 </label>
-                {sceneAsset ? <div className={`${styles.mediaAsset} ${styles.mediaAssetSelected} ${styles.sceneAsset}`}>
+                {uploadingScene ? <div className={`${styles.mediaAsset} ${styles.mediaAssetSelected} ${styles.sceneAsset} ${styles.uploadingAsset}`} role="status" aria-live="polite">
+                  {/* Local object URL preview shown while the scene photo uploads. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <div className={styles.uploadingThumb}><img src={uploadingScene} alt="" /><span className={styles.uploadingScrim}><Loader2 className={styles.spinner} size={18} aria-hidden="true" /></span></div>
+                  <span>Uploading…</span>
+                </div> : sceneAsset ? <div className={`${styles.mediaAsset} ${styles.mediaAssetSelected} ${styles.sceneAsset}`}>
                   {/* Private, authenticated customer assets cannot use the public image optimizer. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={sceneAsset.previewUrl} alt="" loading="lazy" />
@@ -309,20 +360,17 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
                 {recordings.map(asset => <button key={asset.id} type="button" className={`${styles.audioAsset} ${audio === asset.id ? styles.mediaAssetSelected : ""}`} aria-pressed={audio === asset.id} onClick={() => setAudio(asset.id)}>
                   <AudioLines size={20} aria-hidden="true" /><span>{asset.label || "Voice recording"}</span><small>{asset.mimeType.replace(/^audio\//, "").toUpperCase()}</small>
                 </button>)}
-                <label className={styles.mediaUpload}>
-                  <input className={styles.mediaInput} type="file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,audio/webm,audio/aac,audio/flac" aria-label="Upload a voice recording" onChange={event => { void uploadAudio(event.target.files?.[0]); event.target.value = ""; }} />
+                {uploadingAudio ? <div className={`${styles.audioAsset} ${styles.mediaAssetSelected} ${styles.uploadingAsset}`} role="status" aria-live="polite">
+                  <Loader2 className={styles.spinner} size={20} aria-hidden="true" /><span>Uploading…</span>
+                </div> : null}
+                <label className={styles.mediaUpload} data-disabled={uploadingAudio ? "true" : undefined}>
+                  <input className={styles.mediaInput} type="file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,audio/webm,audio/aac,audio/flac" aria-label="Upload a voice recording" disabled={uploadingAudio} onChange={event => { void uploadAudio(event.target.files?.[0]); event.target.value = ""; }} />
                   <span className={styles.mediaUploadIcon}><Upload size={20} /></span><strong>Upload recording</strong><small>MP3, WAV, M4A or similar</small>
                 </label>
               </div>
               <p className={styles.help}><span>Use a clear recording of your own voice, up to 20 MB and 5 minutes. Files are checked on upload. Simulations do not read or train on the audio.</span></p>
             </div>
             <div className={styles.metadata}><label className={styles.field}><span>Voice profile</span><WorkspaceSelect ariaLabel="Voice profile" className={styles.selectControl} value={gender} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} onChange={value => setGender(value)} /></label><label className={styles.field}><span>Adult age range</span><WorkspaceSelect ariaLabel="Adult age range" className={styles.selectControl} value={ageRange} options={["18-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-90"].map(value => ({ value, label: value }))} onChange={value => setAgeRange(value)} /></label></div>
-            {selectedPortrait ? <div className={styles.preview}>
-              {/* Private, authenticated customer assets cannot use the public image optimizer. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={selectedPortrait.previewUrl} alt="Selected personal portrait" width={76} height={90} />
-              <div><strong><span>{name.trim() || "Your actor"}</span></strong><p><span>Personal portrait · voice reference attached separately</span></p></div>
-            </div> : null}
             {selectedAudio ? <audio controls preload="none" src={selectedAudio} aria-label="Your voice reference" /> : null}
             <div className={styles.generator}>
               <div className={styles.generatorHead}><h3><span>Generate an actor portrait</span></h3>{imageCredits ? <span className={styles.price}>{imageCredits}</span> : null}</div>

@@ -127,3 +127,69 @@ export function preferredTwinPortraits(assets: TwinAsset[]): TwinAsset[] {
   // whole asset library filled this grid with unrelated product photos.
   return ownedTwinAssets(assets, "image").filter(asset => asset.subjectRole === "twin_portrait");
 }
+
+const TWIN_IMAGE_SKIP_BYTES = 400 * 1024;
+const TWIN_IMAGE_MAX_DIMENSION = 1600;
+const TWIN_IMAGE_JPEG_QUALITY = 0.85;
+
+type DecodedTwinImage = { width: number; height: number; source: CanvasImageSource; release: () => void };
+
+async function decodeTwinImage(file: File): Promise<DecodedTwinImage | null> {
+  if (typeof document === "undefined") return null;
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return { width: bitmap.width, height: bitmap.height, source: bitmap, release: () => bitmap.close() };
+    } catch {
+      // Fall back to an <img> decode below.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("decode_failed"));
+      element.src = url;
+    });
+    return { width: image.naturalWidth, height: image.naturalHeight, source: image, release: () => URL.revokeObjectURL(url) };
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+}
+
+/**
+ * Downscale large phone photos in the browser before uploading so slow
+ * connections do not have to transfer several megabytes. Small files and
+ * images the browser cannot decode are uploaded unchanged.
+ */
+export async function compressTwinImage(file: File): Promise<File> {
+  if (file.size <= TWIN_IMAGE_SKIP_BYTES) return file;
+  const decoded = await decodeTwinImage(file);
+  if (!decoded) return file;
+  try {
+    if (!decoded.width || !decoded.height) return file;
+    if (decoded.width <= TWIN_IMAGE_MAX_DIMENSION && decoded.height <= TWIN_IMAGE_MAX_DIMENSION) return file;
+    const scale = Math.min(1, TWIN_IMAGE_MAX_DIMENSION / Math.max(decoded.width, decoded.height));
+    const width = Math.max(1, Math.round(decoded.width * scale));
+    const height = Math.max(1, Math.round(decoded.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(decoded.source, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", TWIN_IMAGE_JPEG_QUALITY));
+    if (!blob || blob.size >= file.size) return file;
+    const name = `${file.name.replace(/\.[^.]+$/, "") || "upload"}.jpg`;
+    return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
+  } catch {
+    return file;
+  } finally {
+    decoded.release();
+  }
+}
