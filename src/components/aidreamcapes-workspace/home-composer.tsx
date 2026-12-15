@@ -792,9 +792,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       {(videoMode || draftMode) && <div className={styles.optimizerRow}>
         {(videoMode || draftMode) && (onOpenRecreate || onOpenSkills) && <div className={styles.modeRow}>
           {onOpenRecreate && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenRecreate}><Sparkles size={14} aria-hidden="true" /><span>Recreate a hit</span></button>}
-          {onOpenSkills && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenSkills}><WandSparkles size={14} aria-hidden="true" /><span>Skills</span></button>}
+          {onOpenSkills && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenSkills} title="Choose a prompt style to rewrite your prompt for a specific video type"><WandSparkles size={14} aria-hidden="true" /><span>Prompt styles</span></button>}
           {recreateLabel && <span className={styles.modeChip}>Recreating: {recreateLabel}<button type="button" onClick={onClearRecreate} aria-label="Clear recreated video">×</button></span>}
-          {skillLabel && <span className={styles.modeChip}>Skill: {skillLabel}<button type="button" onClick={onClearSkill} aria-label="Clear skill">×</button></span>}
+          {skillLabel && <span className={styles.modeChip}>Style: {skillLabel}<button type="button" onClick={onClearSkill} aria-label="Clear style">×</button></span>}
         </div>}
         {referenceMismatch && <div className={styles.referenceMismatch} role="status">
           <TriangleAlert size={14} aria-hidden="true" />
@@ -807,7 +807,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         </button>}
         {onOptimizePrompt && <div className={styles.optimizerPanel}>
           {promptSkills.length > 1 && onPromptSkillChange && !skillLabel && <WorkspaceSelect
-            ariaLabel="Optimization skill"
+            ariaLabel="Prompt style"
             disabled={disabled}
             value={promptSkillSlug || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
             options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
@@ -815,7 +815,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             bare
             buttonClassName={styles.optimizerSkill}
           />}
-          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected skill" aria-label="Optimize prompt">
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected style" aria-label="Optimize prompt">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>

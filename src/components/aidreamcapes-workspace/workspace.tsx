@@ -36,6 +36,7 @@ import { WorkspaceEntryBehavior } from "./entry-behavior";
 import { LibraryTaskCard, type LibraryCardMedia } from "./library-task-card";
 import { LibraryReferenceReel, type LibraryReelItem } from "./library-reference-reel";
 import { WorkspaceSelect } from "./workspace-select";
+import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
 import { entryCookieName, readWorkspaceEntry } from "@/lib/aidreamcapes-workspace/entry-transfer";
 import { deriveTaskStatus, taskStatusInFlight, type DerivedTaskStatus } from "@/lib/aidreamcapes-workspace/task-status";
 const EmbeddedInspirations = dynamic(() => import("./inspirations-embedded").then(module => module.EmbeddedInspirations), { loading: () => <p role="status">Loading inspirations…</p> });
@@ -370,6 +371,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [activeCuratedTitle, setActiveCuratedTitle] = useState("");
   const [curatedSearch, setCuratedSearch] = useState("");
   const [skillSearch, setSkillSearch] = useState("");
+  const [skillDetailSlug, setSkillDetailSlug] = useState<string | null>(null);
   // Subtitle burn-in jobs are tracked here so polling and the progress pill
   // survive view switches; a refresh resumes from sessionStorage for 30 minutes.
   const [subtitleJob, setSubtitleJob] = useState<SubtitleActiveJob | null>(null);
@@ -422,7 +424,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [modal, setModal] = useState<"guide" | "support" | "actors" | "product" | "templates" | "promptOptimizer" | "recreate" | "skills" | null>(null);
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState(initialHandoff?.category && initialTemplateGallery?.categories.some((item) => item.id === initialHandoff.category) ? initialHandoff.category : "all");
   const [templateSearch, setTemplateSearch] = useState("");
-  const closeModal = useCallback(() => { setModal(null); setCreatingActor(false); setCreatingClone(false); }, []);
+  const closeModal = useCallback(() => { setModal(null); setCreatingActor(false); setCreatingClone(false); setSkillDetailSlug(null); }, []);
   // Composer prompt entries all funnel through here so no code path — typing,
   // templates, suggestions, restored handoffs — can exceed the limit even when
   // the DOM maxLength is bypassed programmatically.
@@ -3559,17 +3561,43 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         </button>)}
       </div>
     </section></div>}
-    {modal === "skills" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Choose a skill">
-      <div className={styles.modalHeader}><div><h2>Choose a skill</h2><p className={styles.help}>A skill is a prompt template. The one you pick is used when you optimize your prompt.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
-      <label className={styles.searchBox}><Search size={14} aria-hidden="true" /><input type="search" value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></label>
-      <div className={styles.skillList}>
-        {promptSkills.filter((skill) => !skillSearch.trim() || `${skill.title} ${skill.summary}`.toLowerCase().includes(skillSearch.trim().toLowerCase())).map((skill) => <button key={skill.slug} type="button" className={`${styles.skillItem} ${composerSkillSlug === skill.slug ? styles.skillItemActive : ""}`} onClick={() => { setComposerSkillSlug(skill.slug); closeModal(); }}>
-          <span><strong>{skill.title}</strong>{skill.isDefault ? <small>Default</small> : null}</span>
-          <p>{skill.summary}</p>
-        </button>)}
-        {(!skillSearch.trim() || "no skill".includes(skillSearch.trim().toLowerCase())) && <button type="button" className={styles.skillItem} onClick={() => { setComposerSkillSlug(""); closeModal(); }}><span><strong>No skill</strong></span><p>Use the plain composer prompt without a template package.</p></button>}
-      </div>
-    </section></div>}
+    {modal === "skills" && (() => {
+      const detailSkill = skillDetailSlug ? promptSkills.find((skill) => skill.slug === skillDetailSlug) : undefined;
+      const detailGuide = detailSkill ? PROMPT_SKILL_GUIDES[detailSkill.slug] : undefined;
+      return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Choose a prompt style">
+        <div className={styles.modalHeader}><div><h2>{detailSkill ? detailSkill.title : "Choose a prompt style"}</h2><p className={styles.help}>{detailSkill ? "What this style does and how it rewrites your prompt." : "Pick how your prompt should be written for a specific kind of video — product shot, creator review, ad and more. Then tap Optimize prompt. Not sure? Keep the default."}</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
+        {detailSkill ? <div className={styles.skillDetail}>
+          <span className={styles.skillDetailBadge}>{detailSkill.isDefault ? "Default style" : "Prompt style"}</span>
+          <p className={styles.skillDetailSummary}>{detailSkill.summary}</p>
+          {detailGuide && <>
+            <h3 className={styles.skillDetailHeading}>Best for</h3>
+            <ul className={styles.skillDetailList}>{detailGuide.bestFor.map((item) => <li key={item}>{item}</li>)}</ul>
+            <h3 className={styles.skillDetailHeading}>Example</h3>
+            {detailGuide.examples.map((example, index) => <div key={index} className={styles.skillExample}>
+              <div className={styles.skillExampleLabel}>You type</div>
+              <p className={styles.skillExampleText}>{example.input}</p>
+              <div className={styles.skillExampleLabel}>What you get (shortened)</div>
+              <p className={styles.skillExampleText}>{example.output}</p>
+            </div>)}
+          </>}
+          <div className={styles.skillDetailActions}>
+            <button type="button" className={styles.linkButton} onClick={() => setSkillDetailSlug(null)}>← All styles</button>
+            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => { setComposerSkillSlug(detailSkill.slug); closeModal(); }}>Use this style</button>
+          </div>
+        </div> : <>
+          <label className={styles.searchBox}><Search size={14} aria-hidden="true" /><input type="search" value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search prompt styles" aria-label="Search prompt styles" /></label>
+          <div className={styles.skillList}>
+            {promptSkills.filter((skill) => !skillSearch.trim() || `${skill.title} ${skill.summary}`.toLowerCase().includes(skillSearch.trim().toLowerCase())).map((skill) => <div key={skill.slug} className={`${styles.skillItem} ${composerSkillSlug === skill.slug ? styles.skillItemActive : ""}`}>
+              <button type="button" className={styles.skillItemMain} onClick={() => { setComposerSkillSlug(skill.slug); closeModal(); }}>
+                <span><strong>{skill.title}</strong>{skill.isDefault ? <small>Default</small> : null}</span>
+                <p>{skill.summary}</p>
+              </button>
+              <button type="button" className={styles.skillItemMore} onClick={() => setSkillDetailSlug(skill.slug)} aria-label={`View details for ${skill.title}`}>Details</button>
+            </div>)}
+          </div>
+        </>}
+      </section></div>;
+    })()}
     {modal === "promptOptimizer" && (() => {
       const skillTitle = promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title;
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
@@ -3577,7 +3605,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
           <div className={styles.optimizerHeadCopy}>
             <h2>Optimize prompt</h2>
-            <p>Rewrites your prompt with the selected skill. Usually about a minute.</p>
+            <p>Rewrites your prompt in the selected style{skillTitle ? ` (${skillTitle})` : ""}. Usually about a minute.</p>
           </div>
           <button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button>
         </div>
@@ -4151,8 +4179,8 @@ function humanError(code?: string) {
     wan30_prompt_optimization_aspect_ratio_invalid: "Choose a supported aspect ratio and try again.",
     wan30_prompt_optimization_resolution_invalid: "Choose a supported resolution and try again.",
     wan30_prompt_optimization_reference_invalid: "One of the reference images can't be used. Replace it and try again.",
-    wan30_prompt_optimization_skill_not_found: "The selected optimization skill is no longer available. Pick another skill and try again.",
-    wan30_prompt_optimization_skill_invalid: "The selected optimization skill is misconfigured. Contact support if this keeps happening.",
+    wan30_prompt_optimization_skill_not_found: "The selected prompt style is no longer available. Pick another style and try again.",
+    wan30_prompt_optimization_skill_invalid: "The selected prompt style is misconfigured. Contact support if this keeps happening.",
     wan30_prompt_optimization_section_labels: "The optimized prompt came back in an internal format. Optimizing again usually fixes it.",
     wan30_prompt_optimization_reference_count_invalid: "Too many reference images. Remove a few and try again.",
     wan30_prompt_optimization_reference_image_invalid: "One of the reference images isn't a supported photo format. Use a JPG, PNG, or WebP image.",

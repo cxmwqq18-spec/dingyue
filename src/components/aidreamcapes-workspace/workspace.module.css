@@ -793,6 +793,24 @@ textarea.input { resize: vertical; min-height: 100px; }
 .skillItem p { margin: 0; color: var(--muted, #73777d); font-size: 11px; line-height: 1.5; }
 .skillItemActive { border-color: var(--purple, #6b4dff); }
 
+/* Prompt-style list row: main button selects, Details opens the guide. */
+.skillItem { display: flex; align-items: stretch; gap: 8px; padding: 0; }
+.skillItemMain { flex: 1; display: grid; gap: 3px; padding: 10px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.skillItemMore { flex: none; align-self: center; margin-right: 10px; padding: 4px 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 999px; background: transparent; color: var(--muted, #73777d); font-size: 11px; cursor: pointer; }
+.skillItemMore:hover { border-color: var(--purple, #6b4dff); color: var(--purple, #6b4dff); }
+
+/* Prompt-style detail view. */
+.skillDetail { display: grid; gap: 8px; max-height: 62vh; overflow: auto; padding: 2px; }
+.skillDetailBadge { justify-self: start; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--purple, #6b4dff) 12%, transparent); color: var(--purple, #6b4dff); font-size: 10px; font-weight: 650; }
+.skillDetailSummary { margin: 0; color: var(--ink, #101623); font-size: 13px; line-height: 1.5; }
+.skillDetailHeading { margin: 8px 0 0; color: var(--ink, #101623); font-size: 12px; font-weight: 650; }
+.skillDetailList { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted, #73777d); font-size: 12px; line-height: 1.5; }
+.skillExample { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line, #e3e6ec); border-radius: 10px; background: var(--canvas, #f7f8fa); }
+.skillExampleLabel { color: var(--purple, #6b4dff); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; text-transform: uppercase; }
+.skillExampleText { margin: 0; color: var(--ink, #101623); font-size: 12px; line-height: 1.55; }
+.skillDetailActions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+
+
 .showcaseCount { margin-left: 4px; color: var(--muted, #73777d); font-size: 10px; }
 .showcaseSearch { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-left: auto; padding: 0 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 999px; background: var(--surface, #fff); color: var(--muted, #73777d); }
 .showcaseSearch input { width: 190px; max-width: 44vw; border: 0; background: transparent; color: var(--ink, #101623); font-size: 12px; outline: none; }

@@ -15,8 +15,8 @@ export type PromptSkillOption = {
 export function builtInPromptSkill(): Wan30PromptSkillRef & { summary: string; isDefault: true } {
   return {
     slug: "wan30-ecommerce",
-    title: "Wan3.0 e-commerce video",
-    summary: "Seven-discipline Wan3.0 e-commerce video prompt structure.",
+    title: "General product video",
+    summary: "General product video. Covers product, scene, shot order, sound and constraints. Pick this if you are not sure.",
     isDefault: true,
     skillMd: WAN30_PROMPT_SKILL_MD,
     version: WAN30_PROMPT_SKILL_VERSION

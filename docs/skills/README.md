@@ -32,7 +32,7 @@
 
 | slug | 标题 | 覆盖内容 | 状态 |
 | --- | --- | --- | --- |
-| `wan30-ecommerce` | Wan3.0 e-commerce video | 通义万相 Wan3.0 七段式（风格基调 / 总体目标 / 商品与参考 / 场景光线 / 时间轴镜头 / 声音 / 约束负向），含素材诚实、物理可信、卖点不扩大三条纪律 | 已落库（站点默认），原文固定在 `src/lib/wan30-prompt-skill.ts` |
+| `wan30-ecommerce` | General product video | 通义万相 Wan3.0 七段式（风格基调 / 总体目标 / 商品与参考 / 场景光线 / 时间轴镜头 / 声音 / 约束负向），含素材诚实、物理可信、卖点不扩大三条纪律 | 已落库（站点默认），原文固定在 `src/lib/wan30-prompt-skill.ts` |
 
 **新增（本地已落库，生产未 apply，`isDefault=false`）**
 
@@ -96,6 +96,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
+| `USAGE.md` | **使用手册（给运营/客服/自己人）**：7 个技能怎么选、4 步操作、7 个线上实测案例、常见问题 |
 | `packs/README.md` | **SkillPack v1 格式规范**：文件结构、必备章节、长度与禁用词、authoring 命令 |
 | `packs/manifest.json` | 技能清单：slug → 文件 → 版本 → sha256 |
 | `higgsfield-library-20261211/README.md` | 资料集来源、抽取方式、120 项统计与适配判断、已知缺件 |
