@@ -178,3 +178,10 @@
 /* Themed dropdown (WorkspaceSelect): keep the native select's full-width field. */
 .selectControl { width: 100%; }
 .selectControl > button { width: 100%; justify-content: space-between; text-align: left; }
+
+/* Explain what the portrait generator does (model, input, output, prompt). */
+.guide { margin-top: 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--ink, #101623); background: var(--surface, #fff); }
+.guide summary { cursor: pointer; font-weight: 600; }
+.guide ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.guide li { color: var(--muted, #73777d); }
+.guide strong { color: var(--ink, #101623); }

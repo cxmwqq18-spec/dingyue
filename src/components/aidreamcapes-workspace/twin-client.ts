@@ -7,7 +7,7 @@ export type TwinCapabilities = { productionReady?: boolean; mockAvailable?: bool
 /** One image job started by the twin portrait generator (priced by twin_generator). */
 export type TwinImageJob = { id: string; status: string; creditsReserved: number; createdAt: string; updatedAt: string };
 export type TwinImageAsset = { id: string; jobId?: string | null; label?: string; mimeType?: string; previewUrl: string; downloadUrl?: string; previewStatus?: string; subjectRole?: string | null };
-export type TwinImageQuote = { available: boolean; credits: number | null; quoteToken?: string; reason?: string; expiresAt?: string };
+export type TwinImageQuote = { available: boolean; credits: number | null; quoteToken?: string; reason?: string; expiresAt?: string; providerId?: string };
 export type TwinImageResult = { jobs: TwinImageJob[]; assets: TwinImageAsset[] };
 
 /**

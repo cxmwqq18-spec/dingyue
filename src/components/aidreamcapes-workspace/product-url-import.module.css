@@ -162,3 +162,15 @@
   background: color-mix(in srgb, #6ee7b7 12%, transparent);
   color: #a7f3d0;
 }
+
+/* Dark workspace: the photo picker is part of the same Add-media dialog and
+   must switch with the theme instead of staying a white card. */
+:global([class*="workspace_dark"]) .imagePicker { border-color: #2a2f3a; background: #12151b; }
+:global([class*="workspace_dark"]) .imagePickerHead { color: #e9ecf2; }
+:global([class*="workspace_dark"]) .imagePickerCount { background: #241d47; color: #c4b8ff; }
+:global([class*="workspace_dark"]) .imagePickerHint { color: #9aa1ad; }
+:global([class*="workspace_dark"]) .imageOption { border-color: transparent; background: #1e222a; }
+:global([class*="workspace_dark"]) .imageOption:hover { border-color: #4a4f91; }
+:global([class*="workspace_dark"]) .imageOption img { background: #1e222a; }
+:global([class*="workspace_dark"]) .imageOptionSelected { border-color: #9d8bff; box-shadow: 0 0 0 2px rgba(157, 139, 255, .22); }
+:global([class*="workspace_dark"]) .imageRole { background: #241d47; color: #d6ccff; }

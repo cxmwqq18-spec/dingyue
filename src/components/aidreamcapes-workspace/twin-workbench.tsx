@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AudioLines, Download, ImagePlus, Upload } from "lucide-react";
 import { csrfHeader } from "@/lib/client-csrf";
-import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, twinStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult, type TwinJob } from "./twin-client";
+import { activeTwinConsent, ownedTwinAssets, preferredTwinPortraits, twinError, TWIN_PORTRAIT_PROMPT, twinImageBody, twinImageError, twinImageStatus, twinStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult, type TwinJob } from "./twin-client";
 import { WorkspaceSelect } from "./workspace-select";
 import styles from "./twin-workbench.module.css";
 
@@ -36,6 +36,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const [brokenPortraits, setBrokenPortraits] = useState<ReadonlySet<string>>(new Set());
   const [imageQuote, setImageQuote] = useState<TwinImageQuote | null>(null);
   const [imageQuoteError, setImageQuoteError] = useState("");
+  const [imageModelName, setImageModelName] = useState("");
   const [imageJob, setImageJob] = useState<TwinImageJob | null>(null);
   const [imageAsset, setImageAsset] = useState<TwinImageAsset | null>(null);
   const [imageMessage, setImageMessage] = useState("");
@@ -207,6 +208,21 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const portraitUrl = selectedPortrait?.previewUrl ?? "";
   const imagePending = Boolean(imageJob && ["queued", "pending", "running", "processing"].includes(imageJob.status));
   const imageWaiting = Boolean(imageJob && (imagePending || (imageJob.status === "succeeded" && !imageAsset)));
+  useEffect(() => {
+    const providerId = imageQuote?.providerId;
+    if (!allowed || !providerId) { setImageModelName(""); return; }
+    let cancelled = false;
+    void fetch(`${base}/catalog`, { credentials: "same-origin", cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then((payload: { imageModels?: Array<{ displayName?: string; channels?: string[] }> } | null) => {
+        if (cancelled) return;
+        const family = (payload?.imageModels ?? []).find(model => (model.channels ?? []).includes(providerId));
+        setImageModelName(family?.displayName ?? "");
+      })
+      .catch(() => { if (!cancelled) setImageModelName(""); });
+    return () => { cancelled = true; };
+  }, [allowed, base, imageQuote?.providerId]);
+
   const imageCredits = imageQuote?.available && imageQuote.credits != null ? `${imageQuote.credits} credit${imageQuote.credits === 1 ? "" : "s"}` : "";
   const imageFailed = Boolean(imageJob && ["failed", "cancelled", "refunded"].includes(imageJob.status));
   const canGenerate = Boolean(loaded && !busy && !imagePending && selectedPortrait && rights && imageQuote?.available);
@@ -368,6 +384,15 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
             <p className={styles.help}><span>Create a front-facing headshot from your selected portrait and use it as an AI actor.</span></p>
             <button type="button" className={styles.primary} disabled={!canGenerate} onClick={() => void generatePortrait()}><span>{imagePending ? "Generating…" : "Generate actor portrait"}</span></button>
             {imageQuoteError ? <p role="alert" className={styles.help}><span>{imageQuoteError}</span></p> : null}
+            <details className={styles.guide}>
+              <summary><span>How this portrait is generated</span></summary>
+              <ul>
+                <li><strong>Model:</strong> <span>{imageModelName || "platform default image model"}</span></li>
+                <li><strong>Input:</strong> <span>one clear, front-facing photo of an adult (JPG, PNG or WebP). If you upload a multi-view collage, the result keeps that collage layout.</span></li>
+                <li><strong>Output:</strong> <span>one 1:1 presenter reference photo — head and shoulders, plain studio background, photorealistic, same face and hairstyle.</span></li>
+                <li><strong>Fixed instruction:</strong> <span>{TWIN_PORTRAIT_PROMPT}</span></li>
+              </ul>
+            </details>
           </div>
           <button className={styles.primary} type="submit" disabled={!canCreate}><span>{busy ? "Saving…" : "Save & queue simulation"}</span></button>
           </fieldset>
