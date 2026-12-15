@@ -1,5 +1,6 @@
 import { aidreamcapesTemplateSitemapMedia } from "./aidreamcapes-template-sitemap";
 import { isListingPublicPath, templateKindPath } from "@/lib/listing-pagination";
+import aidreamcapesListingPaginationPaths from "./aidreamcapes-listing-pagination-paths.json";
 import { aidreamcapesV2ResponsivePosterSrc } from "./aidreamcapes-v2-responsive-images";
 import { listAidreamcapesMediaDetailEntries, listAidreamcapesExampleGalleryEntries } from "@/lib/aidreamcapes-workspace/media-cards.server";
 import { mediaDetailPath, mediaWatchPath } from "@/lib/aidreamcapes-workspace/media-detail";
@@ -1404,6 +1405,23 @@ export async function sitemapEntriesForSite(state: PlatformState, site: Site): P
           priority: sitemapPriorityForPath(flatPath)
         });
       }
+    }
+    // Paginated listing pages (`/templates/video/page2`,
+    // `/industries/<slug>/page2`, ...) are indexable standalone SSR pages
+    // with self canonicals. Keep their list in sync with the pager links the
+    // listing renderer emits.
+    for (const path of aidreamcapesListingPaginationPaths) {
+      const loc = sitemapUrl(site, path);
+      if (entries.has(loc)) continue;
+      const basePath = path.replace(/\/(?:gallery\/)?page\d+$/, "");
+      const baseEntry = entries.get(sitemapUrl(site, basePath));
+      entries.set(loc, {
+        loc,
+        images: baseEntry?.images ?? [],
+        ...(baseEntry?.lastmod ? { lastmod: baseEntry.lastmod } : {}),
+        changefreq: sitemapChangeFrequencyForPath(path),
+        priority: sitemapPriorityForPath(path)
+      });
     }
   }
   return (await Promise.all([...entries.values()].map(async (entry) => {
