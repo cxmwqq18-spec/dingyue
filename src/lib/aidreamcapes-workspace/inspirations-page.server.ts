@@ -4,6 +4,7 @@ import { listAidreamcapesInspirationEntries } from "@/lib/aidreamcapes-workspace
 import { resolveInspirationIndustryCategories } from "@/lib/aidreamcapes-workspace/media-placement.server";
 import { mediaDetailIntro, mediaDetailPrompt } from "@/lib/aidreamcapes-workspace/media-detail";
 import { inspirationCategoryLookup } from "@/lib/aidreamcapes-inspirations";
+import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import { INSPIRATIONS_PAGE_SIZE, inspirationExampleLinks, type InspirationCard, type InspirationExample, type InspirationPage } from "@/lib/aidreamcapes-inspirations-types";
 
 // The inspiration library projects the same relational detail cards that own
@@ -66,7 +67,7 @@ export async function getWorkspaceInspirationPage(params: { offset?: number; kin
       ref: `slug:${entry.publicSlug}`,
       label: entry.label,
       prompt: entry.prompt,
-      imageSrc: entry.image.src,
+      imageSrc: aidreamcapesV2ResponsivePosterSrc(entry.image.src),
       imageAlt,
       toolSlug: toolSlugFromOwner(entry.ownerSlug, entry.tool),
       pageSlug: entry.ownerSlug,
@@ -100,7 +101,12 @@ export async function getWorkspaceInspirationPage(params: { offset?: number; kin
       id: card.id, label: card.label, imageSrc: card.imageSrc, imageAlt: card.imageAlt,
       pageTitle: card.pageTitle, kind: card.kind, description: card.description, category: card.category,
       prompt: mediaDetailPrompt({ prompt: card.prompt }),
-      ...(entry.video ? { video: entry.video } : {}),
+      ...(entry.video ? {
+        video: {
+          ...entry.video,
+          ...(entry.video.poster ? { poster: { ...entry.video.poster, src: aidreamcapesV2ResponsivePosterSrc(entry.video.poster.src) } } : {})
+        }
+      } : {}),
       ...(entry.duration !== undefined ? { duration: entry.duration } : {}),
       ...inspirationExampleLinks(card, params.basePath)
     };

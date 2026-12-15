@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Trash2, UserRound } from "lucide-react";
+import { Plus, Search, Trash2, UserRound, Video } from "lucide-react";
 import type { ActorAsset } from "@/lib/aidreamcapes-workspace/types";
 import styles from "./presenters-library.module.css";
 
@@ -10,12 +10,14 @@ import styles from "./presenters-library.module.css";
  * the right. Assets only lists the customer's own uploads, so this page is the
  * single home for every actor.
  */
-export function PresentersLibrary({ actors = [], customerId, busy = false, onDelete, onLogin }: {
+export function PresentersLibrary({ actors = [], customerId, busy = false, onDelete, onLogin, onUse, onCreate }: {
   actors?: ActorAsset[];
   customerId?: string;
   busy?: boolean;
   onDelete: (actor: ActorAsset) => void;
   onLogin?: () => void;
+  onUse?: (actor: ActorAsset) => void;
+  onCreate?: () => void;
 }) {
   const [query, setQuery] = useState("");
   // Tabs instead of a side-by-side layout: the owner asked for one list at a
@@ -46,6 +48,16 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
           <Trash2 size={15} aria-hidden="true" />
         </button>
       )}
+      <button
+        type="button"
+        className={styles.use}
+        disabled={busy}
+        onClick={() => onUse?.(actor)}
+        aria-label={`Use ${actor.name} in a video`}
+      >
+        <Video size={14} aria-hidden="true" />
+        <span>Use</span>
+      </button>
     </li>
   );
 
@@ -97,6 +109,15 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
       </button>)}
     </div>
     <section aria-labelledby={`presenter-tab-${tab}`} className={styles.column} id="presenter-grid" role="tabpanel">
+      {tab === "owned" && (
+        <div className={styles.ownedBar}>
+          <p>{owned.length ? "Your actors are private to your account." : "Create an actor from a clear portrait to use in your videos."}</p>
+          <button type="button" className={styles.create} disabled={busy} onClick={onCreate}>
+            <Plus size={15} aria-hidden="true" />
+            <span>Create actor</span>
+          </button>
+        </div>
+      )}
       {activeList.length
         ? <ul className={styles.grid}>{activeList.map((actor) => card(actor, tab === "owned"))}</ul>
         : <p className={styles.empty}>{activeEmpty}</p>}

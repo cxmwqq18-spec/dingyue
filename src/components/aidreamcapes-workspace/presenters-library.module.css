@@ -199,6 +199,78 @@
   height: 28px;
 }
 
+.use {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--purple, #6035ff);
+  border-radius: 9px;
+  background: var(--purple, #6035ff);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.use:disabled,
+.create:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+:global([class*="workspace_dark"]) .use {
+  color: #10131a;
+}
+
+.use:focus-visible,
+.create:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--purple, #6035ff) 70%, var(--surface, #fff));
+  outline-offset: 2px;
+}
+
+.ownedBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 11px;
+  background: var(--canvas, #f4f5f9);
+}
+
+.ownedBar p {
+  margin: 0;
+  color: var(--muted, #73777d);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.create {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--ink, #101623);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.create:hover:not(:disabled) {
+  border-color: var(--purple, #6035ff);
+}
+
 .delete {
   position: absolute;
   top: 8px;

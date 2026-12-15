@@ -40,8 +40,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
   }, [open, siteId]);
 
   useEffect(() => {
-    if (!open || loading || !templates.length) return;
-    const frame = requestAnimationFrame(() => firstCardRef.current?.focus());
+    if (!open) return;
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -50,11 +49,14 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
     }
 
     document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [loading, onClose, open, templates.length]);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, open]);
+
+  useEffect(() => {
+    if (!open || loading || !templates.length) return;
+    const frame = requestAnimationFrame(() => firstCardRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [loading, open, templates.length]);
 
   if (!open) return null;
 

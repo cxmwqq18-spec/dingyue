@@ -30,7 +30,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { csrfHeader, customerJsonHeaders } from "@/lib/client-csrf";
 import { dispatchCustomerBootstrapInvalidation } from "@/components/storefront/customer-bootstrap-events";
 import { StorefrontInstantLink } from "@/components/storefront/storefront-instant-link";
-import type { CreditEntryOutlineShot, GenerationDetail, PublicCustomer, ThemeRuntimeAsset, ThemeRuntimeData, ThemeRuntimeDownloadEntry, ThemeRuntimeGenerationContext, ThemeRuntimeJob, ThemeRuntimeLedgerEntry, ThemeRuntimePagination } from "@/lib/types";
+import type { CreditEntryOutlineShot, GenerationDetail, PublicCustomer, ThemeRuntimeAsset, ThemeRuntimeData, ThemeRuntimeGenerationContext, ThemeRuntimeJob, ThemeRuntimeLedgerEntry, ThemeRuntimePagination } from "@/lib/types";
 import { storefrontAccessibleMediaAlt, storefrontMeaningfulAlt } from "@/lib/storefront-media-alt";
 import { storefrontLocaleForRequestIdentity } from "@/lib/storefront-locale";
 import type { LucideIcon } from "lucide-react";
@@ -80,7 +80,6 @@ const accountPrefetchTargets: Array<{ list?: AccountList; section: AccountSectio
   { section: "credits", list: "ledger" },
   { section: "purchases", list: "orders" },
   { section: "generation", list: "jobs" },
-  { section: "downloads", list: "downloads" },
   { section: "downloads", list: "assets" },
   { section: "albums", list: "albums" },
   { section: "models", list: "models" },
@@ -374,7 +373,7 @@ function AccountCard({
       {state.status === "loading" ? <LoadingBlock title={loadingTitle} /> : null}
       {state.status === "error" ? <ErrorBlock onRetry={() => setRetryNonce((current) => current + 1)} /> : null}
       {state.status === "ready" ? children(state.runtime, state.runtime.pagination) : null}
-      {state.status === "ready" && state.runtime.pagination && onPageChange ? (
+      {state.status === "ready" && state.runtime.pagination && onPageChange && (state.runtime.pagination.total > 0 || section !== "downloads") ? (
         <PaginationControls onChange={onPageChange} pagination={state.runtime.pagination} />
       ) : null}
     </div>
@@ -1496,73 +1495,6 @@ function GenerationCard({ runtime, siteId, variant = "classic" }: { runtime: The
   );
 }
 
-function DownloadsHistoryCard({
-  onRemoveRecord,
-  removingRecordId,
-  runtime
-}: {
-  onRemoveRecord?: (entry: ThemeRuntimeDownloadEntry) => void;
-  removingRecordId?: string | null;
-  runtime: ThemeRuntimeData;
-}) {
-  const formatDate = useAccountDateLabel();
-  const downloads = runtime.downloads ?? [];
-  return (
-    <div className="grid gap-5">
-      <SectionHeader icon={Download} kicker="Downloads" title="Download history" subtitle="Review files downloaded from this account. Preview, poster, and Range requests are not logged here." />
-      <div className="grid gap-3">
-        {downloads.length ? downloads.map((entry) => {
-          const fileAvailable = entry.fileAvailable !== false && Boolean(entry.downloadUrl);
-          return (
-            <div className="grid gap-3 rounded-[8px] border border-[var(--account-border)] bg-[var(--account-surface-elevated)] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" key={entry.id}>
-              <div className="flex min-w-0 items-center gap-3">
-                <MediaThumb alt="" className="h-14 w-14 rounded-[8px]" mimeType={entry.mimeType} previewStatus={entry.previewStatus} previewUrl={entry.previewUrl} />
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-[var(--account-strong)]">{entry.label}</p>
-                  <p className="mt-1 text-xs text-[var(--account-muted)]">{formatDate(entry.createdAt)} - {entry.mimeType ?? "asset"}</p>
-                </div>
-              </div>
-              {onRemoveRecord ? (
-                <div className="flex items-center gap-2">
-                  {fileAvailable && entry.downloadUrl ? (
-                    <a className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-[var(--account-border-strong)] bg-[var(--account-field)] px-3 py-2 text-xs font-semibold text-[var(--account-text)] transition hover:bg-[var(--account-hover-bg)]" download href={entry.downloadUrl}>
-                      Download
-                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center justify-center rounded-[8px] border border-[var(--account-border)] bg-[var(--account-panel-soft)] px-3 py-2 text-xs font-semibold text-[var(--account-subtle)]">
-                      File unavailable
-                    </span>
-                  )}
-                  <button
-                    aria-label={`Remove ${entry.label} from download history`}
-                    className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-[var(--account-border)] bg-[var(--account-surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--account-muted)] transition hover:border-[var(--account-border-strong)] hover:text-[var(--account-text)] disabled:opacity-60"
-                    disabled={removingRecordId === entry.id}
-                    onClick={() => onRemoveRecord(entry)}
-                    type="button"
-                  >
-                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    Remove
-                  </button>
-                </div>
-              ) : fileAvailable && entry.downloadUrl ? (
-                <a className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-[var(--account-border-strong)] bg-[var(--account-field)] px-3 py-2 text-xs font-semibold text-[var(--account-text)] transition hover:bg-[var(--account-hover-bg)]" download href={entry.downloadUrl}>
-                  Download
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
-                </a>
-              ) : (
-                <span className="inline-flex items-center justify-center rounded-[8px] border border-[var(--account-border)] bg-[var(--account-panel-soft)] px-3 py-2 text-xs font-semibold text-[var(--account-subtle)]">
-                  File unavailable
-                </span>
-              )}
-            </div>
-          );
-        }) : <EmptyState>No downloads recorded yet. Full asset downloads will be logged here.</EmptyState>}
-      </div>
-    </div>
-  );
-}
-
 function ReadyAssetsCard({
   onRemoveAsset,
   removingAssetId,
@@ -1700,7 +1632,6 @@ export function CustomerAccountDataIsland({
   const [checkoutNotice, setCheckoutNotice] = useState<{ success: boolean; order: string }>({ success: false, order: "" });
   const [pages, setPages] = useState<Record<string, PageState>>({});
   const [downloadsReload, setDownloadsReload] = useState(0);
-  const [removingRecordId, setRemovingRecordId] = useState<string | null>(null);
   const [removingAssetId, setRemovingAssetId] = useState<string | null>(null);
   const [removeNotice, setRemoveNotice] = useState<{ error?: string; removed: number } | null>(null);
   // Timestamps render in UTC until the browser mounts, then reformat with the
@@ -1719,7 +1650,6 @@ export function CustomerAccountDataIsland({
 
   useEffect(() => {
     setRemoveNotice(null);
-    setRemovingRecordId(null);
     setRemovingAssetId(null);
   }, [activeSection]);
 
@@ -1815,28 +1745,6 @@ export function CustomerAccountDataIsland({
       setRemoveNotice({ error: error instanceof Error ? error.message : "asset_delete_unavailable", removed: 0 });
     } finally {
       setRemovingAssetId(null);
-    }
-  }
-
-  async function removeDownloadRecord(entryId: string, label: string) {
-    if (!window.confirm(`Remove “${label}” from your download history? Your files and account data are not affected.`)) return;
-    setRemovingRecordId(entryId);
-    setRemoveNotice(null);
-    try {
-      const response = await fetch(`/api/sites/${siteId}/customer/downloads/${encodeURIComponent(entryId)}`, {
-        credentials: "same-origin",
-        headers: customerJsonHeaders(siteId),
-        method: "DELETE"
-      });
-      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; removed?: number; error?: string };
-      if (!response.ok || !data.ok) throw new Error(data.error || "download_record_unavailable");
-      purgeCachedSections(["downloads", "overview"]);
-      setDownloadsReload((current) => current + 1);
-      setRemoveNotice({ removed: 1 });
-    } catch (error) {
-      setRemoveNotice({ error: error instanceof Error ? error.message : "download_record_unavailable", removed: 0 });
-    } finally {
-      setRemovingRecordId(null);
     }
   }
 
@@ -1944,47 +1852,26 @@ export function CustomerAccountDataIsland({
         </AccountCard>
       ) : null}
       {activeSection === "downloads" ? (
-        <>
-          <AccountCard
-            customerId={customer.id}
-            id="account-downloads"
-            list="downloads"
-            loadingTitle="Download history"
-            onPageChange={(next) => updatePageState("downloads", "downloads", next)}
-            pageState={pageState("downloads", "downloads")}
-            reloadNonce={downloadsReload}
-            section="downloads"
-            siteId={siteId}
-          >
-            {(runtime) => (
-              <DownloadsHistoryCard
-                onRemoveRecord={aivideosUgcAccount ? (entry) => void removeDownloadRecord(entry.id, entry.label) : undefined}
-                removingRecordId={removingRecordId}
-                runtime={runtime}
-              />
-            )}
-          </AccountCard>
-          <AccountCard
-            customerId={customer.id}
-            id="account-ready-assets"
-            list="assets"
-            loadingTitle="Ready assets"
-            onPageChange={(next) => updatePageState("downloads", "assets", next)}
-            pageState={pageState("downloads", "assets")}
-            reloadNonce={downloadsReload}
-            section="downloads"
-            siteId={siteId}
-          >
-            {(runtime) => (
-              <ReadyAssetsCard
-                onRemoveAsset={aivideosUgcAccount ? (asset) => void removeCustomerAsset(asset) : undefined}
-                removingAssetId={removingAssetId}
-                runtime={runtime}
-                siteSlug={siteSlug}
-              />
-            )}
-          </AccountCard>
-        </>
+        <AccountCard
+          customerId={customer.id}
+          id="account-ready-assets"
+          list="assets"
+          loadingTitle="Ready assets"
+          onPageChange={(next) => updatePageState("downloads", "assets", next)}
+          pageState={pageState("downloads", "assets")}
+          reloadNonce={downloadsReload}
+          section="downloads"
+          siteId={siteId}
+        >
+          {(runtime) => (
+            <ReadyAssetsCard
+              onRemoveAsset={aivideosUgcAccount ? (asset) => void removeCustomerAsset(asset) : undefined}
+              removingAssetId={removingAssetId}
+              runtime={runtime}
+              siteSlug={siteSlug}
+            />
+          )}
+        </AccountCard>
       ) : null}
       {activeSection === "albums" && !hideStudioExtras ? (
         <AccountCard

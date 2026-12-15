@@ -23,6 +23,9 @@
 .listStatus { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 4px; font-size: 11.5px; color: #73777d; }
 .listEnd { grid-column: 1 / -1; margin: 2px 0 0; font-size: 10.5px; color: #b3b8c2; text-align: center; }
 .empty { grid-column: 1 / -1; margin: 4px; font-size: 12px; color: #73777d; line-height: 1.5; }
+.empty p { margin: 0 0 10px; }
+.emptyCta { display: inline-flex; align-items: center; min-height: 34px; padding: 7px 12px; border-radius: 9px; background: var(--purple, #6035ff); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; }
+:global([class*="workspace_dark"]) .emptyCta { color: #10131a; }
 
 /* Middle: editor — settings and actions sit left of the preview. The pane keeps
    to the viewport height; on short screens its own content scrolls inside. */

@@ -102,11 +102,12 @@ function taskVersions(task: WorkspaceTask): SubtitleVersion[] {
   return versions;
 }
 
-export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }: {
+export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted, createVideoHref }: {
   siteId: string;
   csrfToken?: string;
   activeJob: SubtitleActiveJob | null;
   onJobStarted: (job: SubtitleActiveJob) => void;
+  createVideoHref?: string;
 }) {
   const requestRoot = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc`;
   const [items, setItems] = useState<WorkspaceTask[]>([]);
@@ -409,7 +410,10 @@ export function SubtitleWorkbench({ siteId, csrfToken, activeJob, onJobStarted }
           {listLoading && <p className={styles.listStatus} role="status"><Loader2 className={styles.spin} size={14} aria-hidden /> Loading your videos…</p>}
           {!listLoading && listError && <p className={styles.error} role="alert">{listError}</p>}
           {!listLoading && !items.length && !listError && (
-            <p className={styles.empty}>No finished videos yet. Create a video first, then come back to add subtitles.</p>
+            <div className={styles.empty}>
+              <p>No finished videos yet. Create a video first, then come back to add subtitles.</p>
+              {createVideoHref && <a className={styles.emptyCta} href={createVideoHref}>Create a video</a>}
+            </div>
           )}
           <div ref={sentinelRef} aria-hidden="true" />
           {loadingMore && <p className={styles.listStatus} role="status"><Loader2 className={styles.spin} size={13} aria-hidden /> Loading more…</p>}

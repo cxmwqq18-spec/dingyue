@@ -3092,7 +3092,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         {view === "analytics" && (customer ? <AnalyticsWorkbench siteId={siteId} csrfToken={csrfToken} disabled={working} /> : <section className={styles.panel}><h1>Performance</h1><p>Log in to import and compare your advertising results.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "analytics"))}`}>Log in</a></section>)}
         {view === "chat" && (customer ? <AgentChatWorkbench siteId={siteId} csrfToken={csrfToken} /> : <section className={styles.panel}><h1>AI Assistant</h1><p>Log in to chat with your AI assistant.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "chat"))}`}>Log in</a></section>)}
         {view === "subtitles" && subtitleNotice && <div className={styles.notice} role="status"><span>{subtitleNotice}</span><button className={styles.iconButton} onClick={() => setSubtitleNotice("")} aria-label="Dismiss message"><X size={15} /></button></div>}
-        {view === "subtitles" && (customer ? <SubtitleWorkbench siteId={siteId} csrfToken={csrfToken} activeJob={subtitleJob} onJobStarted={onSubtitleJobStarted} /> : <section className={styles.panel}><h1>Subtitle Studio</h1><p>Log in to add subtitles to your finished videos.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "subtitles"))}`}>Log in</a></section>)}
+        {view === "subtitles" && (customer ? <SubtitleWorkbench siteId={siteId} csrfToken={csrfToken} activeJob={subtitleJob} onJobStarted={onSubtitleJobStarted} createVideoHref={workspaceViewHref(basePath, "video")} /> : <section className={styles.panel}><h1>Subtitle Studio</h1><p>Log in to add subtitles to your finished videos.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "subtitles"))}`}>Log in</a></section>)}
 
         {view === "teams" && <TeamBrandWorkbench siteId={siteId} customerId={customer?.id ?? ""} csrfToken={csrfToken} disabled={working} />}
 
@@ -3159,6 +3159,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           busy={working}
           onDelete={(actor) => { void deleteActor(actor); }}
           onLogin={() => continueToLoginWithDraft()}
+          onUse={(actor) => { setComposerActorId(actor.actorId); void navigate("video"); }}
+          onCreate={() => {
+            void (async () => {
+              await navigate("actors");
+              setActorSearch(""); setActorGenderFilter("all");
+              setCreatingClone(false); setCreatingActor(true);
+              setActorDraft({ name: "", gender: "female", ageRange: "25-30", imageUrl: "", languages: ["en"] });
+              setModal("actors");
+              window.setTimeout(() => document.querySelector<HTMLElement>("[data-actor-form]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 160);
+            })();
+          }}
         />}
 
         {view === "library" && <>
@@ -3188,14 +3199,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               className={styles.librarySelect}
               aria-pressed={selectionMode}
               aria-controls="library-bulk-actions"
-              disabled={!customer || loading || bulkDeleting}
+              disabled={!customer || loading || bulkDeleting || libraryItems.length === 0}
               onClick={() => { if (selectionMode) exitSelectionMode(); else setSelectionMode(true); }}
             >
               <Check size={15} />
               <span>{selectionMode ? "Selecting" : "Select"}</span>
             </button>
           </div>
-          {selectionMode && <div id="library-bulk-actions" className={styles.selectionBar} role="region" aria-label="Bulk actions">
+          {selectionMode && libraryItems.length > 0 && <div id="library-bulk-actions" className={styles.selectionBar} role="region" aria-label="Bulk actions">
             <span className={styles.selectionCount} role="status" aria-live="polite">{selectedLibraryCount} selected</span>
             {selectionHasInFlight && <span className={styles.selectionNote}>Videos still generating are skipped.</span>}
             <div className={styles.selectionActions}>
@@ -3562,6 +3573,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       </div>
     </section></div>}
     {modal === "skills" && (() => {
+      const skillQuery = skillSearch.trim().toLowerCase();
+      const filteredSkills = promptSkills.filter((skill) => !skillQuery || `${skill.title} ${skill.summary}`.toLowerCase().includes(skillQuery));
       const detailSkill = skillDetailSlug ? promptSkills.find((skill) => skill.slug === skillDetailSlug) : undefined;
       const detailGuide = detailSkill ? PROMPT_SKILL_GUIDES[detailSkill.slug] : undefined;
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Choose a prompt style">
@@ -3587,13 +3600,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         </div> : <>
           <label className={styles.searchBox}><Search size={14} aria-hidden="true" /><input type="search" value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search prompt styles" aria-label="Search prompt styles" /></label>
           <div className={styles.skillList}>
-            {promptSkills.filter((skill) => !skillSearch.trim() || `${skill.title} ${skill.summary}`.toLowerCase().includes(skillSearch.trim().toLowerCase())).map((skill) => <div key={skill.slug} className={`${styles.skillItem} ${composerSkillSlug === skill.slug ? styles.skillItemActive : ""}`}>
+            {filteredSkills.map((skill) => <div key={skill.slug} className={`${styles.skillItem} ${composerSkillSlug === skill.slug ? styles.skillItemActive : ""}`}>
               <button type="button" className={styles.skillItemMain} onClick={() => { setComposerSkillSlug(skill.slug); closeModal(); }}>
                 <span><strong>{skill.title}</strong>{skill.isDefault ? <small>Default</small> : null}</span>
                 <p>{skill.summary}</p>
               </button>
               <button type="button" className={styles.skillItemMore} onClick={() => setSkillDetailSlug(skill.slug)} aria-label={`View details for ${skill.title}`}>Details</button>
             </div>)}
+            {!filteredSkills.length ? <p className={styles.help} role="status">No prompt styles match your search.</p> : null}
           </div>
         </>}
       </section></div>;
