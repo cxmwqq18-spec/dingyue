@@ -209,7 +209,10 @@ async function fetchPublicHtml(start: URL): Promise<{ url: URL; html: string }> 
       }
       continue;
     }
-    if (!response.body) throw new ProductUrlImportError("product_url_fetch_failed");
+    if (!response.body) {
+      if (response.status === 404 || response.status === 410) throw new ProductUrlImportError("product_page_not_found");
+      throw new ProductUrlImportError("product_url_fetch_failed");
+    }
     if (response.contentType && !/^(text\/html|application\/xhtml\+xml)$/.test(response.contentType)) {
       throw new ProductUrlImportError("product_page_unsupported");
     }

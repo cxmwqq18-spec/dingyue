@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import Module from "node:module";
+import { Readable } from "node:stream";
+import ts from "typescript";
+
+// Contract smoke for product-page image import:
+//   - WebP/AVIF product photos (including AIVideosUGC's own og:image) must be
+//     accepted and normalized to JPEG by importImageFromUrl;
+//   - a 404 product page must surface product_page_not_found instead of being
+//     reported as a generic fetch failure.
+// Network access is stubbed so the test is deterministic.
+process.env.PRODUCT_IMPORT_ALLOW_NON_PUBLIC = "1";
+
+const root = process.cwd();
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "aidreamcapes-product-image-import-"));
+const originalLoad = Module._load;
+
+const compile = (sourcePath, outName) => {
+  const result = ts.transpileModule(fs.readFileSync(sourcePath, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
+  });
+  const target = path.join(temp, outName);
+  fs.writeFileSync(target, result.outputText);
+  return target;
+};
+
+const sharpModule = (await import("sharp")).default;
+const sharp = sharpModule;
+
+const webp = await sharp({
+  create: { width: 400, height: 400, channels: 3, background: { r: 210, g: 120, b: 60 } }
+}).webp().toBuffer();
+const jpeg = await sharp({
+  create: { width: 400, height: 400, channels: 3, background: { r: 20, g: 120, b: 200 } }
+}).jpeg().toBuffer();
+
+const pageHtml = `<!doctype html><html><head>
+  <title>Fallback title</title>
+  <meta property="og:title" content="Coffee Maker"/>
+  <meta property="og:image" content="https://shop.example/images/photo.webp"/>
+</head><body></body></html>`;
+
+const httpsMock = {
+  request(url, _options, callback) {
+    const href = String(url);
+    const request = {
+      on() {
+        return request;
+      },
+      end() {
+        let status = 200;
+        let headers = {};
+        let body = Buffer.alloc(0);
+        if (href.endsWith("/missing")) {
+          status = 404;
+          headers = { "content-type": "text/html" };
+        } else if (href.endsWith("/images/photo.webp")) {
+          headers = { "content-type": "image/webp" };
+          body = webp;
+        } else if (href.endsWith("/images/photo.jpg")) {
+          headers = { "content-type": "image/jpeg" };
+          body = jpeg;
+        } else if (href.endsWith("/product")) {
+          headers = { "content-type": "text/html; charset=utf-8" };
+          body = Buffer.from(pageHtml);
+        } else {
+          status = 404;
+          headers = { "content-type": "text/html" };
+        }
+        const response = Readable.from(body.length ? [body] : []);
+        response.statusCode = status;
+        response.headers = headers;
+        callback(response);
+      },
+      destroy() {}
+    };
+    return request;
+  }
+};
+
+let productUrlModule;
+Module._load = function (request, parent, isMain) {
+  if (request === "server-only") return {};
+  if (request === "node:https") return httpsMock;
+  if (request === "sharp") return sharp;
+  if (request === "@/lib/aidreamcapes-create-intent") return { cleanProductUrl: (value) => value };
+  if (request === "@/lib/product-url-import") return productUrlModule;
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+try {
+  compile(path.join(root, "src/lib/product-url-import.ts"), "product-url-import.js");
+  compile(path.join(root, "src/lib/aidreamcapes-workspace/product-brief.ts"), "product-brief.js");
+  const require = createRequire(path.join(temp, "entry.cjs"));
+  productUrlModule = require("./product-url-import.js");
+  const brief = require("./product-brief.js");
+
+  const prepared = await productUrlModule.importImageFromUrl("https://shop.example/images/photo.webp");
+  assert.equal(prepared.mimeType, "image/jpeg", "WebP product photos must be normalized to JPEG");
+  assert.equal(prepared.bytes[0], 0xff);
+  assert.equal(prepared.bytes[1], 0xd8);
+  assert.equal(prepared.bytes[2], 0xff);
+  const metadata = await sharp(prepared.bytes).metadata();
+  assert.equal(metadata.format, "jpeg");
+  assert.equal(metadata.width, 400);
+
+  const jpegResult = await productUrlModule.importImageFromUrl("https://shop.example/images/photo.jpg");
+  assert.equal(jpegResult.mimeType, "image/jpeg");
+  assert.equal(jpegResult.bytes[0], 0xff);
+
+  const preview = await brief.previewProductBrief("https://shop.example/product");
+  assert.equal(preview.draft.title?.value, "Coffee Maker");
+  assert.deepEqual(
+    preview.draft.detectedImages.map((image) => image.value),
+    ["https://shop.example/images/photo.webp"],
+    "the preview must keep the WebP candidate so the import step can normalize it"
+  );
+
+  await assert.rejects(
+    () => brief.previewProductBrief("https://shop.example/missing"),
+    (error) => error?.code === "product_page_not_found",
+    "a 404 product page must report product_page_not_found in the preview"
+  );
+  await assert.rejects(
+    () => productUrlModule.importProductFromUrl("https://shop.example/missing"),
+    (error) => error?.code === "product_page_not_found",
+    "a 404 product page must report product_page_not_found in the single-photo import"
+  );
+
+  console.log("PASS: product image import accepts WebP and reports missing pages");
+} finally {
+  Module._load = originalLoad;
+  fs.rmSync(temp, { recursive: true, force: true });
+}

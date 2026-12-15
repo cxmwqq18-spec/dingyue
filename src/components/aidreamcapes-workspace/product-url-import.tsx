@@ -154,6 +154,7 @@ function errorMessage(code: string | undefined, status: number): string {
   if (code === "product_url_blocked") return "We can’t open that link. Use a public HTTPS product page or upload a photo instead.";
   if (code === "product_image_not_found") return "We couldn’t find a product photo on that page. Upload a photo instead.";
   if (code === "product_image_unsupported") return "The product photo can’t be used. Upload a JPG or PNG instead.";
+  if (code === "product_page_not_found") return "That page was not found. Check the link and try again.";
   if (code === "product_page_unsupported") return "We couldn’t read that product page. Upload a photo instead.";
   if (code === "product_url_fetch_failed") return "We couldn’t load that product page. Check the link or try another public page.";
   if (status === 401 || status === 403) return "Please log in again to import a product photo.";

@@ -27,6 +27,7 @@ export type ProductUrlImportErrorCode =
   | "product_url_invalid"
   | "product_url_blocked"
   | "product_url_fetch_failed"
+  | "product_page_not_found"
   | "product_page_unsupported"
   | "product_image_not_found"
   | "product_image_unsupported";
@@ -224,7 +225,12 @@ async function fetchPublic(start: URL, accept: string, maxBytes: number): Promis
       current = normalizeProductPageUrl(new URL(response.location, current).toString());
       continue;
     }
-    if (!response.body) throw new ProductUrlImportError("product_url_fetch_failed");
+    if (!response.body) {
+      if (response.status === 404 || response.status === 410) {
+        throw new ProductUrlImportError(accept.startsWith("image/") ? "product_image_not_found" : "product_page_not_found");
+      }
+      throw new ProductUrlImportError("product_url_fetch_failed");
+    }
     return { url: current, contentType: response.contentType, body: response.body };
   }
   throw new ProductUrlImportError("product_url_fetch_failed");
@@ -381,11 +387,12 @@ export async function importImageFromUrl(value: unknown): Promise<{ bytes: Buffe
     throw new ProductUrlImportError("product_url_invalid", 400);
   }
   if (url.protocol !== "https:" || !url.hostname) throw new ProductUrlImportError("product_url_invalid", 400);
-  const response = await fetchPublic(url, "image/jpeg,image/png,image/*;q=0.8", MAX_IMAGE_BYTES);
-  const mimeType = (response.contentType.split(";")[0] ?? "").trim().toLowerCase();
-  if (mimeType !== "image/jpeg" && mimeType !== "image/png") throw new ProductUrlImportError("product_image_unsupported");
+  const response = await fetchPublic(url, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", MAX_IMAGE_BYTES);
   if (!response.body.length) throw new ProductUrlImportError("product_image_not_found");
-  return { bytes: response.body, mimeType, sourceUrl: response.url.toString() };
+  // Sniff the bytes and normalize WebP / AVIF / GIF (common on storefronts and
+  // our own pages) to JPEG instead of rejecting every non-JPEG/PNG response.
+  const prepared = await prepareProductImage(response.body);
+  return { bytes: prepared.bytes, mimeType: prepared.mimeType, sourceUrl: response.url.toString() };
 }
 
 export async function importProductFromUrl(value: unknown): Promise<ImportedProduct> {
