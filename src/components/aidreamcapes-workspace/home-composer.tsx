@@ -620,16 +620,15 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   }, [imageInput, imageMode, imageQualities, imageResolutions, onImageInputChange, selectedImageModel, selectedImageQuality, selectedImageResolution]);
   const imageModelUnavailable = Boolean(selectedImageModel && !selectedImageModel.available);
   const noImageModel = imageMode && imageModels.length === 0;
-  // Quick-start chips: the active chip is the one whose instruction the prompt
-  // still starts with (the customer may append their own description below it).
-  const imageActivePreset = activeImagePreset(imageInput.prompt);
+  // Quick-start chips select the purpose only. The instruction is added by the
+  // server from `toolId`, so the prompt box keeps the customer's own words.
+  // Drafts written by the previous behaviour still start with the instruction;
+  // `activeImagePreset` is kept as a fallback so those still highlight.
+  const imageActivePreset = imageInput.toolId !== "custom"
+    ? imageInput.toolId
+    : activeImagePreset(imageInput.prompt);
   const applyImagePreset = (id: Exclude<WorkspaceImageTool, "custom">) => {
-    const instruction = IMAGE_TOOL_INSTRUCTIONS[id];
-    const rest = promptWithoutImageInstruction(imageInput.prompt);
-    const nextPrompt = `${instruction}${rest ? `\n\n${rest}` : ""}`.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
-    // `toolId` stays "custom": the instruction already lives in the editable
-    // prompt, so the server must not prepend it a second time.
-    onImageInputChange({ ...imageInput, toolId: "custom", prompt: nextPrompt });
+    onImageInputChange({ ...imageInput, toolId: imageInput.toolId === id ? "custom" : id });
   };
   const families = catalog?.familyPickerEnabled ? catalog.families ?? [] : [];
   const familyMode = Boolean(catalog?.familyPickerEnabled);
@@ -762,12 +761,15 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             </button>
           ))}
         </div>}
+        {imageMode && imageInput.toolId !== "custom" ? <p className={styles.imagePresetHint}>{IMAGE_PRESET_CHIPS.find((chip) => chip.id === imageInput.toolId)?.hint}</p> : null}
         <MentionPrompt
           value={promptValue}
           onChange={(next) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)); }}
           references={mentionReferences}
           placeholder={placeholderOverride ?? (imageMode
-            ? "Describe the image you want. Type @ to place a photo you added — e.g. “@img1 on a marble counter, soft daylight, 3:4”."
+            ? (imageInput.toolId !== "custom"
+                ? "Add your own details (optional) — e.g. “hands holding the bottle, soft daylight, 3:4”."
+                : "Describe the image you want. Type @ to place a photo you added — e.g. “@img1 on a marble counter, soft daylight, 3:4”.")
             : videoMode
               ? "Describe the shot. Type @ to place a photo you added — e.g. “@img1 on a wooden table, slow push-in, warm light”."
               : "Describe the product and the story in one or two sentences — the storyboard is written from this text.")}

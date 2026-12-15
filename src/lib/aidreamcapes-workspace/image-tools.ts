@@ -29,10 +29,17 @@ export const IMAGE_TOOL_INSTRUCTIONS: Record<Exclude<WorkspaceImageTool, "custom
 
 export const IMAGE_TOOL_KEYS: WorkspaceImageTool[] = ["custom", ...Object.keys(IMAGE_TOOL_INSTRUCTIONS) as Array<Exclude<WorkspaceImageTool, "custom">>];
 
-/** Quick-start chips above the prompt, in presentation order. */
-export const IMAGE_PRESET_CHIPS: Array<{ id: Exclude<WorkspaceImageTool, "custom">; label: string }> = [
-  { id: "white-background", label: "White background" },
-  { id: "change-background", label: "Change background" },
-  { id: "lifestyle-photos", label: "Lifestyle photo" },
-  { id: "model-photos", label: "Model photo" }
+/**
+ * Quick-start chips above the prompt, in presentation order.
+ *
+ * A chip only selects the purpose. The instruction is added by the server, so
+ * the prompt box stays the customer's own description — earlier the chip wrote
+ * the instruction into the box, which pushed the customer's text down and made
+ * the control look like an unexplained wall of English.
+ */
+export const IMAGE_PRESET_CHIPS: Array<{ id: Exclude<WorkspaceImageTool, "custom">; label: string; hint: string }> = [
+  { id: "white-background", label: "White background", hint: "Pure white background; the product itself is kept as photographed." },
+  { id: "change-background", label: "Change background", hint: "Replace the background, keep the product unchanged." },
+  { id: "lifestyle-photos", label: "Lifestyle photo", hint: "Place the product in a real-life setting you describe." },
+  { id: "model-photos", label: "Model photo", hint: "Show the product with a model, without inventing claims." }
 ];

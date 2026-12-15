@@ -29,6 +29,7 @@
 .imagePreset:disabled { cursor: default; opacity: .55; }
 .imagePresetActive, .imagePresetActive:hover:not(:disabled) { border-color: var(--composer-accent); color: var(--composer-accent); background: color-mix(in srgb, var(--composer-accent) 10%, var(--surface, #fff)); }
 .imagePreset:focus-visible { outline: 2px solid var(--composer-accent); outline-offset: 2px; }
+.imagePresetHint { margin: 6px 0 0; color: var(--muted, #73777d); font-size: 11.5px; line-height: 1.4; }
 .characterCount { display: block; text-align: right; font-size: 11px; color: var(--muted, #73777d); margin-top: 2px; }
 
 /* Template the prompt came from: cover, title and the spec that was applied. */
