@@ -72,6 +72,20 @@ function createChip(reference: MentionReference): HTMLElement {
 }
 
 /**
+ * Remove mention tokens that point at a reference which was detached (an actor
+ * or photo removed from the draft), so the prompt never keeps a dead `@act1`.
+ */
+export function pruneMissingMentions(value: string, references: MentionReference[]): string {
+  const valid = new Set(references.map((reference) => `${reference.kind ?? "image"}:${reference.index}`));
+  const pruned = value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string) => {
+    const kind = kindFromToken(token);
+    return valid.has(`${kind}:${Number(rawIndex)}`) ? match : "";
+  });
+  if (pruned === value) return value;
+  return pruned.replace(/ {2,}/g, " ").replace(/(^|\n) +/g, "$1").replace(/[ \t]+$/g, "");
+}
+
+/**
  * Rebuild the editor DOM from a serialized value: `@imgN` becomes a chip when
  * that reference is still attached, and stays plain text when it is not.
  */
@@ -214,14 +228,17 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
+    // A detached reference must not leave a dead token behind in the prompt.
+    const pruned = pruneMissingMentions(value, references);
+    if (pruned !== value) { emit(pruned); return; }
     const domValue = serializeMentionPrompt(editor);
     const dangling = [...editor.querySelectorAll<HTMLElement>(`.${styles.chip}`)]
-      .some((chip) => !references.some((reference) => String(reference.index) === chip.dataset.mentionIndex));
+      .some((chip) => !references.some((reference) => (reference.kind ?? "image") === (chip.dataset.mentionKind || "image") && String(reference.index) === chip.dataset.mentionIndex));
     if (domValue === value && !dangling) return;
     const active = document.activeElement === editor;
     editor.replaceChildren(buildNodes(value, references));
     if (active) placeCaretAtEnd(editor);
-  }, [value, references, referenceKey]);
+  }, [value, references, referenceKey, emit]);
 
   useEffect(() => {
     if (!anchor) return;
