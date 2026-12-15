@@ -28,6 +28,7 @@ export type ProductUrlImportErrorCode =
   | "product_url_blocked"
   | "product_url_fetch_failed"
   | "product_page_not_found"
+  | "product_page_blocked"
   | "product_page_unsupported"
   | "product_image_not_found"
   | "product_image_unsupported";
@@ -145,7 +146,15 @@ function publicOnlyLookup(
   });
 }
 
-type RawResponse = { status: number; location?: string; contentType: string; body?: Buffer };
+type RawResponse = { status: number; location?: string; contentType: string; body?: Buffer; blocked?: boolean };
+
+/** Bot challenges / rate limits mean the page exists but refuses automated
+ * reads; report that separately from a network failure. */
+function isChallengeStatus(status: number, headers: IncomingMessage["headers"]): boolean {
+  if (status === 401 || status === 403 || status === 429) return true;
+  return /challenge/i.test(String(headers["x-vercel-mitigated"] ?? ""))
+    || /challenge/i.test(String(headers["cf-mitigated"] ?? ""));
+}
 
 function decodedStream(response: IncomingMessage): NodeJS.ReadableStream {
   const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
@@ -178,13 +187,14 @@ function requestOnce(url: URL, accept: string, maxBytes: number): Promise<RawRes
     }, (response) => {
       const status = response.statusCode ?? 0;
       const contentType = String(response.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+      const blocked = isChallengeStatus(status, response.headers);
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
-        return finish(undefined, { status, location: String(response.headers.location), contentType });
+        return finish(undefined, { status, location: String(response.headers.location), contentType, blocked });
       }
       if (status < 200 || status >= 300) {
         response.resume();
-        return finish(undefined, { status, contentType });
+        return finish(undefined, { status, contentType, blocked });
       }
       const declared = Number(response.headers["content-length"] ?? "");
       if (Number.isFinite(declared) && declared > maxBytes) {
@@ -226,8 +236,10 @@ async function fetchPublic(start: URL, accept: string, maxBytes: number): Promis
       continue;
     }
     if (!response.body) {
+      const isImage = accept.startsWith("image/");
+      if (response.blocked) throw new ProductUrlImportError(isImage ? "product_image_unsupported" : "product_page_blocked");
       if (response.status === 404 || response.status === 410) {
-        throw new ProductUrlImportError(accept.startsWith("image/") ? "product_image_not_found" : "product_page_not_found");
+        throw new ProductUrlImportError(isImage ? "product_image_not_found" : "product_page_not_found");
       }
       throw new ProductUrlImportError("product_url_fetch_failed");
     }
@@ -293,6 +305,59 @@ function largerShopifyRendition(url: URL): URL {
   return next;
 }
 
+function largestSrcsetUrl(value: string): string | undefined {
+  let best: { url: string; weight: number } | undefined;
+  for (const part of value.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const [candidate, ...descriptorParts] = trimmed.split(/\s+/);
+    if (!candidate) continue;
+    const descriptor = descriptorParts.join(" ");
+    const width = descriptor.match(/^(\d+(?:\.\d+)?)w$/i);
+    const density = descriptor.match(/^(\d+(?:\.\d+)?)x$/i);
+    const weight = width ? Number(width[1]) : density ? Number(density[1]) * 10_000 : 1;
+    if (!best || weight > best.weight) best = { url: candidate, weight };
+  }
+  return best?.url;
+}
+
+const IMAGE_URL_SKIP = /(?:^|[/_.-])(?:logo|icon|favicon|sprite|spacer|pixel|tracking|badge|avatar|placeholder)(?:[_.-]|$)/i;
+
+/** Photo candidates from body <img> tags. Used only when the page publishes no
+ * Open Graph / JSON-LD product image; tiny icons and obvious chrome are skipped
+ * and the import step still enforces the minimum pixel size. */
+function imageTagCandidates(html: string, pageUrl: URL): URL[] {
+  const urls: URL[] = [];
+  for (const tag of Array.from(html.matchAll(/<img\b[^>]*>/gi), (match) => tagAttributes(match[0]))) {
+    const width = Number(tag.width ?? "");
+    const height = Number(tag.height ?? "");
+    if ((Number.isFinite(width) && width > 0 && width < MIN_IMAGE_SIDE)
+      || (Number.isFinite(height) && height > 0 && height < MIN_IMAGE_SIDE)) continue;
+    const rawCandidates = [
+      tag.src,
+      tag["data-src"],
+      tag["data-original"],
+      tag["data-lazy-src"],
+      tag.srcset ? largestSrcsetUrl(tag.srcset) : undefined,
+      tag["data-srcset"] ? largestSrcsetUrl(tag["data-srcset"]) : undefined
+    ];
+    for (const raw of rawCandidates) {
+      const value = typeof raw === "string" ? raw.trim() : "";
+      if (!value || /^(?:data|blob|javascript):/i.test(value)) continue;
+      try {
+        const url = normalizeProductPageUrl(new URL(value, pageUrl).toString());
+        if (url.pathname.toLowerCase().endsWith(".svg") || url.pathname.toLowerCase().endsWith(".ico")) continue;
+        if (IMAGE_URL_SKIP.test(url.pathname)) continue;
+        if (!urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
+      } catch {
+        // Skip links that are not public https images.
+      }
+    }
+    if (urls.length >= 8) break;
+  }
+  return urls;
+}
+
 /** Product name and image candidates from a product page, best first. */
 export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: string; imageUrls: URL[] } {
   const head = html.slice(0, MAX_HTML_BYTES);
@@ -330,6 +395,11 @@ export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: st
       if (!imageUrls.some((existing) => existing.toString() === url.toString())) imageUrls.push(url);
     } catch {
       // Skip links that are not public https images.
+    }
+  }
+  if (!imageUrls.length) {
+    for (const url of imageTagCandidates(head, pageUrl)) {
+      if (!imageUrls.some((existing) => existing.toString() === url.toString())) imageUrls.push(url);
     }
   }
   const title = cleanTitle(products.map((product) => product.name).find((name) => typeof name === "string"))

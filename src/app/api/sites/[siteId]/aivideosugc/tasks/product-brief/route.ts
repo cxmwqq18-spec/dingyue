@@ -49,8 +49,10 @@ export async function POST(request: NextRequest, { params }: Context) {
         })
         .catch((error) => {
           const job = jobs.get(jobId);
+          const code = error instanceof Error ? error.message : "product_url_fetch_failed";
+          console.warn(JSON.stringify({ event: "product_brief_failed", url: typeof body.url === "string" ? body.url.slice(0, 500) : "", code }));
           if (!job) return;
-          job.status = "failed"; job.error = error instanceof Error ? error.message : "product_url_fetch_failed"; job.expiresAt = Date.now() + JOB_TTL_MS;
+          job.status = "failed"; job.error = code; job.expiresAt = Date.now() + JOB_TTL_MS;
         });
       return workspaceResponse({ ok: true, jobId }, 202);
     }

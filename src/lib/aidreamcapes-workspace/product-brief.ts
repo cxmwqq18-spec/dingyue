@@ -48,7 +48,7 @@ export type ProductBriefPreview = {
   draft: ProductBriefDraft;
 };
 
-type RawHtmlResponse = { status: number; location?: string; contentType: string; body?: Buffer };
+type RawHtmlResponse = { status: number; location?: string; contentType: string; body?: Buffer; blocked?: boolean };
 type MetaEntry = { property?: string; name?: string; itemprop?: string; content?: string };
 type ImageSource = { value: string; label: string; confidence: BriefConfidence };
 
@@ -123,6 +123,12 @@ function decodedStream(response: IncomingMessage): NodeJS.ReadableStream {
   return response;
 }
 
+function isChallengeStatus(status: number, headers: IncomingMessage["headers"]): boolean {
+  if (status === 401 || status === 403 || status === 429) return true;
+  return /challenge/i.test(String(headers["x-vercel-mitigated"] ?? ""))
+    || /challenge/i.test(String(headers["cf-mitigated"] ?? ""));
+}
+
 function requestHtmlOnce(url: URL, deadline: number): Promise<RawHtmlResponse> {
   return new Promise((resolve, reject) => {
     const timeoutMs = Math.max(1, deadline - Date.now());
@@ -148,13 +154,14 @@ function requestHtmlOnce(url: URL, deadline: number): Promise<RawHtmlResponse> {
     }, (response) => {
       const status = response.statusCode ?? 0;
       const contentType = String(response.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+      const blocked = isChallengeStatus(status, response.headers);
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
-        return finish(undefined, { status, location: String(response.headers.location), contentType });
+        return finish(undefined, { status, location: String(response.headers.location), contentType, blocked });
       }
       if (status < 200 || status >= 300) {
         response.resume();
-        return finish(undefined, { status, contentType });
+        return finish(undefined, { status, contentType, blocked });
       }
       const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
       if (encoding && !["identity", "gzip", "x-gzip", "deflate", "br"].includes(encoding)) {
@@ -210,6 +217,7 @@ async function fetchPublicHtml(start: URL): Promise<{ url: URL; html: string }> 
       continue;
     }
     if (!response.body) {
+      if (response.blocked) throw new ProductUrlImportError("product_page_blocked");
       if (response.status === 404 || response.status === 410) throw new ProductUrlImportError("product_page_not_found");
       throw new ProductUrlImportError("product_url_fetch_failed");
     }
@@ -444,7 +452,7 @@ export function parseProductBriefHtml(html: string, pageUrlInput: string | URL):
     seenImages.add(value);
     const matchingSource = imageSources.find((source) => normalizeImageCandidate(source.value, pageUrl)?.toString() === value);
     detectedImages.push({
-      ...sourced(value, value, matchingSource?.label ?? "Product page image metadata", matchingSource?.confidence ?? "low"),
+      ...sourced(value, value, matchingSource?.label ?? "Product page image", matchingSource?.confidence ?? "low"),
       sourcePageUrl: pageSourceUrl
     });
     if (detectedImages.length >= MAX_IMAGES) break;
@@ -467,16 +475,18 @@ export function parseProductBriefHtml(html: string, pageUrlInput: string | URL):
 }
 
 
+type RawJsonResponse = { status: number; location?: string; body?: unknown };
+
 /** Minimal JSON fetch with the same SSRF guard/timeout as the HTML path. */
-function requestJsonOnce(url: URL, deadline: number): Promise<unknown> {
+function requestJsonOnce(url: URL, deadline: number): Promise<RawJsonResponse> {
   return new Promise((resolve, reject) => {
     const timeoutMs = Math.max(1, deadline - Date.now());
     let settled = false;
-    const finish = (error?: Error, value?: unknown) => {
+    const finish = (error?: Error, value?: RawJsonResponse) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (error) reject(error); else resolve(value);
+      if (error) reject(error); else resolve(value!);
     };
     const request = https.request(url, {
       method: "GET",
@@ -487,9 +497,9 @@ function requestJsonOnce(url: URL, deadline: number): Promise<unknown> {
       const status = response.statusCode ?? 0;
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
-        return finish(new ProductUrlImportError("product_url_fetch_failed"));
+        return finish(undefined, { status, location: String(response.headers.location) });
       }
-      if (status < 200 || status >= 300) { response.resume(); return finish(new ProductUrlImportError("product_url_fetch_failed")); }
+      if (status < 200 || status >= 300) { response.resume(); return finish(undefined, { status }); }
       const chunks: Buffer[] = [];
       let bytes = 0;
       response.on("data", (chunk: Buffer) => {
@@ -498,7 +508,7 @@ function requestJsonOnce(url: URL, deadline: number): Promise<unknown> {
         chunks.push(chunk);
       });
       response.on("end", () => {
-        try { finish(undefined, JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+        try { finish(undefined, { status, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }); }
         catch { finish(new ProductUrlImportError("product_page_unsupported")); }
       });
       response.on("error", (error) => finish(error));
@@ -512,13 +522,32 @@ function requestJsonOnce(url: URL, deadline: number): Promise<unknown> {
   });
 }
 
+/** Shopify's /products/<handle>.js can live on a primary domain that the
+ * storefront URL redirects to; follow those hops with the same public-URL guard. */
+async function fetchShopifyJson(start: URL, deadline: number): Promise<unknown> {
+  let current = start;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (Date.now() >= deadline) throw new ProductUrlImportError("product_url_fetch_failed");
+    const response = await requestJsonOnce(current, deadline);
+    if (response.location) {
+      current = normalizeSafeHttpsUrl(new URL(response.location, current).toString());
+      continue;
+    }
+    if (response.status < 200 || response.status >= 300 || response.body === undefined) {
+      throw new ProductUrlImportError("product_url_fetch_failed");
+    }
+    return response.body;
+  }
+  throw new ProductUrlImportError("product_url_fetch_failed");
+}
+
 /** Shopify stores expose /products/<handle>.js — far faster than parsing HTML. */
 async function previewShopifyProduct(start: URL): Promise<ProductBriefPreview | undefined> {
-  const match = start.pathname.match(/^\/products\/([^/?#]+)/);
+  const match = start.pathname.match(/(?:^|\/)(?:[a-z]{2}(?:-[a-z]{2})?\/)?products\/([^/?#]+)/i);
   if (!match) return undefined;
   const jsonUrl = new URL(`/products/${match[1]}.js`, start.origin);
   const deadline = Date.now() + Math.min(REQUEST_TIMEOUT_MS, 6_000);
-  const raw = await requestJsonOnce(jsonUrl, deadline).catch(() => undefined);
+  const raw = await fetchShopifyJson(jsonUrl, deadline).catch(() => undefined);
   if (!raw || typeof raw !== "object") return undefined;
   const product = raw as Record<string, unknown>;
   const titleText = cleanText(product.title, 180);

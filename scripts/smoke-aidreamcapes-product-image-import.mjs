@@ -44,6 +44,22 @@ const pageHtml = `<!doctype html><html><head>
   <meta property="og:image" content="https://shop.example/images/photo.webp"/>
 </head><body></body></html>`;
 
+const imageTagHtml = `<!doctype html><html><head>
+  <title>Image Tag Product</title>
+</head><body>
+  <img src="/images/logo.png" width="600" height="600" alt="Logo">
+  <img src="/images/icon.png" width="16" height="16" alt="Icon">
+  <img src="/images/photo.webp" width="600" height="600" alt="Product">
+</body></html>`;
+
+const shopifyJson = JSON.stringify({
+  title: "Shopify Widget",
+  description: "A widget from the Shopify product endpoint.",
+  images: ["https://shop.example/images/photo.webp"],
+  price: 1999,
+  variants: [{ title: "Default", price: 1999 }]
+});
+
 const httpsMock = {
   request(url, _options, callback) {
     const href = String(url);
@@ -58,15 +74,27 @@ const httpsMock = {
         if (href.endsWith("/missing")) {
           status = 404;
           headers = { "content-type": "text/html" };
+        } else if (href.endsWith("/blocked")) {
+          status = 429;
+          headers = { "content-type": "text/html", "x-vercel-mitigated": "challenge" };
         } else if (href.endsWith("/images/photo.webp")) {
           headers = { "content-type": "image/webp" };
           body = webp;
         } else if (href.endsWith("/images/photo.jpg")) {
           headers = { "content-type": "image/jpeg" };
           body = jpeg;
+        } else if (href.endsWith("/products/widget.js")) {
+          status = 301;
+          headers = { location: "/products/widget-2.js", "content-type": "text/html" };
+        } else if (href.endsWith("/products/widget-2.js")) {
+          headers = { "content-type": "application/json" };
+          body = Buffer.from(shopifyJson);
         } else if (href.endsWith("/product")) {
           headers = { "content-type": "text/html; charset=utf-8" };
           body = Buffer.from(pageHtml);
+        } else if (href.endsWith("/img-only")) {
+          headers = { "content-type": "text/html; charset=utf-8" };
+          body = Buffer.from(imageTagHtml);
         } else {
           status = 404;
           headers = { "content-type": "text/html" };
@@ -131,7 +159,34 @@ try {
     "a 404 product page must report product_page_not_found in the single-photo import"
   );
 
-  console.log("PASS: product image import accepts WebP and reports missing pages");
+  await assert.rejects(
+    () => brief.previewProductBrief("https://shop.example/blocked"),
+    (error) => error?.code === "product_page_blocked",
+    "a bot-challenge response must report product_page_blocked"
+  );
+  await assert.rejects(
+    () => productUrlModule.importProductFromUrl("https://shop.example/blocked"),
+    (error) => error?.code === "product_page_blocked",
+    "the single-photo import must also report product_page_blocked"
+  );
+
+  const imageTagPreview = await brief.previewProductBrief("https://shop.example/img-only");
+  assert.equal(imageTagPreview.draft.title?.value, "Image Tag Product");
+  assert.deepEqual(
+    imageTagPreview.draft.detectedImages.map((image) => image.value),
+    ["https://shop.example/images/photo.webp"],
+    "a page without product metadata falls back to large body <img> tags and skips logos/icons"
+  );
+
+  const shopifyPreview = await brief.previewProductBrief("https://shop.example/en-us/products/widget");
+  assert.equal(shopifyPreview.draft.title?.value, "Shopify Widget", "localized Shopify URLs use the product JSON endpoint");
+  assert.deepEqual(
+    shopifyPreview.draft.detectedImages.map((image) => image.value),
+    ["https://shop.example/images/photo.webp"],
+    "Shopify JSON redirects and images are followed"
+  );
+
+  console.log("PASS: product image import accepts WebP, img fallback, Shopify JSON and blocked/missing pages");
 } finally {
   Module._load = originalLoad;
   fs.rmSync(temp, { recursive: true, force: true });

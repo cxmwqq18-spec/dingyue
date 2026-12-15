@@ -1343,6 +1343,7 @@ function productLinkImportErrorMessage(error: string | undefined, status: number
   if (error === "product_image_not_found") return "We couldn't find a product photo on that page. Upload your product photo instead.";
   if (error === "product_image_unsupported") return "The product photo on that page can't be used. Upload a JPG or PNG of your product instead.";
   if (error === "product_page_not_found") return "That page was not found. Check the link and try again.";
+  if (error === "product_page_blocked") return "This site blocks automated page reading. Upload a product photo instead.";
   if (error === "product_page_unsupported") return "That page couldn't be read. Upload your product photo instead.";
   return "We couldn't open that page right now. Try again, or upload your product photo instead.";
 }
