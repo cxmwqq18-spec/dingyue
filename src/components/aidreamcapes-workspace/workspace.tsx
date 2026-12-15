@@ -428,8 +428,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Composer prompt entries all funnel through here so no code path — typing,
   // templates, suggestions, restored handoffs — can exceed the limit even when
   // the DOM maxLength is bypassed programmatically.
-  const handleComposerPrompt = useCallback((value: string) => setPrompt(value.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)), []);
-  const [prompt, setPrompt] = useState(initialPreset?.kind === "video" ? initialPreset.prompt : initialHandoff?.prompt ?? "");
   // Wan3.0 提示词优化：视频工作台类型选择 + 优化任务状态（提交/轮询/结果）。
   const [composerVideoType, setComposerVideoType] = useState<string>("general");
   // 提示词优化 skill（管理员维护的技能文件）；空串 = 站点默认。
@@ -445,6 +443,28 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [quickStartSceneId, setQuickStartSceneId] = useState<SceneSchema["id"] | "">(initialCatalog?.scenes.find((scene) => scene.id === initialSceneId)?.id ?? "");
   const [draftReferenceUrls, setDraftReferenceUrls] = useState<string[]>([]);
   const [composerTab, setComposerTab] = useState<HomeComposerTab>(initialPreset?.kind === "video" ? "AI Video" : "AI Video");
+  // Each module + composer tab keeps its own prompt: AI Video, Text to Video,
+  // AI Image, AI Multi … never overwrite each other's text.
+  const [promptByTab, setPromptByTab] = useState<Record<string, string>>(() => ({
+    [`${initialView}:AI Video`]: initialPreset?.kind === "video" ? initialPreset.prompt : initialHandoff?.prompt ?? ""
+  }));
+  const promptKey = `${view}:${composerTab}`;
+  const prompt = promptByTab[promptKey] ?? "";
+  const promptKeyRef = useRef(promptKey);
+  promptKeyRef.current = promptKey;
+  const writePromptAt = useCallback((key: string, value: string) => {
+    setPromptByTab((current) => current[key] === value ? current : { ...current, [key]: value });
+  }, []);
+  const setPrompt = useCallback((next: React.SetStateAction<string>) => {
+    const key = promptKeyRef.current;
+    setPromptByTab((current) => {
+      const prev = current[key] ?? "";
+      const resolved = typeof next === "function" ? (next as (value: string) => string)(prev) : next;
+      if (resolved === prev && Object.prototype.hasOwnProperty.call(current, key)) return current;
+      return { ...current, [key]: resolved };
+    });
+  }, []);
+  const handleComposerPrompt = useCallback((value: string) => writePromptAt(promptKey, value.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)), [promptKey, writePromptAt]);
   const [multiCastIds, setMultiCastIds] = useState<string[]>([]);
   const [multiCastPickerOpen, setMultiCastPickerOpen] = useState(false);
   const [composerDuration, setComposerDuration] = useState<TaskInput["options"]["duration"]>(initialPreset?.duration ?? initialHandoff?.duration ?? 15);
@@ -509,7 +529,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [actorDraft, setActorDraft] = useState({ name: "", gender: "female" as "female" | "male", ageRange: "25-30", imageUrl: "", languages: ["en"] as TaskInput["options"]["language"][] });
   const [quotes, setQuotes] = useState<Record<string, ActionQuote>>({});
   const [imageInput, setImageInput] = useState<HomeComposerImageInput>({ prompt: initialPreset?.kind === "photo" ? initialPreset.prompt : initialView === "images" ? initialHandoff?.prompt ?? "" : "", assetUrls: initialPreset?.kind === "photo" ? (initialPreset.referenceImageUrls ?? []).slice(0, 4) : [], aspect: initialPreset?.kind === "photo" ? initialPreset.aspect : initialView === "images" ? initialHandoff?.aspect ?? "1:1" : "1:1", toolId: initialPreset?.kind === "photo" ? initialPreset.imageTool : initialImageTool });
-  useImageDraft(siteId, customer?.id, imageInput, setImageInput, initialPreset?.kind === "photo" || (initialView === "images" && Boolean(initialHandoff?.prompt)));
+  useImageDraft(siteId, customer?.id, imageInput, setImageInput, initialPreset?.kind === "photo" || (initialView === "images" && Boolean(initialHandoff?.prompt)), view === "images" ? "images" : "home");
   const [imageQuote, setImageQuote] = useState<ActionQuote | null>(null);
   // AI Image: the composer footer shows the quoted price of the chosen model.
   const composerImageCreditsNote = imageQuote?.available && imageQuote.credits != null
@@ -1207,7 +1227,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // modules saves the current draft and restores the target module's draft, so
   // editing one module never leaks into another.
   type ComposerDraft = {
-    prompt: string; composerVideoType: string; composerSkillSlug: string; composerTab: HomeComposerTab;
+    composerVideoType: string; composerSkillSlug: string; composerTab: HomeComposerTab;
     multiCastIds: string[]; composerDuration: TaskInput["options"]["duration"]; composerAspect: TaskInput["options"]["aspect"];
     composerModel: string; composerResolution: string; composerActorId: string; composerProducts: ComposerProduct[];
     composerTitle: string; imageInput: HomeComposerImageInput; videoReferenceUrls: string[]; videoReferenceFiles: string[];
@@ -1216,14 +1236,13 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const composerDrafts = useRef<Record<string, ComposerDraft>>({});
   function captureComposerDraft(): ComposerDraft {
     return {
-      prompt, composerVideoType, composerSkillSlug, composerTab, multiCastIds,
+      composerVideoType, composerSkillSlug, composerTab, multiCastIds,
       composerDuration, composerAspect, composerModel, composerResolution, composerActorId,
       composerProducts, composerTitle, imageInput, videoReferenceUrls, videoReferenceFiles,
       audioReferenceFiles, activeCuratedTitle
     };
   }
   function applyComposerDraft(draft: ComposerDraft) {
-    setPrompt(draft.prompt);
     setComposerVideoType(draft.composerVideoType);
     setComposerSkillSlug(draft.composerSkillSlug);
     setComposerTab(draft.composerTab);
@@ -1243,7 +1262,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
   function resetComposerDraft() {
     applyComposerDraft({
-      prompt: "", composerVideoType: "general", composerSkillSlug: "", composerTab: "AI Video", multiCastIds: [],
+      composerVideoType: "general", composerSkillSlug: "", composerTab: "AI Video", multiCastIds: [],
       composerDuration: 15, composerAspect: "9:16", composerModel: "", composerResolution: "", composerActorId: "",
       composerProducts: [], composerTitle: "", imageInput: { prompt: "", assetUrls: [], aspect: "1:1", toolId: initialImageTool },
       videoReferenceUrls: [], videoReferenceFiles: [], audioReferenceFiles: [], activeCuratedTitle: ""
@@ -1983,9 +2002,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       void navigate("actors");
       return;
     }
+    const targetTab = item.sceneId === "text_to_video" ? "AI Video Agent" : "AI Video";
     const navigation = navigate("home");
-    setComposerTab(item.sceneId === "text_to_video" ? "AI Video Agent" : "AI Video");
-    setPrompt(String(item.input.fields.description ?? item.input.creativeDirection ?? Object.values(item.input.fields).find((value) => typeof value === "string" && value.trim()) ?? ""));
+    setComposerTab(targetTab);
+    writePromptAt(`home:${targetTab}`, String(item.input.fields.description ?? item.input.creativeDirection ?? Object.values(item.input.fields).find((value) => typeof value === "string" && value.trim()) ?? ""));
     if (item.input.modelId) setComposerModel(item.input.modelId);
     setComposerAspect(item.input.options.aspect);
     setComposerDuration(item.input.options.duration);
@@ -2308,7 +2328,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   /** Featured video → prompt template + one reference frame (no copying). */
   function applyCuratedVideo(video: CuratedVideo) {
     setComposerTab("AI Video");
-    setPrompt(video.prompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH));
+    writePromptAt(`${view}:AI Video`, video.prompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH));
     // Same model resolution as the composer so the frame count respects the
     // reference limit the customer actually sees.
     const effectiveModel = homeComposerVideoOptions(catalog, composerModel, composerAspect, composerDuration, composerResolution).model;
@@ -2325,7 +2345,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const suggestion = item.label.trim();
     setQuickStartSceneId(item.sceneId);
     setComposerTab("AI Video Agent");
-    setPrompt(`Use “${suggestion}” as the direction for a video featuring my product. Keep product details accurate and based on confirmed facts, then end with a clear call to action.`);
+    writePromptAt(`${view}:AI Video Agent`, `Use “${suggestion}” as the direction for a video featuring my product. Keep product details accurate and based on confirmed facts, then end with a clear call to action.`);
     if (item.aspect) setComposerAspect(item.aspect);
     if (item.duration) setComposerDuration(item.duration);
     window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[aria-label="Describe your video idea"]')?.focus());
@@ -2593,9 +2613,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     .filter((actor): actor is NonNullable<typeof actor> => Boolean(actor));
   const multiReferenceMax = (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.referenceImageMax ?? 4;
   const multiProductImages = videoReferenceUrls.filter((url) => !castActors.some((actor) => actor.imageUrl === url)).length;
-  const multiCapacity = multiReferenceMax - multiProductImages;
+  // Actors occupy reference slots too (their portrait is attached), so the
+  // remaining budget is the model limit minus actors minus product photos.
+  const multiCapacity = multiReferenceMax - castActors.length - multiProductImages;
   const addCastActor = (actorId: string) => {
     if (multiCastIds.includes(actorId)) return;
+    if (multiCapacity <= 0) return;
     setMultiCastIds((current) => [...current, actorId]);
     const actor = catalog?.actors.find((entry) => entry.actorId === actorId);
     if (actor) setVideoReferenceUrls((current) => current.includes(actor.imageUrl) ? current : [...current, actor.imageUrl]);
@@ -3171,7 +3194,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <p className={styles.help} style={{ maxWidth: 760 }}>Cast the actors, attach a product if they talk about one, then describe how they interact. This model accepts up to {multiReferenceMax} reference photos in total (actors + product).</p>
           </header>
           <div className={styles.castRow}>
-            <button type="button" className={styles.castAddButton} disabled={multiCastIds.length >= multiCapacity} onClick={() => setMultiCastPickerOpen(true)} title={multiCastIds.length >= multiCapacity ? `This model allows ${multiReferenceMax} references in total` : "Add actor"}><UserPlus size={18} aria-hidden="true" /><span>Add actor</span></button>
+            <button type="button" className={styles.castAddButton} disabled={multiCapacity <= 0} onClick={() => setMultiCastPickerOpen(true)} title={multiCapacity <= 0 ? `This model allows ${multiReferenceMax} references in total` : "Add actor"}><UserPlus size={18} aria-hidden="true" /><span>Add actor</span></button>
             {castActors.map((actor, index) => <div key={actor.actorId} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, border: "1px solid var(--line, #e3e6ec)", borderRadius: 12, minWidth: 180 }}>
               <span style={{ position: "relative", width: 44, height: 58, flex: "none", borderRadius: 8, background: "var(--canvas, #f4f5f9)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "var(--muted, #73777d)", overflow: "hidden" }}>
                 {actor.name.slice(0, 2).toUpperCase()}
@@ -3723,7 +3746,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (option.kind === "video") {
       setView("video");
       setComposerTab("AI Video");
-      setPrompt(option.prompt);
+      writePromptAt("video:AI Video", option.prompt);
       setComposerAspect(option.aspect);
       setComposerDuration(option.duration);
       setVideoReferenceUrls(referenceImages);

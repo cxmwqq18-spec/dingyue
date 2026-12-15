@@ -4,8 +4,11 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { HomeComposerImageInput } from "./home-composer";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 
-export function useImageDraft(siteId: string, customerId: string | undefined, input: HomeComposerImageInput, setInput: Dispatch<SetStateAction<HomeComposerImageInput>>, hasEntryInput = false) {
-  const key = `aidreamcapes:image-draft:${encodeURIComponent(siteId)}:${encodeURIComponent(customerId ?? "guest")}`;
+export function useImageDraft(siteId: string, customerId: string | undefined, input: HomeComposerImageInput, setInput: Dispatch<SetStateAction<HomeComposerImageInput>>, hasEntryInput = false, scope = "home") {
+  // Each module keeps its own image draft: the UGC Video AI Image tab and the
+  // standalone AI Image module must not restore each other's prompt/photos.
+  const scopePrefix = `${encodeURIComponent(scope)}:`;
+  const key = `aidreamcapes:image-draft:${scopePrefix}${encodeURIComponent(siteId)}:${encodeURIComponent(customerId ?? "guest")}`;
   const [readyKey, setReadyKey] = useState("");
   useEffect(() => {
     try {
@@ -13,7 +16,7 @@ export function useImageDraft(siteId: string, customerId: string | undefined, in
       const resumingGuestDraft = customerId !== undefined && params.get("resumeDraft") === "1";
       const explicitInput = !resumingGuestDraft && (hasEntryInput || ["source", "preset", "prompt", "tool", "tool_id"].some((name) => params.has(name)));
       const raw = sessionStorage.getItem(key);
-      const guestKey = `aidreamcapes:image-draft:${encodeURIComponent(siteId)}:guest`;
+      const guestKey = `aidreamcapes:image-draft:${scopePrefix}${encodeURIComponent(siteId)}:guest`;
       const guestRaw = customerId && (resumingGuestDraft || (!raw && !explicitInput)) ? sessionStorage.getItem(guestKey) : null;
       const decode = (savedRaw: string, requireFresh: boolean): HomeComposerImageInput | undefined => {
         const saved = JSON.parse(savedRaw) as { version?: unknown; savedAt?: unknown; input?: unknown };
