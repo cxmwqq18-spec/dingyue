@@ -34,6 +34,7 @@ import { type WorkspacePreset, type WorkspaceTemplateGallery, type WorkspaceTemp
 import { staticCreateSearchFromPath, staticViewHref } from "@/lib/aidreamcapes-workspace/static-routes";
 import { WorkspaceEntryBehavior } from "./entry-behavior";
 import { LibraryTaskCard, type LibraryCardMedia } from "./library-task-card";
+import { LibraryImageCard, type LibraryImageAsset } from "./library-image-card";
 import { LibraryReferenceReel, type LibraryReelItem } from "./library-reference-reel";
 import { WorkspaceSelect } from "./workspace-select";
 import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
@@ -394,10 +395,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [libraryTotal, setLibraryTotal] = useState<number | null>(null);
   const [libraryPageLoading, setLibraryPageLoading] = useState(false);
   const [libraryTab, setLibraryTab] = useState<"videos" | "images">("videos");
-  const [libraryImages, setLibraryImages] = useState<Array<{ id: string; label?: string; previewUrl: string; downloadUrl?: string; createdAt?: string; mimeType?: string }>>([]);
+  const [libraryImages, setLibraryImages] = useState<LibraryImageAsset[]>([]);
   const [libraryImagesLoading, setLibraryImagesLoading] = useState(false);
   const [libraryImagesError, setLibraryImagesError] = useState("");
   const [libraryImagesReload, setLibraryImagesReload] = useState(0);
+  const [libraryImageSearch, setLibraryImageSearch] = useState("");
+  const [libraryImageSort, setLibraryImageSort] = useState<"newest" | "oldest">("newest");
+  const [libraryImageSelection, setLibraryImageSelection] = useState(false);
+  const [libraryImageSelected, setLibraryImageSelected] = useState<ReadonlySet<string>>(new Set());
+  const [libraryImageDeleting, setLibraryImageDeleting] = useState(false);
+  const [imageDetailAsset, setImageDetailAsset] = useState<LibraryImageAsset | null>(null);
   const [librarySearch, setLibrarySearch] = useState("");
   const [librarySearchDebounced, setLibrarySearchDebounced] = useState("");
   const [librarySort, setLibrarySort] = useState<"newest" | "oldest">("newest");
@@ -1045,16 +1052,50 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const url = `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets?kind=image&role=output&limit=60`;
     fetch(url, { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`http_${response.status}`)))
-      .then((payload: { assets?: Array<{ id: string; label?: string; previewUrl: string; downloadUrl?: string; createdAt?: string; mimeType?: string }> }) => {
+      .then((payload: { assets?: Array<LibraryImageAsset & { mimeType?: string }> }) => {
         if (cancelled) return;
-        const rows = (payload.assets || []).filter((asset) => typeof asset.mimeType === "string" ? asset.mimeType.startsWith("image/") : true)
-          .sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? "")));
+        const rows = (payload.assets || []).filter((asset) => (typeof asset.mimeType === "string" ? asset.mimeType.startsWith("image/") : true) && asset.previewStatus !== "loading");
         setLibraryImages(rows);
       })
       .catch(() => { if (!cancelled) { setLibraryImages([]); setLibraryImagesError("Your images could not be loaded. Try again."); } })
       .finally(() => { if (!cancelled) setLibraryImagesLoading(false); });
     return () => { cancelled = true; };
   }, [customerId, libraryImagesReload, libraryTab, siteId, view]);
+
+  const deleteLibraryImage = useCallback(async (asset: LibraryImageAsset) => {
+    if (!customerId || libraryImageDeleting) return;
+    if (!window.confirm(`Delete “${asset.label || "this image"}”? This cannot be undone.`)) return;
+    setLibraryImageDeleting(true);
+    try {
+      const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets/${encodeURIComponent(asset.id)}`, { method: "DELETE", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) } });
+      if (!response.ok) throw new Error("asset_delete_failed");
+      setLibraryImages((current) => current.filter((entry) => entry.id !== asset.id));
+      setLibraryImageSelected((current) => { const next = new Set(current); next.delete(asset.id); return next; });
+      setImageDetailAsset((current) => current?.id === asset.id ? null : current);
+    } catch { setMessage("Could not delete this image. Please try again."); }
+    finally { setLibraryImageDeleting(false); }
+  }, [customerId, csrfToken, libraryImageDeleting, siteId]);
+
+  const deleteSelectedLibraryImages = useCallback(async () => {
+    if (!customerId || libraryImageDeleting) return;
+    const targets = libraryImages.filter((asset) => libraryImageSelected.has(asset.id));
+    if (!targets.length) return;
+    if (!window.confirm(`Delete ${targets.length} image${targets.length === 1 ? "" : "s"}? This cannot be undone.`)) return;
+    setLibraryImageDeleting(true);
+    const removed: string[] = [];
+    try {
+      for (const asset of targets) {
+        const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets/${encodeURIComponent(asset.id)}`, { method: "DELETE", credentials: "same-origin", headers: { ...csrfHeader(`customer_csrf_${siteId}`), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) } });
+        if (response.ok) removed.push(asset.id);
+      }
+      if (removed.length) {
+        setLibraryImages((current) => current.filter((asset) => !removed.includes(asset.id)));
+        setLibraryImageSelected(new Set());
+        setLibraryImageSelection(false);
+      } else setMessage("Could not delete the selected images.");
+    } catch { setMessage("Could not delete the selected images. Please try again."); }
+    finally { setLibraryImageDeleting(false); }
+  }, [customerId, csrfToken, libraryImageDeleting, libraryImages, libraryImageSelected, siteId]);
 
   // ------------------------------------------------------------ library pages ---
   const libraryPageCount = Math.max(1, Math.ceil((libraryTotal ?? 0) / LIBRARY_PAGE_SIZE));
@@ -3373,21 +3414,109 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             </div>
           )}
           </>}
-          {libraryTab === "images" && (!customer
-            ? <div className={styles.empty}><ImageIcon size={30} /><h3>Your images belong here</h3><p>Log in to see your generated images.</p><a href={loginHref} className={`${styles.button} ${styles.primary}`}>Log In</a></div>
-            : libraryImagesLoading
-              ? <div className={styles.empty}><Loader2 className={styles.spin} size={25} /><span>Loading your images…</span></div>
-              : libraryImagesError
-                ? <div className={styles.empty}><ImageIcon size={30} /><h3>Your images could not be loaded</h3><p>{libraryImagesError}</p><button className={styles.button} onClick={() => setLibraryImagesReload((count) => count + 1)}>Try again</button></div>
-                : libraryImages.length
-                  ? <div className={styles.taskGrid}>{libraryImages.map((asset) => <article key={asset.id} className={styles.taskCard}>
-                      <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
-                      <div className={styles.taskContent}>
-                        <h3>{asset.label || "Generated image"}</h3>
-                        <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
-                      </div>
-                    </article>)}</div>
-                  : <div className={styles.empty}><ImageIcon size={32} /><h3>No images here yet</h3><p>Open AI Image, add a product photo and a short description, then press Generate. Your generated images appear here.</p><button className={styles.button} onClick={() => void navigate("images")}>Create an image</button></div>)}
+          {libraryTab === "images" && (() => {
+            if (!customer) return <div className={styles.empty}><ImageIcon size={30} /><h3>Your images belong here</h3><p>Log in to see your generated images.</p><a href={loginHref} className={`${styles.button} ${styles.primary}`}>Log In</a></div>;
+            const query = libraryImageSearch.trim().toLowerCase();
+            const visible = libraryImages
+              .filter((asset) => !query || `${asset.label || ""}`.toLowerCase().includes(query))
+              .sort((left, right) => libraryImageSort === "newest"
+                ? String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))
+                : String(left.createdAt ?? "").localeCompare(String(right.createdAt ?? "")));
+            const selectedCount = libraryImageSelected.size;
+            const exitSelection = () => { setLibraryImageSelection(false); setLibraryImageSelected(new Set()); };
+            return <>
+              <div className={styles.libraryToolbar}>
+                <label className={styles.librarySearch}>
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={libraryImageSearch}
+                    onChange={(event) => setLibraryImageSearch(event.target.value)}
+                    placeholder="Search your images"
+                    aria-label="Search your images"
+                  />
+                </label>
+                <div className={styles.librarySort} role="group" aria-label="Sort images">
+                  <button type="button" className={`${styles.choice} ${libraryImageSort === "newest" ? styles.selected : ""}`} aria-pressed={libraryImageSort === "newest"} onClick={() => setLibraryImageSort("newest")}>Newest</button>
+                  <button type="button" className={`${styles.choice} ${libraryImageSort === "oldest" ? styles.selected : ""}`} aria-pressed={libraryImageSort === "oldest"} onClick={() => setLibraryImageSort("oldest")}>Oldest</button>
+                </div>
+                <button
+                  type="button"
+                  className={styles.librarySelect}
+                  aria-pressed={libraryImageSelection}
+                  aria-controls="library-image-bulk-actions"
+                  disabled={libraryImages.length === 0 || libraryImageDeleting}
+                  onClick={() => { if (libraryImageSelection) exitSelection(); else setLibraryImageSelection(true); }}
+                >
+                  <Check size={15} />
+                  <span>{libraryImageSelection ? "Selecting" : "Select"}</span>
+                </button>
+              </div>
+              {libraryImageSelection && libraryImages.length > 0 && <div id="library-image-bulk-actions" className={styles.selectionBar} role="region" aria-label="Bulk image actions">
+                <span className={styles.selectionCount} role="status" aria-live="polite">{selectedCount} selected</span>
+                <div className={styles.selectionActions}>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={libraryImageDeleting || selectedCount === 0}
+                    onClick={() => {
+                      for (const asset of libraryImages.filter((item) => libraryImageSelected.has(item.id))) {
+                        const link = document.createElement("a");
+                        link.href = asset.downloadUrl || asset.previewUrl;
+                        link.download = "";
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                      }
+                    }}
+                  >
+                    <Download size={15} />
+                    <span>{selectedCount > 0 ? `Download ${selectedCount}` : "Download selected"}</span>
+                  </button>
+                  <button type="button" className={`${styles.button} ${styles.selectionDanger}`} disabled={libraryImageDeleting || selectedCount === 0} onClick={() => void deleteSelectedLibraryImages()}>
+                    {libraryImageDeleting ? <Loader2 size={15} className={styles.spin} /> : <Trash2 size={15} />}
+                    <span>{libraryImageDeleting ? "Deleting…" : "Delete selected"}</span>
+                  </button>
+                  <button type="button" className={styles.button} disabled={libraryImageDeleting} onClick={exitSelection}>Cancel</button>
+                </div>
+              </div>}
+              <div className={styles.choices} style={{ marginBottom: 20 }}>
+                <button type="button" className={`${styles.choice} ${styles.selected}`} aria-pressed="true">All images</button>
+              </div>
+              {libraryImagesLoading
+                ? <div className={styles.empty}><Loader2 className={styles.spin} size={25} /><span>Loading your images…</span></div>
+                : libraryImagesError
+                  ? <div className={styles.empty}><ImageIcon size={30} /><h3>Your images could not be loaded</h3><p>{libraryImagesError}</p><button className={styles.button} onClick={() => setLibraryImagesReload((count) => count + 1)}>Try again</button></div>
+                  : visible.length
+                    ? <div className={styles.taskGrid} translate="no">{visible.map((asset) => <LibraryImageCard
+                        key={asset.id}
+                        asset={asset}
+                        selectable={libraryImageSelection}
+                        selected={libraryImageSelected.has(asset.id)}
+                        disabled={libraryImageDeleting}
+                        onToggleSelect={() => setLibraryImageSelected((current) => { const next = new Set(current); if (next.has(asset.id)) next.delete(asset.id); else next.add(asset.id); return next; })}
+                        onOpen={() => setImageDetailAsset(asset)}
+                        onDelete={() => void deleteLibraryImage(asset)}
+                      />)}</div>
+                    : libraryImages.length
+                      ? <div className={styles.empty}><ImageIcon size={30} /><h3>No images match your search</h3><p>Try a different keyword.</p></div>
+                      : <div className={styles.empty}><ImageIcon size={32} /><h3>No images here yet</h3><p>Open AI Image, add a product photo and a short description, then press Generate. Your generated images appear here.</p><button className={styles.button} onClick={() => void navigate("images")}>Create an image</button></div>}
+              {imageDetailAsset && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) setImageDetailAsset(null); }}>
+                <section className={styles.modal} role="dialog" aria-modal="true" aria-label="Image details">
+                  <div className={styles.modalHeader}>
+                    <div><h2>{imageDetailAsset.label || "Generated image"}</h2>{imageDetailAsset.createdAt ? <p className={styles.help}>{new Date(imageDetailAsset.createdAt).toLocaleString()}</p> : null}</div>
+                    <button type="button" className={styles.iconButton} onClick={() => setImageDetailAsset(null)} aria-label="Close dialog"><X size={23} /></button>
+                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageDetailAsset.previewUrl} alt={imageDetailAsset.label || "Generated image"} style={{ display: "block", maxWidth: "100%", maxHeight: "68vh", margin: "0 auto 16px", borderRadius: 12 }} />
+                  <div className={styles.row}>
+                    <a className={`${styles.button} ${styles.primary}`} href={imageDetailAsset.downloadUrl || imageDetailAsset.previewUrl} download><Download size={15} /><span>Download</span></a>
+                    <button type="button" className={`${styles.button} ${styles.selectionDanger}`} disabled={libraryImageDeleting} onClick={() => void deleteLibraryImage(imageDetailAsset)}><Trash2 size={15} /><span>Delete</span></button>
+                  </div>
+                </section>
+              </div>}
+            </>;
+          })()}
         </>}
 
         {view === "actors" && presenterStudioEnabled && <>
