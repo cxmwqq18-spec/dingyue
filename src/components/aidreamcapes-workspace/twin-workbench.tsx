@@ -13,6 +13,18 @@ export function TwinWorkbench(props: TwinWorkbenchProps) {
   return <TwinWorkspace key={`${props.siteId}:${props.customerId ?? "guest"}`} {...props} />;
 }
 
+type TwinDraft = { name?: string; portrait?: string; scene?: string; audio?: string; gender?: string; ageRange?: string };
+function twinDraftStorageKey(siteId: string, customerId?: string): string {
+  return `aivideosugc:twin-draft:${siteId}:${customerId ?? "guest"}`;
+}
+function readTwinDraft(key: string): TwinDraft {
+  if (typeof window === "undefined") return {};
+  try {
+    const parsed = JSON.parse(window.sessionStorage.getItem(key) || "null");
+    return parsed && typeof parsed === "object" ? parsed as TwinDraft : {};
+  } catch { return {}; }
+}
+
 function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }: TwinWorkbenchProps) {
   const [actors, setActors] = useState<TwinActor[]>([]);
   const [assets, setAssets] = useState<TwinAsset[]>([]);
@@ -22,15 +34,19 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
-  const [name, setName] = useState("");
-  const [portrait, setPortrait] = useState("");
-  const [scene, setScene] = useState("");
-  const [audio, setAudio] = useState("");
+  // Restore staged choices after a browser-translate forced refresh or a manual
+  // reload so the customer does not have to re-upload the portrait / scene.
+  const draftKey = twinDraftStorageKey(siteId, customerId);
+  const [initialDraft] = useState<TwinDraft>(() => readTwinDraft(draftKey));
+  const [name, setName] = useState(() => typeof initialDraft.name === "string" ? initialDraft.name : "");
+  const [portrait, setPortrait] = useState(() => typeof initialDraft.portrait === "string" ? initialDraft.portrait : "");
+  const [scene, setScene] = useState(() => typeof initialDraft.scene === "string" ? initialDraft.scene : "");
+  const [audio, setAudio] = useState(() => typeof initialDraft.audio === "string" ? initialDraft.audio : "");
   const [uploadingPortrait, setUploadingPortrait] = useState<string | null>(null);
   const [uploadingScene, setUploadingScene] = useState<string | null>(null);
   const [uploadingAudio, setUploadingAudio] = useState(false);
-  const [gender, setGender] = useState("female");
-  const [ageRange, setAgeRange] = useState("25-34");
+  const [gender, setGender] = useState(() => typeof initialDraft.gender === "string" ? initialDraft.gender : "female");
+  const [ageRange, setAgeRange] = useState(() => typeof initialDraft.ageRange === "string" ? initialDraft.ageRange : "25-34");
   const [brokenPortraits, setBrokenPortraits] = useState<ReadonlySet<string>>(new Set());
   const [imageQuote, setImageQuote] = useState<TwinImageQuote | null>(null);
   const [imageQuoteError, setImageQuoteError] = useState("");
@@ -84,6 +100,12 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   }, [allowed, base, request]);
 
   useEffect(() => { const epochs = generation; mounted.current = true; void refresh(); return () => { mounted.current = false; epochs.current++; }; }, [refresh]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(draftKey, JSON.stringify({ name, portrait, scene, audio, gender, ageRange } satisfies TwinDraft));
+    } catch { /* storage blocked */ }
+  }, [ageRange, audio, draftKey, gender, name, portrait, scene]);
 
   async function mutate(action: () => Promise<void>) {
     if (lock.current || !allowed) return;
@@ -301,7 +323,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
 
   const generateLabel = imagePending ? "Generating…" : imageCredits ? `Generate actor portrait · ${imageCredits}` : "Generate actor portrait";
 
-  return <section className={styles.workbench} aria-label="AI Twin workbench">
+  return <section className={styles.workbench} aria-label="AI Twin workbench" translate="no">
     <header className={styles.heading}><div><span className={styles.eyebrow}>YOUR PRIVATE STUDIO</span><h1><span>AI Twin</span></h1><p><span>Keep your portrait and voice reference together in a personal actor profile.</span></p></div><div className={styles.headingActions}><button type="button" className={styles.button} disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={14} aria-hidden="true" /><span>{loading ? "Refreshing…" : "Refresh"}</span></button><span className={styles.badge}>Private profiles</span></div></header>
     <div className={styles.explanation}><span className={styles.mark} aria-hidden="true">◎</span><div><h2><span>Your likeness. Your permission.</span></h2><p><span>A portrait profile is not a trained digital twin. Voice training and talking-video capabilities must be available before a cloned voice can be used.</span></p></div></div>
     {!allowed ? <div className={styles.guest}><h2><span>Build your personal actor</span></h2><p><span>Choose your own portrait and recording to create a personal actor. Your uploads and actors require an account.</span></p><a className={styles.primary} href={loginHref}><span>Log in to continue</span></a></div> : <>

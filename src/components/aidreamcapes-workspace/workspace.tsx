@@ -93,7 +93,13 @@ type Action = "storyboard" | "reroll" | "rewrite" | "generate_shot" | "restore_v
 type ActionQuote = { available: boolean; credits: number | null; currency: "credits"; quoteToken?: string; expiresAt?: string; revision?: number; reason?: string };
 /** 生成确认载荷里的商品资料：确认简报去掉 candidateImages 后的形状（服务端会再规范化）。 */
 type PendingProductBrief = Omit<ConfirmedProductBrief, "candidateImages">;
-type ImageResult = { jobs: { id: string; status: string; creditsReserved: number; createdAt?: string }[]; assets: { id: string; jobId?: string; label: string; previewUrl: string; downloadUrl?: string }[] };
+type ImageResult = { jobs: { id: string; status: string; creditsReserved: number; createdAt?: string }[]; assets: { id: string; jobId?: string; label: string; previewUrl: string; downloadUrl?: string; createdAt?: string }[] };
+const ACTIVE_IMAGE_JOB_STATUSES = ["queued", "running", "pending", "processing"];
+function isActiveImageJob(status: string): boolean { return ACTIVE_IMAGE_JOB_STATUSES.includes(status); }
+/** Newest first, capped to the gallery preview size (9). */
+function recentImageAssets<T extends { createdAt?: string }>(assets: readonly T[]): T[] {
+  return [...assets].sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))).slice(0, 9);
+}
 /** $1 first-video offer state resolved server-side (never from client hints). */
 type StarterFreeCredits =
   | { state: "not_applied" }
@@ -387,6 +393,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   });
   const [libraryTotal, setLibraryTotal] = useState<number | null>(null);
   const [libraryPageLoading, setLibraryPageLoading] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<"videos" | "images">("videos");
+  const [libraryImages, setLibraryImages] = useState<Array<{ id: string; label?: string; previewUrl: string; downloadUrl?: string; createdAt?: string; mimeType?: string }>>([]);
+  const [libraryImagesLoading, setLibraryImagesLoading] = useState(false);
+  const [libraryImagesError, setLibraryImagesError] = useState("");
+  const [libraryImagesReload, setLibraryImagesReload] = useState(0);
   const [librarySearch, setLibrarySearch] = useState("");
   const [librarySearchDebounced, setLibrarySearchDebounced] = useState("");
   const [librarySort, setLibrarySort] = useState<"newest" | "oldest">("newest");
@@ -1025,6 +1036,25 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       } catch (error) { if (!signal.aborted) setMessage((error as Error).message); }
     }, 5000, true);
   }, [customerId, request, view]);
+
+  // Library → Images tab: the customer's generated (output) images, newest first.
+  useEffect(() => {
+    if (view !== "library" || libraryTab !== "images" || !customerId || !siteId) return;
+    let cancelled = false;
+    setLibraryImagesLoading(true); setLibraryImagesError("");
+    const url = `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/assets?kind=image&role=output&limit=60`;
+    fetch(url, { credentials: "same-origin", cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`http_${response.status}`)))
+      .then((payload: { assets?: Array<{ id: string; label?: string; previewUrl: string; downloadUrl?: string; createdAt?: string; mimeType?: string }> }) => {
+        if (cancelled) return;
+        const rows = (payload.assets || []).filter((asset) => typeof asset.mimeType === "string" ? asset.mimeType.startsWith("image/") : true)
+          .sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? "")));
+        setLibraryImages(rows);
+      })
+      .catch(() => { if (!cancelled) { setLibraryImages([]); setLibraryImagesError("Your images could not be loaded. Try again."); } })
+      .finally(() => { if (!cancelled) setLibraryImagesLoading(false); });
+    return () => { cancelled = true; };
+  }, [customerId, libraryImagesReload, libraryTab, siteId, view]);
 
   // ------------------------------------------------------------ library pages ---
   const libraryPageCount = Math.max(1, Math.ceil((libraryTotal ?? 0) / LIBRARY_PAGE_SIZE));
@@ -2817,9 +2847,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             </div>
           </section>}
           {customer && composerTab === "AI Image" && <section className={styles.section} aria-labelledby="home-image-results">
-            <h2 id="home-image-results">Your images</h2>
+            <div className={styles.sectionHead}><h2 id="home-image-results">Your images</h2>{imageResults.assets.length > 0 && <button type="button" className={styles.linkButton} onClick={() => { setLibraryTab("images"); void navigate("library"); }}><span>View all images</span><ArrowRight size={14} /></button>}</div>
             <div className={styles.taskGrid} style={{ marginTop: 16 }}>
-              {imageResults.assets.map((asset) => <article key={asset.id} className={styles.taskCard}>
+              {recentImageAssets(imageResults.assets).map((asset) => <article key={asset.id} className={styles.taskCard}>
                 <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
                 <div className={styles.taskContent}>
                   <h3>{asset.label || "Generated image"}</h3>
@@ -2827,7 +2857,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                 </div>
               </article>)}
             </div>
-            {!imageResults.assets.length && !imageResults.jobs.length && <div className={styles.empty} style={{ marginTop: 16 }}>
+            {!imageResults.assets.length && !imageResults.jobs.some((job) => isActiveImageJob(job.status)) && <div className={styles.empty} style={{ marginTop: 16 }}>
               <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product photo (and an AI actor if you like) and describe the image above.</p>
             </div>}
           </section>}
@@ -3253,9 +3283,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
         {view === "library" && <>
           <div className={styles.sectionHead}>
-            <div className={styles.pageTitle}><h1>Your Library</h1><p>Pick up where you left off or download a finished video.</p></div>
-            <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate("agent")}><Plus size={16} /><span>New video</span></button>
+            <div className={styles.pageTitle}><h1>Your Library</h1><p>{libraryTab === "images" ? "Download the images you generated." : "Pick up where you left off or download a finished video."}</p></div>
+            <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate(libraryTab === "images" ? "images" : "agent")}><Plus size={16} /><span>{libraryTab === "images" ? "New image" : "New video"}</span></button>
           </div>
+          <div className={styles.choices} role="tablist" aria-label="Library type" style={{ marginBottom: 16 }}>
+            <button type="button" role="tab" aria-selected={libraryTab === "videos"} className={`${styles.choice} ${libraryTab === "videos" ? styles.selected : ""}`} onClick={() => setLibraryTab("videos")}>Videos</button>
+            <button type="button" role="tab" aria-selected={libraryTab === "images"} className={`${styles.choice} ${libraryTab === "images" ? styles.selected : ""}`} onClick={() => setLibraryTab("images")}>Images</button>
+          </div>
+          {libraryTab === "videos" && <>
           {customer && libraryItems.length > 0 && <div className={styles.notice}><span>Generated videos are kept for 15 days, then automatically deleted. Download the ones you want to keep.</span></div>}
           {customer && !loading && libraryReelItems.length > 0 && <LibraryReferenceReel items={libraryReelItems} onOpen={setDetailTaskId} />}
           <div className={styles.libraryToolbar}>
@@ -3337,6 +3372,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </nav>
             </div>
           )}
+          </>}
+          {libraryTab === "images" && (!customer
+            ? <div className={styles.empty}><ImageIcon size={30} /><h3>Your images belong here</h3><p>Log in to see your generated images.</p><a href={loginHref} className={`${styles.button} ${styles.primary}`}>Log In</a></div>
+            : libraryImagesLoading
+              ? <div className={styles.empty}><Loader2 className={styles.spin} size={25} /><span>Loading your images…</span></div>
+              : libraryImagesError
+                ? <div className={styles.empty}><ImageIcon size={30} /><h3>Your images could not be loaded</h3><p>{libraryImagesError}</p><button className={styles.button} onClick={() => setLibraryImagesReload((count) => count + 1)}>Try again</button></div>
+                : libraryImages.length
+                  ? <div className={styles.taskGrid}>{libraryImages.map((asset) => <article key={asset.id} className={styles.taskCard}>
+                      <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
+                      <div className={styles.taskContent}>
+                        <h3>{asset.label || "Generated image"}</h3>
+                        <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
+                      </div>
+                    </article>)}</div>
+                  : <div className={styles.empty}><ImageIcon size={32} /><h3>No images here yet</h3><p>Open AI Image, add a product photo and a short description, then press Generate. Your generated images appear here.</p><button className={styles.button} onClick={() => void navigate("images")}>Create an image</button></div>)}
         </>}
 
         {view === "actors" && presenterStudioEnabled && <>
@@ -3469,24 +3520,24 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {!imageInput.assetUrls.length ? "Add a product reference photo to see the price." : imageInput.toolId === "custom" && !imageInput.prompt.trim() ? "Describe your image to see the current price." : imageQuote?.available ? `This generation costs ${creditLabel(imageQuote.credits)}.` : imageQuote ? humanError(imageQuote.reason) : "Checking the current price…"}
           </p>}
           {customer && <section className={styles.section}>
-            <h2>Your images</h2>
+            <div className={styles.sectionHead}><h2>Your images</h2>{imageResults.assets.length > 0 && <button type="button" className={styles.linkButton} onClick={() => { setLibraryTab("images"); void navigate("library"); }}><span>View all images</span><ArrowRight size={14} /></button>}</div>
             <div className={styles.taskGrid} style={{ marginTop: 16 }}>
-              {imageResults.assets.map((asset) => <article key={asset.id} className={styles.taskCard}>
+              {imageResults.jobs.filter((job) => isActiveImageJob(job.status) && !imageResults.assets.some((asset) => asset.jobId === job.id)).map((job) => <article key={job.id} className={styles.taskCard}>
+                <div className={styles.taskCover}><Loader2 size={28} className={styles.spin} /></div>
+                <div className={styles.taskContent}>
+                  <h3>Generating your image…</h3>
+                  <p><span>{job.creditsReserved}</span><span> credits reserved</span></p>
+                </div>
+              </article>)}
+              {recentImageAssets(imageResults.assets).map((asset) => <article key={asset.id} className={styles.taskCard}>
                 <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
                 <div className={styles.taskContent}>
                   <h3>{asset.label || "Generated image"}</h3>
                   <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
                 </div>
               </article>)}
-              {imageResults.jobs.filter((job) => !imageResults.assets.some((asset) => asset.jobId === job.id)).map((job) => <article key={job.id} className={styles.taskCard}>
-                <div className={styles.taskCover}>{["queued", "running", "pending", "processing"].includes(job.status) ? <Loader2 size={28} className={styles.spin} /> : <ImageIcon size={30} />}</div>
-                <div className={styles.taskContent}>
-                  <h3>{["failed", "error", "cancelled"].includes(job.status) ? "Image generation did not complete" : ["completed", "succeeded"].includes(job.status) ? "Image ready — loading your result" : "Generating your image…"}</h3>
-                  <p><span>{job.creditsReserved}</span><span> credits reserved</span></p>
-                </div>
-              </article>)}
             </div>
-            {!imageResults.jobs.length && !imageResults.assets.length && <div className={styles.empty} style={{ marginTop: 16 }}>
+            {!imageResults.assets.length && !imageResults.jobs.some((job) => isActiveImageJob(job.status)) && <div className={styles.empty} style={{ marginTop: 16 }}>
               <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product reference and description above. Saved images will appear here.</p>
             </div>}
           </section>}
