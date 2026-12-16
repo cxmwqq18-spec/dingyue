@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import type { Wan30PromptSkillRef } from "@/lib/wan30-video-prompt-optimizer";
+import { normalizePromptStyleSlug, UNIFIED_PROMPT_STYLES, UNIFIED_PROMPT_STYLE_ORDER } from "@/lib/prompt-style-aliases";
 
 export type PromptSkillOption = {
   slug: string;
@@ -14,9 +15,9 @@ export type PromptSkillOption = {
 /** The built-in fallback used when a site has no PromptSkill rows yet. */
 export function builtInPromptSkill(): Wan30PromptSkillRef & { summary: string; isDefault: true } {
   return {
-    slug: "wan30-ecommerce",
-    title: "General product video",
-    summary: "General product video. Covers product, scene, shot order, sound and constraints. Pick this if you are not sure.",
+    slug: UNIFIED_PROMPT_STYLES[0].slug,
+    title: UNIFIED_PROMPT_STYLES[0].title,
+    summary: UNIFIED_PROMPT_STYLES[0].summary,
     isDefault: true,
     skillMd: WAN30_PROMPT_SKILL_MD,
     version: WAN30_PROMPT_SKILL_VERSION
@@ -29,7 +30,15 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
     select: { slug: true, title: true, summary: true, isDefault: true }
   });
-  if (rows.length) return rows.map((row) => ({ slug: row.slug, title: row.title, summary: row.summary ?? "", isDefault: row.isDefault }));
+  if (rows.length) {
+    return rows
+      .map((row) => {
+        const slug = normalizePromptStyleSlug(row.slug);
+        const unified = UNIFIED_PROMPT_STYLES.find((style) => style.slug === slug);
+        return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: slug === UNIFIED_PROMPT_STYLES[0].slug ? true : row.isDefault };
+      })
+      .sort((left, right) => (UNIFIED_PROMPT_STYLE_ORDER[left.slug] ?? 99) - (UNIFIED_PROMPT_STYLE_ORDER[right.slug] ?? 99));
+  }
   const builtIn = builtInPromptSkill();
   return [{ slug: builtIn.slug, title: builtIn.title, summary: builtIn.summary, isDefault: true }];
 }
@@ -41,10 +50,13 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
  * retired so the route can surface a clean 400.
  */
 export async function resolvePromptSkill(siteId: string, slug?: string): Promise<Wan30PromptSkillRef> {
-  const normalized = slug?.trim();
+  const normalized = normalizePromptStyleSlug(slug);
   if (normalized) {
-    const row = await prisma.promptSkill.findUnique({ where: { siteId_slug: { siteId, slug: normalized } }, select: { slug: true, title: true, skillMd: true, version: true, status: true } });
-    if (row && row.status === "active") return { slug: row.slug, title: row.title, skillMd: row.skillMd, version: row.version };
+    // Alias-aware lookup: works both before and after the PromptSkill rows are
+    // migrated to the 6 unified slugs (legacy draft slugs still resolve).
+    const rows = await prisma.promptSkill.findMany({ where: { siteId, status: "active" }, select: { slug: true, title: true, skillMd: true, version: true, status: true } });
+    const row = rows.find((candidate) => candidate.slug === normalized || normalizePromptStyleSlug(candidate.slug) === normalized);
+    if (row) return { slug: normalizePromptStyleSlug(row.slug), title: row.title, skillMd: row.skillMd, version: row.version };
     throw new Error("prompt_skill_not_found");
   }
   const row = await prisma.promptSkill.findFirst({ where: { siteId, status: "active", isDefault: true }, select: { slug: true, title: true, skillMd: true, version: true } })

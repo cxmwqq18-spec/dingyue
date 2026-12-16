@@ -6,12 +6,13 @@ import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-works
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
 import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
-import { workspaceVideoTemplate, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
+import type { WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-workspace/image-tools";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
+import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
@@ -105,6 +106,9 @@ export interface HomeComposerProps {
   /** Photos changed after the adopted prompt was optimized: ask for a re-optimize. */
   referenceMismatch?: boolean;
   onReoptimize?: () => void;
+  /** True when the current prompt came from an optimization that can be undone. */
+  optimizedNotice?: boolean;
+  onUndoPromptOptimize?: () => void;
   /** 当前模型+参数组合的积分预估文案（由父组件请求报价接口后传入）。 */
   creditsNote?: string;
   /** AI Image 标签页的积分预估文案（同样来自 /images/quote）。 */
@@ -366,7 +370,7 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, creditsNote, imageCreditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -400,7 +404,10 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // Step 3 only completes after the user actually changes an option.
   const [optionsTouched, setOptionsTouched] = useState(false);
   // One clear "what to do next" line instead of several competing hints.
-  const currentStep = !draftMode && !hasReference && (imageMode || (videoMode && canUpload)) ? 1 : !hasMention ? 2 : !optionsTouched ? 3 : 4;
+  // Text-to-Video (draftMode) has no photo step: Describe → Set options → Generate.
+  const currentStep = draftMode
+    ? (!promptValue.trim() ? 1 : !optionsTouched ? 2 : 3)
+    : (!hasReference && (imageMode || (videoMode && canUpload)) ? 1 : !hasMention ? 2 : !optionsTouched ? 3 : 4);
   // One picker covers every image source (library, presenters, local file) so
   // the composer keeps a single "Add media" tile.
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
@@ -408,6 +415,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   // Kept so the composer can show which template produced the current prompt.
   const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
+  // Handwritten prompt → switching template asks before replacing it.
+  const [pendingTemplate, setPendingTemplate] = useState<WorkspaceVideoTemplate | null>(null);
   // @ only references images already attached to this draft; the serialized
   // prompt keeps `@imgN` so drafts, login handoff and the API stay plain text.
   // Real asset names for picked library files (URL → label). Renaming an asset
@@ -537,17 +546,41 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     }, model?.id);
     if (channel && channel !== model?.id) onModelChange(channel);
   };
-  const applyVideoTemplate = useCallback((template: WorkspaceVideoTemplate) => {
+  const applyVideoTemplateNow = useCallback((template: WorkspaceVideoTemplate) => {
     onVideoTypeChange?.(template.id);
     setAppliedTemplate(template);
+    setPendingTemplate(null);
     setOptionsTouched(true);
-    if (template.aspect || template.duration) applySpec({ ...(template.aspect ? { aspect: template.aspect } : {}), ...(template.duration ? { duration: template.duration as Duration } : {}) });
+    // Clamp the template's default duration to what the current model can sell
+    // (e.g. an 8s-only model) instead of writing an unsupported length.
+    const requested = template.duration as Duration | undefined;
+    let durationToApply: Duration | undefined = requested;
+    if (requested != null) {
+      if (durationRange) durationToApply = Math.min(durationRange.max, Math.max(durationRange.min, requested)) as Duration;
+      else if (durationTiers.length) {
+        durationToApply = (durationTiers.includes(requested)
+          ? requested
+          : durationTiers.reduce((best, item) => Math.abs(item - requested) < Math.abs(best - requested) ? item : best, durationTiers[0])) as Duration;
+      } else durationToApply = undefined;
+    }
+    if (template.aspect || durationToApply) applySpec({ ...(template.aspect ? { aspect: template.aspect } : {}), ...(durationToApply ? { duration: durationToApply } : {}) });
     // A template is a starting point, not an append. Replacing keeps prompts
     // short and makes the click visibly change the composer.
     const next = template.prompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
     if (imageMode) onImageInputChange({ ...imageInput, prompt: next });
     else onPromptChange(next);
-  }, [applySpec, imageInput, imageMode, onImageInputChange, onPromptChange, onVideoTypeChange]);
+  }, [applySpec, durationRange, durationTiers, imageInput, imageMode, onImageInputChange, onPromptChange, onVideoTypeChange]);
+  const applyVideoTemplate = useCallback((template: WorkspaceVideoTemplate) => {
+    const current = promptValue.trim();
+    const untouchedTemplateText = Boolean(appliedTemplate && current === appliedTemplate.prompt.trim());
+    // Handwritten prompt (or text edited away from the previous template): ask
+    // before replacing it with the new template's prompt.
+    if (current && current !== template.prompt.trim() && !untouchedTemplateText) {
+      setPendingTemplate(template);
+      return;
+    }
+    applyVideoTemplateNow(template);
+  }, [appliedTemplate, applyVideoTemplateNow, promptValue]);
   /**
    * Picker "From URL" result: add the imported product photo and draft the
    * product copy into the prompt so the customer only edits what they need.
@@ -705,26 +738,21 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       }}><Icon size={17} aria-hidden="true" /><span>{tabs[index].label}</span></button>)}
     </div>}
     <div id={showTabs ? "home-composer-panel" : undefined} role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `home-tab-${tabs.findIndex((item) => item.id === activeTab)}` : undefined}>
-      <ol className={styles.guide} aria-label="How it works">
-        <li className={`${styles.guideStep} ${draftMode || hasReference ? styles.guideDone : ""} ${currentStep === 1 ? styles.guideCurrent : ""}`} title={draftMode ? "Describe the product and the story" : "Add a product photo, import one from a URL, or pick a presenter"}><span>1</span><span>{stepLabels?.[0] ?? (draftMode ? "Describe" : "Add photos")}</span></li>
-        <li className={`${styles.guideStep} ${hasMention ? styles.guideDone : ""} ${currentStep === 2 ? styles.guideCurrent : ""}`} title="Type @ in the prompt to place a photo"><span>2</span><span>{stepLabels?.[1] ?? "Mention with @"}</span></li>
-        <li className={`${styles.guideStep} ${optionsTouched ? styles.guideDone : ""} ${currentStep === 3 ? styles.guideCurrent : ""}`} title="Pick the model, ratio, duration and resolution"><span>3</span><span>{stepLabels?.[2] ?? "Set options"}</span></li>
-        <li className={`${styles.guideStep} ${currentStep === 4 ? styles.guideCurrent : ""}`} title="Review the cost, then generate"><span>4</span><span>{stepLabels?.[3] ?? "Generate"}</span></li>
-      </ol>
+      {draftMode ? (
+        <ol className={styles.guide} aria-label="How it works">
+          <li className={`${styles.guideStep} ${promptValue.trim() ? styles.guideDone : ""} ${currentStep === 1 ? styles.guideCurrent : ""}`} title="Describe the product and the story"><span>1</span><span>{stepLabels?.[0] ?? "Describe"}</span></li>
+          <li className={`${styles.guideStep} ${optionsTouched && promptValue.trim() ? styles.guideDone : ""} ${currentStep === 2 ? styles.guideCurrent : ""}`} title="Pick the model, ratio, duration and resolution"><span>2</span><span>{stepLabels?.[1] ?? "Set options"}</span></li>
+          <li className={`${styles.guideStep} ${currentStep === 3 ? styles.guideCurrent : ""}`} title="Review the cost, then generate"><span>3</span><span>{stepLabels?.[2] ?? "Generate"}</span></li>
+        </ol>
+      ) : (
+        <ol className={styles.guide} aria-label="How it works">
+          <li className={`${styles.guideStep} ${draftMode || hasReference ? styles.guideDone : ""} ${currentStep === 1 ? styles.guideCurrent : ""}`} title={draftMode ? "Describe the product and the story" : "Add a product photo, import one from a URL, or pick a presenter"}><span>1</span><span>{stepLabels?.[0] ?? (draftMode ? "Describe" : "Add photos")}</span></li>
+          <li className={`${styles.guideStep} ${hasMention ? styles.guideDone : ""} ${currentStep === 2 ? styles.guideCurrent : ""}`} title="Type @ in the prompt to place a photo"><span>2</span><span>{stepLabels?.[1] ?? "Mention with @"}</span></li>
+          <li className={`${styles.guideStep} ${optionsTouched ? styles.guideDone : ""} ${currentStep === 3 ? styles.guideCurrent : ""}`} title="Pick the model, ratio, duration and resolution"><span>3</span><span>{stepLabels?.[2] ?? "Set options"}</span></li>
+          <li className={`${styles.guideStep} ${currentStep === 4 ? styles.guideCurrent : ""}`} title="Review the cost, then generate"><span>4</span><span>{stepLabels?.[3] ?? "Generate"}</span></li>
+        </ol>
+      )}
       <div className={`${styles.promptField} ${imageMode ? styles.imagePromptField : ""} ${promptDropActive ? styles.dropActive : ""}`} {...promptDropProps}>
-        {appliedTemplate && <div className={styles.templatePreview} data-template-preview="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.templatePreviewCover} src={appliedTemplate.cover} alt="" loading="lazy" decoding="async" />
-          <span className={styles.templatePreviewText}>
-            <b>{appliedTemplate.title}</b>
-            <span>{appliedTemplate.summary}</span>
-          </span>
-          <span className={styles.templatePreviewMeta}>
-            {appliedTemplate.aspect ? <em>{appliedTemplate.aspect}</em> : null}
-            {appliedTemplate.duration ? <em>{appliedTemplate.duration}s</em> : null}
-            <button type="button" className={styles.templatePreviewRemove} onClick={() => setAppliedTemplate(null)} aria-label="Remove template preview" title="Remove template preview"><X size={13} aria-hidden="true" /></button>
-          </span>
-        </div>}
         <div className={styles.referenceRow}>
           {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} extra={<>
             {hidePresenterButton ? null : <div className={styles.referenceUploadColumn}>
@@ -772,6 +800,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           ))}
         </div>}
         {imageMode && imageInput.toolId !== "custom" ? <p className={styles.imagePresetHint}>{IMAGE_PRESET_CHIPS.find((chip) => chip.id === imageInput.toolId)?.hint}</p> : null}
+        {pendingTemplate && <div className={styles.templateConfirm} role="alertdialog" aria-label="Replace your current prompt?">
+          <span>Replace your current prompt with the {pendingTemplate.title} template?</span>
+          <div className={styles.templateConfirmActions}>
+            <button type="button" className={styles.templateConfirmCancel} onClick={() => setPendingTemplate(null)}>Cancel</button>
+            <button type="button" className={styles.templateConfirmApply} onClick={() => applyVideoTemplateNow(pendingTemplate)}>Replace prompt</button>
+          </div>
+        </div>}
+        {optimizedNotice && onUndoPromptOptimize && <div className={styles.optimizedNotice} role="status">
+          <span>✨ Prompt optimized.</span>
+          <button type="button" className={styles.optimizedUndo} onClick={onUndoPromptOptimize}>↩ Undo original</button>
+        </div>}
         <MentionPrompt
           value={promptValue}
           onChange={(next) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)); }}
@@ -800,11 +839,10 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       </div>
       {/* 视频类型 + 优化 skill + Wan3.0 优化：单独一行，紧跟提示词输入区。 */}
       {(videoMode || draftMode) && <div className={styles.optimizerRow}>
-        {(videoMode || draftMode) && (onOpenRecreate || onOpenSkills) && <div className={styles.modeRow}>
+        {(videoMode || draftMode) && (onOpenRecreate || recreateLabel || appliedTemplate) && <div className={styles.modeRow}>
           {onOpenRecreate && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenRecreate}><Sparkles size={14} aria-hidden="true" /><span>Recreate a hit</span></button>}
-          {onOpenSkills && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenSkills} title="Choose a prompt style to rewrite your prompt for a specific video type"><WandSparkles size={14} aria-hidden="true" /><span>Prompt styles</span></button>}
           {recreateLabel && <span className={styles.modeChip}>Recreating: {recreateLabel}<button type="button" onClick={onClearRecreate} aria-label="Clear recreated video">×</button></span>}
-          {skillLabel && <span className={styles.modeChip}>Style: {skillLabel}<button type="button" onClick={onClearSkill} aria-label="Clear style">×</button></span>}
+          {appliedTemplate && <span className={styles.modeChip}>Template: {appliedTemplate.title}<button type="button" onClick={() => setAppliedTemplate(null)} aria-label="Clear template">×</button></span>}
         </div>}
         {referenceMismatch && <div className={styles.referenceMismatch} role="status">
           <TriangleAlert size={14} aria-hidden="true" />
@@ -813,18 +851,21 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         </div>}
         {(onVideoTypeChange || onOptimizePrompt) && <>
         {onVideoTypeChange && <button type="button" className={`${styles.setting} ${styles.templateButton}`} disabled={disabled} onClick={() => setTemplatePickerOpen(true)} aria-haspopup="dialog" title="Choose a video template with a ready prompt">
-          <Film size={15} aria-hidden="true" /><span>{workspaceVideoTemplate((videoTypeId ?? "general") as Parameters<typeof workspaceVideoTemplate>[0]).title}</span><LayoutGrid size={13} aria-hidden="true" />
+          <Film size={15} aria-hidden="true" /><span>Templates</span><LayoutGrid size={13} aria-hidden="true" />
         </button>}
         {onOptimizePrompt && <div className={styles.optimizerPanel}>
-          {promptSkills.length > 1 && onPromptSkillChange && !skillLabel && <WorkspaceSelect
-            ariaLabel="Prompt style"
-            disabled={disabled}
-            value={promptSkillSlug || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
-            options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
-            onChange={(value) => onPromptSkillChange(value)}
-            bare
-            buttonClassName={styles.optimizerSkill}
-          />}
+          {onPromptSkillChange && promptSkills.length > 0 && <span className={styles.optimizerStyleControl}>
+            <span className={styles.optimizerSkillLabel}>Style:</span>
+            {promptSkills.length > 1 ? <WorkspaceSelect
+              ariaLabel="Style"
+              disabled={disabled}
+              value={normalizePromptStyleSlug(promptSkillSlug) || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
+              options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
+              onChange={(value) => onPromptSkillChange(value)}
+              bare
+              buttonClassName={styles.optimizerSkill}
+            /> : <span className={styles.optimizerSkillName}>{promptSkills[0].title}</span>}
+          </span>}
           <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected style" aria-label="Optimize prompt">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
@@ -929,8 +970,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
                     ? "This model can't generate images right now. Choose another one."
                     : !hasMention && hasReference
                       ? "Step 2 · Type @ in the prompt to place your photo (optional)."
-                      : currentStep === 4
-                        ? "Step 4 · Review the cost, then generate."
+                      : (draftMode ? currentStep === 3 : currentStep === 4)
+                        ? `Step ${draftMode ? 3 : 4} · Review the cost, then generate.`
                         : ""}</span>
           {!imageMode && creditsNote && <span className={styles.footerNote} role="status">{creditsNote}</span>}
           {imageMode && imageCreditsNote && <span className={styles.footerNote} role="status">{imageCreditsNote}</span>}

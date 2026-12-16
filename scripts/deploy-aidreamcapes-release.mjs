@@ -66,6 +66,8 @@ const productionAssetPaths = [
   "public/assets/sites/site_aidreamcapes/v2-responsive",
   // Workspace guide screenshots and interaction loops for /guides.
   "public/assets/sites/site_aidreamcapes/guides",
+  // Workspace video-template covers used by the composer template picker.
+  "public/assets/sites/site_aidreamcapes/workspace/templates",
   // Public tool-page video examples (the card video, poster and 10s preview).
   "public/assets/sites/site_aidreamcapes/examples",
   // Blog covers, press assets and inline article media.

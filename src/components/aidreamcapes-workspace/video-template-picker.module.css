@@ -67,11 +67,11 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-content: start;
   gap: 14px;
   /* 固定最小高度：模板为空时弹框不再塌成一条标题栏。 */
-  min-height: 240px;
+  min-height: 260px;
   overflow: auto;
   padding: 2px;
 }
@@ -110,6 +110,7 @@
   outline-offset: 2px;
 }
 
+.coverWrap { position: relative; display: block; }
 .cover {
   display: block;
   width: 100%;
@@ -117,6 +118,32 @@
   object-fit: cover;
   background: var(--canvas, #f3f4f6);
 }
+.previewBadge, .metaBadge {
+  position: absolute;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  background: rgba(16, 22, 35, 0.72);
+  backdrop-filter: blur(4px);
+}
+.previewBadge { left: 8px; }
+.metaBadge { right: 8px; }
+.titleRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.promptPreview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted, #73777d);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.syncNote { margin: 12px 2px 0; color: var(--muted, #73777d); font-size: 12px; line-height: 1.45; }
+.syncNote b { color: var(--ink, #101623); font-weight: 600; }
 
 .copy {
   display: flex;
@@ -188,6 +215,10 @@
   }
 
   .grid { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .headingNote { margin: 0; padding: 18px 2px; color: var(--muted, #73777d); font-size: 13px; }

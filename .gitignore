@@ -107,3 +107,10 @@ public/assets/sites/site_aidreamcapes/blog/*
 public/assets/model-logos/*
 !public/assets/model-logos/*.svg
 !public/assets/model-logos/*.png
+# Workspace video-template thumbnails ship with the code so the template picker
+# never renders a missing cover after a release.
+!public/assets/sites/site_aidreamcapes/workspace/
+public/assets/sites/site_aidreamcapes/workspace/*
+!public/assets/sites/site_aidreamcapes/workspace/templates/
+public/assets/sites/site_aidreamcapes/workspace/templates/*
+!public/assets/sites/site_aidreamcapes/workspace/templates/*.svg

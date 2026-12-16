@@ -1,7 +1,7 @@
 import type { Wan30VideoTypeId } from "./wan30-video-prompt-types";
 
 export type WorkspaceVideoTemplate = {
-  /** Same id as the existing WAN30_VIDEO_TYPES entry. */
+  /** Same id as the unified prompt style (WAN30_VIDEO_TYPES entry). */
   id: Wan30VideoTypeId;
   title: string;
   summary: string;
@@ -12,86 +12,90 @@ export type WorkspaceVideoTemplate = {
   tags: string[];
 };
 
+/**
+ * 六套标准视频模板（2026-12-17 改版设计稿 AFTER_UNIFIED）。
+ * 与右侧 Prompt style 一一对应（同 id / 同标题），所有默认时长 ≤ 15s。
+ */
 export const WORKSPACE_VIDEO_TEMPLATES: WorkspaceVideoTemplate[] = [
   {
-    id: "general",
-    title: "Product video",
-    summary: "A clear all-round video that shows my product in use.",
-    prompt:
-      "Create a short product video for my product. Show it clearly in use, add one close detail shot, and end on a clean view of the product.",
+    id: "general_product",
+    title: "General Product Video",
+    summary: "Clear all-round showcase of your product in real use.",
+    prompt: "Showcase [your product] in a bright natural setting. Open with a clean hero shot, show one key feature in use, add a close detail shot, and finish on a clean brand frame.",
     aspect: "16:9",
     duration: 10,
-    cover: "/assets/sites/site_aidreamcapes/guides/li-ch02-home-composer.webp",
-    tags: ["All-round"],
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/general_product.svg",
+    tags: ["Default"]
   },
   {
-    id: "product_ad",
-    title: "Product ad",
-    summary: "A focused ad built around one selling point and a call to action.",
-    prompt:
-      "Create a short product ad for my product. Open with a clear hook, show one main selling point in use, then end on a clean shot of the product with a short call to action.",
-    aspect: "16:9",
-    duration: 15,
-    cover: "/assets/sites/site_aidreamcapes/guides/li-ch03-confirm-modal.webp",
-    tags: ["Hook", "Brand"],
-  },
-  {
-    id: "tiktok_ad",
-    title: "TikTok ad",
-    summary: "A fast vertical ad that hooks in the first second.",
-    prompt:
-      "Create a fast vertical TikTok ad for my product. Start with a hook in the first second, keep the cuts quick, and finish with a short spoken call to action.",
+    id: "hook_ad",
+    title: "Hook & Convert Ad",
+    summary: "Fast first-second hook, one selling point, and clear CTA.",
+    prompt: "Create a fast vertical ad for [your product]. Start with a bold visual hook in the first 2 seconds, prove one key benefit in action, and close with a clean call-to-action frame.",
     aspect: "9:16",
-    duration: 10,
-    cover: "/assets/sites/site_aidreamcapes/guides/li-ch04-ready.webp",
-    tags: ["Vertical", "Fast"],
+    duration: 15,
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/hook_ad.svg",
+    tags: ["TikTok / Reels Ad"]
   },
   {
     id: "ugc_review",
-    title: "UGC review",
-    summary: "A casual phone-shot review with a natural first-person voice.",
-    prompt:
-      "Create a phone-shot UGC style review of my product. Use handheld footage, natural light and casual first-person speech, and show me using the product.",
+    title: "UGC Creator Review",
+    summary: "Authentic phone-shot review with natural first-person tone.",
+    prompt: "Create a natural phone-shot UGC review of [your product]. Film in a lived-in room with soft window light, handheld framing, casual first-person speech, and show real hands-on use.",
     aspect: "9:16",
     duration: 15,
-    cover: "/assets/sites/site_aidreamcapes/guides/ch05-ai-video-references.webp",
-    tags: ["Authentic"],
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/ugc_review.svg",
+    tags: ["Authentic UGC"]
   },
   {
-    id: "social_reels",
-    title: "Social Reels",
-    summary: "A lifestyle Reels clip with a light, shareable rhythm.",
-    prompt:
-      "Create a short social Reels video for my product. Place it in a lifestyle moment, keep a light trend-aware rhythm, and close with a soft brand moment.",
+    id: "product_demo",
+    title: "Product Demo & Details",
+    summary: "Macro textures, step-by-step usage, or before/after proof.",
+    prompt: "Create a clear step-by-step demo of [your product]. Highlight the material texture up close, show each usage step cleanly in order, and finish with the visible result.",
+    aspect: "16:9",
+    duration: 15,
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/product_demo.svg",
+    tags: ["Detail & Demo"]
+  },
+  {
+    id: "voiceover_explainer",
+    title: "Voiceover Explainer",
+    summary: "Off-camera narration paired with clean visual proof.",
+    prompt: "Create a 15-second voiceover explainer for [your product] with no on-camera host. Pair calm narration with hands-only shots and simple visual cutaway cues explaining how it works.",
     aspect: "9:16",
-    duration: 10,
-    cover: "/assets/sites/site_aidreamcapes/guides/li-ch12-inspirations.webp",
-    tags: ["Lifestyle"],
+    duration: 15,
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/voiceover_explainer.svg",
+    tags: ["No-Face Narration"]
   },
   {
     id: "cinematic_launch",
-    title: "Cinematic launch",
-    summary: "A premium launch film with slow camera moves and rich light.",
-    prompt:
-      "Create a cinematic launch video for my product. Use premium lighting and slow confident camera moves, reveal the material details, and end on a clean brand frame.",
+    title: "Cinematic Launch",
+    summary: "Slow confident camera moves and dramatic studio lighting.",
+    prompt: "Create a cinematic launch film for [your product]. Use moody studio rim lighting, slow confident camera tracking, macro material highlights, and end on a clean hero silhouette.",
     aspect: "16:9",
     duration: 15,
-    cover: "/assets/sites/site_aidreamcapes/guides/video-real-ch11.jpg",
-    tags: ["Premium"],
-  },
-  {
-    id: "how_to_demo",
-    title: "How-to demo",
-    summary: "A step-by-step demo that makes my product easy to follow.",
-    prompt:
-      "Create a step-by-step how-to demo for my product. Show each step in order in its own shot, keep the handling accurate, and close with a call to action.",
-    aspect: "16:9",
-    duration: 30,
-    cover: "/assets/sites/site_aidreamcapes/guides/li-ch04-creating.webp",
-    tags: ["Steps"],
-  },
+    cover: "/assets/sites/site_aidreamcapes/workspace/templates/cinematic_launch.svg",
+    tags: ["Premium Brand"]
+  }
 ];
 
-export function workspaceVideoTemplate(id: Wan30VideoTypeId): WorkspaceVideoTemplate {
-  return WORKSPACE_VIDEO_TEMPLATES.find((template) => template.id === id) ?? WORKSPACE_VIDEO_TEMPLATES[0];
+/** 旧的 7 套模板 id 仍可能存在于历史草稿 / 链接中：统一映射到新 6 套。 */
+const LEGACY_TEMPLATE_ID_ALIASES: Record<string, Wan30VideoTypeId> = {
+  general: "general_product",
+  product_ad: "hook_ad",
+  tiktok_ad: "hook_ad",
+  social_reels: "ugc_review",
+  how_to_demo: "product_demo"
+};
+
+export function legacyWorkspaceVideoTemplateId(id?: string | null): Wan30VideoTypeId | undefined {
+  const raw = String(id ?? "").trim();
+  if (!raw) return undefined;
+  if (WORKSPACE_VIDEO_TEMPLATES.some((template) => template.id === raw)) return raw as Wan30VideoTypeId;
+  return LEGACY_TEMPLATE_ID_ALIASES[raw];
+}
+
+export function workspaceVideoTemplate(id: string): WorkspaceVideoTemplate {
+  const normalized = legacyWorkspaceVideoTemplateId(id) ?? WORKSPACE_VIDEO_TEMPLATES[0].id;
+  return WORKSPACE_VIDEO_TEMPLATES.find((template) => template.id === normalized) ?? WORKSPACE_VIDEO_TEMPLATES[0];
 }

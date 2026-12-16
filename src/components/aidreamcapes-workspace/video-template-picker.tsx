@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { Check, X } from "lucide-react";
-import { WORKSPACE_VIDEO_TEMPLATES, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
+import { legacyWorkspaceVideoTemplateId, WORKSPACE_VIDEO_TEMPLATES, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import styles from "./video-template-picker.module.css";
 
 export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelect }: {
@@ -72,7 +72,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
         <div className={styles.head}>
           <div>
             <h2>Choose a video template</h2>
-            <p>Start from a ready prompt, then adjust it to your product.</p>
+            <p>Start from a ready prompt — picking one also sets the matching Prompt style.</p>
           </div>
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
             <X size={18} aria-hidden="true" />
@@ -83,7 +83,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
         {!loading && templates.length === 0 ? <p className={styles.empty}>No templates are available right now.</p> : null}
         <div className={styles.grid}>
           {templates.map((template, index) => {
-            const selected = selectedId === template.id;
+            const selected = legacyWorkspaceVideoTemplateId(selectedId) === template.id;
             return (
               <button
                 key={template.id}
@@ -93,16 +93,18 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
                 aria-pressed={selected}
                 onClick={() => onSelect(template)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className={styles.cover} src={template.cover} alt="" loading="lazy" decoding="async" />
+                <span className={styles.coverWrap}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className={styles.cover} src={template.cover} alt="" loading="lazy" decoding="async" />
+                  <span className={styles.previewBadge} aria-hidden="true">▶ Preview</span>
+                  <span className={styles.metaBadge}>{[template.aspect, template.duration ? `${template.duration}s` : ""].filter(Boolean).join(" · ")}</span>
+                </span>
                 <span className={styles.copy}>
-                  <span className={styles.title}>{template.title}</span>
-                  <span className={styles.summary}>{template.summary}</span>
-                  <span className={styles.tags}>
-                    {template.tags.map((tag) => (
-                      <span className={styles.tag} key={tag}>{tag}</span>
-                    ))}
+                  <span className={styles.titleRow}>
+                    <span className={styles.title}>{template.title}</span>
+                    {template.tags[0] ? <span className={styles.tag}>{template.tags[0]}</span> : null}
                   </span>
+                  <span className={styles.promptPreview}>{template.prompt}</span>
                   <span className={styles.action}>
                     {selected ? (
                       <>
@@ -118,6 +120,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
             );
           })}
         </div>
+        <p className={styles.syncNote}>Choosing a template also sets <b>Prompt style</b> to the matching style, so <b>Optimize prompt</b> rewrites your video in that format.</p>
       </div>
     </div>
   );
