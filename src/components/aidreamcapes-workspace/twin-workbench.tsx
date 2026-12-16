@@ -323,7 +323,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
 
   const generateLabel = imagePending ? "Generating…" : imageCredits ? `Generate actor portrait · ${imageCredits}` : "Generate actor portrait";
 
-  return <section className={styles.workbench} aria-label="AI Twin workbench" translate="no">
+  return <section className={styles.workbench} aria-label="AI Twin workbench">
     <header className={styles.heading}><div><span className={styles.eyebrow}>YOUR PRIVATE STUDIO</span><h1><span>AI Twin</span></h1><p><span>Keep your portrait and voice reference together in a personal actor profile.</span></p></div><div className={styles.headingActions}><button type="button" className={styles.button} disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={14} aria-hidden="true" /><span>{loading ? "Refreshing…" : "Refresh"}</span></button><span className={styles.badge}>Private profiles</span></div></header>
     <div className={styles.explanation}><span className={styles.mark} aria-hidden="true">◎</span><div><h2><span>Your likeness. Your permission.</span></h2><p><span>A portrait profile is not a trained digital twin. Voice training and talking-video capabilities must be available before a cloned voice can be used.</span></p></div></div>
     {!allowed ? <div className={styles.guest}><h2><span>Build your personal actor</span></h2><p><span>Choose your own portrait and recording to create a personal actor. Your uploads and actors require an account.</span></p><a className={styles.primary} href={loginHref}><span>Log in to continue</span></a></div> : <>
