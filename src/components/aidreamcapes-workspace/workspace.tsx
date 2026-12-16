@@ -1062,6 +1062,13 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return () => { cancelled = true; };
   }, [customerId, libraryImagesReload, libraryTab, siteId, view]);
 
+  useEffect(() => {
+    if (!imageDetailAsset) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setImageDetailAsset(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [imageDetailAsset]);
+
   const deleteLibraryImage = useCallback(async (asset: LibraryImageAsset) => {
     if (!customerId || libraryImageDeleting) return;
     if (!window.confirm(`Delete “${asset.label || "this image"}”? This cannot be undone.`)) return;
