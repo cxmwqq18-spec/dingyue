@@ -11,7 +11,7 @@ import { AIVIDEOSUGC_SITE_ID, type WorkspaceTask } from "./types";
 import { customerAssetIdFromDownloadUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia } from "./asset-contracts";
 import { assertWorkspaceSite } from "./catalogs";
 import { IMAGE_TOOL_INSTRUCTIONS, IMAGE_TOOL_KEYS, type WorkspaceImageTool } from "./image-tools";
-import { isValidActorLookId, normalizeActor, resolveActorLook } from "./actor-looks";
+import { isValidActorLookId, resolveActorLook } from "./actor-looks";
 
 export async function catalogForCustomer(siteId: string, customerId?: string, catalogPromise?: ReturnType<typeof getWorkspaceCatalog>) {
   const [catalog, customerActors] = await Promise.all([

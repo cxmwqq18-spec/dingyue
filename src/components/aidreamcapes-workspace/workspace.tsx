@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, FileVideo, Gift, Headphones, Home, ImageIcon, Images, Layers3, Library, Lightbulb, Loader2, LockKeyhole, Menu, MessageSquare, Moon, PanelLeftClose, PhoneCall, Play, Plus, RotateCcw, Search, Sparkles, Sun, Trash2, UnlockKeyhole, Upload, UserRound, Video, WandSparkles, X, UserPlus } from "lucide-react";
 import type { ActorAsset, ActorLook, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
-import { actorDefaultLook, actorLooks, actorSearchText, normalizeActor, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
+import { actorDefaultLook, actorLooks, actorSearchText, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { creditLabel } from "@/lib/format-credits";

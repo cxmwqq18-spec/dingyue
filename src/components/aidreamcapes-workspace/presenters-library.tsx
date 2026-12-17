@@ -39,7 +39,7 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
     setPreviewActorId(actor.actorId);
     setPreviewLookId(lookId);
   };
-  const useActor = (actor: ActorAsset, look?: ActorLook) => {
+  const applyActor = (actor: ActorAsset, look?: ActorLook) => {
     const looks = actorLooks(actor);
     if (look || looks.length <= 1) {
       onUse?.(actor, look ?? actorDefaultLook(actor));
@@ -72,7 +72,7 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
         type="button"
         className={styles.use}
         disabled={busy}
-        onClick={() => useActor(actor)}
+        onClick={() => applyActor(actor)}
         aria-label={looks.length > 1 ? `Choose a scene for ${actor.name}` : `Use ${actor.name} in a video`}
       >
         <Video size={14} aria-hidden="true" />
