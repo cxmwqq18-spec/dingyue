@@ -36,7 +36,8 @@ export const DETAIL_PILOT_SLUGS: ReadonlySet<string> = new Set([
   "green-clay-mask-sunday-reset",
   "ivory-white-cleanser-for-beauty-routine",
   "jelly-mask-sunday-reset",
-  "lip-balm-trio-shop-aisle-demo"
+  "lip-balm-trio-shop-aisle-demo",
+  "pink-serum-dropper-routine"
 ]);
 
 export const ACTOR_PILOT_NAMES: ReadonlySet<string> = new Set([
