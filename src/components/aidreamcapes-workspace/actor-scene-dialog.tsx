@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Headphones, Star, Video, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Headphones, Video, X } from "lucide-react";
 import type { ActorAsset, ActorLook } from "@/lib/aidreamcapes-workspace/types";
 import { actorDefaultLook, actorLooks, resolveActorLook } from "@/lib/aidreamcapes-workspace/actor-looks";
 import styles from "./actor-scene-dialog.module.css";
@@ -51,11 +51,12 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
   const activeIndex = Math.max(0, looks.findIndex((look) => look.lookId === activeLook.lookId));
   const activeImage = activeLook.portraitFallbackUrl ?? activeLook.imageUrl;
   const activeDescription = activeLook.description || actor.description || activeLook.style || actor.style || "";
+  // Actor-level identity tags only. Scene information belongs to the scene
+  // selector section because one actor can own multiple scene looks.
   const tags = [
     actor.category,
     actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"),
-    actor.ageRange,
-    activeLook.scene
+    actor.ageRange
   ].filter((value, index, list): value is string => Boolean(value) && list.indexOf(value) === index);
   const move = (delta: number) => {
     if (looks.length < 2) return;
@@ -74,7 +75,7 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
       <div className={styles.body}>
         <div className={styles.mediaPanel}>
           <div className={styles.stage}>
-            {activeLook.isDefault && <span className={styles.defaultBadge}><Star size={13} aria-hidden="true" /> Default</span>}
+            {activeLook.isDefault && <span className={styles.defaultBadge}>Default</span>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className={styles.stageImage} src={activeImage} alt={`${actor.name} — ${activeLook.label}`} decoding="async" />
             {looks.length > 1 && <button type="button" className={`${styles.arrow} ${styles.arrowLeft}`} onClick={() => move(-1)} aria-label="Previous scene"><ChevronLeft size={22} aria-hidden="true" /></button>}
@@ -100,19 +101,19 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
                 <span className={styles.sceneThumb}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={look.portraitFallbackUrl ?? look.imageUrl} alt="" loading="lazy" decoding="async" />
-                  {look.isDefault && <Star className={styles.sceneStar} size={13} aria-hidden="true" />}
                 </span>
                 <span className={styles.sceneLabel}>{look.label}</span>
+                {look.scene && look.scene !== look.label ? <span className={styles.sceneTaxonomy}>{look.scene}</span> : null}
               </button>;
             })}
           </div>
           {activeDescription ? <p className={styles.description}>{activeDescription}</p> : null}
-          <div className={styles.voiceRow}>
-            <Headphones size={15} aria-hidden="true" />
-            <span>{actor.voice?.label || "Voice profile"}</span>
-            {actor.voice?.refAudio ? <audio controls preload="none" src={actor.voice.refAudio} aria-label={`${actor.name} voice sample`} /> : null}
-          </div>
           <div className={styles.footer}>
+            <div className={styles.voiceRow}>
+              <Headphones size={15} aria-hidden="true" />
+              <span>{actor.voice?.label || "Voice profile"}</span>
+              {actor.voice?.refAudio ? <audio controls preload="none" src={actor.voice.refAudio} aria-label={`${actor.name} voice sample`} /> : null}
+            </div>
             <p>{activeLook.isDefault ? "Default scene" : `Selected scene: ${activeLook.label}`}</p>
             {onUse ? <button type="button" className={styles.use} disabled={busy} onClick={() => onUse(actor, activeLook)}>
               <Video size={16} aria-hidden="true" />

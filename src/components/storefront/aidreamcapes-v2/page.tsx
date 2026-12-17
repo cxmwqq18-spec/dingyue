@@ -1127,6 +1127,9 @@ function ActorDetailPage({ data, r }: Props) {
   const scenes = actorSceneViews(actor);
   const defaultScene = actorDefaultScene(actor);
   const multiScene = scenes.length > 1;
+  const displayFacts = multiScene
+    ? facts.map(([label, value]) => label === "Scene" ? [label, scenes.map((scene) => scene.label).join(" · ")] as [string, string] : [label, value] as [string, string])
+    : facts;
   return <>
     <Crumbs items={actorFlatLinks(data.breadcrumbs)} r={r} />
     <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1} />
@@ -1141,7 +1144,7 @@ function ActorDetailPage({ data, r }: Props) {
                 <Img eager={scene.isDefault} fallbackAlt={`${actor.name} — ${scene.label}`} image={{ ...scene.image, src: aidreamcapesV2ResponsivePosterSrc(scene.image.src) }} r={r} />
               </div>)}
               {multiScene ? <>
-                <span className="actor-detail-default" data-actor-scene-badge><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z"/></svg> Default</span>
+                <span className="actor-detail-default" data-actor-scene-badge>Default</span>
                 <span className="actor-detail-counter" data-actor-scene-counter>{defaultScene.label} · 1 / {scenes.length}</span>
               </> : null}
             </div>
@@ -1156,7 +1159,7 @@ function ActorDetailPage({ data, r }: Props) {
           <div className="actor-detail-info">
             <Intro paras={list<string>(data.intro)} r={r} />
             <dl className="actor-detail-facts">
-              {facts.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
+              {displayFacts.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
             </dl>
             <blockquote className="actor-detail-line"><b>Sample line</b>“{actor.line}”</blockquote>
             <div className="actor-detail-actions">

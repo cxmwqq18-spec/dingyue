@@ -60,7 +60,7 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
       </button>
       <span className={styles.body}>
         <button type="button" className={styles.name} onClick={() => openActor(actor)}>{actor.name}</button>
-        <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange, defaultLook?.scene ?? actor.scene].filter(Boolean).join(" · ")}</span>
+        <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange].filter(Boolean).join(" · ")}</span>
         <span className={styles.meta}>{actor.voice?.label || "Voice profile"}</span>
       </span>
       {deletable && (

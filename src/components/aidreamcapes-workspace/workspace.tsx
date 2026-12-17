@@ -4214,7 +4214,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         <div className={styles.actorContent}>
           <strong>{item.name}{item.category === "clone" && <span className={styles.cloneBadge}>AI Clone</span>}</strong>
           <p><span>{item.genderLabel ?? (item.gender === "female" ? "Women" : "Men")}</span><span> · </span><span>{item.ageRange}</span></p>
-          <p><span>{visibleLook?.scene ?? item.scene}</span><span>{visibleLook?.style || item.style ? ` · ${visibleLook?.style || item.style}` : ""}</span>{looks.length > 1 ? <span> · {looks.length} scenes</span> : null}</p>
+          <p><span>{looks.length > 1 ? `${looks.length} scenes` : (visibleLook?.scene ?? item.scene)}</span><span>{looks.length > 1 ? ` · ${visibleLook?.label ?? item.name}` : visibleLook?.style || item.style ? ` · ${visibleLook?.style || item.style}` : ""}</span></p>
           {item.description && <p>{item.description}</p>}
           {item.talent && <p className={styles.actorTalent}>{item.talent}</p>}
           <p className={styles.actorVoice}><Headphones size={13} /><span>{item.voice.label || "Voice profile"}</span></p>
