@@ -9,11 +9,19 @@ import { WORKSPACE_LANGUAGES } from "@/lib/aidreamcapes-workspace/catalogs";
 import { workspaceAssetHasMedia } from "@/lib/aidreamcapes-workspace/asset-contracts";
 import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import { WorkspaceError, type ActorAsset, type VideoLanguage } from "@/lib/aidreamcapes-workspace/types";
+import { normalizeActor } from "@/lib/aidreamcapes-workspace/actor-looks";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ siteId: string }> };
 export async function GET(request: NextRequest, { params }: Context) {
   try { const { siteId } = await params; const auth = await workspaceAuth(request, siteId); if (!auth.ok) return auth.response; const actors = [...await getWorkspaceActors(siteId), ...await listActors(siteId, auth.current.customer.id)];
-    return workspaceResponse({ actors: actors.map((actor) => ({ ...actor, portraitFallbackUrl: aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })) }); }
+    return workspaceResponse({ actors: actors.map((actor) => {
+      const normalized = normalizeActor(actor);
+      return {
+        ...normalized,
+        portraitFallbackUrl: normalized.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(normalized.imageUrl),
+        scenes: normalized.scenes?.map((look) => ({ ...look, portraitFallbackUrl: look.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(look.imageUrl) }))
+      };
+    }) }); }
   catch (error) { return workspaceFailure(error); }
 }
 export async function POST(request: NextRequest, { params }: Context) {

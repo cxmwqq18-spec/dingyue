@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sceneSchema } from "./catalogs";
+import { isValidActorLookId, resolveActorLook } from "./actor-looks";
 import {
   AIVIDEOSUGC_SITE_ID,
   WorkspaceError,
@@ -86,15 +87,22 @@ export function parseWorkspaceFeatureRequest(task: WorkspaceTask, body: unknown,
     return { feature, shotId: shot.shotId, extendBySeconds: seconds };
   }
   if (feature === "actor_replacement") {
-    exactKeys(body, ["feature", "shotId", "replacementActorId"], "workspace_feature_request_invalid");
+    exactKeys(body, ["feature", "shotId", "replacementActorId", "replacementActorLookId"], "workspace_feature_request_invalid");
     if (!sceneSchema(task.sceneId).needsActor) throw new WorkspaceError("workspace_scene_has_no_actor", 422);
     const actorId = body.replacementActorId;
     if (typeof actorId !== "string" || !/^[a-zA-Z0-9_-]{1,180}$/.test(actorId)) {
       throw new WorkspaceError("workspace_actor_replacement_request_invalid", 400);
     }
     if (actorId === task.input.actorId) throw new WorkspaceError("workspace_actor_replacement_unchanged", 422);
-    if (!actors.some((actor) => actor.actorId === actorId)) throw new WorkspaceError("workspace_actor_selection_required", 403);
-    return { feature, shotId: shot.shotId, replacementActorId: actorId };
+    const replacementActor = actors.find((actor) => actor.actorId === actorId);
+    if (!replacementActor) throw new WorkspaceError("workspace_actor_selection_required", 403);
+    let replacementActorLookId: string | undefined;
+    if (body.replacementActorLookId !== undefined) {
+      if (typeof body.replacementActorLookId !== "string" || !isValidActorLookId(body.replacementActorLookId)) throw new WorkspaceError("workspace_actor_replacement_request_invalid", 400);
+      if (!resolveActorLook(replacementActor, body.replacementActorLookId)) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId, actorLookId: body.replacementActorLookId });
+      replacementActorLookId = body.replacementActorLookId;
+    }
+    return { feature, shotId: shot.shotId, replacementActorId: actorId, ...(replacementActorLookId ? { replacementActorLookId } : {}) };
   }
   if (feature === "advanced_shot_tools") {
     exactKeys(body, ["feature", "shotId", "controls"], "workspace_feature_request_invalid");

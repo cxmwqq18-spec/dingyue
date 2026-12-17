@@ -1,5 +1,6 @@
 import { CAMERA_FRAGMENTS, FRAMING_FRAGMENTS, STYLE_FRAGMENTS, WORKSPACE_ASPECTS, WORKSPACE_LANGUAGES, sceneSchema } from "./catalogs";
 import { WorkspaceError, WORKSPACE_PROMPT_MAX_LENGTH, type ActorAsset, type ActorGender, type ActorVoiceSnapshot, type ModelCapability, type RefKind, type SceneId, type ShotSnapshot, type Storyboard, type StoryboardShot, type TaskInput, type VideoLanguage } from "./types";
+import { isValidActorLookId, resolveActorLook } from "./actor-looks";
 import { assertWorkspaceCapabilitySupport, MAX_WORKSPACE_DURATION_SECONDS } from "./capabilities";
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -87,12 +88,27 @@ export function validateTaskInput(sceneId: SceneId, input: TaskInput, actors: Ac
   if (!WORKSPACE_LANGUAGES.some((language) => language.value === input.options.language)) throw new WorkspaceError("workspace_language_invalid");
   // AI Multi: the cast shares the model's reference budget with the product
   // photos. There is no fixed character cap — the model decides.
+  if (input.actorLookId !== undefined && !isValidActorLookId(input.actorLookId)) throw new WorkspaceError("workspace_actor_look_invalid", 400);
+  if (input.castActorLookIds !== undefined) {
+    if (!Array.isArray(input.castActorLookIds) || input.castActorLookIds.length > 12 || input.castActorLookIds.some((id) => typeof id !== "string" || (id.trim() && !isValidActorLookId(id.trim())))) throw new WorkspaceError("invalid_cast");
+  }
   if (input.castActorIds?.length) {
     if (input.castActorIds.length > 1 && !schema.needsActor) throw new WorkspaceError("workspace_cast_requires_actor_scene");
     for (const castId of input.castActorIds) {
       if (!actors.some((actor) => actor.actorId === castId)) throw new WorkspaceError("workspace_actor_selection_required", 403);
     }
     if (input.actorId && !input.castActorIds.includes(input.actorId)) throw new WorkspaceError("workspace_cast_host_missing");
+    if (input.castActorLookIds?.length) {
+      if (input.castActorLookIds.length !== input.castActorIds.length) throw new WorkspaceError("invalid_cast");
+      for (const [index, castId] of input.castActorIds.entries()) {
+        const requestedLookId = input.castActorLookIds[index]?.trim();
+        if (!requestedLookId) continue;
+        const castActor = actors.find((actor) => actor.actorId === castId);
+        if (!castActor || !resolveActorLook(castActor, requestedLookId)) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId: castId, actorLookId: requestedLookId });
+      }
+    }
+  } else if (input.castActorLookIds?.length) {
+    throw new WorkspaceError("invalid_cast");
   }
   if (modelCapabilities && input.castActorIds?.length) {
     const selected = input.modelId ? modelCapabilities.find((model) => model.id === input.modelId) : modelCapabilities.find((model) => model.available);
@@ -105,9 +121,10 @@ export function validateTaskInput(sceneId: SceneId, input: TaskInput, actors: Ac
   if (!schema.styleOptions.some((style) => style.value === input.options.style)) throw new WorkspaceError("workspace_style_invalid");
   if (typeof input.options.subtitle !== "boolean") throw new WorkspaceError("workspace_subtitle_invalid");
   if (input.musicUrl !== undefined && (typeof input.musicUrl !== "string" || input.musicUrl.length > 2048)) throw new WorkspaceError("workspace_music_url_invalid");
-  if (!schema.needsActor && input.actorId) throw new WorkspaceError("workspace_scene_has_no_actor");
+  if (!schema.needsActor && (input.actorId || input.actorLookId)) throw new WorkspaceError("workspace_scene_has_no_actor");
   const selectedActor = schema.needsActor && input.actorId ? actors.find((actor) => actor.actorId === input.actorId) : undefined;
   if (schema.needsActor && input.actorId) {
+    if (input.actorLookId && !resolveActorLook(selectedActor, input.actorLookId)) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId: input.actorId, actorLookId: input.actorLookId });
     const voice = createActorVoiceSnapshot(selectedActor);
     if (!(voice.profile.languages ?? [voice.profile.language]).includes(input.options.language)) throw new WorkspaceError("workspace_actor_language_unsupported");
   }
@@ -133,7 +150,9 @@ export function validateTaskInput(sceneId: SceneId, input: TaskInput, actors: Ac
     if (schema.needsActor) {
       const actor = selectedActor;
       if (!actor) throw new WorkspaceError("workspace_actor_selection_required");
-      if (!actor.gender || !actor.ageRange || !actor.identityPrompt || !actor.imageUrl) throw new WorkspaceError("workspace_actor_incomplete");
+      const look = resolveActorLook(actor, input.actorLookId);
+      if (!look) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId: actor.actorId, actorLookId: input.actorLookId });
+      if (!actor.gender || !actor.ageRange || !actor.identityPrompt || !actor.imageUrl || !look.imageUrl) throw new WorkspaceError("workspace_actor_incomplete");
     }
   }
   return structuredClone(input);
@@ -147,7 +166,7 @@ export function referencePool(sceneId: SceneId, input: TaskInput, actors: ActorA
     if (field.refKind && input.images[field.id]?.length) pool[field.refKind] = [...(pool[field.refKind] ?? []), ...input.images[field.id]];
   }
   const actor = actors.find((actor) => actor.actorId === input.actorId);
-  if (actor) pool.actor = [actor.imageUrl];
+  if (actor) pool.actor = [resolveActorLook(actor, input.actorLookId)?.imageUrl ?? actor.imageUrl];
   return pool;
 }
 export function resolveShotReferences(args: { sceneId: SceneId; input: TaskInput; shot: ShotSnapshot; actors?: ActorAsset[] }): { kind: RefKind; url: string }[] {

@@ -34,12 +34,22 @@ import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl, is
 import { AIVIDEOSUGC_SITE_ID } from "./types";
 import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-responsive-images";
 import actorDirectory from "./actors.json";
+import { actorLooks, normalizeActor, resolveActorLook } from "./actor-looks";
+import { isValidActorLookId } from "./actor-looks";
 
-function actorPortraitsFromLivePage(contentJson: unknown): Map<string, string> {
+type LiveActorScene = { lookId: string; label?: string; scene?: string; imageSrc: string; isDefault?: boolean; order?: number };
+type LiveActorEntry = { legacyImageSrc?: string; scenes: Map<string, LiveActorScene> };
+
+function isAllowedActorPortraitPath(imageSrc: string): boolean {
+  return /^\/assets\/sites\/site_aidreamcapes\/[A-Za-z0-9_./@%+-]+\.webp$/.test(imageSrc)
+    || /^\/ai-image-generation\/actors\/[a-z0-9-]+\.webp$/.test(imageSrc);
+}
+
+function actorPortraitsFromLivePage(contentJson: unknown): Map<string, LiveActorEntry> {
   if (!contentJson || typeof contentJson !== "object" || Array.isArray(contentJson)) throw new WorkspaceError("workspace_actor_catalog_unavailable", 503);
   const sections = (contentJson as Record<string, unknown>).sections;
   if (!sections || typeof sections !== "object" || Array.isArray(sections)) throw new WorkspaceError("workspace_actor_catalog_unavailable", 503);
-  const portraits = new Map<string, string>();
+  const entries = new Map<string, LiveActorEntry>();
   for (const section of Object.values(sections as Record<string, unknown>)) {
     if (!section || typeof section !== "object" || Array.isArray(section)) continue;
     const sectionRecord = section as Record<string, unknown>;
@@ -51,20 +61,35 @@ function actorPortraitsFromLivePage(contentJson: unknown): Map<string, string> {
     for (const value of actors) {
       if (!value || typeof value !== "object" || Array.isArray(value)) continue;
       const actor = value as Record<string, unknown>;
-      const image = actor.image as Record<string, unknown> | undefined;
       const actorId = actor.id;
-      const imageSrc = image?.src;
-      if (typeof actorId !== "string" || typeof imageSrc !== "string") continue;
-      const siteAssetPortrait = /^\/assets\/sites\/site_aidreamcapes\/[A-Za-z0-9_./@%+-]+\.webp$/.test(imageSrc);
-      // LivePage still references the public readable-media alias for these
-      // same site-owned actor images; accept only this constrained path too.
-      const publicActorPortrait = /^\/ai-image-generation\/actors\/[a-z0-9-]+\.webp$/.test(imageSrc);
-      if (!siteAssetPortrait && !publicActorPortrait) continue;
-      if (portraits.has(actorId)) throw new WorkspaceError("workspace_actor_catalog_ambiguous", 503);
-      portraits.set(actorId, imageSrc);
+      if (typeof actorId !== "string") continue;
+      const image = actor.image as Record<string, unknown> | undefined;
+      const legacyImageSrc = typeof image?.src === "string" && isAllowedActorPortraitPath(image.src) ? image.src : undefined;
+      const scenes = new Map<string, LiveActorScene>();
+      const rawScenes = Array.isArray(actor.scenes) ? actor.scenes : [];
+      for (const [index, rawScene] of rawScenes.entries()) {
+        if (!rawScene || typeof rawScene !== "object" || Array.isArray(rawScene)) continue;
+        const scene = rawScene as Record<string, unknown>;
+        const sceneImage = scene.image as Record<string, unknown> | undefined;
+        const imageSrc = typeof sceneImage?.src === "string" ? sceneImage.src : typeof scene.imageUrl === "string" ? scene.imageUrl : undefined;
+        const lookId = typeof scene.lookId === "string" ? scene.lookId : typeof scene.id === "string" ? scene.id : undefined;
+        if (!imageSrc || !isAllowedActorPortraitPath(imageSrc) || !lookId || !isValidActorLookId(lookId)) continue;
+        if (scenes.has(lookId)) throw new WorkspaceError("workspace_actor_catalog_ambiguous", 503);
+        scenes.set(lookId, {
+          lookId,
+          imageSrc,
+          ...(typeof scene.label === "string" ? { label: scene.label } : {}),
+          ...(typeof scene.scene === "string" ? { scene: scene.scene } : {}),
+          ...(typeof scene.isDefault === "boolean" ? { isDefault: scene.isDefault } : {}),
+          ...(Number.isFinite(scene.order) ? { order: Number(scene.order) } : { order: index })
+        });
+      }
+      if (rawScenes.length && !scenes.size) continue;
+      if (entries.has(actorId)) throw new WorkspaceError("workspace_actor_catalog_ambiguous", 503);
+      entries.set(actorId, { ...(legacyImageSrc ? { legacyImageSrc } : {}), scenes });
     }
   }
-  return portraits;
+  return entries;
 }
 
 export async function getWorkspaceActors(siteId: string): Promise<ActorAsset[]> {
@@ -75,12 +100,57 @@ export async function getWorkspaceActors(siteId: string): Promise<ActorAsset[]> 
     select: { contentJson: true },
   });
   if (!page) throw new WorkspaceError("workspace_actor_catalog_unavailable", 503);
-  const portraits = actorPortraitsFromLivePage(page.contentJson);
+  const liveEntries = actorPortraitsFromLivePage(page.contentJson);
   const actors = structuredClone(actorDirectory.actors) as ActorAsset[];
-  if (portraits.size !== actors.length || actors.some((actor) => !portraits.has(actor.actorId))) {
+  if (liveEntries.size !== actors.length || actors.some((actor) => !liveEntries.has(actor.actorId))) {
     throw new WorkspaceError("workspace_actor_catalog_mismatch", 503);
   }
-  return actors.map((actor) => ({ ...actor, source: "builtin" as const, imageUrl: portraits.get(actor.actorId)! }));
+  // Legacy rows only carry one portrait per actor; multi-scene rows carry an
+  // explicit scenes list keyed by lookId, while actors.json supplies identity
+  // and per-look fallback metadata.
+  return actors.map((actor) => {
+    const live = liveEntries.get(actor.actorId)!;
+    const staticLooks = actorLooks(actor);
+    let next: ActorAsset;
+    if (live.scenes.size) {
+      const scenes = Array.from(live.scenes.values())
+        .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+        .map((scene, index) => {
+          const staticLook = staticLooks.find((look) => look.lookId === scene.lookId);
+          return {
+            ...(staticLook ?? {}),
+            lookId: scene.lookId,
+            label: scene.label ?? staticLook?.label ?? scene.scene ?? `Scene ${index + 1}`,
+            scene: scene.scene ?? staticLook?.scene ?? scene.label ?? "Default",
+            imageUrl: scene.imageSrc,
+            order: scene.order ?? index,
+            ...(scene.isDefault !== undefined ? { isDefault: scene.isDefault } : {})
+          };
+        });
+      const defaultLookId = scenes.find((look) => look.isDefault)?.lookId ?? scenes[0]?.lookId;
+      next = normalizeActor({
+        ...actor,
+        source: "builtin",
+        scenes: scenes.map((look) => ({ ...look, isDefault: look.lookId === defaultLookId })),
+        imageUrl: scenes.find((look) => look.lookId === defaultLookId)!.imageUrl
+      });
+    } else {
+      if (!live.legacyImageSrc) throw new WorkspaceError("workspace_actor_catalog_mismatch", 503);
+      const scenes = staticLooks.map((look, index) => ({
+        ...look,
+        imageUrl: index === 0 || look.isDefault ? live.legacyImageSrc! : look.imageUrl,
+        order: look.order ?? index
+      }));
+      next = normalizeActor({ ...actor, source: "builtin", imageUrl: live.legacyImageSrc, scenes });
+    }
+    return {
+      ...next,
+      scenes: next.scenes?.map((look) => ({
+        ...look,
+        portraitFallbackUrl: look.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(look.imageUrl)
+      }))
+    };
+  });
 }
 function modelCapability(provider: PlatformAiProvider): ModelCapability {
   return toWorkspaceModelCapability(provider, videoProviderAvailabilityReason(provider, { referenceAssetCount: 1 }));
@@ -398,7 +468,7 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
   const imageModels = await imageModelFamilies({ providers: imageProviders, appCredits: imageApp?.creditCost ?? null, appEnabled: Boolean(imageApp) });
   // 时长展示价：优先取模型通道价格（模型页维护），无模型价时回落到既有主题价口径。
   const durationCredits = workspaceDurationCredits(providers, outputOptions.durations);
-  return { scenes: structuredClone(SCENES), actors: actors.map((actor) => ({ ...actor, portraitFallbackUrl: aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models,
+  return { scenes: structuredClone(SCENES), actors: actors.map((actor) => normalizeActor({ ...actor, portraitFallbackUrl: actor.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models,
     ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
     imageModels,
     languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
@@ -562,12 +632,16 @@ export async function assetIdForReference(args: { siteId: string; customerId: st
     return asset.id;
   }
   const actors = await getWorkspaceActors(args.siteId);
-  const imageActor = actors.find((candidate) => candidate.imageUrl === args.url);
+  const imageMatch = args.kind === "audio" ? undefined : actors.flatMap((actor) => actorLooks(actor).map((look) => ({ actor, look }))).find(({ look }) => look.imageUrl === args.url);
+  const imageActor = imageMatch?.actor;
   const voiceActor = args.kind === "audio" ? actors.find((candidate) => candidate.voice?.refAudio === args.url) : undefined;
-  const reference = imageActor ? { actor: imageActor, kind: "image" as const } : voiceActor ? { actor: voiceActor, kind: "audio" as const } : undefined;
+  const reference = imageActor ? { actor: imageActor, kind: "image" as const, look: imageMatch?.look } : voiceActor ? { actor: voiceActor, kind: "audio" as const } : undefined;
   if (!reference || !isBuiltinActorCatalogReference(args.url, reference.kind, actors)) throw new WorkspaceError("workspace_reference_not_owned", 403);
   const extension = args.url.slice(args.url.lastIndexOf("."));
-  const label = reference.kind === "audio" ? `workspace-actor-voice-${reference.actor.actorId}${extension}` : `workspace-actor-${reference.actor.actorId}${extension}`;
+  const imageActorFileKey = reference.kind === "image" && reference.look && !(reference.look.isDefault && reference.look.imageUrl === reference.actor.imageUrl)
+    ? `workspace-actor-${reference.actor.actorId}-${reference.look.lookId}${extension}`
+    : `workspace-actor-${reference.actor.actorId}${extension}`;
+  const label = reference.kind === "audio" ? `workspace-actor-voice-${reference.actor.actorId}${extension}` : imageActorFileKey;
   const actorKey = `sites/${args.siteId}/customers/${args.customerId}/assets/${label}`;
   const existing = await prisma.assetUpload.findFirst({ where: { siteId: args.siteId, customerId: args.customerId, storageKey: actorKey, role: "input", deletedAt: null }, select: { id: true, siteId: true, customerId: true, storageKey: true, mimeType: true, role: true, deletedAt: true } });
   if (existing) {
@@ -655,7 +729,7 @@ export async function submitShotGeneration(args: {
   // storyboard-mode shots.
   if (sceneSchema(sceneId).needsActor && !args.input.direct) {
     if (!args.shot.refImgs.composite) throw new WorkspaceError("workspace_actor_product_composite_required", 422);
-    const compositeHash = crypto.createHash("sha256").update(JSON.stringify({ actorId: args.input.actorId, images: args.input.images, aspect: args.input.options.aspect, scene: args.storyboard.scenePlan.mainScene })).digest("hex");
+    const compositeHash = crypto.createHash("sha256").update(JSON.stringify({ actorId: args.input.actorId, ...(args.input.actorLookId ? { actorLookId: args.input.actorLookId } : {}), images: args.input.images, aspect: args.input.options.aspect, scene: args.storyboard.scenePlan.mainScene })).digest("hex");
     if (args.shot.compositeInputHash !== compositeHash || args.shot.compositeStatus !== "done") throw new WorkspaceError("workspace_actor_product_composite_stale", 409);
   }
   const references = resolveShotReferences({ sceneId, input: args.input, shot: args.shot, actors: args.actors });
@@ -735,9 +809,11 @@ export async function submitActorProductComposite(args: {
   if (!sceneSchema(args.sceneId).needsActor) throw new WorkspaceError("workspace_scene_has_no_actor");
   const actor = args.actors.find((actor) => actor.actorId === args.input.actorId);
   if (!actor) throw new WorkspaceError("workspace_actor_selection_required");
+  const actorLook = resolveActorLook(actor, args.input.actorLookId);
+  if (!actorLook) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId: actor.actorId, actorLookId: args.input.actorLookId });
   const product = referencePool(args.sceneId, args.input, args.actors).product?.[0];
   if (!product) throw new WorkspaceError("workspace_reference_missing", 400, { kind: "product" });
-  const assetIds = await Promise.all([actor.imageUrl, product].map((url) => assetIdForReference({ ...args, url })));
+  const assetIds = await Promise.all([actorLook.imageUrl, product].map((url) => assetIdForReference({ ...args, url })));
   const imageProviders = await listPlatformAiProvidersRelational({ providerType: "image" });
   const provider = imageProviders.find((provider) => provider.enabled && provider.apiKey && provider.aiUrl && provider.maxImagesPerRequest >= 2);
   if (!provider) throw new WorkspaceError("workspace_composition_provider_unavailable", 503);

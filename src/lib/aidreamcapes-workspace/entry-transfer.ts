@@ -9,7 +9,7 @@ export type WorkspaceEntryTransfer = {
   scene?: string;
   expires: number;
 };
-const allowedKeys = new Set(["view", "prompt", "aspect", "duration", "scene", "tool", "tool_id", "template", "size", "length", "templates", "category", "kind", "filter", "source", "preset", "url", "actor"]);
+const allowedKeys = new Set(["view", "prompt", "aspect", "duration", "scene", "tool", "tool_id", "template", "size", "length", "templates", "category", "kind", "filter", "source", "preset", "url", "actor", "actorLook"]);
 export const entryCookieName = (view: WorkspaceView) => `adc_workspace_entry_${view}`;
 
 /** Only inert public inputs can cross into a workspace; never tasks or assets. */
@@ -56,6 +56,7 @@ export function readWorkspaceEntry(value: string | undefined, view: WorkspaceVie
     if (Object.entries(entry.query).some(([key, value]) => !allowedKeys.has(key) || typeof value !== "string" || value.length > 2048)) return;
     if (entry.media && (!["photo", "video"].includes(entry.media.kind) || typeof entry.media.slug !== "string" || !/^[a-z0-9-]{1,120}$/i.test(entry.media.slug))) return;
     if (entry.scene && (typeof entry.scene !== "string" || !/^[A-Za-z0-9_.-]{1,720}$/.test(entry.scene))) return;
+    if (entry.query.actorLook !== undefined && (typeof entry.query.actorLook !== "string" || !/^[a-z0-9][a-z0-9-]{0,80}$/i.test(entry.query.actorLook))) return;
     return entry;
   } catch { return; }
 }

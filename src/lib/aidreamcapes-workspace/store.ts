@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { releaseWorkspaceTaskHoldRelational } from "@/lib/stores/job-store";
 import { AIVIDEOSUGC_SITE_ID, WorkspaceError, type WorkspaceTask, type TaskInput, type SceneId, type ActorAsset, type ProductBriefSnapshot } from "./types";
 import { createActorVoiceSnapshot } from "./pipeline";
+import { normalizeActor } from "./actor-looks";
 import type { WorkspacePreset } from "./preset-contract";
 
 export interface TaskOperation {
@@ -136,14 +137,15 @@ export function publicTaskSummary(task: StoredTask): WorkspaceTask & { operation
 export async function listActors(siteId: string, customerId: string): Promise<ActorAsset[]> {
   assertWorkspaceSite(siteId);
   const rows = await prisma.$queryRaw<{ data: ActorAsset }[]>`SELECT "data" FROM "AidreamcapesWorkspaceActor" WHERE "siteId" = ${AIVIDEOSUGC_SITE_ID} AND "customerId" = ${customerId} ORDER BY "createdAt" DESC LIMIT 100`;
-  return rows.map(row => row.data);
+  return rows.map(row => normalizeActor(row.data));
 }
 export async function createActor(siteId: string, customerId: string, actor: ActorAsset): Promise<ActorAsset> {
   assertWorkspaceSite(siteId);
   assertWritable();
-  const count = await prisma.$executeRaw`INSERT INTO "AidreamcapesWorkspaceActor" ("id", "siteId", "customerId", "data") SELECT ${actor.actorId}, ${AIVIDEOSUGC_SITE_ID}, ${customerId}, ${JSON.stringify(actor)}::jsonb FROM "Customer" WHERE "id" = ${customerId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID}`;
+  const normalized = normalizeActor(actor);
+  const count = await prisma.$executeRaw`INSERT INTO "AidreamcapesWorkspaceActor" ("id", "siteId", "customerId", "data") SELECT ${normalized.actorId}, ${AIVIDEOSUGC_SITE_ID}, ${customerId}, ${JSON.stringify(normalized)}::jsonb FROM "Customer" WHERE "id" = ${customerId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID}`;
   if (!count) throw new WorkspaceError("customer_site_mismatch", 403);
-  return actor;
+  return normalized;
 }
 export async function deleteActor(siteId: string, customerId: string, actorId: string): Promise<void> {
   assertWorkspaceSite(siteId);

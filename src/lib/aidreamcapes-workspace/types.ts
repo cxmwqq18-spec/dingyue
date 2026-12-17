@@ -51,9 +51,13 @@ export interface TaskInput {
   referenceVideos?: string[];
   referenceAudios?: string[];
   actorId?: string;
+  /** Selected actor scene look; absent selects the actor's default look. */
+  actorLookId?: string;
   /** AI Multi: every character in the scene, in cast order. The first entry is
    *  the speaking host and mirrors `actorId`; the rest are reference portraits. */
   castActorIds?: string[];
+  /** Optional look per cast actor, aligned with `castActorIds`. */
+  castActorLookIds?: string[];
   musicUrl?: string;
   modelId?: string;
 }
@@ -95,15 +99,32 @@ export interface ActorVoiceSnapshot {
   actorId: string; actorName: string; actorGender: ActorGender; voiceId: string;
   profile: Omit<ActorVoice, "voiceId">;
 }
+export interface ActorLook {
+  lookId: string;
+  label: string;
+  /** Scene taxonomy used by filters and public scene pages. */
+  scene: string;
+  imageUrl: string;
+  portraitFallbackUrl?: string;
+  isDefault?: boolean;
+  order: number;
+  style?: string;
+  description?: string;
+  action?: string;
+  ambient?: string;
+  portraitPrompt?: string;
+}
 export interface ActorAsset {
   actorId: string; name: string; imageUrl: string; gender: ActorGender; ageRange: string; identityPrompt: string;
   /** Lower-resolution variant that exists on hosts where the original portrait is not published. */
   portraitFallbackUrl?: string;
   genderLabel?: string; appearance?: string; scene?: string; style?: string; description?: string;
-  category?: string; talent?: string; sampleLine?: string; action?: string; ambient?: string; sourceRef?: string;
+  category?: string; talent?: string; sampleLine?: string; action?: string; ambient?: string; sourceRef?: string; portraitPrompt?: string;
   /** Built-in catalog presenter or one the customer created. */
   source?: "builtin" | "owned";
   voice: ActorVoice;
+  /** Scene looks for this actor; legacy flat actors normalize to one default look. */
+  scenes?: ActorLook[];
 }
 export interface ShotSnapshot {
   visual: string; voiceover: string; refKinds: RefKind[]; refImgs: Partial<Record<RefKind, string>>;
@@ -166,7 +187,7 @@ export interface WorkspaceFeatureCapabilities {
 export type WorkspaceFeatureRequest =
   | { feature: "output_4k"; shotId: string; resolution: "4k" }
   | { feature: "video_extension"; shotId: string; extendBySeconds: number }
-  | { feature: "actor_replacement"; shotId: string; replacementActorId: string }
+  | { feature: "actor_replacement"; shotId: string; replacementActorId: string; replacementActorLookId?: string }
   | { feature: "advanced_shot_tools"; shotId: string; controls: AdvancedShotControls };
 export interface AdvancedShotControls {
   cameraMotion?: "static" | "pan_left" | "pan_right" | "tilt_up" | "tilt_down" | "dolly_in" | "dolly_out";

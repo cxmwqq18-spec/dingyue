@@ -2106,12 +2106,26 @@ function aidreamcapesActorPayloadFor(model, page, c, base) {
     return actor;
   };
   const relatedLinks = actorDirectoryLinks(model, c.relatedChips, where);
+  const actorScenes = (actor) => {
+    if (!Array.isArray(actor.scenes) || !actor.scenes.length) return undefined;
+    const sorted = actor.scenes.map((look, index) => ({
+      lookId: look.look_id ?? look.lookId ?? look.id ?? `${actor.id}-${index + 1}`,
+      label: look.label ?? look.scene ?? actor.scene,
+      scene: look.scene ?? look.label ?? actor.scene,
+      image: portrait(look.ref ?? actor.ref),
+      isDefault: Boolean(look.is_default ?? look.isDefault ?? index === 0),
+      order: Number.isFinite(look.order) ? Number(look.order) : index
+    })).sort((left, right) => left.order - right.order);
+    const firstDefault = Math.max(0, sorted.findIndex((look) => look.isDefault));
+    return sorted.map((look, index) => ({ ...look, isDefault: index === firstDefault }));
+  };
   if (kind === AIDREAMCAPES_ACTOR_DIRECTORY_KIND.detail) {
     const actor = actorById(c.actorId);
     const intro = Array.isArray(c.intro) ? c.intro.map((para) => inlineLinks(model, para, page.id)) : [];
+    const scenes = actorScenes(actor);
     return { ...base, kind, intro,
       actor: { id: actor.id, name: actor.name, style: actor.style, scene: actor.scene, age: actor.age, gender: actor.gender, use: actor.use,
-        category: actor.category, talent: actor.talent, image: portrait(actor.ref), href: workspaceHref },
+        category: actor.category, talent: actor.talent, image: portrait(actor.ref), href: workspaceHref, ...(scenes ? { scenes } : {}) },
       facts: [["Scene", actor.scene], ["Age range", actor.age], ["Category", actor.category], ["Style", actor.style], ["Best for", actor.use]],
       cta: { title: c.cta_title, lead: c.cta_lead, href: workspaceHref },
       relatedLinks };
@@ -2130,8 +2144,9 @@ function aidreamcapesActorPayloadFor(model, page, c, base) {
     const actor = actorById(id);
     const target = model.byId[aidreamcapesActorDetailPageId(actor)];
     assert.ok(target, `${where}: detail page for ${actor.name} is missing`);
+    const scenes = actorScenes(actor);
     return { id: actor.id, name: actor.name, style: actor.style, scene: actor.scene, age: actor.age, gender: actor.gender, use: actor.use,
-      category: actor.category, image: portrait(actor.ref), href: target.url };
+      category: actor.category, image: portrait(actor.ref), href: target.url, ...(scenes ? { scenes } : {}) };
   });
   return { ...base, kind, intro, actors, cta: { title: c.cta_title, lead: c.cta_lead, href: workspaceHref }, relatedLinks };
 }

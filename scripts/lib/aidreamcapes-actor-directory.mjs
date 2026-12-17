@@ -481,6 +481,25 @@ function detailContent(actor, actorCount, sceneSiblings) {
   };
 }
 
+function actorSceneList(actor) {
+  const raw = Array.isArray(actor.scenes) && actor.scenes.length ? actor.scenes : null;
+  if (!raw) return [{ lookId: actor.id, label: actor.scene, scene: actor.scene, isDefault: true, order: 0, ref: actor.ref }];
+  const sorted = raw.map((look, index) => ({
+    lookId: look.look_id ?? look.lookId ?? look.id ?? `${actor.id}-${index + 1}`,
+    label: look.label ?? look.scene ?? actor.scene,
+    scene: look.scene ?? look.label ?? actor.scene,
+    isDefault: Boolean(look.is_default ?? look.isDefault ?? index === 0),
+    order: Number.isFinite(look.order) ? Number(look.order) : index,
+    ref: look.ref ?? actor.ref
+  })).sort((left, right) => left.order - right.order);
+  const firstDefault = Math.max(0, sorted.findIndex((look) => look.isDefault));
+  return sorted.map((look, index) => ({ ...look, isDefault: index === firstDefault }));
+}
+
+function actorContainsScene(actor, scene) {
+  return actorSceneList(actor).some((look) => look.scene === scene);
+}
+
 function groupBy(list, keyOf) {
   const map = new Map();
   for (const item of list) {
@@ -496,14 +515,13 @@ function masterEntries(source) {
   const shared = source.content["ai-actors"];
   const scenes = shared.actor_scenes.map(String).filter(Boolean);
   const actors = shared.actor_cards;
-  const sceneGroups = groupBy(actors, (actor) => actor.scene);
   const byAge = groupBy(actors, (actor) => actor.age);
   const entries = [];
   const push = (kind, url, id, label, keyword, copy) => entries.push({ id, url, label, keyword, kind, copy });
 
   push(AIDREAMCAPES_ACTOR_DIRECTORY_KIND.sceneHub, AIDREAMCAPES_ACTOR_SCENE_DIRECTORY, "ai-actors-scene", "AI Actors by Scene", "AI actors by scene", sceneHubContent(scenes, actors, actors.length));
   for (const scene of scenes) {
-    const group = sceneGroups.get(scene) ?? [];
+    const group = actors.filter((actor) => actorContainsScene(actor, scene));
     assert.ok(group.length, `scene ${scene} has no actors`);
     push(AIDREAMCAPES_ACTOR_DIRECTORY_KIND.scene, aidreamcapesActorSceneHref(scene), aidreamcapesActorScenePageId(scene), scene, `${AIDREAMCAPES_ACTOR_SCENE_WORDS[scene]} AI actors for product videos`, sceneContent(scene, group));
   }
@@ -518,7 +536,8 @@ function masterEntries(source) {
     push(AIDREAMCAPES_ACTOR_DIRECTORY_KIND.age, aidreamcapesActorAgeHref(range), aidreamcapesActorAgePageId(range), range.h1, range.slug === "60s-plus" ? "AI actors aged 60 and up" : `AI actors in their ${range.word}`, ageContent(range, group, actors.length));
   }
   for (const actor of actors) {
-    const siblings = (sceneGroups.get(actor.scene) ?? []).filter((sibling) => sibling.id !== actor.id);
+    const actorScenes = new Set(actorSceneList(actor).map((look) => look.scene));
+    const siblings = actors.filter((sibling) => sibling.id !== actor.id && actorSceneList(sibling).some((look) => actorScenes.has(look.scene)));
     push(AIDREAMCAPES_ACTOR_DIRECTORY_KIND.detail, aidreamcapesActorDetailHref(actor), aidreamcapesActorDetailPageId(actor), actor.name, `${AIDREAMCAPES_ACTOR_SCENE_WORDS[actor.scene]} AI actor ${actor.name.toLowerCase()}`, detailContent(actor, actors.length, siblings));
   }
   return entries;

@@ -4,7 +4,8 @@ import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Moni
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
-import type { ActorAsset, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
+import type { ActorAsset, ActorLook, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
+import { actorLooks, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import type { WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
@@ -37,7 +38,7 @@ export type HomeComposerImageInput = {
   /** Output quality published by the selected family (low / medium / high …). */
   quality?: string;
 };
-export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string; actorId?: string };
+export type HomeComposerVideoSelection = { modelId?: string; aspect: Aspect; duration: Duration; resolution?: string; actorId?: string; actorLookId?: string };
 
 export interface HomeComposerProps {
   tab: string;
@@ -116,9 +117,13 @@ export interface HomeComposerProps {
   /** Presenter chosen for the AI Video tab; the presenter appears on camera. */
   presenterId?: string;
   presenter?: ActorAsset | null;
+  /** Selected actor scene look; absent selects the default look. */
+  presenterLookId?: string;
   /** Cast list for AI Multi: every cast actor is mentionable (@act1, @act2 …). */
   mentionActors?: ActorAsset[];
-  onPresenterChange?: (actor: ActorAsset | null) => void;
+  /** Optional scene look per cast actor (keyed by actorId). */
+  mentionActorLookIds?: Record<string, string>;
+  onPresenterChange?: (actor: ActorAsset | null, look?: ActorLook | null) => void;
   /** AI Multi renders its own cast strip, so the composer hides this control. */
   hidePresenterButton?: boolean;
   /** Page-specific step labels (AI Multi: Cast / Product / Script / Generate). */
@@ -370,7 +375,7 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, mentionActors, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -412,6 +417,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // the composer keeps a single "Add media" tile.
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [presenterPickerOpen, setPresenterPickerOpen] = useState(false);
+  const presenterLook = presenter ? resolveActorLook(presenter, presenterLookId) : undefined;
+  const presenterLookImage = presenter ? resolveActorLookFallbackImage(presenter, presenterLookId) : "";
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   // Kept so the composer can show which template produced the current prompt.
   const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
@@ -437,10 +444,11 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     };
     // Actors already have their own mention entry; their portrait (kept in the
     // reference list so the model sees it) must not show up a second time as a
-    // plain image reference.
+    // plain image reference. Include every scene look image for multi-scene actors.
+    const actorList = mentionActors?.length ? mentionActors : presenter ? [presenter] : [];
     const actorPortraitUrls = new Set(
-      (mentionActors?.length ? mentionActors : presenter ? [presenter] : [])
-        .flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl].filter((url): url is string => Boolean(url)))
+      actorList.flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl, ...actorLooks(actor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl])])
+        .filter((url): url is string => Boolean(url))
     );
     const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls)
       .filter((url) => imageMode || !actorPortraitUrls.has(url))
@@ -455,15 +463,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, label: named(item.localUrl, item.name || `aud${audios.length + index + 1}`), url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
     // Actors on camera must be mentionable too: `@act1`, `@act2` … round-trip as
     // chips and stay plain tokens in the prompt. AI Multi passes its whole cast.
-    const actorList = mentionActors?.length ? mentionActors : presenter ? [presenter] : [];
-    const actors = actorList.map((actor, index) => ({
-      index: index + 1,
-      label: named(actor.name || `actor${index + 1}`, `actor${index + 1}`),
-      url: actor.imageUrl,
-      kind: "actor" as const
-    }));
+    const actors = actorList.map((actor, index) => {
+      const requestedLookId = mentionActors?.length ? mentionActorLookIds?.[actor.actorId] : presenterLookId;
+      return {
+        index: index + 1,
+        label: named(actor.name || `actor${index + 1}`, `actor${index + 1}`),
+        url: resolveActorLookImage(actor, requestedLookId),
+        kind: "actor" as const
+      };
+    });
     return [...actors, ...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
-  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter, mentionActors]);
+  }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter, presenterLookId, mentionActors, mentionActorLookIds]);
   const citeCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
@@ -489,13 +499,13 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const referenceMax = imageMode ? (catalog?.imageReferenceMax ?? 4) : referenceLimit;
   const pendingImageCount = pendingReferences.filter((item) => item.kind === "image").length;
   const referenceRemaining = Math.max(0, referenceMax - referenceCount - pendingImageCount);
-  const addActorPhoto = useCallback(async (actor: ActorAsset, resolvedSrc?: string) => {
+  const addActorPhoto = useCallback(async (actor: ActorAsset, resolvedSrc?: string, lookId?: string) => {
     if (referenceMax - referenceCount <= 0) throw new Error("The reference limit is reached. Remove a photo to add another.");
     // The published portrait may be absent on hosts that only ship the
     // responsive variant, so try the original first and fall back once.
     // The rendered responsive file is usually cached, so try it first; the
     // original portrait URL can be a 404 on hosts that only ship variants.
-    const candidates = [resolvedSrc, actor.portraitFallbackUrl, actor.imageUrl].filter((url): url is string => Boolean(url));
+    const candidates = [resolvedSrc, resolveActorLookFallbackImage(actor, lookId), actor.portraitFallbackUrl, actor.imageUrl].filter((url): url is string => Boolean(url));
     let blob: Blob | null = null;
     let lastStatus = 0;
     for (const url of candidates) {
@@ -758,12 +768,12 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             {hidePresenterButton ? null : <div className={styles.referenceUploadColumn}>
               <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI actor">
                 {presenter
-                  ? <img className={styles.presenterThumb} src={presenter.portraitFallbackUrl ?? presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
+                  ? <img className={styles.presenterThumb} src={presenterLookImage || presenter.portraitFallbackUrl || presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? presenter.name : "Choose AI actor"}</span>
+                <span>{presenter ? `${presenter.name}${presenterLook && presenterLook.label && !presenterLook.isDefault ? ` · ${presenterLook.label}` : ""}` : "Choose AI actor"}</span>
               </button>
               <span className={styles.referenceCount}>{presenter ? "On camera + voice" : "Optional"}</span>
-              {presenter && onPresenterChange && <button type="button" className={styles.referenceRemoveLink} style={{ minHeight: 0, height: "auto", padding: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => onPresenterChange(null)}>Remove</button>}
+              {presenter && onPresenterChange && <button type="button" className={styles.referenceRemoveLink} style={{ minHeight: 0, height: "auto", padding: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => onPresenterChange(null, null)}>Remove</button>}
             </div>}
             <div className={styles.referenceUploadColumn}>
               <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={onImportUrl} aria-haspopup="dialog" aria-label="Import a product page from a URL">
@@ -777,9 +787,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <div className={styles.referenceUploadColumn}>
               <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI presenter for this image">
                 {presenter
-                  ? <img className={styles.presenterThumb} src={presenter.portraitFallbackUrl ?? presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
+                  ? <img className={styles.presenterThumb} src={presenterLookImage || presenter.portraitFallbackUrl || presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
                   : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? presenter.name : "Choose AI actor"}</span>
+                <span>{presenter ? `${presenter.name}${presenterLook && presenterLook.label && !presenterLook.isDefault ? ` · ${presenterLook.label}` : ""}` : "Choose AI actor"}</span>
               </button>
               <span className={styles.referenceCount}>{presenter ? "Added as reference" : "Optional"}</span>
             </div>
@@ -980,7 +990,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             event.preventDefault();
             onLogin();
           }}>Log in to add photos and generate</a>}
-          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Generate" : "Generate"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}), ...(presenterId ? { actorId: presenterId } : {}) })}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.continue} ${styles.continueWithLabel}`} aria-label={imageMode ? onImageGenerate ? imageGenerateLabel : "Generate" : "Generate"} title={imageMode && onImageGenerate ? imageGenerateLabel : undefined} disabled={!canContinue} onClick={() => { const continuationLookId = presenter && presenterLook && !presenterLook.isDefault ? presenterLook.lookId : undefined; return imageMode && onImageGenerate ? onImageGenerate() : onContinue(activeTab, { ...(model ? { modelId: model.id } : {}), aspect: selectedAspect ?? aspect, duration: selectedDuration ?? duration, ...(selectedResolution ? { resolution: selectedResolution } : {}), ...(presenterId ? { actorId: presenterId } : {}), ...(continuationLookId ? { actorLookId: continuationLookId } : {}) }); }}><span>{imageMode && onImageGenerate ? imageGenerateLabel : draftMode ? "Generate video" : "Generate"}</span><ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
@@ -1011,15 +1021,17 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         open={presenterPickerOpen}
         actors={actors}
         selectedId={presenterId}
+        selectedLookId={presenterLookId}
         onClose={() => setPresenterPickerOpen(false)}
-        onSelect={(actor) => {
-          onPresenterChange?.(actor);
+        onSelect={(actor, look) => {
+          onPresenterChange?.(actor, look ?? null);
           // Image generation has no voice track: the presenter contributes the
-          // portrait as a reference photo, so add/remove it with the selection.
+          // selected scene portrait as a reference photo, so add/remove it with the selection.
           if (imageMode) {
-            const previousPortrait = presenter?.imageUrl;
-            const nextUrls = imageInput.assetUrls.filter((url) => url !== previousPortrait && url !== actor?.imageUrl);
-            onImageInputChange({ ...imageInput, assetUrls: actor?.imageUrl ? [actor.imageUrl, ...nextUrls] : nextUrls });
+            const previousPortrait = presenter ? resolveActorLookImage(presenter, presenterLookId) : undefined;
+            const nextPortrait = actor ? resolveActorLookImage(actor, look?.lookId) : undefined;
+            const nextUrls = imageInput.assetUrls.filter((url) => url !== previousPortrait && url !== nextPortrait);
+            onImageInputChange({ ...imageInput, assetUrls: nextPortrait ? [nextPortrait, ...nextUrls] : nextUrls });
           }
           setPresenterPickerOpen(false);
         }}

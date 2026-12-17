@@ -11,6 +11,7 @@ import { AIVIDEOSUGC_SITE_ID, type WorkspaceTask } from "./types";
 import { customerAssetIdFromDownloadUrl, isBuiltinActorCatalogReference, workspaceAssetHasMedia } from "./asset-contracts";
 import { assertWorkspaceSite } from "./catalogs";
 import { IMAGE_TOOL_INSTRUCTIONS, IMAGE_TOOL_KEYS, type WorkspaceImageTool } from "./image-tools";
+import { isValidActorLookId, normalizeActor, resolveActorLook } from "./actor-looks";
 
 export async function catalogForCustomer(siteId: string, customerId?: string, catalogPromise?: ReturnType<typeof getWorkspaceCatalog>) {
   const [catalog, customerActors] = await Promise.all([
@@ -136,7 +137,16 @@ export function parseInput(value: unknown): TaskInput {
     if (!Array.isArray(rawCast) || rawCast.length > 12 || rawCast.some((id) => typeof id !== "string" || !id.trim() || id.length > 200)) throw new WorkspaceError("invalid_cast");
     input.castActorIds = [...new Set(rawCast.map((id) => (id as string).trim()))];
   }
+  if (raw.castActorLookIds !== undefined) {
+    const rawCastLooks = raw.castActorLookIds;
+    if (!Array.isArray(rawCastLooks) || rawCastLooks.length > 12 || rawCastLooks.some((id) => typeof id !== "string" || id.length > 80 || (id.trim() && !isValidActorLookId(id.trim())))) throw new WorkspaceError("invalid_cast");
+    input.castActorLookIds = rawCastLooks.map((id) => (id as string).trim());
+  }
   for (const key of ["actorId", "modelId"] as const) if (raw[key] !== undefined) { if (typeof raw[key] !== "string" || raw[key].length > 2048) throw new WorkspaceError("invalid_input"); input[key] = raw[key]; }
+  if (raw.actorLookId !== undefined) {
+    if (typeof raw.actorLookId !== "string" || raw.actorLookId.length > 80 || !isValidActorLookId(raw.actorLookId.trim())) throw new WorkspaceError("invalid_input");
+    input.actorLookId = raw.actorLookId.trim();
+  }
   if (raw.musicUrl !== undefined) { if (typeof raw.musicUrl !== "string" || raw.musicUrl.length > 2048) throw new WorkspaceError("invalid_music_url"); input.musicUrl = raw.musicUrl; }
   return input;
 }
@@ -150,15 +160,19 @@ export async function assertOwnedImages(siteId: string, customerId: string, inpu
 
   const selectedActor = input.actorId ? actors.find((actor) => actor.actorId === input.actorId) : undefined;
   if (input.actorId && !selectedActor) throw new WorkspaceError("workspace_actor_selection_required", 403);
-  if (selectedActor) {
+  const selectedLook = selectedActor ? resolveActorLook(selectedActor, input.actorLookId) : undefined;
+  if (selectedActor && input.actorLookId && !selectedLook) throw new WorkspaceError("workspace_actor_look_invalid", 400, { actorId: selectedActor.actorId, actorLookId: input.actorLookId });
+  if (selectedActor && selectedLook) {
     const builtin = builtinActors.find((actor) => actor.actorId === selectedActor.actorId);
     if (builtin) {
+      const builtinLook = resolveActorLook(builtin, selectedLook.lookId);
       if (selectedActor.imageUrl !== builtin.imageUrl || selectedActor.voice.refAudio !== builtin.voice.refAudio ||
-          !isBuiltinActorCatalogReference(selectedActor.imageUrl, "image", builtinActors) ||
+          !builtinLook || selectedLook.imageUrl !== builtinLook.imageUrl ||
+          !isBuiltinActorCatalogReference(selectedLook.imageUrl, "image", builtinActors) ||
           (selectedActor.voice.refAudio && !isBuiltinActorCatalogReference(selectedActor.voice.refAudio, "audio", builtinActors))) {
         throw new WorkspaceError("workspace_actor_reference_not_owned", 403);
       }
-    } else if (!findOwnedPreview(selectedActor.imageUrl) ||
+    } else if (!findOwnedPreview(selectedLook.imageUrl) ||
         (selectedActor.voice.refAudio && !ownedAssets.some((asset) => workspaceAssetHasMedia(asset, { siteId, customerId, kind: "audio" }) &&
           toThemeRuntimeAssetRelational(asset).previewUrl === selectedActor.voice.refAudio))) {
       throw new WorkspaceError("workspace_actor_reference_not_owned", 403);
@@ -174,7 +188,7 @@ export async function assertOwnedImages(siteId: string, customerId: string, inpu
   ]) ?? [];
   if (storyboardUrls.some(({ kind, url }) => {
     if (!url) return true;
-    if (kind === "actor" && selectedActor && url === selectedActor.imageUrl &&
+    if (kind === "actor" && selectedActor && selectedLook && url === selectedLook.imageUrl &&
         isBuiltinActorCatalogReference(url, "image", builtinActors)) return false;
     return !findOwnedPreview(url);
   })) throw new WorkspaceError("asset_not_owned", 403);

@@ -15,7 +15,7 @@ import { buildActorPilotContentByName } from "@/lib/aidreamcapes-workspace/pilot
 import { listingPageHeading } from "@/lib/listing-pagination";
 /* eslint-disable react/jsx-key -- block lists are [id, element] tuples; orderedBlocks renders each one inside a keyed Fragment. */
 import type { SectionInstance } from "@/lib/types";
-import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2TemplateFilters } from "./behavior";
+import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenes, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2TemplateFilters } from "./behavior";
 import { GuidesTutorialPage, isAidreamcapesGuidesSectionData } from "./guides-tutorial";
 import { GuidesHubPage, isAidreamcapesGuidesHubData } from "./guides-hub";
 import { GuidesHowtoPage, isAidreamcapesGuidesHowtoData } from "./guides-howto";
@@ -855,9 +855,32 @@ function IndexPage({ data, r }: Props) {
   );
 }
 
-type V2ActorCard = { id: string; name: string; style: string; scene: string; age: string; gender: string; use: string; category: string; image: V2Image; href: string };
+type V2ActorScene = { lookId?: string; id?: string; label?: string; scene?: string; image?: V2Image; isDefault?: boolean; order?: number };
+type V2ActorCard = { id: string; name: string; style: string; scene: string; age: string; gender: string; use: string; category: string; image: V2Image; href: string; scenes?: V2ActorScene[] };
 type V2ActorDetail = V2ActorCard & { talent: string; line: string };
-const actorWorkspaceEntry = (actor: Pick<V2ActorCard, "id">) => ({ view: "actors" as const, query: { actor: actor.id }, expires: 0 });
+const actorWorkspaceEntry = (actor: Pick<V2ActorCard, "id">, lookId?: string) => ({ view: "actors" as const, query: { actor: actor.id, ...(lookId ? { actorLook: lookId } : {}) }, expires: 0 });
+type V2ActorSceneView = { lookId: string; label: string; scene: string; image: V2Image; isDefault: boolean; order: number };
+function actorSceneViews(actor: V2ActorCard): V2ActorSceneView[] {
+  const raw = Array.isArray(actor.scenes) ? actor.scenes.filter((item): item is V2ActorScene => Boolean(item?.image?.src)) : [];
+  if (!raw.length) return [{ lookId: actor.id, label: actor.scene || "Default", scene: actor.scene || "Default", image: actor.image, isDefault: true, order: 0 }];
+  const sorted = raw.map((item, index) => ({
+    lookId: item.lookId ?? item.id ?? `${actor.id}-${index}`,
+    label: item.label || item.scene || `Scene ${index + 1}`,
+    scene: item.scene || item.label || "Default",
+    image: item.image as V2Image,
+    isDefault: Boolean(item.isDefault),
+    order: Number.isFinite(item.order) ? Number(item.order) : index
+  })).sort((left, right) => left.order - right.order);
+  const firstDefault = Math.max(0, sorted.findIndex((item) => item.isDefault));
+  return sorted.map((item, index) => ({ ...item, isDefault: index === firstDefault }));
+}
+function actorDefaultScene(actor: V2ActorCard): V2ActorSceneView {
+  const scenes = actorSceneViews(actor);
+  return scenes.find((scene) => scene.isDefault) ?? scenes[0];
+}
+function actorSceneNames(actor: V2ActorCard): string[] {
+  return Array.from(new Set(actorSceneViews(actor).map((scene) => scene.scene).filter(Boolean)));
+}
 // Cards open the actor's own page at its flat address (/ai-actors/<name>); the
 // stored rows keep their gendered folder, so the link is a rendering projection.
 function actorCardHref(actor: Pick<V2ActorCard, "name">): string {
@@ -939,21 +962,25 @@ function ActorDirectoryPage({ data, r }: Props) {
           <div className="actor-layout">
             <main className="actor-main">
               {scenes.map((scene, index) => {
-                const group = actors.filter((actor) => actor.scene === scene);
+                const group = actors.filter((actor) => actorDefaultScene(actor).scene === scene);
                 if (!group.length) return null;
                 return <section className="actor-scene-group" data-scene-index={index} key={scene}>
                   <h2>{scene}</h2>
                   <div className="actor-grid">
-                    {group.map((actor, actorIndex) => <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={actor.scene} data-use={actor.use} key={actor.id}>
-                      {/* Only the first card of the first scene group is the page's LCP candidate, so it is the one image that asks for priority. */}
-                      <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(actor.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
-                      <div className="actor-card-copy">
-                        <h3>{actor.name}</h3>
-                        <p className="actor-style">{actor.style}</p>
-                        <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}</p>
-                        <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
-                      </div>
-                    </article>)}
+                    {group.map((actor, actorIndex) => {
+                      const defaultScene = actorDefaultScene(actor);
+                      const sceneCount = actorSceneViews(actor).length;
+                      return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} key={actor.id}>
+                        {/* Only the first card of the first scene group is the page's LCP candidate, so it is the one image that asks for priority. */}
+                        <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(defaultScene.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
+                        <div className="actor-card-copy">
+                          <h3>{actor.name}</h3>
+                          <p className="actor-style">{actor.style}</p>
+                          <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}{sceneCount > 1 ? ` · ${sceneCount} scenes` : ""}</p>
+                          <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
+                        </div>
+                      </article>;
+                    })}
                   </div>
                 </section>;
               })}
@@ -1035,15 +1062,19 @@ function ActorCategoryPage({ data, r }: Props) {
       <div className="wrap">
         <style>{actorDirectoryCss}</style>
         <ul className="actor-grid actorgroup-list">
-          {actors.map((actor, index) => <li className="actor-card" key={actor.id}>
-            <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} />
-            <div className="actor-card-copy">
-              <h3>{actor.name}</h3>
-              <p className="actor-style">{actor.style}</p>
-              <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}</p>
-              <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
-            </div>
-          </li>)}
+          {actors.map((actor, index) => {
+            const defaultScene = actorDefaultScene(actor);
+            const sceneCount = actorSceneViews(actor).length;
+            return <li className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} key={actor.id}>
+              <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} />
+              <div className="actor-card-copy">
+                <h3>{actor.name}</h3>
+                <p className="actor-style">{actor.style}</p>
+                <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}{sceneCount > 1 ? ` · ${sceneCount} scenes` : ""}</p>
+                <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
+              </div>
+            </li>;
+          })}
         </ul>
       </div>
     </section>
@@ -1055,7 +1086,20 @@ function ActorCategoryPage({ data, r }: Props) {
 // line and the workspace button preloaded with the ad format.
 const actorDetailCss = `
 .adc2 .actor-detail{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:40px;align-items:start;padding-bottom:40px}
+.adc2 .actor-detail-media{position:relative;min-width:0}
+.adc2 .actor-detail-stage{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:#15151a}
+.adc2 .actor-detail-look[hidden]{display:none}
 .adc2 .actor-detail-media img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:18px;border:1px solid var(--line);background:#15151a}
+.adc2 .actor-detail-stage img{border:0;border-radius:0;display:block}
+.adc2 .actor-detail-default{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;background:rgba(12,14,20,.78);color:#fff;font-size:11px;font-weight:700}
+.adc2 .actor-detail-default[hidden]{display:none}
+.adc2 .actor-detail-counter{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(12,14,20,.82);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.adc2 .actor-detail-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}
+.adc2 .actor-detail-scene{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.adc2 .actor-detail-scene img{aspect-ratio:4/5;border-radius:10px;border:2px solid transparent;object-fit:cover}
+.adc2 .actor-detail-scene[aria-pressed="true"] img{border-color:var(--purple)}
+.adc2 .actor-detail-scene span{overflow:hidden;font-size:11.5px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.adc2 .actor-detail-scenes{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .adc2 .actor-detail-info{display:flex;flex-direction:column;gap:22px;min-width:0}
 .adc2 .actor-detail-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 24px;font-size:15px;margin:0}
 .adc2 .actor-detail-facts dt{color:var(--ink-3);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;align-self:center}
@@ -1080,14 +1124,35 @@ function ActorDetailPage({ data, r }: Props) {
   if (!actor) return null;
   const facts = list<[string, string]>(data.facts);
   const pilot = buildActorPilotContentByName(actor.name);
+  const scenes = actorSceneViews(actor);
+  const defaultScene = actorDefaultScene(actor);
+  const multiScene = scenes.length > 1;
   return <>
     <Crumbs items={actorFlatLinks(data.breadcrumbs)} r={r} />
     <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1} />
     <section className="actor-detail-section" aria-label="AI actor profile">
       <div className="wrap">
         <style>{actorDetailCss}</style>
+        <AidreamcapesV2ActorScenes />
         <div className="actor-detail">
-          <Img className="actor-detail-media" eager fallbackAlt={actorImageAlt(actor)} image={{ ...actor.image, src: aidreamcapesV2ResponsivePosterSrc(actor.image.src) }} r={r} />
+          <div className="actor-detail-media" data-actor-scene-detail data-selected-look={defaultScene.lookId}>
+            <div className="actor-detail-stage">
+              {scenes.map((scene) => <div className="actor-detail-look" data-actor-scene-image data-look-id={scene.lookId} hidden={!scene.isDefault} key={scene.lookId}>
+                <Img eager={scene.isDefault} fallbackAlt={`${actor.name} — ${scene.label}`} image={{ ...scene.image, src: aidreamcapesV2ResponsivePosterSrc(scene.image.src) }} r={r} />
+              </div>)}
+              {multiScene ? <>
+                <span className="actor-detail-default" data-actor-scene-badge><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z"/></svg> Default</span>
+                <span className="actor-detail-counter" data-actor-scene-counter>{defaultScene.label} · 1 / {scenes.length}</span>
+              </> : null}
+            </div>
+            {multiScene ? <div className="actor-detail-scenes" role="group" aria-label={`Choose a scene for ${actor.name}`}>
+              {scenes.map((scene) => <button type="button" className={`actor-detail-scene${scene.isDefault ? " is-selected" : ""}`} data-actor-scene-option data-look-id={scene.lookId} data-label={scene.label} data-default={scene.isDefault ? "true" : "false"} aria-pressed={scene.isDefault} key={scene.lookId}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={aidreamcapesV2ResponsivePosterSrc(scene.image.src)} alt="" width={160} height={200} loading="lazy" decoding="async" />
+                <span>{scene.label}</span>
+              </button>)}
+            </div> : null}
+          </div>
           <div className="actor-detail-info">
             <Intro paras={list<string>(data.intro)} r={r} />
             <dl className="actor-detail-facts">
@@ -1095,7 +1160,7 @@ function ActorDetailPage({ data, r }: Props) {
             </dl>
             <blockquote className="actor-detail-line"><b>Sample line</b>“{actor.line}”</blockquote>
             <div className="actor-detail-actions">
-              <WorkspaceEntryLink className="btn btn-grad" href={r.href("/app/create/ai-actors")} entry={actorWorkspaceEntry(actor)}>Put {actor.name} in your next ad →</WorkspaceEntryLink>
+              <WorkspaceEntryLink className="btn btn-grad" href={r.href("/app/create/ai-actors")} entry={actorWorkspaceEntry(actor)} data-actor-workspace-entry="true">Put {actor.name} in your next ad →</WorkspaceEntryLink>
               <StartNote note={text(data.startNote)} r={r} />
             </div>
           </div>

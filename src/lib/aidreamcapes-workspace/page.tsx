@@ -66,6 +66,8 @@ export async function renderAidreamcapesWorkspace({
     ? readWorkspaceEntry(entryCookies.get(entryCookieName(initialView))?.value, initialView) : undefined;
   const initialActorId = transfer?.query.actor && /^[a-z0-9][a-z0-9-]{0,80}$/i.test(transfer.query.actor)
     ? transfer.query.actor : undefined;
+  const initialActorLookId = transfer?.query.actorLook && /^[a-z0-9][a-z0-9-]{0,80}$/i.test(transfer.query.actorLook)
+    ? transfer.query.actorLook : undefined;
   if (transfer) {
     const entry = aidreamcapesWorkspaceEntry(transfer.query);
     presetRequest = entry.presetRequest;
@@ -120,13 +122,14 @@ export async function renderAidreamcapesWorkspace({
   // library shell. Send them to login with the destination preserved.
   if (requireCustomer && !current) redirect(`${accountBase}/login?next=${encodeURIComponent(returnPath)}`);
   return <AidreamcapesWorkspace
-    key={initialPreset ? `${initialPreset.presetId}:${initialPreset.sourceUpdatedAt}` : taskId ?? initialActorId ?? "workspace"}
+    key={initialPreset ? `${initialPreset.presetId}:${initialPreset.sourceUpdatedAt}` : taskId ?? (initialActorLookId ? `${initialActorId ?? ""}:${initialActorLookId}` : initialActorId) ?? "workspace"}
     siteId={AIVIDEOSUGC_SITE_ID}
     siteSlug={routeSlug}
     basePath={basePath}
     accountCustomer={current?.customer}
     initialView={initialPreset ? initialPreset.kind === "photo" ? "images" : "video" : initialView}
     initialActorId={initialActorId}
+    initialActorLookId={initialActorLookId}
     initialTaskId={taskId}
     initialSceneId={sceneId}
     initialProductUrl={initialProductUrl}

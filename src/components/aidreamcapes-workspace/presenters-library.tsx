@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Plus, Search, Trash2, UserRound, Video } from "lucide-react";
-import type { ActorAsset } from "@/lib/aidreamcapes-workspace/types";
+import type { ActorAsset, ActorLook } from "@/lib/aidreamcapes-workspace/types";
+import { actorDefaultLook, actorLooks, actorSearchText, resolveActorLook } from "@/lib/aidreamcapes-workspace/actor-looks";
+import { ActorSceneDialog } from "./actor-scene-dialog";
 import styles from "./presenters-library.module.css";
 
 /**
@@ -16,10 +18,12 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
   busy?: boolean;
   onDelete: (actor: ActorAsset) => void;
   onLogin?: () => void;
-  onUse?: (actor: ActorAsset) => void;
+  onUse?: (actor: ActorAsset, look?: ActorLook) => void;
   onCreate?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [previewActorId, setPreviewActorId] = useState<string | null>(null);
+  const [previewLookId, setPreviewLookId] = useState<string | undefined>(undefined);
   // Tabs instead of a side-by-side layout: the owner asked for one list at a
   // time so the built-in cast keeps the full width.
   const [tab, setTab] = useState<"builtin" | "owned">("builtin");
@@ -28,19 +32,35 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
   const filter = (list: ActorAsset[]) => {
     const needle = query.trim().toLowerCase();
     if (!needle) return list;
-    return list.filter((actor) => [actor.name, actor.genderLabel, actor.ageRange, actor.scene, actor.style, actor.description]
-      .filter(Boolean).join(" ").toLowerCase().includes(needle));
+    return list.filter((actor) => actorSearchText(actor).includes(needle));
+  };
+  const previewActor = previewActorId ? actors.find((actor) => actor.actorId === previewActorId) : undefined;
+  const openActor = (actor: ActorAsset, lookId?: string) => {
+    setPreviewActorId(actor.actorId);
+    setPreviewLookId(lookId);
+  };
+  const useActor = (actor: ActorAsset, look?: ActorLook) => {
+    const looks = actorLooks(actor);
+    if (look || looks.length <= 1) {
+      onUse?.(actor, look ?? actorDefaultLook(actor));
+      return;
+    }
+    openActor(actor);
   };
 
-  const card = (actor: ActorAsset, deletable: boolean) => (
-    <li key={actor.actorId} className={styles.card}>
-      <span className={styles.portrait}>
+  const card = (actor: ActorAsset, deletable: boolean) => {
+    const looks = actorLooks(actor);
+    const defaultLook = resolveActorLook(actor) ?? actorDefaultLook(actor);
+    const image = defaultLook?.portraitFallbackUrl ?? defaultLook?.imageUrl ?? actor.portraitFallbackUrl ?? actor.imageUrl;
+    return <li key={actor.actorId} className={styles.card}>
+      <button type="button" className={styles.portrait} onClick={() => openActor(actor)} aria-label={`View ${actor.name} scenes`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={actor.portraitFallbackUrl ?? actor.imageUrl} alt={actor.name} width={96} height={120} loading="lazy" decoding="async" />
-      </span>
+        <img src={image} alt={`${actor.name}${defaultLook ? ` — ${defaultLook.label}` : ""}`} width={96} height={120} loading="lazy" decoding="async" />
+        <span className={styles.sceneCount}>{looks.length} {looks.length === 1 ? "scene" : "scenes"}</span>
+      </button>
       <span className={styles.body}>
-        <strong className={styles.name}>{actor.name}</strong>
-        <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange, actor.scene].filter(Boolean).join(" · ")}</span>
+        <button type="button" className={styles.name} onClick={() => openActor(actor)}>{actor.name}</button>
+        <span className={styles.meta}>{[actor.genderLabel ?? (actor.gender === "female" ? "Women" : "Men"), actor.ageRange, defaultLook?.scene ?? actor.scene].filter(Boolean).join(" · ")}</span>
         <span className={styles.meta}>{actor.voice?.label || "Voice profile"}</span>
       </span>
       {deletable && (
@@ -52,14 +72,14 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
         type="button"
         className={styles.use}
         disabled={busy}
-        onClick={() => onUse?.(actor)}
-        aria-label={`Use ${actor.name} in a video`}
+        onClick={() => useActor(actor)}
+        aria-label={looks.length > 1 ? `Choose a scene for ${actor.name}` : `Use ${actor.name} in a video`}
       >
         <Video size={14} aria-hidden="true" />
         <span>Use</span>
       </button>
-    </li>
-  );
+    </li>;
+  };
 
   const activeList = filter(tab === "builtin" ? builtin : owned);
   const activeEmpty = tab === "builtin" ? "No built-in actor matches this search." : "You haven't created an actor yet.";
@@ -122,6 +142,14 @@ export function PresentersLibrary({ actors = [], customerId, busy = false, onDel
         ? <ul className={styles.grid}>{activeList.map((actor) => card(actor, tab === "owned"))}</ul>
         : <p className={styles.empty}>{activeEmpty}</p>}
     </section>
+    <ActorSceneDialog
+      actor={previewActor}
+      initialLookId={previewLookId}
+      open={Boolean(previewActor)}
+      busy={busy}
+      onClose={() => { setPreviewActorId(null); setPreviewLookId(undefined); }}
+      onUse={(actor, look) => { setPreviewActorId(null); setPreviewLookId(undefined); onUse?.(actor, look); }}
+    />
   </section>;
 }
 

@@ -114,7 +114,7 @@ export function customerAssetStorageKeyFromLocalUrl(url: string, expected: { sit
 export function isBuiltinActorCatalogReference(
   url: string,
   kind: "image" | "audio",
-  actors: Array<{ imageUrl?: string; voice?: { refAudio?: string } }>,
+  actors: Array<{ imageUrl?: string; scenes?: Array<{ imageUrl?: string }>; voice?: { refAudio?: string } }>,
 ): boolean {
   if (typeof url !== "string") return false;
   const isCatalogPath = kind === "image"
@@ -122,5 +122,7 @@ export function isBuiltinActorCatalogReference(
       || /^\/assets\/sites\/site_aidreamcapes\/site-v2\/guide\/[A-Za-z0-9_./@+-]+\.webp$/.test(url)
     : /^\/ai-actors\/[a-z0-9-]+\.mp3$/.test(url);
   if (!isCatalogPath) return false;
-  return actors.some((actor) => kind === "image" ? actor.imageUrl === url : actor.voice?.refAudio === url);
+  return actors.some((actor) => kind === "image"
+    ? actor.imageUrl === url || Boolean(actor.scenes?.some((scene) => scene.imageUrl === url))
+    : actor.voice?.refAudio === url);
 }

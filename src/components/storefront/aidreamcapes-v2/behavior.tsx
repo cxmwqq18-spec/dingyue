@@ -121,7 +121,14 @@ export function AidreamcapesV2ActorFilters() {
       const state = Object.fromEntries(controls.map((control) => [control.dataset.actorFilter ?? "", control.value]));
       let shown = 0;
       cards.forEach((card) => {
-        const matches = Object.entries(state).every(([key, value]) => !value || card.dataset[key] === value);
+        const matches = Object.entries(state).every(([key, value]) => {
+          if (!value) return true;
+          if (key === "scene") {
+            const scenes = (card.dataset.scenes ?? "").split("|").filter(Boolean);
+            return card.dataset.scene === value || scenes.includes(value);
+          }
+          return card.dataset[key] === value;
+        });
         card.hidden = !matches;
         if (matches) shown += 1;
       });
@@ -131,6 +138,55 @@ export function AidreamcapesV2ActorFilters() {
     controls.forEach((control) => control.addEventListener("change", apply));
     apply();
     return () => controls.forEach((control) => control.removeEventListener("change", apply));
+  }, []);
+  return null;
+}
+
+// Public actor detail scene switcher: every scene image and thumbnail is SSR
+// rendered; this only toggles hidden state and the inert workspace entry payload.
+export function AidreamcapesV2ActorScenes() {
+  useEffect(() => {
+    const roots = Array.from(document.querySelectorAll<HTMLElement>("[data-actor-scene-detail]"));
+    const cleanups: Array<() => void> = [];
+    const initialLook = new URLSearchParams(window.location.search).get("actorLook");
+    roots.forEach((root) => {
+      const options = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-actor-scene-option]"));
+      const images = Array.from(root.querySelectorAll<HTMLElement>("[data-actor-scene-image]"));
+      const counter = root.querySelector<HTMLElement>("[data-actor-scene-counter]");
+      const badge = root.querySelector<HTMLElement>("[data-actor-scene-badge]");
+      const section = root.closest("section");
+      const cta = section?.querySelector<HTMLAnchorElement>("a[data-actor-workspace-entry]") ?? document.querySelector<HTMLAnchorElement>("a[data-actor-workspace-entry]");
+      const apply = (lookId: string) => {
+        const selectedIndex = options.findIndex((option) => option.dataset.lookId === lookId);
+        if (selectedIndex < 0) return;
+        const selected = options[selectedIndex];
+        root.dataset.selectedLook = lookId;
+        images.forEach((image) => { image.hidden = image.dataset.lookId !== lookId; });
+        options.forEach((option, index) => {
+          option.setAttribute("aria-pressed", String(index === selectedIndex));
+          option.classList.toggle("is-selected", index === selectedIndex);
+        });
+        if (counter) counter.textContent = `${selected.dataset.label ?? ""} · ${selectedIndex + 1} / ${options.length}`;
+        if (badge) badge.hidden = selected.dataset.default !== "true";
+        if (cta) {
+          try {
+            const entry = JSON.parse(cta.dataset.workspaceEntry ?? "{}") as { query?: Record<string, string> };
+            const query = { ...(entry.query ?? {}) };
+            if (selected.dataset.default === "true") delete query.actorLook;
+            else query.actorLook = lookId;
+            cta.dataset.workspaceEntry = JSON.stringify({ ...entry, query });
+          } catch { /* keep the server-rendered entry when storage is unavailable */ }
+        }
+      };
+      const handlers = options.map((option) => {
+        const handler = () => apply(option.dataset.lookId ?? "");
+        option.addEventListener("click", handler);
+        return () => option.removeEventListener("click", handler);
+      });
+      if (initialLook && options.some((option) => option.dataset.lookId === initialLook)) apply(initialLook);
+      cleanups.push(() => handlers.forEach((remove) => remove()));
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
   }, []);
   return null;
 }

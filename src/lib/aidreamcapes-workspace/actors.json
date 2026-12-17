@@ -24,6 +24,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult East Asian woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ari. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Indoor doorway video in a Indoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing just inside a warmly lit room doorway, shoulders square to camera, hands relaxed at waist. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/indoor-1.webp",
+      "scenes": [
+        {
+          "lookId": "indoor-1",
+          "label": "Indoor",
+          "scene": "Indoor",
+          "imageUrl": "/ai-image-generation/actors/indoor-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Indoor doorway video",
+          "description": "Shows a product by the front door",
+          "action": "standing just inside a warmly lit room doorway, shoulders square to camera, hands relaxed at waist",
+          "ambient": "their voice and natural indoor room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ari. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Indoor doorway video in a Indoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing just inside a warmly lit room doorway, shoulders square to camera, hands relaxed at waist. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:indoor-1:v1",
         "gender": "female",
@@ -58,6 +73,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mila. Match this character description exactly: an adult white woman in her thirties. The character card is for a Indoor close-up in a Indoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up selfie by a softly lit interior wall, one hand resting below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/indoor-2.webp",
+      "scenes": [
+        {
+          "lookId": "indoor-2",
+          "label": "Indoor",
+          "scene": "Indoor",
+          "imageUrl": "/ai-image-generation/actors/indoor-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Indoor close-up",
+          "description": "Shows a product by the front door",
+          "action": "close chest-up selfie by a softly lit interior wall, one hand resting below frame",
+          "ambient": "their voice and natural indoor room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mila. Match this character description exactly: an adult white woman in her thirties. The character card is for a Indoor close-up in a Indoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up selfie by a softly lit interior wall, one hand resting below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:indoor-2:v1",
         "gender": "female",
@@ -92,6 +122,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Dev. Match this character description exactly: an adult South Asian man in his thirties. The character card is for a Home living-room video in a Home setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a cozy living room with bookshelf behind him, hands loosely clasped. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/home-1.webp",
+      "scenes": [
+        {
+          "lookId": "home-1",
+          "label": "Home",
+          "scene": "Home",
+          "imageUrl": "/ai-image-generation/actors/home-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Home living-room video",
+          "description": "Shows a product in an evening home routine",
+          "action": "standing in a cozy living room with bookshelf behind him, hands loosely clasped",
+          "ambient": "their voice and natural home room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Dev. Match this character description exactly: an adult South Asian man in his thirties. The character card is for a Home living-room video in a Home setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a cozy living room with bookshelf behind him, hands loosely clasped. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:home-1:v1",
         "gender": "male",
@@ -126,6 +171,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her forties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Elena. Match this character description exactly: an adult white woman in her forties. The character card is for a Home living-room video in a Home setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up portrait in a warm home library, speaking with one hand lightly raised. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/home-2.webp",
+      "scenes": [
+        {
+          "lookId": "home-2",
+          "label": "Home",
+          "scene": "Home",
+          "imageUrl": "/ai-image-generation/actors/home-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Home living-room video",
+          "description": "Shows a product in an evening home routine",
+          "action": "close chest-up portrait in a warm home library, speaking with one hand lightly raised",
+          "ambient": "their voice and natural home room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Elena. Match this character description exactly: an adult white woman in her forties. The character card is for a Home living-room video in a Home setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up portrait in a warm home library, speaking with one hand lightly raised. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:home-2:v1",
         "gender": "female",
@@ -160,6 +220,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Priyanka. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Outdoor city video in a Outdoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: leaning at an evening rooftop railing with city lights behind, shoulders turned toward camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/outdoor-1.webp",
+      "scenes": [
+        {
+          "lookId": "outdoor-1",
+          "label": "Outdoor",
+          "scene": "Outdoor",
+          "imageUrl": "/ai-image-generation/actors/outdoor-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Outdoor city video",
+          "description": "Introduces a product on a city walk",
+          "action": "leaning at an evening rooftop railing with city lights behind, shoulders turned toward camera",
+          "ambient": "their voice and natural outdoor room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Priyanka. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Outdoor city video in a Outdoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: leaning at an evening rooftop railing with city lights behind, shoulders turned toward camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:outdoor-1:v1",
         "gender": "female",
@@ -194,6 +269,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latino man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Jon. Match this character description exactly: an adult Latino man in his thirties. The character card is for a Outdoor city video in a Outdoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a bright city sidewalk, relaxed shoulders and hands at his sides. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/outdoor-2.webp",
+      "scenes": [
+        {
+          "lookId": "outdoor-2",
+          "label": "Outdoor",
+          "scene": "Outdoor",
+          "imageUrl": "/ai-image-generation/actors/outdoor-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Outdoor city video",
+          "description": "Introduces a product on a city walk",
+          "action": "standing on a bright city sidewalk, relaxed shoulders and hands at his sides",
+          "ambient": "their voice and natural outdoor room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Jon. Match this character description exactly: an adult Latino man in his thirties. The character card is for a Outdoor city video in a Outdoor setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a bright city sidewalk, relaxed shoulders and hands at his sides. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:outdoor-2:v1",
         "gender": "male",
@@ -228,6 +318,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult East Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Celine. Match this character description exactly: an adult East Asian woman in her thirties. The character card is for a Living-room video in a Living Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated on a bright living-room sofa with a plant behind, one hand gesturing gently. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/living-room-1.webp",
+      "scenes": [
+        {
+          "lookId": "living-room-1",
+          "label": "Living Room",
+          "scene": "Living Room",
+          "imageUrl": "/ai-image-generation/actors/living-room-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Living-room video",
+          "description": "Explains a product from a relaxed living room",
+          "action": "seated on a bright living-room sofa with a plant behind, one hand gesturing gently",
+          "ambient": "their voice and natural living room room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Celine. Match this character description exactly: an adult East Asian woman in her thirties. The character card is for a Living-room video in a Living Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated on a bright living-room sofa with a plant behind, one hand gesturing gently. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:living-room-1:v1",
         "gender": "female",
@@ -262,6 +367,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white man in his sixties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Gordon. Match this character description exactly: an adult white man in his sixties. The character card is for a Living-room video in a Living Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a colorful living room, hands folded near his lap and looking directly at camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/living-room-2.webp",
+      "scenes": [
+        {
+          "lookId": "living-room-2",
+          "label": "Living Room",
+          "scene": "Living Room",
+          "imageUrl": "/ai-image-generation/actors/living-room-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Living-room video",
+          "description": "Explains a product from a relaxed living room",
+          "action": "seated in a colorful living room, hands folded near his lap and looking directly at camera",
+          "ambient": "their voice and natural living room room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Gordon. Match this character description exactly: an adult white man in his sixties. The character card is for a Living-room video in a Living Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a colorful living room, hands folded near his lap and looking directly at camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:living-room-2:v1",
         "gender": "male",
@@ -296,6 +416,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ravi. Match this character description exactly: an adult South Asian man in his thirties. The character card is for a Studio video in a Studio setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a clean studio desk, speaking toward a plain black broadcast microphone on a stand. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/studio-1.webp",
+      "scenes": [
+        {
+          "lookId": "studio-1",
+          "label": "Studio",
+          "scene": "Studio",
+          "imageUrl": "/ai-image-generation/actors/studio-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Studio video",
+          "description": "Says one clear thing about the product",
+          "action": "seated at a clean studio desk, speaking toward a plain black broadcast microphone on a stand",
+          "ambient": "their voice and natural studio room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ravi. Match this character description exactly: an adult South Asian man in his thirties. The character card is for a Studio video in a Studio setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a clean studio desk, speaking toward a plain black broadcast microphone on a stand. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:studio-1:v1",
         "gender": "male",
@@ -330,6 +465,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black man in his twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Evan. Match this character description exactly: an adult Black man in his twenties. The character card is for a Studio video in a Studio setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: chest-up portrait in a dim studio with a soft colored rim light, hands below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/studio-2.webp",
+      "scenes": [
+        {
+          "lookId": "studio-2",
+          "label": "Studio",
+          "scene": "Studio",
+          "imageUrl": "/ai-image-generation/actors/studio-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Studio video",
+          "description": "Says one clear thing about the product",
+          "action": "chest-up portrait in a dim studio with a soft colored rim light, hands below frame",
+          "ambient": "their voice and natural studio room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Evan. Match this character description exactly: an adult Black man in his twenties. The character card is for a Studio video in a Studio setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: chest-up portrait in a dim studio with a soft colored rim light, hands below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:studio-2:v1",
         "gender": "male",
@@ -364,6 +514,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Arab man in his forties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Omar. Match this character description exactly: an adult Arab man in his forties. The character card is for a Office video in a Office setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at an office desk, forearms resting naturally and looking into camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/office-1.webp",
+      "scenes": [
+        {
+          "lookId": "office-1",
+          "label": "Office",
+          "scene": "Office",
+          "imageUrl": "/ai-image-generation/actors/office-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Office video",
+          "description": "Explains a workday product choice at a desk",
+          "action": "seated at an office desk, forearms resting naturally and looking into camera",
+          "ambient": "their voice and natural office room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Omar. Match this character description exactly: an adult Arab man in his forties. The character card is for a Office video in a Office setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at an office desk, forearms resting naturally and looking into camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:office-1:v1",
         "gender": "male",
@@ -398,6 +563,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nisha. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Office close-up in a Office setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up in a quiet office, hands folded below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/office-2.webp",
+      "scenes": [
+        {
+          "lookId": "office-2",
+          "label": "Office",
+          "scene": "Office",
+          "imageUrl": "/ai-image-generation/actors/office-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Office close-up",
+          "description": "Explains a workday product choice in an office",
+          "action": "close chest-up in a quiet office, hands folded below frame",
+          "ambient": "their voice and natural office room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nisha. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Office close-up in a Office setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up in a quiet office, hands folded below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:office-2:v1",
         "gender": "female",
@@ -432,6 +612,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Claire. Match this character description exactly: an adult white woman in her thirties. The character card is for a Garden video in a Garden setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing among garden greenery in daylight, one hand gesturing toward the plants. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/garden-1.webp",
+      "scenes": [
+        {
+          "lookId": "garden-1",
+          "label": "Garden",
+          "scene": "Garden",
+          "imageUrl": "/ai-image-generation/actors/garden-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Garden video",
+          "description": "Shows a product during backyard care",
+          "action": "standing among garden greenery in daylight, one hand gesturing toward the plants",
+          "ambient": "their voice and natural garden room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Claire. Match this character description exactly: an adult white woman in her thirties. The character card is for a Garden video in a Garden setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing among garden greenery in daylight, one hand gesturing toward the plants. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:garden-1:v1",
         "gender": "female",
@@ -466,6 +661,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Amara. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Garden video in a Garden setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a garden path with shoulders open and both hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/garden-2.webp",
+      "scenes": [
+        {
+          "lookId": "garden-2",
+          "label": "Garden",
+          "scene": "Garden",
+          "imageUrl": "/ai-image-generation/actors/garden-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Garden video",
+          "description": "Shows a product during backyard care",
+          "action": "standing in a garden path with shoulders open and both hands relaxed",
+          "ambient": "their voice and natural garden room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Amara. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Garden video in a Garden setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a garden path with shoulders open and both hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:garden-2:v1",
         "gender": "female",
@@ -500,6 +710,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sofia. Match this character description exactly: an adult white woman in her thirties. The character card is for a Gym video in a Gym setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing beside gym equipment, elbows relaxed and addressing camera after a set. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/gym-1.webp",
+      "scenes": [
+        {
+          "lookId": "gym-1",
+          "label": "Gym",
+          "scene": "Gym",
+          "imageUrl": "/ai-image-generation/actors/gym-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Gym video",
+          "description": "Shares a product tip between workouts",
+          "action": "standing beside gym equipment, elbows relaxed and addressing camera after a set",
+          "ambient": "their voice and natural gym room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sofia. Match this character description exactly: an adult white woman in her thirties. The character card is for a Gym video in a Gym setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing beside gym equipment, elbows relaxed and addressing camera after a set. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:gym-1:v1",
         "gender": "female",
@@ -534,6 +759,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lana. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Gym video in a Gym setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at the edge of a gym training area in a composed review pose, hands resting on knees. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/gym-2.webp",
+      "scenes": [
+        {
+          "lookId": "gym-2",
+          "label": "Gym",
+          "scene": "Gym",
+          "imageUrl": "/ai-image-generation/actors/gym-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Gym video",
+          "description": "Shares a product tip between workouts",
+          "action": "seated at the edge of a gym training area in a composed review pose, hands resting on knees",
+          "ambient": "their voice and natural gym room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lana. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Gym video in a Gym setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at the edge of a gym training area in a composed review pose, hands resting on knees. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:gym-2:v1",
         "gender": "female",
@@ -568,6 +808,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tess. Match this character description exactly: an adult white woman in her twenties. The character card is for a Cafe video in a Cafe setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a bright cafe table, leaning slightly toward camera with hands near the table edge. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/cafe-1.webp",
+      "scenes": [
+        {
+          "lookId": "cafe-1",
+          "label": "Cafe",
+          "scene": "Cafe",
+          "imageUrl": "/ai-image-generation/actors/cafe-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Cafe video",
+          "description": "Recommends a product during a cafe break",
+          "action": "seated at a bright cafe table, leaning slightly toward camera with hands near the table edge",
+          "ambient": "their voice and natural cafe room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tess. Match this character description exactly: an adult white woman in her twenties. The character card is for a Cafe video in a Cafe setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a bright cafe table, leaning slightly toward camera with hands near the table edge. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:cafe-1:v1",
         "gender": "female",
@@ -602,6 +857,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Middle Eastern woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Yara. Match this character description exactly: an adult Middle Eastern woman in her thirties. The character card is for a Cafe window video in a Cafe setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing near a cafe window with one hand making a small conversational gesture. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/cafe-2.webp",
+      "scenes": [
+        {
+          "lookId": "cafe-2",
+          "label": "Cafe",
+          "scene": "Cafe",
+          "imageUrl": "/ai-image-generation/actors/cafe-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Cafe window video",
+          "description": "Recommends a product during a cafe break",
+          "action": "standing near a cafe window with one hand making a small conversational gesture",
+          "ambient": "their voice and natural cafe room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Yara. Match this character description exactly: an adult Middle Eastern woman in her thirties. The character card is for a Cafe window video in a Cafe setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing near a cafe window with one hand making a small conversational gesture. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:cafe-2:v1",
         "gender": "female",
@@ -636,6 +906,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Asha. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Kitchen video in a Kitchen setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing at a bright kitchen counter, one hand gesturing while the other rests on the counter. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/kitchen-1.webp",
+      "scenes": [
+        {
+          "lookId": "kitchen-1",
+          "label": "Kitchen",
+          "scene": "Kitchen",
+          "imageUrl": "/ai-image-generation/actors/kitchen-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Kitchen video",
+          "description": "Shows a product at the kitchen counter",
+          "action": "standing at a bright kitchen counter, one hand gesturing while the other rests on the counter",
+          "ambient": "their voice and natural kitchen room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Asha. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Kitchen video in a Kitchen setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing at a bright kitchen counter, one hand gesturing while the other rests on the counter. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:kitchen-1:v1",
         "gender": "female",
@@ -670,6 +955,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mara. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Kitchen video in a Kitchen setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a home kitchen with shoulders turned toward camera and hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/kitchen-2.webp",
+      "scenes": [
+        {
+          "lookId": "kitchen-2",
+          "label": "Kitchen",
+          "scene": "Kitchen",
+          "imageUrl": "/ai-image-generation/actors/kitchen-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Kitchen video",
+          "description": "Shows a product at the kitchen counter",
+          "action": "standing in a home kitchen with shoulders turned toward camera and hands relaxed",
+          "ambient": "their voice and natural kitchen room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mara. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Kitchen video in a Kitchen setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a home kitchen with shoulders turned toward camera and hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:kitchen-2:v1",
         "gender": "female",
@@ -704,6 +1004,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Leonie. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Podcast video in a Podcast setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a podcast chair with a plain microphone on a boom arm beside her, speaking to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/podcast-1.webp",
+      "scenes": [
+        {
+          "lookId": "podcast-1",
+          "label": "Podcast",
+          "scene": "Podcast",
+          "imageUrl": "/ai-image-generation/actors/podcast-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Podcast video",
+          "description": "Says one thing about the product in a podcast",
+          "action": "seated in a podcast chair with a plain microphone on a boom arm beside her, speaking to camera",
+          "ambient": "their voice and natural podcast room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Leonie. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Podcast video in a Podcast setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a podcast chair with a plain microphone on a boom arm beside her, speaking to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:podcast-1:v1",
         "gender": "female",
@@ -738,6 +1053,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Bria. Match this character description exactly: an adult Black woman in her twenties. The character card is for a Podcast video in a Podcast setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a moody podcast corner with red studio light, hands below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/podcast-2.webp",
+      "scenes": [
+        {
+          "lookId": "podcast-2",
+          "label": "Podcast",
+          "scene": "Podcast",
+          "imageUrl": "/ai-image-generation/actors/podcast-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Podcast video",
+          "description": "Says one thing about the product in a podcast",
+          "action": "seated in a moody podcast corner with red studio light, hands below frame",
+          "ambient": "their voice and natural podcast room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Bria. Match this character description exactly: an adult Black woman in her twenties. The character card is for a Podcast video in a Podcast setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a moody podcast corner with red studio light, hands below frame. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:podcast-2:v1",
         "gender": "female",
@@ -772,6 +1102,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Caleb. Match this character description exactly: an adult Black man in his thirties. The character card is for a Fitness video in a Fitness setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up fitness check in a bright training space, shoulders angled as if between exercises. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/fitness-1.webp",
+      "scenes": [
+        {
+          "lookId": "fitness-1",
+          "label": "Fitness",
+          "scene": "Fitness",
+          "imageUrl": "/ai-image-generation/actors/fitness-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Fitness video",
+          "description": "Explains a product benefit beside workout gear",
+          "action": "close chest-up fitness check in a bright training space, shoulders angled as if between exercises",
+          "ambient": "their voice and natural fitness room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Caleb. Match this character description exactly: an adult Black man in his thirties. The character card is for a Fitness video in a Fitness setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: close chest-up fitness check in a bright training space, shoulders angled as if between exercises. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:fitness-1:v1",
         "gender": "male",
@@ -806,6 +1151,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Rina. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Fitness video in a Fitness setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a dark gym with soft spotlights, hands resting at her sides after a set. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/fitness-2.webp",
+      "scenes": [
+        {
+          "lookId": "fitness-2",
+          "label": "Fitness",
+          "scene": "Fitness",
+          "imageUrl": "/ai-image-generation/actors/fitness-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Fitness video",
+          "description": "Explains a product benefit beside workout gear",
+          "action": "standing in a dark gym with soft spotlights, hands resting at her sides after a set",
+          "ambient": "their voice and natural fitness room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Rina. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Fitness video in a Fitness setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a dark gym with soft spotlights, hands resting at her sides after a set. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:fitness-2:v1",
         "gender": "female",
@@ -840,6 +1200,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nia. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Beach video in a Beach setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing near a calm shoreline with sea behind, hands relaxed and shoulders square. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/beach-1.webp",
+      "scenes": [
+        {
+          "lookId": "beach-1",
+          "label": "Beach",
+          "scene": "Beach",
+          "imageUrl": "/ai-image-generation/actors/beach-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Beach video",
+          "description": "Recommends a product by the water",
+          "action": "standing near a calm shoreline with sea behind, hands relaxed and shoulders square",
+          "ambient": "their voice and natural beach room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nia. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Beach video in a Beach setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing near a calm shoreline with sea behind, hands relaxed and shoulders square. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:beach-1:v1",
         "gender": "female",
@@ -874,6 +1249,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties with a short sandy-blonde bob. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lola. Match this character description exactly: an adult white woman in her thirties with a short sandy-blonde bob. The character card is for a Beachfront video in a Beach setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on open beach sand with the sea clearly behind her, facing camera with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/beach-2.webp",
+      "scenes": [
+        {
+          "lookId": "beach-2",
+          "label": "Beach",
+          "scene": "Beach",
+          "imageUrl": "/ai-image-generation/actors/beach-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Beachfront video",
+          "description": "Recommends a product by the water",
+          "action": "standing on open beach sand with the sea clearly behind her, facing camera with empty hands",
+          "ambient": "their voice and natural beach room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lola. Match this character description exactly: an adult white woman in her thirties with a short sandy-blonde bob. The character card is for a Beachfront video in a Beach setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on open beach sand with the sea clearly behind her, facing camera with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:beach-2:v1",
         "gender": "female",
@@ -908,6 +1298,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latino man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mateo. Match this character description exactly: an adult Latino man in his thirties. The character card is for a Car video in a Car setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in the driver seat of a parked car, both hands low near the steering wheel. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/car-1.webp",
+      "scenes": [
+        {
+          "lookId": "car-1",
+          "label": "Car",
+          "scene": "Car",
+          "imageUrl": "/ai-image-generation/actors/car-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Car video",
+          "description": "Shares a product tip from a parked car",
+          "action": "seated in the driver seat of a parked car, both hands low near the steering wheel",
+          "ambient": "their voice and natural car room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mateo. Match this character description exactly: an adult Latino man in his thirties. The character card is for a Car video in a Car setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in the driver seat of a parked car, both hands low near the steering wheel. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:car-1:v1",
         "gender": "male",
@@ -942,6 +1347,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Jade. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Car video in a Car setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: driver-seat selfie framing in daylight, shoulders turned slightly toward the camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/car-2.webp",
+      "scenes": [
+        {
+          "lookId": "car-2",
+          "label": "Car",
+          "scene": "Car",
+          "imageUrl": "/ai-image-generation/actors/car-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Car video",
+          "description": "Shares a product tip from a parked car",
+          "action": "driver-seat selfie framing in daylight, shoulders turned slightly toward the camera",
+          "ambient": "their voice and natural car room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Jade. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Car video in a Car setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: driver-seat selfie framing in daylight, shoulders turned slightly toward the camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:car-2:v1",
         "gender": "female",
@@ -976,6 +1396,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Adrian. Match this character description exactly: an adult white man in his thirties. The character card is for a Hospital video in a Hospital setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright hospital corridor with a clipboard held low and no writing visible. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/hospital-1.webp",
+      "scenes": [
+        {
+          "lookId": "hospital-1",
+          "label": "Hospital",
+          "scene": "Hospital",
+          "imageUrl": "/ai-image-generation/actors/hospital-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Hospital video",
+          "description": "Introduces a product in a hospital",
+          "action": "standing in a bright hospital corridor with a clipboard held low and no writing visible",
+          "ambient": "their voice and natural hospital room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Adrian. Match this character description exactly: an adult white man in his thirties. The character card is for a Hospital video in a Hospital setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright hospital corridor with a clipboard held low and no writing visible. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:hospital-1:v1",
         "gender": "male",
@@ -1010,6 +1445,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sana. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Hospital video in a Hospital setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a softly lit clinic corridor with a plain stethoscope around her neck. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/hospital-2.webp",
+      "scenes": [
+        {
+          "lookId": "hospital-2",
+          "label": "Hospital",
+          "scene": "Hospital",
+          "imageUrl": "/ai-image-generation/actors/hospital-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Hospital video",
+          "description": "Introduces a product in a hospital",
+          "action": "standing in a softly lit clinic corridor with a plain stethoscope around her neck",
+          "ambient": "their voice and natural hospital room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sana. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Hospital video in a Hospital setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a softly lit clinic corridor with a plain stethoscope around her neck. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:hospital-2:v1",
         "gender": "female",
@@ -1044,6 +1494,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tessa. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Balcony video in a Balcony setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a bright city balcony with one hand gesturing and skyline behind. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/balcony-1.webp",
+      "scenes": [
+        {
+          "lookId": "balcony-1",
+          "label": "Balcony",
+          "scene": "Balcony",
+          "imageUrl": "/ai-image-generation/actors/balcony-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Balcony video",
+          "description": "Presents a product in an open-air balcony scene",
+          "action": "standing on a bright city balcony with one hand gesturing and skyline behind",
+          "ambient": "their voice and natural balcony room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tessa. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Balcony video in a Balcony setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a bright city balcony with one hand gesturing and skyline behind. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:balcony-1:v1",
         "gender": "female",
@@ -1078,6 +1543,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her forties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Iris. Match this character description exactly: an adult white woman in her forties. The character card is for a Balcony video in a Balcony setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a sunny balcony beside railing, arms relaxed and looking into camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/balcony-2.webp",
+      "scenes": [
+        {
+          "lookId": "balcony-2",
+          "label": "Balcony",
+          "scene": "Balcony",
+          "imageUrl": "/ai-image-generation/actors/balcony-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Balcony video",
+          "description": "Presents a product in an open-air balcony scene",
+          "action": "standing on a sunny balcony beside railing, arms relaxed and looking into camera",
+          "ambient": "their voice and natural balcony room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Iris. Match this character description exactly: an adult white woman in her forties. The character card is for a Balcony video in a Balcony setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a sunny balcony beside railing, arms relaxed and looking into camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:balcony-2:v1",
         "gender": "female",
@@ -1112,6 +1592,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Rhea. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Pet video in a Pet setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a home living room beside a calm golden retriever, one hand resting near the dog. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/pet-1.webp",
+      "scenes": [
+        {
+          "lookId": "pet-1",
+          "label": "Pet",
+          "scene": "Pet",
+          "imageUrl": "/ai-image-generation/actors/pet-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Pet video",
+          "description": "Shows a pet product during a home routine",
+          "action": "seated in a home living room beside a calm golden retriever, one hand resting near the dog",
+          "ambient": "their voice and natural pet room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Rhea. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Pet video in a Pet setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in a home living room beside a calm golden retriever, one hand resting near the dog. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:pet-1:v1",
         "gender": "female",
@@ -1146,6 +1641,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties with dark straight hair in a tidy low bun. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Anika. Match this character description exactly: an adult South Asian woman in her thirties with dark straight hair in a tidy low bun. The character card is for a Pet video in a Pet setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated on a sofa cuddling a calm gray cat against her chest, looking to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/pet-2.webp",
+      "scenes": [
+        {
+          "lookId": "pet-2",
+          "label": "Pet",
+          "scene": "Pet",
+          "imageUrl": "/ai-image-generation/actors/pet-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Pet video",
+          "description": "Shows a pet product during a home routine",
+          "action": "seated on a sofa cuddling a calm gray cat against her chest, looking to camera",
+          "ambient": "their voice and natural pet room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Anika. Match this character description exactly: an adult South Asian woman in her thirties with dark straight hair in a tidy low bun. The character card is for a Pet video in a Pet setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated on a sofa cuddling a calm gray cat against her chest, looking to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:pet-2:v1",
         "gender": "female",
@@ -1180,6 +1690,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lena. Match this character description exactly: an adult white woman in her thirties. The character card is for a Shopping video in a Shopping setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright clothing store aisle with two blank shopping bags held low. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/shopping-1.webp",
+      "scenes": [
+        {
+          "lookId": "shopping-1",
+          "label": "Shopping",
+          "scene": "Shopping",
+          "imageUrl": "/ai-image-generation/actors/shopping-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Shopping video",
+          "description": "Recommends a product while browsing a shop",
+          "action": "standing in a bright clothing store aisle with two blank shopping bags held low",
+          "ambient": "their voice and natural shopping room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lena. Match this character description exactly: an adult white woman in her thirties. The character card is for a Shopping video in a Shopping setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright clothing store aisle with two blank shopping bags held low. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:shopping-1:v1",
         "gender": "female",
@@ -1214,6 +1739,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult East Asian woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Casey. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Shopping video in a Shopping setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a beauty and personal-care store aisle with generic shelves behind, hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/shopping-2.webp",
+      "scenes": [
+        {
+          "lookId": "shopping-2",
+          "label": "Shopping",
+          "scene": "Shopping",
+          "imageUrl": "/ai-image-generation/actors/shopping-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Shopping video",
+          "description": "Recommends a product while browsing a shop",
+          "action": "standing in a beauty and personal-care store aisle with generic shelves behind, hands relaxed",
+          "ambient": "their voice and natural shopping room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Casey. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Shopping video in a Shopping setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a beauty and personal-care store aisle with generic shelves behind, hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:shopping-2:v1",
         "gender": "female",
@@ -1248,6 +1788,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Damon. Match this character description exactly: an adult Black man in his thirties. The character card is for a Sports video in a Sports setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on an outdoor sports court in a ready stance with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/sports-1.webp",
+      "scenes": [
+        {
+          "lookId": "sports-1",
+          "label": "Sports",
+          "scene": "Sports",
+          "imageUrl": "/ai-image-generation/actors/sports-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Sports video",
+          "description": "Presents a product beside a playing field",
+          "action": "standing on an outdoor sports court in a ready stance with empty hands",
+          "ambient": "their voice and natural sports room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Damon. Match this character description exactly: an adult Black man in his thirties. The character card is for a Sports video in a Sports setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on an outdoor sports court in a ready stance with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:sports-1:v1",
         "gender": "male",
@@ -1282,6 +1837,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mireya. Match this character description exactly: an adult Latina woman in her twenties. The character card is for a Sports video in a Sports setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing by a tennis court fence with relaxed arms, ready between points. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/sports-2.webp",
+      "scenes": [
+        {
+          "lookId": "sports-2",
+          "label": "Sports",
+          "scene": "Sports",
+          "imageUrl": "/ai-image-generation/actors/sports-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Sports video",
+          "description": "Presents a product beside a playing field",
+          "action": "standing by a tennis court fence with relaxed arms, ready between points",
+          "ambient": "their voice and natural sports room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Mireya. Match this character description exactly: an adult Latina woman in her twenties. The character card is for a Sports video in a Sports setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing by a tennis court fence with relaxed arms, ready between points. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:sports-2:v1",
         "gender": "female",
@@ -1316,6 +1886,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white man in his thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Maxwell. Match this character description exactly: an adult white man in his thirties. The character card is for a Study-room video in a Study Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a dark study desk with an open laptop showing only soft abstract color blocks. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/study-room-1.webp",
+      "scenes": [
+        {
+          "lookId": "study-room-1",
+          "label": "Study Room",
+          "scene": "Study Room",
+          "imageUrl": "/ai-image-generation/actors/study-room-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Study-room video",
+          "description": "Explains a product from a focused study space",
+          "action": "seated at a dark study desk with an open laptop showing only soft abstract color blocks",
+          "ambient": "their voice and natural study room room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Maxwell. Match this character description exactly: an adult white man in his thirties. The character card is for a Study-room video in a Study Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a dark study desk with an open laptop showing only soft abstract color blocks. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:study-room-1:v1",
         "gender": "male",
@@ -1350,6 +1935,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sora. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Study-room video in a Study Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a study desk beside an open laptop with a softly blurred abstract screen. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/study-room-2.webp",
+      "scenes": [
+        {
+          "lookId": "study-room-2",
+          "label": "Study Room",
+          "scene": "Study Room",
+          "imageUrl": "/ai-image-generation/actors/study-room-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Study-room video",
+          "description": "Explains a product from a focused study space",
+          "action": "seated at a study desk beside an open laptop with a softly blurred abstract screen",
+          "ambient": "their voice and natural study room room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Sora. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Study-room video in a Study Room setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated at a study desk beside an open laptop with a softly blurred abstract screen. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:study-room-2:v1",
         "gender": "female",
@@ -1384,6 +1984,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white man in his twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Noah. Match this character description exactly: an adult white man in his twenties. The character card is for a Classroom video in a Classroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright classroom with a blank world map and clean board behind, hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/classroom-1.webp",
+      "scenes": [
+        {
+          "lookId": "classroom-1",
+          "label": "Classroom",
+          "scene": "Classroom",
+          "imageUrl": "/ai-image-generation/actors/classroom-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Classroom video",
+          "description": "Shows a product in a classroom demo",
+          "action": "standing in a bright classroom with a blank world map and clean board behind, hands relaxed",
+          "ambient": "their voice and natural classroom room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Noah. Match this character description exactly: an adult white man in his twenties. The character card is for a Classroom video in a Classroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a bright classroom with a blank world map and clean board behind, hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:classroom-1:v1",
         "gender": "male",
@@ -1418,6 +2033,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her thirties with a straight chin-length copper-red bob. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Elise. Match this character description exactly: an adult Latina woman in her thirties with a straight chin-length copper-red bob. The character card is for a Terrace video in a Terrace setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a rooftop terrace among planters, giving a small open-hand conversational gesture. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/terrace-1.webp",
+      "scenes": [
+        {
+          "lookId": "terrace-1",
+          "label": "Terrace",
+          "scene": "Terrace",
+          "imageUrl": "/ai-image-generation/actors/terrace-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Terrace video",
+          "description": "Shares one thought about the product on a terrace",
+          "action": "standing on a rooftop terrace among planters, giving a small open-hand conversational gesture",
+          "ambient": "their voice and natural terrace room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Elise. Match this character description exactly: an adult Latina woman in her thirties with a straight chin-length copper-red bob. The character card is for a Terrace video in a Terrace setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a rooftop terrace among planters, giving a small open-hand conversational gesture. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:terrace-1:v1",
         "gender": "female",
@@ -1452,6 +2082,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ken. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Terrace video in a Terrace setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a sunny rooftop terrace among planters, giving two thumbs-up gestures to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/terrace-2.webp",
+      "scenes": [
+        {
+          "lookId": "terrace-2",
+          "label": "Terrace",
+          "scene": "Terrace",
+          "imageUrl": "/ai-image-generation/actors/terrace-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Terrace video",
+          "description": "Shares one thought about the product on a terrace",
+          "action": "standing on a sunny rooftop terrace among planters, giving two thumbs-up gestures to camera",
+          "ambient": "their voice and natural terrace room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Ken. Match this character description exactly: an adult Black woman in her thirties. The character card is for a Terrace video in a Terrace setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a sunny rooftop terrace among planters, giving two thumbs-up gestures to camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:terrace-2:v1",
         "gender": "female",
@@ -1486,6 +2131,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lila. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Bathroom video in a Bathroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: bathroom mirror selfie holding a plain dark phone with one small circular camera lens. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/bathroom-1.webp",
+      "scenes": [
+        {
+          "lookId": "bathroom-1",
+          "label": "Bathroom",
+          "scene": "Bathroom",
+          "imageUrl": "/ai-image-generation/actors/bathroom-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Bathroom video",
+          "description": "Shows a personal-care product at the sink",
+          "action": "bathroom mirror selfie holding a plain dark phone with one small circular camera lens",
+          "ambient": "their voice and natural bathroom room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Lila. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Bathroom video in a Bathroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: bathroom mirror selfie holding a plain dark phone with one small circular camera lens. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:bathroom-1:v1",
         "gender": "female",
@@ -1520,6 +2180,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black woman in her forties with short tightly coiled natural hair under a white sun visor. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Vera. Match this character description exactly: an adult Black woman in her forties with short tightly coiled natural hair under a white sun visor. The character card is for a Exercise video in a Exercise setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on an outdoor waterside trail, speaking to camera and holding a plain clear water bottle. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/exercise-1.webp",
+      "scenes": [
+        {
+          "lookId": "exercise-1",
+          "label": "Exercise",
+          "scene": "Exercise",
+          "imageUrl": "/ai-image-generation/actors/exercise-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Exercise video",
+          "description": "Shows a workout item between exercises",
+          "action": "standing on an outdoor waterside trail, speaking to camera and holding a plain clear water bottle",
+          "ambient": "their voice and natural exercise room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Vera. Match this character description exactly: an adult Black woman in her forties with short tightly coiled natural hair under a white sun visor. The character card is for a Exercise video in a Exercise setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on an outdoor waterside trail, speaking to camera and holding a plain clear water bottle. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:exercise-1:v1",
         "gender": "female",
@@ -1554,6 +2229,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult East Asian woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Akio. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Exercise video in a Exercise setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated cross-legged on a park exercise mat, both hands open toward camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/exercise-2.webp",
+      "scenes": [
+        {
+          "lookId": "exercise-2",
+          "label": "Exercise",
+          "scene": "Exercise",
+          "imageUrl": "/ai-image-generation/actors/exercise-2.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Exercise video",
+          "description": "Shows a workout item between exercises",
+          "action": "seated cross-legged on a park exercise mat, both hands open toward camera",
+          "ambient": "their voice and natural exercise room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Akio. Match this character description exactly: an adult East Asian woman in her twenties. The character card is for a Exercise video in a Exercise setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated cross-legged on a park exercise mat, both hands open toward camera. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:exercise-2:v1",
         "gender": "female",
@@ -1588,6 +2278,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nora. Match this character description exactly: an adult white woman in her thirties. The character card is for a Bedroom video in a Bedroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a calm bedroom mirror-selfie pose with one hand near her waist. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/bedroom-1.webp",
+      "scenes": [
+        {
+          "lookId": "bedroom-1",
+          "label": "Bedroom",
+          "scene": "Bedroom",
+          "imageUrl": "/ai-image-generation/actors/bedroom-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Bedroom video",
+          "description": "Introduces a product in a bedtime routine",
+          "action": "standing in a calm bedroom mirror-selfie pose with one hand near her waist",
+          "ambient": "their voice and natural bedroom room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Nora. Match this character description exactly: an adult white woman in her thirties. The character card is for a Bedroom video in a Bedroom setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a calm bedroom mirror-selfie pose with one hand near her waist. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:bedroom-1:v1",
         "gender": "female",
@@ -1622,6 +2327,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Black man in his fifties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Luis. Match this character description exactly: an adult Black man in his fifties. The character card is for a Garage video in a Garage setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a residential garage with hands at his sides and shelves softly blurred behind. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/garage-1.webp",
+      "scenes": [
+        {
+          "lookId": "garage-1",
+          "label": "Garage",
+          "scene": "Garage",
+          "imageUrl": "/ai-image-generation/actors/garage-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Garage video",
+          "description": "Shows a product beside a home workshop",
+          "action": "standing in a residential garage with hands at his sides and shelves softly blurred behind",
+          "ambient": "their voice and natural garage room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Luis. Match this character description exactly: an adult Black man in his fifties. The character card is for a Garage video in a Garage setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing in a residential garage with hands at his sides and shelves softly blurred behind. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:garage-1:v1",
         "gender": "male",
@@ -1656,6 +2376,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her thirties with a straight chin-length pale-blonde bob. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Gianna. Match this character description exactly: an adult Latina woman in her thirties with a straight chin-length pale-blonde bob. The character card is for a Interview video in a Interview setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a pedestrian street in a street-interview pose with hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/interview-1.webp",
+      "scenes": [
+        {
+          "lookId": "interview-1",
+          "label": "Interview",
+          "scene": "Interview",
+          "imageUrl": "/ai-image-generation/actors/interview-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Interview video",
+          "description": "Answers a product question in a street interview",
+          "action": "standing on a pedestrian street in a street-interview pose with hands relaxed",
+          "ambient": "their voice and natural interview room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Gianna. Match this character description exactly: an adult Latina woman in her thirties with a straight chin-length pale-blonde bob. The character card is for a Interview video in a Interview setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a pedestrian street in a street-interview pose with hands relaxed. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:interview-1:v1",
         "gender": "female",
@@ -1690,6 +2425,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white woman in her twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tara. Match this character description exactly: an adult white woman in her twenties. The character card is for a Pool video in a Pool setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing at a sunny poolside with palm trees, speaking to camera with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/pool-1.webp",
+      "scenes": [
+        {
+          "lookId": "pool-1",
+          "label": "Pool",
+          "scene": "Pool",
+          "imageUrl": "/ai-image-generation/actors/pool-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Pool video",
+          "description": "Shares a summer product tip poolside",
+          "action": "standing at a sunny poolside with palm trees, speaking to camera with empty hands",
+          "ambient": "their voice and natural pool room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Tara. Match this character description exactly: an adult white woman in her twenties. The character card is for a Pool video in a Pool setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing at a sunny poolside with palm trees, speaking to camera with empty hands. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:pool-1:v1",
         "gender": "female",
@@ -1724,6 +2474,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult Latina woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Dalia. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Reporting video in a Reporting setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a city sidewalk in a reporter stance, holding a plain black handheld microphone. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/reporting-1.webp",
+      "scenes": [
+        {
+          "lookId": "reporting-1",
+          "label": "Reporting",
+          "scene": "Reporting",
+          "imageUrl": "/ai-image-generation/actors/reporting-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Reporting video",
+          "description": "Gives a short product update, like a news report",
+          "action": "standing on a city sidewalk in a reporter stance, holding a plain black handheld microphone",
+          "ambient": "their voice and natural reporting room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Dalia. Match this character description exactly: an adult Latina woman in her thirties. The character card is for a Reporting video in a Reporting setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: standing on a city sidewalk in a reporter stance, holding a plain black handheld microphone. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:reporting-1:v1",
         "gender": "female",
@@ -1758,6 +2523,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult white man in his twenties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Avery. Match this character description exactly: an adult white man in his twenties. The character card is for a Travel video in a Travel setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in an airplane cabin seat by the window, speaking to camera with both hands gesturing. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/travel-1.webp",
+      "scenes": [
+        {
+          "lookId": "travel-1",
+          "label": "Travel",
+          "scene": "Travel",
+          "imageUrl": "/ai-image-generation/actors/travel-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Travel video",
+          "description": "Presents a travel product from an airplane seat",
+          "action": "seated in an airplane cabin seat by the window, speaking to camera with both hands gesturing",
+          "ambient": "their voice and natural travel room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Avery. Match this character description exactly: an adult white man in his twenties. The character card is for a Travel video in a Travel setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated in an airplane cabin seat by the window, speaking to camera with both hands gesturing. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:male:travel-1:v1",
         "gender": "male",
@@ -1792,6 +2572,21 @@
       "identityPrompt": "Match the same fictional actor described as an adult South Asian woman in her thirties. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.",
       "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Anjali. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Yoga video in a Yoga setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated cross-legged on a plain mat in a quiet yoga studio, hands resting on knees. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people.",
       "imageUrl": "/ai-image-generation/actors/yoga-1.webp",
+      "scenes": [
+        {
+          "lookId": "yoga-1",
+          "label": "Yoga",
+          "scene": "Yoga",
+          "imageUrl": "/ai-image-generation/actors/yoga-1.webp",
+          "isDefault": true,
+          "order": 0,
+          "style": "Yoga video",
+          "description": "Explains a wellness product from a yoga studio",
+          "action": "seated cross-legged on a plain mat in a quiet yoga studio, hands resting on knees",
+          "ambient": "their voice and natural yoga room tone",
+          "portraitPrompt": "Create one photorealistic portrait of an original fictional adult AI actor named Anjali. Match this character description exactly: an adult South Asian woman in her thirties. The character card is for a Yoga video in a Yoga setting. Depict this same person in a simple chest-up portrait, using this scene and pose as visual guidance: seated cross-legged on a plain mat in a quiet yoga studio, hands resting on knees. Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only. Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
+        }
+      ],
       "voice": {
         "voiceId": "mock:aidreamcapes:female:yoga-1:v1",
         "gender": "female",

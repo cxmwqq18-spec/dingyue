@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, FileVideo, Gift, Headphones, Home, ImageIcon, Images, Layers3, Library, Lightbulb, Loader2, LockKeyhole, Menu, MessageSquare, Moon, PanelLeftClose, PhoneCall, Play, Plus, RotateCcw, Search, Sparkles, Sun, Trash2, UnlockKeyhole, Upload, UserRound, Video, WandSparkles, X, UserPlus } from "lucide-react";
-import type { ActorAsset, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
+import type { ActorAsset, ActorLook, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
+import { actorDefaultLook, actorLooks, actorSearchText, normalizeActor, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { creditLabel } from "@/lib/format-credits";
@@ -27,6 +28,7 @@ import { HomeComposer, homeComposerVideoOptions, type HomeComposerImageInput, ty
 import { AssetsLibrary } from "./assets-library";
 import { PresentersLibrary } from "./presenters-library";
 import { PresenterPicker } from "./presenter-picker";
+import { ActorSceneDialog } from "./actor-scene-dialog";
 import { FileDropZone, fileKind, moveItem, reorderHandlers, takePasteFiles } from "./file-dnd";
 import { aidreamcapesCreateIntentFromSearchParams } from "@/lib/aidreamcapes-create-intent";
 import { workspaceHandoffFromSearchParams, type WorkspaceHandoff } from "@/lib/aidreamcapes-workspace/handoff";
@@ -90,7 +92,7 @@ function libraryPageWindow(current: number, pages: number): (number | "gap")[] {
   return entries;
 }
 type ComposerProduct = ImportedProductAsset & { confirmedBrief?: ConfirmedProductBrief };
-type ComposerPreset = { title?: string; aspect?: TaskInput["options"]["aspect"]; duration?: TaskInput["options"]["duration"]; resolution?: string; modelId?: string; actorId?: string; referenceUrls?: string[]; referenceVideos?: string[]; referenceAudios?: string[] };
+type ComposerPreset = { title?: string; aspect?: TaskInput["options"]["aspect"]; duration?: TaskInput["options"]["duration"]; resolution?: string; modelId?: string; actorId?: string; actorLookId?: string; referenceUrls?: string[]; referenceVideos?: string[]; referenceAudios?: string[] };
 type Step = "input" | "storyboard" | "render" | "delivery";
 type Action = "storyboard" | "reroll" | "rewrite" | "generate_shot" | "restore_version" | "render" | "resume" | "compose_shot";
 type ActionQuote = { available: boolean; credits: number | null; currency: "credits"; quoteToken?: string; expiresAt?: string; revision?: number; reason?: string };
@@ -150,6 +152,7 @@ export interface AidreamcapesWorkspaceProps {
   presenterStudioEnabled?: boolean;
   initialImageTool?: WorkspaceImageTool;
   initialActorId?: string;
+  initialActorLookId?: string;
   initialPreset?: WorkspacePreset;
   initialHandoff?: WorkspaceHandoff;
   initialTemplateGallery?: WorkspaceTemplateGallery;
@@ -202,12 +205,13 @@ function ShowcasePreview({ cover, video }: { cover: string; video?: string }) {
   </span>;
 }
 
-function ActorPortrait({ actor }: { actor: ActorAsset }) {
-  const sources = useMemo(() => [actor.portraitFallbackUrl, actor.imageUrl].filter((url): url is string => Boolean(url)), [actor.imageUrl, actor.portraitFallbackUrl]);
+function ActorPortrait({ actor, lookId }: { actor: ActorAsset; lookId?: string }) {
+  const look = resolveActorLook(actor, lookId);
+  const sources = useMemo(() => [look?.portraitFallbackUrl, look?.imageUrl, actor.portraitFallbackUrl, actor.imageUrl].filter((url, index, list): url is string => Boolean(url) && list.indexOf(url) === index), [actor.imageUrl, actor.portraitFallbackUrl, look?.imageUrl, look?.portraitFallbackUrl]);
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState(false);
   if (failed || !sources.length) return <MediaFallback kind="image" label={`${actor.name} preview unavailable`} className={styles.actorPortraitFallback} />;
-  return <img loading="lazy" decoding="async" src={sources[index]} alt={actor.name} onError={() => { if (index + 1 < sources.length) setIndex(index + 1); else setFailed(true); }} />;
+  return <img loading="lazy" decoding="async" src={sources[index] ?? sources[0]} alt={actor.name} onError={() => { if (index + 1 < sources.length) setIndex(index + 1); else setFailed(true); }} />;
 }
 
 function DetailReferenceImage({ url, label }: { url: string; label: string }) {
@@ -348,7 +352,7 @@ function WorkspaceBrandLogo() {
   />;
 }
 
-export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePath, customer, accountCustomer, csrfToken, initialCatalog, initialView = "home", initialAccountSection, initialTaskId, initialSceneId, initialProductUrl, loginPath, accountPath, logoutPath, supportPath, presenterStudioEnabled = false, initialImageTool = "custom", initialActorId, initialPreset, initialHandoff, initialTemplateGallery, initialInspirations, initialVideoTool }: AidreamcapesWorkspaceProps) {
+export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePath, customer, accountCustomer, csrfToken, initialCatalog, initialView = "home", initialAccountSection, initialTaskId, initialSceneId, initialProductUrl, loginPath, accountPath, logoutPath, supportPath, presenterStudioEnabled = false, initialImageTool = "custom", initialActorId, initialActorLookId, initialPreset, initialHandoff, initialTemplateGallery, initialInspirations, initialVideoTool }: AidreamcapesWorkspaceProps) {
   const api = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc`;
   const loginHref = loginPath ?? `${basePath}/login?next=${encodeURIComponent(`${basePath}/app`)}`;
   const accountHref = accountPath ?? `${basePath}/account`;
@@ -488,6 +492,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }, []);
   const handleComposerPrompt = useCallback((value: string) => writePromptAt(promptKey, value.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)), [promptKey, writePromptAt]);
   const [multiCastIds, setMultiCastIds] = useState<string[]>([]);
+  const [multiCastLookIds, setMultiCastLookIds] = useState<Record<string, string>>({});
   const [multiCastPickerOpen, setMultiCastPickerOpen] = useState(false);
   const [composerDuration, setComposerDuration] = useState<TaskInput["options"]["duration"]>(initialPreset?.duration ?? initialHandoff?.duration ?? 15);
   const [composerAspect, setComposerAspect] = useState<TaskInput["options"]["aspect"]>(initialPreset?.aspect ?? initialHandoff?.aspect ?? "9:16");
@@ -520,6 +525,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // selected duration, so do not multiply a 30s quote by two 15s units.
   const composerCreditsNote = composerQuote?.available && composerQuote.credits != null ? `Est. ${creditLabel(composerQuote.credits)}` : undefined;
   const [composerActorId, setComposerActorId] = useState("");
+  const [composerActorLookId, setComposerActorLookId] = useState("");
   const [composerProducts, setComposerProducts] = useState<ComposerProduct[]>([]);
   const [confirmedProductBriefs, setConfirmedProductBriefs] = useState<ConfirmedProductBrief[]>([]);
   // Product Links: persisted import history plus the inline generation run
@@ -539,6 +545,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [actorSearch, setActorSearch] = useState("");
   const [actorGenderFilter, setActorGenderFilter] = useState<"all" | "female" | "male">("all");
   const [avatarSelectionId, setAvatarSelectionId] = useState(initialActorId ?? "");
+  const [avatarSelectionLookId, setAvatarSelectionLookId] = useState(initialActorLookId ?? "");
+  const [actorSceneDialog, setActorSceneDialog] = useState<{ actorId: string; lookId?: string } | null>(null);
   const [avatarScript, setAvatarScript] = useState("");
   const [avatarProductImages, setAvatarProductImages] = useState<string[]>([]);
   const [avatarModelId, setAvatarModelId] = useState("");
@@ -619,7 +627,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // leave the module to finish a video.
   const productCreateScene = catalog?.scenes.find((item) => item.id === "process_demo") ?? catalog?.scenes[0];
   const actor = catalog?.actors.find((item) => item.actorId === task?.input.actorId);
+  const actorLook = actor ? resolveActorLook(actor, task?.input.actorLookId) : undefined;
   const avatarSelection = catalog?.actors.find((item) => item.actorId === avatarSelectionId);
+  const avatarSelectionLook = avatarSelection ? resolveActorLook(avatarSelection, avatarSelectionLookId) : undefined;
+  const actorSceneDialogActor = actorSceneDialog ? catalog?.actors.find((item) => item.actorId === actorSceneDialog.actorId) : undefined;
   const avatarModels = catalog?.models.filter((item) => item.available && item.nativeSpeech && item.audioReference && item.referenceImageMax > 0) ?? [];
   const avatarImageFieldMax = catalog?.scenes.find((item) => item.id === "presenter_showcase")?.sections.flatMap((section) => section.fields).find((field) => field.id === "productImages")?.max ?? 4;
   const avatarUserImageMax = Math.max(0, avatarImageFieldMax - 1);
@@ -1310,16 +1321,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // editing one module never leaks into another.
   type ComposerDraft = {
     composerVideoType: string; composerSkillSlug: string; composerTab: HomeComposerTab;
-    multiCastIds: string[]; composerDuration: TaskInput["options"]["duration"]; composerAspect: TaskInput["options"]["aspect"];
-    composerModel: string; composerResolution: string; composerActorId: string; composerProducts: ComposerProduct[];
+    multiCastIds: string[]; multiCastLookIds: Record<string, string>; composerDuration: TaskInput["options"]["duration"]; composerAspect: TaskInput["options"]["aspect"];
+    composerModel: string; composerResolution: string; composerActorId: string; composerActorLookId: string; composerProducts: ComposerProduct[];
     composerTitle: string; imageInput: HomeComposerImageInput; videoReferenceUrls: string[]; videoReferenceFiles: string[];
     audioReferenceFiles: string[]; activeCuratedTitle: string;
   };
   const composerDrafts = useRef<Record<string, ComposerDraft>>({});
   function captureComposerDraft(): ComposerDraft {
     return {
-      composerVideoType, composerSkillSlug, composerTab, multiCastIds,
-      composerDuration, composerAspect, composerModel, composerResolution, composerActorId,
+      composerVideoType, composerSkillSlug, composerTab, multiCastIds, multiCastLookIds,
+      composerDuration, composerAspect, composerModel, composerResolution, composerActorId, composerActorLookId,
       composerProducts, composerTitle, imageInput, videoReferenceUrls, videoReferenceFiles,
       audioReferenceFiles, activeCuratedTitle
     };
@@ -1330,11 +1341,13 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setComposerVideoType(restoredStyleSlug || normalizeWan30VideoTypeId(draft.composerVideoType) || "general_product");
     setComposerTab(draft.composerTab);
     setMultiCastIds(draft.multiCastIds);
+    setMultiCastLookIds(draft.multiCastLookIds ?? {});
     setComposerDuration(draft.composerDuration);
     setComposerAspect(draft.composerAspect);
     setComposerModel(draft.composerModel);
     setComposerResolution(draft.composerResolution);
     setComposerActorId(draft.composerActorId);
+    setComposerActorLookId(draft.composerActorLookId ?? "");
     setComposerProducts(draft.composerProducts);
     setComposerTitle(draft.composerTitle);
     setImageInput(draft.imageInput);
@@ -1345,8 +1358,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
   function resetComposerDraft() {
     applyComposerDraft({
-      composerVideoType: "general_product", composerSkillSlug: "", composerTab: "AI Video", multiCastIds: [],
-      composerDuration: 15, composerAspect: "9:16", composerModel: "", composerResolution: "", composerActorId: "",
+      composerVideoType: "general_product", composerSkillSlug: "", composerTab: "AI Video", multiCastIds: [], multiCastLookIds: {},
+      composerDuration: 15, composerAspect: "9:16", composerModel: "", composerResolution: "", composerActorId: "", composerActorLookId: "",
       composerProducts: [], composerTitle: "", imageInput: { prompt: "", assetUrls: [], aspect: "1:1", toolId: initialImageTool },
       videoReferenceUrls: [], videoReferenceFiles: [], audioReferenceFiles: [], activeCuratedTitle: ""
     });
@@ -1404,8 +1417,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   function composerInput(selected: SceneSchema, preset?: ComposerPreset): TaskInput {
     const input = defaultInput(selected);
     const actorId = preset?.actorId ?? composerActorId;
-    if (selected.needsActor && actorId) input.actorId = actorId;
-    if (view === "multi" && multiCastIds.length) input.castActorIds = multiCastIds;
+    if (selected.needsActor && actorId) {
+      input.actorId = actorId;
+      const selectedActor = catalog?.actors.find((item) => item.actorId === actorId);
+      const requestedLookId = preset?.actorLookId ?? composerActorLookId;
+      const selectedLook = selectedActor ? resolveActorLook(selectedActor, requestedLookId) : undefined;
+      if (selectedLook && !selectedLook.isDefault) input.actorLookId = selectedLook.lookId;
+    }
+    if (view === "multi" && multiCastIds.length) {
+      input.castActorIds = multiCastIds;
+      const castLooks = multiCastIds.map((id) => {
+        const castActor = catalog?.actors.find((item) => item.actorId === id);
+        const look = castActor ? resolveActorLook(castActor, multiCastLookIds[id]) : undefined;
+        return look && !look.isDefault ? look.lookId : "";
+      });
+      if (castLooks.some(Boolean)) input.castActorLookIds = castLooks;
+    }
     input.options.duration = preset?.duration ?? composerDuration; input.options.aspect = preset?.aspect ?? composerAspect;
     const resolution = preset?.resolution ?? composerResolution;
     if (resolution) input.options.resolution = resolution;
@@ -1784,14 +1811,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   function prepareAvatarGeneration(): { input: TaskInput; title: string } | null {
     if (!customer) { window.location.assign(currentLoginHref()); return null; }
     const selectedActor = catalog?.actors.find((item) => item.actorId === avatarSelectionId);
+    const selectedActorLook = selectedActor ? resolveActorLook(selectedActor, avatarSelectionLookId) : undefined;
     const presenterScene = catalog?.scenes.find((item) => item.id === "presenter_showcase");
-    if (!selectedActor || !presenterScene) { setMessage("Choose an actor before continuing."); return null; }
+    if (!selectedActor || !selectedActorLook || !presenterScene) { setMessage("Choose an actor before continuing."); return null; }
     if (!avatarProductImages.length) { setMessage("Add at least one product photo before continuing."); return null; }
     if (!avatarScript.trim()) { setMessage("Add a script or key talking points before continuing."); return null; }
     if (avatarModelUnavailable) { setMessage("No connected video model currently supports actor speech."); return null; }
 
     const input = defaultInput(presenterScene);
     input.actorId = selectedActor.actorId;
+    if (!selectedActorLook.isDefault) input.actorLookId = selectedActorLook.lookId;
     // Direct mode submits one clip straight to the upstream video model: the
     // script is the verbatim prompt. The actor portrait rides through
     // input.actorId (first reference slot upstream) and the voice sample
@@ -1812,7 +1841,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
 
   function clearAvatarComposer() {
-    setAvatarScript(""); setAvatarProductImages([]); setAvatarSelectionId("");
+    setAvatarScript(""); setAvatarProductImages([]); setAvatarSelectionId(""); setAvatarSelectionLookId("");
   }
 
   /** 确认后直接提交上游生成：direct 单镜头直出，任务即时进入生成状态。 */
@@ -1888,8 +1917,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     try {
       const result = await request<{ actor: ActorAsset }>("/actors", { method: "POST", body: JSON.stringify({ ...actorDraft, ...(creatingClone ? { category: "clone" } : {}) }) });
       setCatalog((current) => current ? { ...current, actors: [...current.actors, result.actor] } : current);
-      if (task) updateInput((input) => ({ ...input, actorId: result.actor.actorId }));
-      else if (presenterStudioEnabled) setAvatarSelectionId(result.actor.actorId);
+      if (task) updateInput((input) => ({ ...input, actorId: result.actor.actorId, actorLookId: undefined }));
+      else if (presenterStudioEnabled) { setAvatarSelectionId(result.actor.actorId); setAvatarSelectionLookId(""); }
       setCreatingActor(false); setCreatingClone(false); setActorDraft({ name: "", gender: "female", ageRange: "25-30", imageUrl: "", languages: ["en"] });
       if (task || (presenterStudioEnabled && modal === "actors")) setModal(null);
     } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
@@ -1985,10 +2014,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
 
   /** Assets page: a presenter portrait becomes a normal reference upload. */
-  async function applyActorToComposer(actor: ActorAsset) {
+  async function applyActorToComposer(actor: ActorAsset, lookId?: string) {
     setBusy(true); setMessage("");
     try {
-      const candidates = [actor.portraitFallbackUrl, actor.imageUrl].filter((url): url is string => Boolean(url));
+      const selectedLook = resolveActorLook(actor, lookId);
+      const candidates = [selectedLook?.portraitFallbackUrl, selectedLook?.imageUrl, actor.portraitFallbackUrl, actor.imageUrl].filter((url, index, list): url is string => Boolean(url) && list.indexOf(url) === index);
       let blob: Blob | null = null;
       let lastStatus = 0;
       for (const url of candidates) {
@@ -1999,7 +2029,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       }
       if (!blob) throw new Error(`Could not load ${actor.name}'s photo (${lastStatus || "unavailable"})`);
       const extension = blob.type.includes("png") ? "png" : blob.type.includes("jpeg") ? "jpg" : "webp";
-      const file = new File([blob], `${actor.actorId}.${extension}`, { type: blob.type || "image/webp" });
+      const file = new File([blob], `${actor.actorId}${selectedLook && !selectedLook.isDefault ? `-${selectedLook.lookId}` : ""}.${extension}`, { type: blob.type || "image/webp" });
       const navigation = navigate("home");
       setComposerTab("AI Video");
       void uploadVideoReference(file);
@@ -2072,8 +2102,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       ? catalog?.actors.find((entry) => entry.actorId === item.input.actorId)
       : undefined;
     if (presenterActor) {
+      const presenterLook = resolveActorLook(presenterActor, item.input.actorLookId);
+      const presenterLookImage = presenterLook?.imageUrl ?? presenterActor.imageUrl;
+      const excludedActorImages = new Set([presenterActor.imageUrl, presenterActor.portraitFallbackUrl, presenterLook?.imageUrl, presenterLook?.portraitFallbackUrl].filter((value): value is string => Boolean(value)));
       setAvatarSelectionId(presenterActor.actorId);
-      setAvatarProductImages((item.input.images.productImages ?? []).filter((url) => url !== presenterActor.imageUrl));
+      setAvatarSelectionLookId(presenterLook && !presenterLook.isDefault ? presenterLook.lookId : "");
+      setAvatarProductImages((item.input.images.productImages ?? []).filter((url) => !excludedActorImages.has(url) && url !== presenterLookImage));
       setAvatarScript(String(item.input.creativeDirection ?? (typeof item.input.fields.sellingPoints === "string" ? item.input.fields.sellingPoints : "")).trim());
       if (item.input.modelId) setAvatarModelId(item.input.modelId);
       setAvatarAspect(item.input.options.aspect);
@@ -2100,6 +2134,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setMessageAction(false);
     setMessage("Your previous settings are loaded. Adjust anything, then generate to create a new video.");
     void navigation;
+  }
+
+  function setComposerActor(actor: ActorAsset | null, look?: ActorLook | null) {
+    setComposerActorId(actor?.actorId ?? "");
+    const selectedLook = actor ? resolveActorLook(actor, look?.lookId) : undefined;
+    setComposerActorLookId(actor && selectedLook && !selectedLook.isDefault ? selectedLook.lookId : "");
   }
 
   function continueHomeComposer(tab: HomeComposerTab, selection: HomeComposerVideoSelection) {
@@ -2704,27 +2744,42 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const composerModelResolutions = (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions ?? [];
 
   // ---- AI Multi cast -------------------------------------------------------
-  const castActors = multiCastIds
-    .map((id) => (catalog?.actors ?? []).find((actor) => actor.actorId === id))
-    .filter((actor): actor is NonNullable<typeof actor> => Boolean(actor));
+  const castActorEntries = multiCastIds
+    .map((id) => {
+      const actor = (catalog?.actors ?? []).find((entry) => entry.actorId === id);
+      const look = actor ? resolveActorLook(actor, multiCastLookIds[id]) ?? actorDefaultLook(actor) : undefined;
+      return actor && look ? { actor, look } : null;
+    })
+    .filter((entry): entry is { actor: ActorAsset; look: ActorLook } => Boolean(entry));
+  const castActors = castActorEntries.map(({ actor }) => actor);
   const multiReferenceMax = (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.referenceImageMax ?? 4;
-  const multiProductImages = videoReferenceUrls.filter((url) => !castActors.some((actor) => actor.imageUrl === url)).length;
+  const multiProductImages = videoReferenceUrls.filter((url) => !castActorEntries.some(({ look }) => look.imageUrl === url || look.portraitFallbackUrl === url)).length;
   // Actors occupy reference slots too (their portrait is attached), so the
   // remaining budget is the model limit minus actors minus product photos.
-  const multiCapacity = multiReferenceMax - castActors.length - multiProductImages;
-  const addCastActor = (actorId: string) => {
+  const multiCapacity = multiReferenceMax - castActorEntries.length - multiProductImages;
+  const addCastActor = (actorId: string, look?: ActorLook | null) => {
     if (multiCastIds.includes(actorId)) return;
     if (multiCapacity <= 0) return;
-    setMultiCastIds((current) => [...current, actorId]);
     const actor = catalog?.actors.find((entry) => entry.actorId === actorId);
-    if (actor) setVideoReferenceUrls((current) => current.includes(actor.imageUrl) ? current : [...current, actor.imageUrl]);
-    setComposerActorId((current) => current || actorId);
+    const selectedLook = actor ? resolveActorLook(actor, look?.lookId) ?? actorDefaultLook(actor) : undefined;
+    setMultiCastIds((current) => [...current, actorId]);
+    if (selectedLook) {
+      setMultiCastLookIds((current) => ({ ...current, [actorId]: selectedLook.lookId }));
+      setVideoReferenceUrls((current) => current.includes(selectedLook.imageUrl) ? current : [...current, selectedLook.imageUrl]);
+    }
+    if (!composerActorId) {
+      setComposerActorId(actorId);
+      setComposerActorLookId(selectedLook && !selectedLook.isDefault ? selectedLook.lookId : "");
+    }
   };
   const removeCastActor = (actorId: string) => {
     const actor = catalog?.actors.find((entry) => entry.actorId === actorId);
+    const look = actor ? resolveActorLook(actor, multiCastLookIds[actorId]) ?? actorDefaultLook(actor) : undefined;
     setMultiCastIds((current) => current.filter((id) => id !== actorId));
-    if (actor) setVideoReferenceUrls((current) => current.filter((url) => url !== actor.imageUrl));
+    setMultiCastLookIds((current) => { const next = { ...current }; delete next[actorId]; return next; });
+    if (look) setVideoReferenceUrls((current) => current.filter((url) => url !== look.imageUrl && url !== look.portraitFallbackUrl));
     setComposerActorId((current) => current === actorId ? "" : current);
+    if (composerActorId === actorId) setComposerActorLookId("");
   };
   const durationCapability = catalog?.durations.find((duration) => duration.value === task?.input.options.duration);
   const batchScene = catalog?.scenes.find((item) => item.id === batchSceneId) ?? catalog?.scenes[0];
@@ -2889,7 +2944,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
@@ -3157,7 +3212,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
@@ -3187,7 +3242,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
-            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
             videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
@@ -3228,7 +3283,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               const optionalFields = section.fields.filter((field) => !field.required);
               return optionalFields.length ? <section key={section.id} className={styles.formSection}><h2>{section.label} (optional)</h2><div className={styles.fields}>{optionalFields.map((field) => renderField(field))}</div></section> : null;
             })}
-          {scene?.needsActor && <section className={styles.formSection}><div className={styles.sectionHead}><div><h2>Your actor</h2><p className={styles.help}>One actor and its voice throughout your video.</p></div><button className={styles.button} disabled={editingDisabled} onClick={() => setModal("actors")}><UserRound size={16} /><span>{actor ? "Change avatar" : "Choose avatar"}</span></button></div>{actor ? <div className={styles.row}><img loading="lazy" decoding="async" src={actor.imageUrl} alt={actor.name} width={64} height={70} style={{ objectFit: "contain", borderRadius: 8 }} /><div><strong>{actor.name}</strong><p className={styles.help}><span>{actor.voice.label || "Voice profile"}</span><span> · </span><span>{languageLabel(actor.voice.language)}</span></p>{actor.voice.refAudio && <audio src={actor.voice.refAudio} controls preload="none" aria-label={`${actor.name} voice sample`} style={{ height: 30, maxWidth: 220 }} />}</div></div> : <p className={styles.help}>Choose an actor to continue. The actor card includes its voice profile.</p>}</section>}
+          {scene?.needsActor && <section className={styles.formSection}><div className={styles.sectionHead}><div><h2>Your actor</h2><p className={styles.help}>One actor and its voice throughout your video.</p></div><button className={styles.button} disabled={editingDisabled} onClick={() => setModal("actors")}><UserRound size={16} /><span>{actor ? "Change avatar" : "Choose avatar"}</span></button></div>{actor ? <div className={styles.row}><img loading="lazy" decoding="async" src={actorLook?.imageUrl ?? actor.imageUrl} alt={actor.name} width={64} height={70} style={{ objectFit: "contain", borderRadius: 8 }} /><div><strong>{actor.name}{actorLook && !actorLook.isDefault ? ` · ${actorLook.label}` : ""}</strong><p className={styles.help}><span>{actor.voice.label || "Voice profile"}</span><span> · </span><span>{languageLabel(actor.voice.language)}</span></p>{actor.voice.refAudio && <audio src={actor.voice.refAudio} controls preload="none" aria-label={`${actor.name} voice sample`} style={{ height: 30, maxWidth: 220 }} />}</div></div> : <p className={styles.help}>Choose an actor to continue. The actor card includes its voice profile.</p>}</section>}
             <section className={styles.formSection}><h2>Video settings</h2><p>Choose the format, language and style for this video.</p>{catalog?.billing && <div className={styles.notice}><span>{catalog.billing.creditsPerShot}</span><span> credits per generated clip. Your total depends on how many clips and new versions you generate.</span></div>}<div className={styles.parameterGrid}><div className={styles.field}><span className={styles.fieldLabel}>Video model</span><WorkspaceSelect ariaLabel="Video model" disabled={editingDisabled} value={task.input.modelId || activeModel?.id || ""} options={editorModelOptions} onChange={(value) => updateInput((input) => {
       const model = catalog?.models.find((candidate) => candidate.id === value);
       const options = { ...input.options };
@@ -3254,7 +3309,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.sectionHead}><div><h2>Your storyboard</h2><p className={styles.help}>Edit and generate each shot, then choose the versions you want to keep.</p></div><button className={styles.button} disabled={editingDisabled} onClick={() => void runAction("reroll")}><RotateCcw size={15} /><span>New draft</span></button></div>
             {task.storyboardStale && <div className={styles.notice}>Your details changed after this storyboard was created. Refresh the draft to apply them; locked shots stay in place.</div>}
             {task.storyboard?.lang !== task.input.options.language && <div className={styles.notice}><span>Your video language is now </span><span>{languageLabel(task.input.options.language)}</span><span>. Your dialogue has been kept as written.</span><button className={styles.linkButton} disabled={editingDisabled} onClick={() => void runAction("rewrite", { language: task.input.options.language })}>Rewrite dialogue</button></div>}
-            {actor && <div className={styles.notice}><UserRound size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 6 }} /><span>{actor.name}</span><span> · The same presenter and voice for all shots </span><button className={styles.linkButton} onClick={() => setModal("actors")}>Change avatar for entire video</button></div>}
+            {actor && <div className={styles.notice}><UserRound size={16} style={{ display: "inline", verticalAlign: "middle", marginRight: 6 }} /><span>{actor.name}{actorLook && !actorLook.isDefault ? ` · ${actorLook.label}` : ""}</span><span> · The same presenter and voice for all shots </span><button className={styles.linkButton} onClick={() => setModal("actors")}>Change avatar for entire video</button></div>}
             {task.storyboard?.shots.map((shot, index) => renderShot(shot, index))}
             {catalog?.billing && <div className={styles.notice}><span>Each shot generation uses </span><span>{catalog.billing.creditsPerShot}</span><span> credits. A new version is a separate generation.</span></div>}
             <div className={styles.notice}><span>Generated videos are kept for 15 days, then automatically deleted. Download the ones you want to keep.</span></div><div className={styles.footerActions}><button className={styles.button} onClick={() => setStep("input")}><ArrowLeft size={15} /><span>Edit details</span></button><button className={`${styles.button} ${styles.primary}`} disabled={working} onClick={() => { setStep("render"); updateUrl(task, "render"); }}><span>Review & render </span><ArrowRight size={15} /></button></div>
@@ -3297,15 +3352,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           </header>
           <div className={styles.castRow}>
             <button type="button" className={styles.castAddButton} disabled={multiCapacity <= 0} onClick={() => setMultiCastPickerOpen(true)} title={multiCapacity <= 0 ? `This model allows ${multiReferenceMax} references in total` : "Add actor"}><UserPlus size={18} aria-hidden="true" /><span>Add actor</span></button>
-            {castActors.map((actor, index) => <div key={actor.actorId} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, border: "1px solid var(--line, #e3e6ec)", borderRadius: 12, minWidth: 180 }}>
+            {castActorEntries.map(({ actor, look }, index) => <div key={actor.actorId} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, border: "1px solid var(--line, #e3e6ec)", borderRadius: 12, minWidth: 180 }}>
               <span style={{ position: "relative", width: 44, height: 58, flex: "none", borderRadius: 8, background: "var(--canvas, #f4f5f9)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "var(--muted, #73777d)", overflow: "hidden" }}>
                 {actor.name.slice(0, 2).toUpperCase()}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={actor.portraitFallbackUrl ?? actor.imageUrl} alt="" width={44} height={58} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                <img src={look.portraitFallbackUrl ?? look.imageUrl} alt="" width={44} height={58} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
               </span>
               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <b style={{ fontSize: 13 }}>{actor.name}</b>
-                <span style={{ fontSize: 11, color: "var(--muted, #73777d)" }}>{index === 0 ? "Host" : "Guest"}</span>
+                <span style={{ fontSize: 11, color: "var(--muted, #73777d)" }}>{`${index === 0 ? "Host" : "Guest"} · ${look.label}`}</span>
               </div>
               <button type="button" className={styles.iconButton} aria-label={`Remove ${actor.name}`} onClick={() => removeCastActor(actor.actorId)}><X size={14} /></button>
             </div>)}
@@ -3331,7 +3386,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
           />
-          <PresenterPicker open={multiCastPickerOpen} actors={catalog?.actors ?? []} selectedId={undefined} onClose={() => setMultiCastPickerOpen(false)} onSelect={(actor) => { addCastActor(actor.actorId); setMultiCastPickerOpen(false); }} />
+          <PresenterPicker open={multiCastPickerOpen} actors={catalog?.actors ?? []} selectedId={undefined} onClose={() => setMultiCastPickerOpen(false)} onSelect={(actor, look) => { addCastActor(actor.actorId, look); setMultiCastPickerOpen(false); }} />
         </section>}
 
         {view === "presenters" && <PresentersLibrary
@@ -3340,7 +3395,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           busy={working}
           onDelete={(actor) => { void deleteActor(actor); }}
           onLogin={() => continueToLoginWithDraft()}
-          onUse={(actor) => { void navigate("video"); setComposerActorId(actor.actorId); }}
+          onUse={(actor, look) => { void navigate("video"); setComposerActor(actor, look); }}
           onCreate={() => {
             void (async () => {
               await navigate("actors");
@@ -3566,13 +3621,19 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                 {!customer && <a className={styles.creatorLogin} href={loginHref}>Log in to upload a product photo</a>}
               </div>
               <div className={styles.creatorPortrait}>
-                {avatarSelection ? <img src={avatarSelection.imageUrl} alt={avatarSelection.name} /> : <div className={styles.creatorPortraitEmpty}><UserRound size={42} /><strong>Choose an actor</strong><span>Preview your selected actor here</span></div>}
-                {avatarSelection && <span className={styles.creatorPortraitTag}><span className={styles.creatorStatusDot} />Presenter selected</span>}
+                {avatarSelection ? <img src={resolveActorLookFallbackImage(avatarSelection, avatarSelectionLookId)} alt={`${avatarSelection.name}${avatarSelectionLook ? ` — ${avatarSelectionLook.label}` : ""}`} /> : <div className={styles.creatorPortraitEmpty}><UserRound size={42} /><strong>Choose an actor</strong><span>Preview your selected actor here</span></div>}
+                {avatarSelection && <span className={styles.creatorPortraitTag}><span className={styles.creatorStatusDot} />Presenter selected{avatarSelectionLook && !avatarSelectionLook.isDefault ? ` · ${avatarSelectionLook.label}` : ""}</span>}
               </div>
               <div className={styles.creatorSelection}>
-                <div><span className={styles.creatorLabel}>PRESENTER</span><h2>{avatarSelection?.name ?? "No presenter selected"}</h2>{avatarSelection && <p><span>{avatarSelection.genderLabel ?? (avatarSelection.gender === "female" ? "Women" : "Men")}</span><span> · </span><span>{avatarSelection.ageRange}</span></p>}</div>
+                <div>
+                  <span className={styles.creatorLabel}>PRESENTER</span>
+                  <h2>{avatarSelection?.name ?? "No presenter selected"}</h2>
+                  {avatarSelection && <p><span>{avatarSelection.genderLabel ?? (avatarSelection.gender === "female" ? "Women" : "Men")}</span><span> · </span><span>{avatarSelection.ageRange}</span></p>}
+                  {avatarSelection && <p className={styles.help}><span>Scene · </span><span>{avatarSelectionLook?.label ?? avatarSelection.scene ?? "Default"}</span>{actorLooks(avatarSelection).length > 1 ? <span>{` · ${actorLooks(avatarSelection).length} scenes`}</span> : null}</p>}
+                </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button className={styles.button} disabled={working} onClick={() => { setActorSearch(""); setActorGenderFilter("all"); setModal("actors"); }}><UserRound size={16} /><span>{avatarSelection ? "Change" : "Choose presenter"}</span></button>
+                  {avatarSelection && <button className={styles.button} disabled={working} onClick={() => setActorSceneDialog({ actorId: avatarSelection.actorId, lookId: avatarSelectionLook?.lookId })}><Video size={16} /><span>View scenes</span></button>}
                   <button className={styles.button} disabled={working} onClick={() => { setActorSearch(""); setActorGenderFilter("all"); setCreatingClone(true); setCreatingActor(true); setActorDraft({ name: "", gender: "female", ageRange: "25-30", imageUrl: "", languages: ["en"] }); setModal("actors"); }}><Sparkles size={16} /><span>Create AI clone</span></button>
                 </div>
               </div>
@@ -3673,7 +3734,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             onImageGenerate={() => void generateImage()} imageGenerateDisabled={!customer || !imageQuote?.available}
-            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
+            presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
           />
           {canBrowseTemplates && templatePickerCallout()}
           {customer && <p className={styles.help} style={{ margin: "12px 0 0" }}>
@@ -3707,7 +3768,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             try {
               const result = await request<{ catalog: WorkspaceCatalog }>("/catalog");
               if (!actorId.startsWith("custom-") || !result.catalog.actors.some((item) => item.actorId === actorId)) throw new Error("This personal presenter is no longer available.");
-              setCatalog(result.catalog); setAvatarSelectionId(actorId); await navigate("actors");
+              setCatalog(result.catalog); setAvatarSelectionId(actorId); setAvatarSelectionLookId(""); await navigate("actors");
             } catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't open your presenter."); }
           })();
         }} />}
@@ -3721,9 +3782,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       // Actor tasks list the presenter portrait first as the model reference,
       // then the product photos; other image kinds keep generic captions.
       const detailActor = detailTask.input.actorId ? catalog?.actors.find((entry) => entry.actorId === detailTask.input.actorId) : undefined;
+      const detailActorImage = detailActor ? resolveActorLookImage(detailActor, detailTask.input.actorLookId) : undefined;
       const productRefs = detailTask.input.images.productImages ?? [];
       const referenceImageList = [
-        ...(detailActor?.imageUrl && !productRefs.includes(detailActor.imageUrl) ? [{ url: detailActor.imageUrl, label: "Model reference" }] : []),
+        ...(detailActorImage && !productRefs.includes(detailActorImage) ? [{ url: detailActorImage, label: "Model reference" }] : []),
         ...productRefs.map((url, index) => ({ url, label: detailActor ? `Product reference ${index + 1}` : `Reference ${index + 1}` })),
         ...Object.entries(detailTask.input.images).filter(([field]) => field !== "productImages").flatMap(([, urls]) => (urls as string[]).map((url) => ({ url, label: "Reference" })))
       ];
@@ -3850,6 +3912,31 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       </section></div>;
     })()}
     {modal === "product" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={styles.modal} role="dialog" aria-modal="true" aria-label="Add your product"><div className={styles.modalHeader}><h2>Add your product</h2><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div><p className={styles.help} style={{ margin: "0 0 10px" }}>Or import product details from a product page</p><ProductUrlImport siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginHref} onImported={importProduct} onImportedMany={importProducts} />{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}</section></div>}
+    <ActorSceneDialog
+      actor={actorSceneDialogActor}
+      initialLookId={actorSceneDialog?.lookId}
+      open={Boolean(actorSceneDialogActor)}
+      busy={working}
+      actionLabel={task ? "Use this actor" : presenterStudioEnabled ? "Use this presenter" : "Use in a video"}
+      onClose={() => setActorSceneDialog(null)}
+      onUse={(pickedActor, pickedLook) => {
+        setActorSceneDialog(null);
+        if (task) {
+          updateInput((input) => ({ ...input, actorId: pickedActor.actorId, ...(pickedLook && !pickedLook.isDefault ? { actorLookId: pickedLook.lookId } : { actorLookId: undefined }) }));
+          setAvatarLanguage(pickedActor.voice.language);
+          setModal(null);
+          return;
+        }
+        if (presenterStudioEnabled) {
+          setAvatarSelectionId(pickedActor.actorId);
+          setAvatarSelectionLookId(pickedLook && !pickedLook.isDefault ? pickedLook.lookId : "");
+          setAvatarLanguage(pickedActor.voice.language);
+          setModal(null);
+          return;
+        }
+        void startAvatarVideo(pickedActor, pickedLook);
+      }}
+    />
     {modal === "actors" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section ref={privateModalRef} className={`${styles.modal} ${presenterStudioEnabled ? styles.actorPickerModal : ""}`} role="dialog" aria-modal="true" aria-label="Choose an actor"><div className={styles.modalHeader}><div><h2>{presenterStudioEnabled ? "Choose an actor" : "Choose your avatar"}</h2>{presenterStudioEnabled && <p className={styles.help}>Preview voice profiles and choose who appears in your video.</p>}</div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>{message && <div className={`${styles.notice} ${styles.error}`} role="alert">{message}</div>}{renderActors(Boolean(task) || (presenterStudioEnabled && view === "actors"))}{!task && (!presenterStudioEnabled || view !== "actors") && <div className={styles.notice}>Choose a video scene first to select the actor for your saved task.</div>}</section></div>}
     {modal === "recreate" && <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Recreate a featured video">
       <div className={styles.modalHeader}><div><h2>Recreate a featured video</h2><p className={styles.help}>Pick an example. We prefill a short prompt and its reference frames — adjust them to your product.</p></div><button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button></div>
@@ -4005,18 +4092,21 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     </section>;
   }
 
-  async function startAvatarVideo(item: ActorAsset) {
+  async function startAvatarVideo(item: ActorAsset, look?: ActorLook | null) {
     const presenter = catalog?.scenes.find((entry) => entry.needsActor);
     if (!presenter) return;
     try { await persist(); } catch { return; }
+    const selectedLook = resolveActorLook(item, look?.lookId);
     setComposerActorId(item.actorId);
+    setComposerActorLookId(selectedLook && !selectedLook.isDefault ? selectedLook.lookId : "");
     await selectScene(presenter, { title: `${item.name} product video` });
     setModal(null);
   }
 
-  async function startCloneImage(item: ActorAsset) {
+  async function startCloneImage(item: ActorAsset, lookId?: string) {
     const navigation = navigate("images");
-    setImageInput((current) => ({ ...current, assetUrls: [item.imageUrl, ...current.assetUrls.filter((url) => url !== item.imageUrl)].slice(0, 4) }));
+    const imageUrl = resolveActorLookImage(item, lookId);
+    setImageInput((current) => ({ ...current, assetUrls: [imageUrl, ...current.assetUrls.filter((url) => url !== imageUrl)].slice(0, 4) }));
     setComposerTab("AI Image");
     setModal(null);
     await navigation;
@@ -4033,9 +4123,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       // A presenter-showcase task also carries the host portrait: surface it in
       // the reference row (count + thumbnail) next to the product photos.
       const needsActor = Boolean(scene?.needsActor);
-      const actorPortrait = needsActor && item.input.actorId
-        ? catalog?.actors.find((entry) => entry.actorId === item.input.actorId)?.imageUrl
+      const taskActor = needsActor && item.input.actorId
+        ? catalog?.actors.find((entry) => entry.actorId === item.input.actorId)
         : undefined;
+      const actorPortrait = taskActor ? resolveActorLookImage(taskActor, item.input.actorLookId) : undefined;
       const referenceThumbs = [
         ...(actorPortrait ? [{ src: actorPortrait, label: "Host" }] : []),
         ...(item.input.images.productImages ?? []).slice(0, 2).map((src) => ({ src, label: "Product" }))
@@ -4105,14 +4196,42 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       male: allActors.filter((item) => item.gender === "male").length
     };
     const matches = (item: ActorAsset) => (actorGenderFilter === "all" || item.gender === actorGenderFilter)
-      && (!actorSearch.trim() || [item.name, item.ageRange, item.genderLabel, item.scene, item.style, item.description, item.talent, item.voice.label].filter(Boolean).join(" ").toLowerCase().includes(actorSearch.trim().toLowerCase()));
+      && (!actorSearch.trim() || actorSearchText(item).includes(actorSearch.trim().toLowerCase()));
     const builtIn = catalog?.actors.filter((item) => !item.actorId.startsWith("custom-") && matches(item)) ?? [];
     const custom = catalog?.actors.filter((item) => item.actorId.startsWith("custom-") && matches(item)) ?? [];
     const clonePeople = custom.filter((item) => item.category === "clone");
     const ownPeople = custom.filter((item) => item.category !== "clone");
     const group = (items: ActorAsset[]) => <div className={styles.actorGrid}>{items.map((item) => {
+      const looks = actorLooks(item);
       const selected = task ? task.input.actorId === item.actorId : avatarSelectionId === item.actorId;
-      return <article key={item.actorId} className={`${styles.actor} ${selected ? styles.selected : ""}`}><ActorPortrait actor={item} /><div className={styles.actorContent}><strong>{item.name}{item.category === "clone" && <span className={styles.cloneBadge}>AI Clone</span>}</strong><p><span>{item.genderLabel ?? (item.gender === "female" ? "Women" : "Men")}</span><span> · </span><span>{item.ageRange}</span></p><p><span>{item.scene}</span><span>{item.style ? ` · ${item.style}` : ""}</span></p>{item.description && <p>{item.description}</p>}{item.talent && <p className={styles.actorTalent}>{item.talent}</p>}<p className={styles.actorVoice}><Headphones size={13} /><span>{item.voice.label || "Voice profile"}</span></p>{item.sampleLine && <blockquote className={styles.actorLine}><span>“</span><span>{item.sampleLine}</span><span>”</span></blockquote>}{item.voice.refAudio && <audio controls preload="none" src={item.voice.refAudio} aria-label={`${item.name} voice sample`} />}{!selectable && <button className={styles.button} style={{ width: "100%", marginTop: 10 }} disabled={working} onClick={() => void startAvatarVideo(item)}><Video size={15} /><span>Use in a video</span></button>}{selectable && <button className={styles.button} style={{ width: "100%", marginTop: 10 }} disabled={editingDisabled} onClick={() => { if (task) updateInput((input) => ({ ...input, actorId: item.actorId })); else setAvatarSelectionId(item.actorId); setAvatarLanguage(item.voice.language); setModal(null); }}>{selected ? <Check size={15} /> : <Plus size={15} />}<span>{selected ? "Selected" : "Use this presenter"}</span></button>}{item.category === "clone" && <button className={styles.button} style={{ width: "100%", marginTop: 8 }} disabled={working} onClick={() => void startCloneImage(item)}><ImageIcon size={15} /><span>Use in image</span></button>}{item.actorId.startsWith("custom-") && <button className={styles.linkButton} disabled={working} onClick={() => void deleteActor(item)}><Trash2 size={13} /><span>Delete avatar</span></button>}</div></article>;
+      const selectedLookId = task
+        ? (task.input.actorId === item.actorId ? task.input.actorLookId : undefined)
+        : (avatarSelectionId === item.actorId ? avatarSelectionLookId : undefined);
+      const visibleLook = resolveActorLook(item, selectedLookId) ?? actorDefaultLook(item);
+      const needsScenePicker = looks.length > 1;
+      return <article key={item.actorId} className={`${styles.actor} ${selected ? styles.selected : ""}`}>
+        <ActorPortrait key={visibleLook?.lookId ?? "default"} actor={item} lookId={visibleLook?.lookId} />
+        <div className={styles.actorContent}>
+          <strong>{item.name}{item.category === "clone" && <span className={styles.cloneBadge}>AI Clone</span>}</strong>
+          <p><span>{item.genderLabel ?? (item.gender === "female" ? "Women" : "Men")}</span><span> · </span><span>{item.ageRange}</span></p>
+          <p><span>{visibleLook?.scene ?? item.scene}</span><span>{visibleLook?.style || item.style ? ` · ${visibleLook?.style || item.style}` : ""}</span>{looks.length > 1 ? <span> · {looks.length} scenes</span> : null}</p>
+          {item.description && <p>{item.description}</p>}
+          {item.talent && <p className={styles.actorTalent}>{item.talent}</p>}
+          <p className={styles.actorVoice}><Headphones size={13} /><span>{item.voice.label || "Voice profile"}</span></p>
+          {item.sampleLine && <blockquote className={styles.actorLine}><span>“</span><span>{item.sampleLine}</span><span>”</span></blockquote>}
+          {item.voice.refAudio && <audio controls preload="none" src={item.voice.refAudio} aria-label={`${item.name} voice sample`} />}
+          {!selectable && <button className={styles.button} style={{ width: "100%", marginTop: 10 }} disabled={working} onClick={() => { if (needsScenePicker) setActorSceneDialog({ actorId: item.actorId, lookId: visibleLook?.lookId }); else void startAvatarVideo(item, visibleLook); }}><Video size={15} /><span>Use in a video</span></button>}
+          {selectable && <button className={styles.button} style={{ width: "100%", marginTop: 10 }} disabled={editingDisabled} onClick={() => {
+            if (needsScenePicker) { setActorSceneDialog({ actorId: item.actorId, lookId: visibleLook?.lookId }); return; }
+            if (task) updateInput((input) => ({ ...input, actorId: item.actorId, actorLookId: undefined }));
+            else { setAvatarSelectionId(item.actorId); setAvatarSelectionLookId(""); }
+            setAvatarLanguage(item.voice.language);
+            setModal(null);
+          }}>{selected ? <Check size={15} /> : <Plus size={15} />}<span>{selected ? "Selected" : "Use this presenter"}</span></button>}
+          {item.category === "clone" && <button className={styles.button} style={{ width: "100%", marginTop: 8 }} disabled={working} onClick={() => void startCloneImage(item, visibleLook?.lookId)}><ImageIcon size={15} /><span>Use in image</span></button>}
+          {item.actorId.startsWith("custom-") && <button className={styles.linkButton} disabled={working} onClick={() => void deleteActor(item)}><Trash2 size={13} /><span>Delete avatar</span></button>}
+        </div>
+      </article>;
     })}</div>;
     return <>
       <div className={styles.sectionHead} style={{ marginTop: 24 }}><h3>AI clones</h3>{customer ? <button className={styles.button} disabled={working} onClick={() => { setCreatingClone(true); setCreatingActor(true); setActorDraft({ name: "", gender: "female", ageRange: "25-30", imageUrl: "", languages: ["en"] }); window.setTimeout(() => document.querySelector<HTMLElement>("[data-actor-form]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); }}><Plus size={15} /><span>Create AI clone</span></button> : <a className={styles.button} href={loginHref}>Log in to create a clone</a>}</div>
@@ -4149,13 +4268,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const compositionQuote = quotes[`${task.taskId}:${shot.shotId}:compose_shot`];
     const refs = imageEntries(task, scene);
     const shotActor = catalog?.actors.find((item) => item.actorId === shot.actorId) ?? actor;
+    const shotActorLook = shotActor ? resolveActorLook(shotActor, shotActor.actorId === task.input.actorId ? task.input.actorLookId : undefined) : undefined;
     const availableKinds = [...new Set(refs.map((item) => item.kind))];
     const cjk = ["zh", "ja", "ko"].includes(task.input.options.language);
     const count = cjk ? Array.from(shot.voiceover.replace(/\s/g, "")).length : shot.voiceover.trim().split(/\s+/).filter(Boolean).length;
     return <article key={shot.shotId} className={styles.shot}>
       <header className={styles.shotHeader}><div className={styles.row}><h3><span>Shot </span><span>{index + 1}</span></h3><span className={styles.help}><span>{shot.start}</span><span>s–</span><span>{shot.end}</span><span>s</span></span><span className={styles.badge}>{shot.genStatus === "run" ? "Generating" : shot.genStatus === "done" ? "Ready" : shot.genStatus === "fail" ? "Failed" : shot.genStatus === "expired" ? "Expired" : "Not generated"}</span></div><div className={styles.shotActions}><button className={styles.iconButton} disabled={editingDisabled || index === 0} onClick={() => reorderShot(shot.shotId, -1)} aria-label={`Move shot ${index + 1} up`}><ArrowUp size={16} /></button><button className={styles.iconButton} disabled={editingDisabled || index === (task.storyboard?.shots.length ?? 0) - 1} onClick={() => reorderShot(shot.shotId, 1)} aria-label={`Move shot ${index + 1} down`}><ArrowDown size={16} /></button><button className={styles.iconButton} disabled={editingDisabled} onClick={() => editShot(shot.shotId, { locked: !shot.locked })} aria-label={shot.locked ? `Unlock shot ${index + 1}` : `Lock shot ${index + 1}`} title="Locked shots are kept when making a new storyboard draft">{shot.locked ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}</button></div></header>
       <div className={styles.shotBody}><div className={styles.shotFields}><label className={styles.field}><span className={styles.fieldLabel}>What happens in this shot</span><textarea className={styles.input} disabled={editingDisabled} value={shot.visual} maxLength={4000} onChange={(event) => editShot(shot.shotId, { visual: event.target.value })} /></label>{scene?.needsActor && <label className={styles.field}><span className={styles.fieldLabel}>Dialogue</span><textarea className={styles.input} disabled={editingDisabled} value={shot.voiceover} maxLength={2000} onChange={(event) => editShot(shot.shotId, { voiceover: event.target.value })} /><span className={styles.help}><span>{count}</span> <span>{cjk ? "characters" : "words"}</span><span> · </span><span>{languageLabel(task.input.options.language)}</span></span></label>}<div className={styles.field}><span className={styles.fieldLabel}>Reference images</span><p className={styles.help}>Changes here affect this shot only.</p><div className={styles.imageStrip}>{shot.refKinds.map((kind, refIndex) => {
-        const url = shot.refImgs[kind] || (kind === "actor" ? shotActor?.imageUrl : refs.find((item) => item.kind === kind)?.url);
+        const url = shot.refImgs[kind] || (kind === "actor" ? (shotActorLook?.imageUrl ?? shotActor?.imageUrl) : refs.find((item) => item.kind === kind)?.url);
         return <div key={kind} className={styles.imageSlot}>{url ? <img loading="lazy" decoding="async" src={url} alt={kind === "actor" ? shotActor?.name || "Selected avatar" : `${refLabels[kind]} reference`} /> : <div className={styles.upload}>{refLabels[kind]}</div>}<span className={styles.badge}>{refIndex + 1}</span><button className={styles.removeImage} disabled={editingDisabled || kind === "actor" || kind === "composite" || shot.refKinds.length <= 1} title={kind === "actor" ? "The presenter reference keeps your avatar consistent" : kind === "composite" ? "This combined reference is prepared for generation" : shot.refKinds.length <= 1 ? "Keep at least one reference image" : "Remove this reference"} aria-label={`Remove ${refLabels[kind]} reference`} onClick={() => { const imgs = { ...shot.refImgs }; delete imgs[kind]; editShot(shot.shotId, { refKinds: shot.refKinds.filter((item) => item !== kind), refImgs: imgs }); }}><X size={12} /></button><p>{kind === "actor" ? shotActor?.name || "Avatar" : refLabels[kind]}</p>{kind !== "composite" && kind !== "actor" && <WorkspaceSelect ariaLabel={`Change ${refLabels[kind]} reference for shot ${index + 1}`} className={styles.selectControlCompact} disabled={editingDisabled} value={url ?? ""} options={refs.filter((item) => item.kind === kind).map((item, i) => ({ value: item.url, label: `Image ${i + 1}` }))} onChange={(next) => editShot(shot.shotId, { refImgs: { ...shot.refImgs, [kind]: next } })} />}{kind === "actor" && <button className={styles.linkButton} style={{ fontSize: 10 }} onClick={() => setModal("actors")}>Change avatar (all shots)</button>}</div>;
       })}</div><div className={styles.choices}>{availableKinds.filter((kind) => !shot.refKinds.includes(kind)).map((kind) => <button key={kind} className={styles.choice} disabled={editingDisabled} onClick={() => editShot(shot.shotId, { refKinds: [...shot.refKinds, kind], refImgs: { ...shot.refImgs, [kind]: refs.find((item) => item.kind === kind)?.url } })}><Plus size={12} style={{ display: "inline", marginRight: 4 }} /><span>{refLabels[kind]}</span></button>)}</div></div><div className={styles.parameterGrid}>{(["firstFrame", "lastFrame"] as const).map((key) => <label key={key} className={styles.field}><span className={styles.fieldLabel}>{key === "firstFrame" ? "First frame" : "Last frame"}</span><WorkspaceSelect ariaLabel={key === "firstFrame" ? "First frame" : "Last frame"} className={styles.selectControl} disabled={editingDisabled || (key === "firstFrame" ? !selectedModel?.firstFrame : !selectedModel?.lastFrame)} value={shot[key] ?? ""} placeholder="Let the model decide" options={[{ value: "", label: "Let the model decide" }, ...refs.map((item, i) => ({ value: item.url, label: `${item.label} ${i + 1}` }))]} onChange={(value) => editShot(shot.shotId, { [key]: value || undefined })} /></label>)}</div></div><div className={styles.shotAside}><div className={styles.clipPreview}>{version?.clipUrl && version.status === "done" ? <video src={version.clipUrl} controls preload="metadata" playsInline aria-label={`Shot ${index + 1} preview`} /> : <>{shot.genStatus === "run" ? <Loader2 size={34} className={styles.spin} /> : <Video size={34} />}<span>{shot.genStatus === "run" ? "Generating your shot…" : shot.genStatus === "expired" ? "This clip expired and was removed. Generate the shot again." : "Your clip will appear here"}</span></>}</div>{scene?.needsActor && <div className={styles.field}><p className={styles.help}>{shot.compositeStatus === "run" ? "Preparing the presenter with your product…" : shot.refImgs.composite ? "Your presenter reference is ready." : "Prepare one image of your presenter with the product before generating this shot."}</p><button className={styles.button} disabled={working || shot.compositeStatus === "run" || shot.genStatus === "run" || !compositionQuote?.available} title={!compositionQuote?.available ? humanError(compositionQuote?.reason || catalog?.composition?.reason || "workspace_composition_unavailable") : undefined} onClick={() => void runAction("compose_shot", { shotId: shot.shotId })}>{shot.compositeStatus === "run" ? <Loader2 size={15} className={styles.spin} /> : <ImageIcon size={15} />}<span>{shot.refImgs.composite ? "Prepare another reference" : "Prepare presenter reference"}</span><span>{compositionQuote?.credits != null ? ` · ${creditLabel(compositionQuote.credits)}` : ""}</span></button>{!compositionQuote?.available && <p className={styles.help}>{humanError(compositionQuote?.reason || catalog?.composition?.reason || "workspace_composition_unavailable")}</p>}</div>}{shot.error && <p className={`${styles.notice} ${styles.error}`}>{humanError(shot.error)}</p>}{(!canGenerate || !clipQuote?.available) && <p className={styles.help}>{humanError(clipQuote?.reason || durationCapability?.reason || "workspace_quote_required")}</p>}<button className={`${styles.button} ${styles.primary}`} disabled={working || shot.genStatus === "run" || shot.compositeStatus === "run" || !canGenerate || !clipQuote?.available || Boolean(scene?.needsActor && !shot.refImgs.composite)} title={!clipQuote?.available || !canGenerate ? humanError(clipQuote?.reason || durationCapability?.reason || "workspace_video_provider_unavailable") : undefined} onClick={() => void runAction("generate_shot", { shotId: shot.shotId })}>{shot.genStatus === "run" ? <Loader2 size={15} className={styles.spin} /> : <Sparkles size={15} />}<span>{shot.genStatus === "fail" ? "Retry this shot" : version?.clipUrl ? "Generate another version" : "Generate this shot"}</span><span>{clipQuote?.credits != null ? ` · ${creditLabel(clipQuote.credits)}` : ""}</span></button>{shot.versions.length > 0 && <label className={styles.field}><span className={styles.help}>Selected version — restores its details</span><WorkspaceSelect ariaLabel="Restore version" className={styles.selectControl} disabled={editingDisabled} value={shot.curVer ?? ""} placeholder="Choose a version" options={shot.versions.map((item, i) => ({ value: item.vid, label: `Version ${i + 1} · ${new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${item.status === "done" ? "Ready" : item.status === "fail" ? "Failed" : item.status === "expired" ? "Expired" : "Draft"}` }))} onChange={(value) => void runAction("restore_version", { shotId: shot.shotId, versionId: value })} /></label>}</div></div>
       <details className={styles.shotFooter}><summary>View current shot prompt</summary><pre>{saveStatus === "All changes saved" ? shot.prompt : "Save your changes to refresh this prompt."}</pre></details>

@@ -54,7 +54,7 @@ const actors = sourceCards.map((card) => {
   if (voiceAsset) {
     assert.equal(voiceAsset.sampleLine, card.line, `${card.id}: voice sample text must match the actor card.`);
     assert.equal(voiceAsset.voiceGender, gender, `${card.id}: voice sample gender must match the actor card.`);
-    assert.match(voiceAsset.assetUrl, /^\/media\/site_aidreamcapes\/workspace\/actors\/voices\/[a-z0-9-]+\.mp3$/, `${card.id}: unexpected voice asset path.`);
+    assert.match(voiceAsset.assetUrl, /^\/(?:media\/site_aidreamcapes\/workspace\/actors\/voices\/[a-z0-9-]+|ai-actors\/[a-z0-9-]+)\.mp3$/, `${card.id}: unexpected voice asset path.`);
   }
   const portraitPrompt = [
     `Create one photorealistic portrait of an original fictional adult AI actor named ${card.name}. Match this character description exactly: ${card.talent}.`,
@@ -62,6 +62,24 @@ const actors = sourceCards.map((card) => {
     "Natural skin texture and age details, recognizable face, direct friendly eye contact, realistic anatomy, candid commercial-photo style, one person only.",
     "Do not change the character's stated gender, age range, or appearance. No public-figure likeness, text, lettering, logos, watermarks, collage, border, or extra people."
   ].join(" ");
+  const imageUrl = `/ai-image-generation/actors/${card.id}.webp`;
+  const sourceScenes = Array.isArray(card.scenes) && card.scenes.length ? card.scenes : null;
+  const scenes = sourceScenes
+    ? sourceScenes.map((look, index) => ({
+        lookId: look.look_id ?? look.lookId ?? look.id ?? `${card.id}-${index + 1}`,
+        label: look.label ?? look.scene ?? card.scene,
+        scene: look.scene ?? card.scene,
+        imageUrl: look.image_url ?? look.imageUrl ?? look.image?.src ?? imageUrl,
+        isDefault: look.is_default ?? look.isDefault ?? index === 0,
+        order: look.order ?? index,
+        style: look.style ?? card.style,
+        description: look.use ?? look.description ?? card.use,
+        action: look.action ?? card.action,
+        ambient: look.ambient ?? card.ambient,
+        portraitPrompt: look.portrait_prompt ?? look.portraitPrompt ?? portraitPrompt
+      }))
+    : [{ lookId: card.id, label: card.scene, scene: card.scene, imageUrl, isDefault: true, order: 0, style: card.style, description: card.use, action: card.action, ambient: card.ambient, portraitPrompt }];
+  const defaultScene = scenes.find((scene) => scene.isDefault) ?? scenes[0];
   return {
     actorId: card.id,
     name: card.name,
@@ -80,8 +98,11 @@ const actors = sourceCards.map((card) => {
     sourceRef: card.ref,
     identityPrompt: `Match the same fictional actor described as ${card.talent}. Keep the person's face, stated age range, appearance, and hairstyle consistent with the supplied actor reference.`,
     portraitPrompt,
-    imageUrl: `/media/site_aidreamcapes/workspace/actors/library/${card.id}.webp`,
+    imageUrl,
+    scenes: scenes.map((scene) => ({ ...scene, isDefault: scene.lookId === defaultScene.lookId })),
     voice: {
+      voiceId: `mock:aidreamcapes:${gender}:${card.id}:v1`,
+      gender,
       ...voice,
       language: "en",
       languages: ["en"],
