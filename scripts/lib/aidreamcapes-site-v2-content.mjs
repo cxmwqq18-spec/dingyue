@@ -2113,6 +2113,10 @@ function aidreamcapesActorPayloadFor(model, page, c, base) {
       label: look.label ?? look.scene ?? actor.scene,
       scene: look.scene ?? look.label ?? actor.scene,
       image: portrait(look.ref ?? actor.ref),
+      ...(look.style ? { style: look.style } : {}),
+      ...(look.description || look.use ? { description: look.description ?? look.use } : {}),
+      ...(look.action ? { action: look.action } : {}),
+      ...(look.ambient ? { ambient: look.ambient } : {}),
       isDefault: Boolean(look.is_default ?? look.isDefault ?? index === 0),
       order: Number.isFinite(look.order) ? Number(look.order) : index
     })).sort((left, right) => left.order - right.order);

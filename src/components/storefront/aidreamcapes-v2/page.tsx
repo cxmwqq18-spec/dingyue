@@ -1128,7 +1128,7 @@ function ActorDetailPage({ data, r }: Props) {
   const defaultScene = actorDefaultScene(actor);
   const multiScene = scenes.length > 1;
   const displayFacts = multiScene
-    ? facts.map(([label, value]) => label === "Scene" ? [label, scenes.map((scene) => scene.label).join(" · ")] as [string, string] : [label, value] as [string, string])
+    ? facts.map(([label, value]) => label === "Scene" ? ["Scenes", scenes.map((scene) => scene.label).join(" · ")] as [string, string] : [label, value] as [string, string])
     : facts;
   return <>
     <Crumbs items={actorFlatLinks(data.breadcrumbs)} r={r} />

@@ -37,7 +37,7 @@ import actorDirectory from "./actors.json";
 import { actorLooks, normalizeActor, resolveActorLook } from "./actor-looks";
 import { isValidActorLookId } from "./actor-looks";
 
-type LiveActorScene = { lookId: string; label?: string; scene?: string; imageSrc: string; isDefault?: boolean; order?: number };
+type LiveActorScene = { lookId: string; label?: string; scene?: string; imageSrc: string; isDefault?: boolean; order?: number; style?: string; description?: string; action?: string; ambient?: string; portraitPrompt?: string };
 type LiveActorEntry = { legacyImageSrc?: string; scenes: Map<string, LiveActorScene> };
 
 function isAllowedActorPortraitPath(imageSrc: string): boolean {
@@ -80,6 +80,11 @@ function actorPortraitsFromLivePage(contentJson: unknown): Map<string, LiveActor
           imageSrc,
           ...(typeof scene.label === "string" ? { label: scene.label } : {}),
           ...(typeof scene.scene === "string" ? { scene: scene.scene } : {}),
+          ...(typeof scene.style === "string" ? { style: scene.style } : {}),
+          ...(typeof scene.description === "string" ? { description: scene.description } : {}),
+          ...(typeof scene.action === "string" ? { action: scene.action } : {}),
+          ...(typeof scene.ambient === "string" ? { ambient: scene.ambient } : {}),
+          ...(typeof scene.portraitPrompt === "string" ? { portraitPrompt: scene.portraitPrompt } : {}),
           ...(typeof scene.isDefault === "boolean" ? { isDefault: scene.isDefault } : {}),
           ...(Number.isFinite(scene.order) ? { order: Number(scene.order) } : { order: index })
         });
@@ -124,6 +129,11 @@ export async function getWorkspaceActors(siteId: string): Promise<ActorAsset[]> 
             scene: scene.scene ?? staticLook?.scene ?? scene.label ?? "Default",
             imageUrl: scene.imageSrc,
             order: scene.order ?? index,
+            ...(scene.style !== undefined ? { style: scene.style } : {}),
+            ...(scene.description !== undefined ? { description: scene.description } : {}),
+            ...(scene.action !== undefined ? { action: scene.action } : {}),
+            ...(scene.ambient !== undefined ? { ambient: scene.ambient } : {}),
+            ...(scene.portraitPrompt !== undefined ? { portraitPrompt: scene.portraitPrompt } : {}),
             ...(scene.isDefault !== undefined ? { isDefault: scene.isDefault } : {})
           };
         });
