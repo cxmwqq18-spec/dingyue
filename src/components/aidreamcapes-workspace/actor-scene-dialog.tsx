@@ -84,30 +84,32 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
           </div>
         </div>
         <div className={styles.infoPanel}>
-          <div className={styles.scenesHead}>
-            <strong>Scenes · {looks.length}</strong>
-            <span>Choose a scene for this actor</span>
+          <div className={styles.infoScroll}>
+            <div className={styles.scenesHead}>
+              <strong>Scenes · {looks.length}</strong>
+              <span>Choose a scene for this actor</span>
+            </div>
+            <div className={styles.sceneGrid} role="group" aria-label={`Choose a scene for ${actor.name}`}>
+              {looks.map((look) => {
+                const selected = look.lookId === activeLook.lookId;
+                return <button
+                  type="button"
+                  key={look.lookId}
+                  className={`${styles.sceneCard} ${selected ? styles.sceneCardSelected : ""}`}
+                  aria-pressed={selected}
+                  onClick={() => setActiveLookId(look.lookId)}
+                >
+                  <span className={styles.sceneThumb}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={look.portraitFallbackUrl ?? look.imageUrl} alt="" loading="lazy" decoding="async" />
+                  </span>
+                  <span className={styles.sceneLabel}>{look.label}</span>
+                  {look.scene && look.scene !== look.label ? <span className={styles.sceneTaxonomy}>{look.scene}</span> : null}
+                </button>;
+              })}
+            </div>
+            {activeDescription ? <p className={styles.description}>{activeDescription}</p> : null}
           </div>
-          <div className={styles.sceneGrid} role="group" aria-label={`Choose a scene for ${actor.name}`}>
-            {looks.map((look) => {
-              const selected = look.lookId === activeLook.lookId;
-              return <button
-                type="button"
-                key={look.lookId}
-                className={`${styles.sceneCard} ${selected ? styles.sceneCardSelected : ""}`}
-                aria-pressed={selected}
-                onClick={() => setActiveLookId(look.lookId)}
-              >
-                <span className={styles.sceneThumb}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={look.portraitFallbackUrl ?? look.imageUrl} alt="" loading="lazy" decoding="async" />
-                </span>
-                <span className={styles.sceneLabel}>{look.label}</span>
-                {look.scene && look.scene !== look.label ? <span className={styles.sceneTaxonomy}>{look.scene}</span> : null}
-              </button>;
-            })}
-          </div>
-          {activeDescription ? <p className={styles.description}>{activeDescription}</p> : null}
           <div className={styles.footer}>
             <div className={styles.voiceRow}>
               <Headphones size={15} aria-hidden="true" />
