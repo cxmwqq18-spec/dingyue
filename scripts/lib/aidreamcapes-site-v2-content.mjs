@@ -2125,7 +2125,7 @@ function aidreamcapesActorPayloadFor(model, page, c, base) {
     const scenes = actorScenes(actor);
     return { ...base, kind, intro,
       actor: { id: actor.id, name: actor.name, style: actor.style, scene: actor.scene, age: actor.age, gender: actor.gender, use: actor.use,
-        category: actor.category, talent: actor.talent, image: portrait(actor.ref), href: workspaceHref, ...(scenes ? { scenes } : {}) },
+        category: actor.category, talent: actor.talent, line: actor.line, image: portrait(actor.ref), href: workspaceHref, ...(scenes ? { scenes } : {}) },
       facts: [["Scene", actor.scene], ["Age range", actor.age], ["Category", actor.category], ["Style", actor.style], ["Best for", actor.use]],
       cta: { title: c.cta_title, lead: c.cta_lead, href: workspaceHref },
       relatedLinks };
