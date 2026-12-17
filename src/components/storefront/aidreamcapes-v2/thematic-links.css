@@ -7,6 +7,8 @@
 .adc2 .adc-topic-2 .adc-thematic-icon{color:#f2c58a;border-color:#f2c58a33;background:#f2c58a10}
 .adc2 .adc-topic-3 .adc-thematic-icon{color:#a6b9f5;border-color:#a6b9f533;background:#a6b9f510}
 .adc2 .adc-thematic-arrow{margin-left:auto;color:#8d899b;font-size:19px}
+.adc2 .adc-thematic-title{display:block;font-weight:650}
+.adc2 .adc-thematic-desc{display:block;color:var(--ink-3);font-size:12px;font-weight:500}
 .adc2 .related-groups .adc-thematic-links{grid-template-columns:minmax(0,1fr)}
 .adc2 .related-groups .adc-thematic-link{padding:11px 12px;font-size:13px}
 .adc2 .v-trust-topic{margin-bottom:6px}

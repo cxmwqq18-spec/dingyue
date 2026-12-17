@@ -18,7 +18,7 @@ export type V2ActorScenePicker = {
   scenes: string[];
   cta?: { label: string; prompt: string };
 };
-export type V2VisualStep = { source: V2VisualImage; sourceTitle?: string; sourceHint?: string; hideSourceCopy?: boolean; result: V2VisualImage; actorResult?: V2VisualImage; options: [string, string][]; credits: string; prompt?: string; mode?: "photo" | "video"; length?: number; idea?: string; chat?: { q: string; a: string }[]; chips?: string[]; buttonHref?: string; items: V2Item[]; actorCards?: V2VisualActorCard[] };
+export type V2VisualStep = { source: V2VisualImage; sourceTitle?: string; sourceHint?: string; hideSourceCopy?: boolean; result: V2VisualImage; actorResult?: V2VisualImage; options: [string, string][]; credits: string; prompt?: string; mode?: "photo" | "video"; length?: number; idea?: string; chat?: { q: string; a: string }[]; chatConfirm?: string; chips?: string[]; buttonHref?: string; items: V2Item[]; actorCards?: V2VisualActorCard[] };
 export type V2VisualTitle = { h2: string; lead?: string; eyebrow?: string };
 export type V2VisualTitles = Partial<Record<"m2" | "m3" | "m4" | "m5" | "m6" | "m7" | "m8" | "examples" | "templates" | "faq" | "beforeAfter" | "gallery" | "plan", V2VisualTitle>>;
 export type V2VisualPickerCard = { image: V2VisualImage; label: string; chips: string[]; href: string; prompt: string; kind: "photo" | "video"; tool?: string; sceneSlug?: string; publicSlug?: string; detailAliasOf?: string; placement?: string[]; video?: V2Video };
@@ -80,14 +80,15 @@ export type V2ImageItem = V2Item & { href?: string; prompt?: string };
 export type V2Faq = { q: string; a: string };
 export type V2Crumb = { label: string; href: string };
 export type V2ImageAspect = "9:16" | "1:1" | "16:9";
-export type V2Card = { key: string; name: string; line?: string; soon?: boolean; kind: "video" | "photo"; href: string; publicSlug?: string; detailAliasOf?: string; sceneSlug?: string; placement?: string[]; image: V2Image; tags: string[]; industries: string[]; platforms: string[]; filterTags?: string[]; cardType?: "template" | "case"; videoExample?: boolean; product?: string; mediaRef?: string; prompt?: string; aspect?: V2ImageAspect; video?: V2Video };
+export type V2Card = { key: string; name: string; line?: string; soon?: boolean; kind: "video" | "photo"; href: string; publicSlug?: string; detailAliasOf?: string; sceneSlug?: string; placement?: string[]; image: V2Image; tags: string[]; industries: string[]; platforms: string[]; filterTags?: string[]; cardType?: "template" | "case"; videoExample?: boolean; product?: string; mediaRef?: string; prompt?: string; aspect?: V2ImageAspect; video?: V2Video; heroCaption?: string; heroBadges?: string[]; specTool?: string };
 export type V2Example = { key: string; title: string; product: string; kind: "clip" | "scene" | "photo"; href: string; publicSlug?: string; detailAliasOf?: string; sceneSlug?: string; placement?: string[]; mediaRef: string; image: V2Image; prompt?: string; aspect?: V2ImageAspect; video?: V2Video };
 export type V2ExampleGroup = { label: string; items: V2Example[] };
 export type V2Examples = { h2: string; lead?: string; groups: V2ExampleGroup[] };
-export type V2Tool = { id: string; group?: string; label: string; description: string; href: string; image?: V2Image; alt?: string };
+export type V2Tool = { id: string; group?: string; label: string; description: string; href: string; image?: V2Image; alt?: string; category?: string; io?: string; duration?: string; concept?: string; beats?: string };
 export type V2FlowStep = { label: string; image: V2Image; tall?: boolean };
 export type V2Flow = { t: string; d: string; steps: V2FlowStep[]; id?: string; filterTags?: string[]; cta?: { label: string; href: string } };
-export type V2Maker = { options: [string, string][]; cta: string; href: string; urlInput?: boolean; uploadTitle?: string };
+export type V2MakerMode = { id: string; label: string; cta: string; href?: string; title?: string; hint?: string; placeholder?: string; action?: string; inputName?: string; hidden?: Record<string, string> };
+export type V2Maker = { options: [string, string][]; cta: string; href: string; urlInput?: boolean; uploadTitle?: string; modes?: V2MakerMode[]; footSmall?: string };
 export type V2Plan = { name: string; price: string; credits: string; who: string; features: string[]; popular: boolean };
 
 // One-time credit packages (no subscription). A package covers a term of 1, 6
@@ -178,7 +179,7 @@ export type V2PickerPagination = { page: number; totalPages: number; total: numb
 export type V2BlockId = (typeof V2_BLOCK_IDS)[number];
 export type V2CardBlockItem = { t: string; d: string; soon?: boolean; img?: V2Image; alt?: string; icon?: string };
 export type V2CardBlock = { h2: string; lead?: string; items: V2CardBlockItem[] };
-export type V2ReviewItem = V2CardBlockItem & { example: boolean; who: string; source?: string; srcImg?: V2Image; caption?: string; length?: number; /** Key into the page's homeExperience.videos; when present the ad phone loops that clip instead of the still. */ video?: string; /** Public media detail page the seller example's copy block opens. */ detailHref?: string };
+export type V2ReviewItem = V2CardBlockItem & { example: boolean; who: string; source?: string; srcImg?: V2Image; caption?: string; length?: number; /** Label shown on the seller example card ("Made with [tool]"). */ tool?: string; /** Tool sample-plan id opened by the example card's play button. */ specTool?: string; /** Key into the page's homeExperience.videos; when present the ad phone loops that clip instead of the still. */ video?: string; /** Public media detail page the seller example's copy block opens. */ detailHref?: string };
 export type V2ReviewBlock = { h2: string; lead?: string; items: V2ReviewItem[]; cta?: { label: string; href: string } };
 export type V2ClosingBlock = { h2: string; paras: string[] };
 export type V2LinkCardBlock = { h2: string; lead?: string; items: (V2CardBlockItem & { href?: string; label?: string })[] };

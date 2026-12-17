@@ -239,3 +239,112 @@ export function AidreamcapesV2HeroTabs() {
   }, []);
   return null;
 }
+
+// Presentation-only behaviour for the video hub: start-mode tabs, the 8-tool
+// filter, the first-6 FAQ reveal and the sample-plan dialog. Every panel,
+// card, question and plan is server-rendered; this only toggles visibility.
+export function AidreamcapesV2VideoHubBehavior() {
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>(".adc2") ?? document;
+    const cleanups: Array<() => void> = [];
+
+    const maker = root.querySelector<HTMLElement>("#adc2-video-hub-maker");
+    if (maker) {
+      const tabs = Array.from(maker.querySelectorAll<HTMLButtonElement>("[data-vh-tab]"));
+      const panes = Array.from(maker.querySelectorAll<HTMLElement>("[data-vh-pane]"));
+      const select = (id: string) => {
+        tabs.forEach((tab) => {
+          const on = tab.dataset.vhTab === id;
+          tab.classList.toggle("active", on);
+          tab.setAttribute("aria-selected", String(on));
+        });
+        panes.forEach((pane) => { pane.hidden = pane.dataset.vhPane !== id; });
+      };
+      tabs.forEach((tab) => {
+        const handler = () => { if (tab.dataset.vhTab) select(tab.dataset.vhTab); };
+        tab.addEventListener("click", handler);
+        cleanups.push(() => tab.removeEventListener("click", handler));
+      });
+    }
+
+    const filterBar = root.querySelector<HTMLElement>("#adc2-vh-tool-filters");
+    if (filterBar) {
+      const buttons = Array.from(filterBar.querySelectorAll<HTMLButtonElement>("[data-vh-filter]"));
+      const cards = Array.from(root.querySelectorAll<HTMLElement>("[data-vh-card]"));
+      const apply = (value: string) => {
+        cards.forEach((card) => { card.hidden = value !== "all" && card.dataset.vhCat !== value; });
+        buttons.forEach((button) => {
+          const on = button.dataset.vhFilter === value;
+          button.classList.toggle("active", on);
+          button.setAttribute("aria-pressed", String(on));
+        });
+      };
+      buttons.forEach((button) => {
+        const handler = () => apply(button.dataset.vhFilter || "all");
+        button.addEventListener("click", handler);
+        cleanups.push(() => button.removeEventListener("click", handler));
+      });
+    }
+
+    const faqButton = root.querySelector<HTMLButtonElement>("[data-vh-faq-toggle]");
+    if (faqButton) {
+      const qa = faqButton.closest(".qa");
+      const extras = qa ? Array.from(qa.querySelectorAll<HTMLDetailsElement>("details[data-vh-faq-extra]")) : [];
+      const total = faqButton.dataset.vhFaqTotal || String(qa?.querySelectorAll("details").length ?? 6);
+      const hidden = faqButton.dataset.vhFaqHidden || String(extras.length);
+      const handler = () => {
+        const expanded = faqButton.getAttribute("aria-expanded") === "true";
+        const next = !expanded;
+        extras.forEach((details) => details.classList.toggle("rd-faq-hidden", !next));
+        faqButton.setAttribute("aria-expanded", String(next));
+        faqButton.textContent = next ? "Show fewer questions ▴" : `Show all ${total} questions (${hidden} more) ▾`;
+      };
+      faqButton.addEventListener("click", handler);
+      cleanups.push(() => faqButton.removeEventListener("click", handler));
+    }
+
+    const modal = root.querySelector<HTMLElement>("[data-vh-spec-modal]");
+    if (modal) {
+      const panes = Array.from(modal.querySelectorAll<HTMLElement>("[data-vh-spec-pane]"));
+      let lastTrigger: HTMLElement | null = null;
+      const close = () => {
+        if (!modal.classList.contains("open")) return;
+        modal.classList.remove("open");
+        modal.setAttribute("aria-hidden", "true");
+        document.documentElement.style.removeProperty("overflow");
+        if (lastTrigger?.isConnected) lastTrigger.focus();
+      };
+      const open = (id: string, trigger: HTMLElement) => {
+        const target = panes.find((pane) => pane.dataset.vhSpecPane === id);
+        if (!target) return;
+        panes.forEach((pane) => { pane.hidden = pane !== target; });
+        lastTrigger = trigger;
+        modal.classList.add("open");
+        modal.setAttribute("aria-hidden", "false");
+        document.documentElement.style.overflow = "hidden";
+        target.querySelector<HTMLElement>("[data-vh-spec-close]")?.focus();
+      };
+      const onClick = (event: MouseEvent) => {
+        if (!(event.target instanceof Element)) return;
+        const opener = event.target.closest<HTMLElement>("[data-vh-spec]");
+        if (opener) {
+          event.preventDefault();
+          if (opener.dataset.vhSpec) open(opener.dataset.vhSpec, opener);
+          return;
+        }
+        if (event.target.closest("[data-vh-spec-close]") || event.target === modal) close();
+      };
+      const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+      document.addEventListener("click", onClick);
+      document.addEventListener("keydown", onKey);
+      cleanups.push(() => {
+        document.removeEventListener("click", onClick);
+        document.removeEventListener("keydown", onKey);
+        document.documentElement.style.removeProperty("overflow");
+      });
+    }
+
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, []);
+  return null;
+}

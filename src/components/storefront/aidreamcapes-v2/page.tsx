@@ -15,12 +15,12 @@ import { buildActorPilotContentByName } from "@/lib/aidreamcapes-workspace/pilot
 import { listingPageHeading } from "@/lib/listing-pagination";
 /* eslint-disable react/jsx-key -- block lists are [id, element] tuples; orderedBlocks renders each one inside a keyed Fragment. */
 import type { SectionInstance } from "@/lib/types";
-import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenes, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2TemplateFilters } from "./behavior";
+import { AidreamcapesV2ActorFilters, AidreamcapesV2ActorScenes, AidreamcapesV2ActorScenePicker, AidreamcapesV2HeroTabs, AidreamcapesV2TemplateFilters, AidreamcapesV2VideoHubBehavior } from "./behavior";
 import { GuidesTutorialPage, isAidreamcapesGuidesSectionData } from "./guides-tutorial";
 import { GuidesHubPage, isAidreamcapesGuidesHubData } from "./guides-hub";
 import { GuidesHowtoPage, isAidreamcapesGuidesHowtoData } from "./guides-howto";
 import { TeamCards,
-  BRAND_NAME, RelatedLinkGroups, ThematicLinkChips, Boxes, Collage, QuickStart, CompanyDetails, CompareTableBlock, Crumbs, CtaBand, DefinitionBlock, StartNote, TextSections, withStartLinks, Faq, Gallery, GlossaryEntries, HeroMedia, Img, Intro, MakeToolGroup, Maker, MoreSections, PairGrid, PageHero, Plans, RichText, Section, SecHead, Single, Specs, Steps, TemplateGrid, ToolRow, ExampleGallery, EnrichmentOverview, EnrichmentBlockSection, FitSection, DirectorySpecs, DirectoryScenes, normalizeStepLabel, ActorScenePanel, SellerScenarioSection, ReasonsSection, TrustCards, ReviewWall, ClosingStatement, LinkCardsSection, AudienceTag,
+  BRAND_NAME, RelatedLinkGroups, ThematicLinkChips, Boxes, Collage, QuickStart, CompanyDetails, CompareTableBlock, Crumbs, CtaBand, DefinitionBlock, StartNote, TextSections, withStartLinks, Faq, Gallery, GlossaryEntries, HeroMedia, Img, Intro, MakeToolGroup, Maker, MoreSections, PairGrid, PageHero, Plans, RichText, Section, SecHead, Single, Specs, Steps, TemplateGrid, ToolRow, VideoHubSpecModal, VideoHubToolsSection, ExampleGallery, EnrichmentOverview, EnrichmentBlockSection, FitSection, DirectorySpecs, DirectoryScenes, normalizeStepLabel, ActorScenePanel, SellerScenarioSection, ReasonsSection, TrustCards, ReviewWall, ClosingStatement, LinkCardsSection, AudienceTag,
 } from "./parts";
 import type { V2Company } from "./company";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
@@ -127,9 +127,19 @@ function RelatedGroupsSection({ groups, r, title = "Related tools" }: { groups: 
   </Section>;
 }
 
-function RelatedLinksSection({ links, r, title = "Related Pages", lead }: { links: { label: string; href: string }[]; r: V2Resolvers; title?: string; lead?: string }) {
+function RelatedLinksSection({ links, r, title = "Related Pages", lead, eyebrow, compact = false }: { links: { label: string; href: string; description?: string }[]; r: V2Resolvers; title?: string; lead?: string; eyebrow?: string; compact?: boolean }) {
   if (!links.length) return null;
-  return <Section eyebrow={copyLabel(r, "Related Pages")} lead={lead} title={copyLabel(r, title)}>
+  if (compact) {
+    return (
+      <section className="sec vh-related">
+        <div className="wrap">
+          <SecHead eyebrow={eyebrow || copyLabel(r, "Related Pages")} lead={lead} title={copyLabel(r, title)} />
+          <ThematicLinkChips links={links} r={r} />
+        </div>
+      </section>
+    );
+  }
+  return <Section eyebrow={eyebrow || copyLabel(r, "Related Pages")} lead={lead} title={copyLabel(r, title)}>
     <ThematicLinkChips links={links} r={r} />
   </Section>;
 }
@@ -139,12 +149,12 @@ function RelatedLinksSection({ links, r, title = "Related Pages", lead }: { link
 type PageBlock = [V2BlockId | "always", ReactNode];
 
 // The blocks a page adds through its own data. They render only when the page has them.
-function pageOwnBlocks(data: V2Data, r: V2Resolvers): PageBlock[] {
+function pageOwnBlocks(data: V2Data, r: V2Resolvers, options: { videoHub?: boolean } = {}): PageBlock[] {
   return [
     ["reasons", <ReasonsSection block={data.reasons as V2CardBlock | undefined} r={r} />],
     ["platforms", <LinkCardsSection block={data.platformLinks as V2LinkCardBlock | undefined} eyebrow="Where it runs" r={r} />],
     ["trust", <TrustCards block={data.trust as V2CardBlock | undefined} r={r} />],
-    ["reviews", <ReviewWall block={data.reviews as V2ReviewBlock | undefined} r={r} id={data.id === "home" ? "home-seller-examples" : undefined} videos={(data.homeExperience as { videos?: Record<string, V2Video> } | undefined)?.videos} />],
+    ["reviews", <ReviewWall block={data.reviews as V2ReviewBlock | undefined} r={r} id={data.id === "home" ? "home-seller-examples" : undefined} videoHub={options.videoHub} videos={(data.homeExperience as { videos?: Record<string, V2Video> } | undefined)?.videos} />],
     ["closing", <ClosingStatement block={data.closing as V2ClosingBlock | undefined} r={r} />]
   ];
 }
@@ -163,11 +173,11 @@ function orderedBlocks(
   const order = configuredOrder.length
     ? [...configuredOrder, "always" as const]
     : blocks.map(([id]) => id);
-  const relatedLinks = list<{ label: string; href: string }>(data.relatedLinks);
+  const relatedLinks = list<{ label: string; href: string; description?: string }>(data.relatedLinks);
   const render = (id: V2BlockId | "always") => <Fragment key={id}>
     {id === "always" ? null : beforeBlocks[id]}
     {id === "related" && relatedLinks.length
-      ? <RelatedLinksSection lead={text(data.relatedLead) || undefined} links={relatedLinks} r={r} title={text(data.relatedH2) || "Related Pages"} />
+      ? <RelatedLinksSection compact={data.relatedCompact === true} eyebrow={text(data.relatedEyebrow) || undefined} lead={text(data.relatedLead) || undefined} links={relatedLinks} r={r} title={text(data.relatedH2) || "Related Pages"} />
       : blocks.filter(([blockId]) => blockId === id).map(([, node], index) => <Fragment key={index}>{node}</Fragment>)}
     {id === "always" ? null : afterBlocks[id]}
   </Fragment>;
@@ -355,6 +365,14 @@ function VideoHubPage({ data, r }: Props) {
   // eight video tools and nothing else.
   const toolsOnly = data.toolsOnly === true;
   const maker = data.maker as V2Maker | undefined;
+  const tools = list<V2Tool>(data.tools);
+  const toolsEyebrow = text(data.toolsEyebrow) || "8 Core Video Tools";
+  const toolsH2 = text(data.toolsH2) || "Pick the Video Tool You Need";
+  const toolsLead = text(data.toolsLead) || undefined;
+  const stepsCtaLabel = text(data.stepsCtaLabel) || maker?.cta || "Make my video";
+  const faqCollapsible = data.faqCollapsible === true;
+  const faqInitialVisible = numberField(data.faqInitialVisible, 6);
+  const faqLead = text(data.faqLead) || undefined;
   const relatedGroups = list<{ title: string; links: { label: string; href: string }[] }>(data.relatedGroups);
   const sellerScenarios = data.sellerScenarios as V2SellerScenarioBlock | undefined;
   const hubGallery = data.hubGallery as ExampleGalleryState | undefined;
@@ -369,17 +387,18 @@ function VideoHubPage({ data, r }: Props) {
     ["strip", <VisualStrip visual={visual} r={r} />],
     ["definition", data.blockOrder && data.definition ? <DefinitionBlock definition={data.definition as V2Definition} r={r} /> : <Section eyebrow="About" title="What is an AI video generator?"><Intro paras={list<string>(data.intro)} r={r} /></Section>],
     ["picker", toolsOnly
-      ? (list<V2Tool>(data.tools).length ? <Section eyebrow="Video tools" title="Pick the video you need"><ToolRow r={r} tools={list<V2Tool>(data.tools)} /></Section> : null)
+      ? <VideoHubToolsSection eyebrow={toolsEyebrow} lead={toolsLead} r={r} title={toolsH2} tools={tools} />
       : <VisualPicker eyebrow="Choose a tool" paginateWith={pickerSourcePage(data) ?? "/ai-video-generation"} pageId={data.id} sourcePage={pickerSourcePage(data)} pagination={data.pickerPagination as V2PickerPagination | undefined} relatedGroups={relatedGroups} visual={visual} r={r} />],
     ["benefits", <BenefitsSection data={data} fallbackTitle="Reasons to use an AI video generator" r={r} />],
-    ["steps", <VisualSteps buttonLabel={maker?.cta ?? "Make my video"} stepsH2={text(data.stepsH2)} stepsLead={text(data.stepsLead)} visual={visual} r={r} />],
+    ["steps", <VisualSteps buttonLabel={stepsCtaLabel} stepsH2={text(data.stepsH2)} stepsLead={text(data.stepsLead)} visual={visual} r={r} />],
     ["features", data.blockOrder ? <MoreSections r={r} sections={data.more_sections as never} /> : null],
     ["compare", data.blockOrder && data.compareTable ? <CompareTableBlock block={data.compareTable as V2CompareTable} r={r} /> : null],
     ["examples", toolsOnly ? null : <div className="vh-types"><ExampleGallery examples={oneRowWhenSingles(data.examples as V2Examples | undefined)} r={r} /></div>],
     ["seller_scenarios", sellerScenarios ? <SellerScenarioSection scenarios={sellerScenarios} r={r} /> : null],
-    ...pageOwnBlocks(data, r),
-    ["faq", <Faq guideLink={faqGuideLink(data.guideLink)} items={data.faq} title="Questions About AI Video" r={r} />],
-    ["cta", <CtaBand href={text(data.appHref)} lead={ctaLead(data, "Upload a product photo and see the cost before you start.")} r={r} title={ctaTitle(data, "Make your first video today")} />]
+    ...pageOwnBlocks(data, r, { videoHub: true }),
+    ["faq", <Faq collapsible={faqCollapsible} guideLink={faqGuideLink(data.guideLink)} initialVisible={faqInitialVisible} items={data.faq} lead={faqLead} title="Questions About AI Video" r={r} />],
+    ["cta", <CtaBand href={text(data.appHref)} lead={ctaLead(data, "Upload a product photo and see the cost before you start.")} r={r} title={ctaTitle(data, "Make your first video today")} />],
+    ["always", <><AidreamcapesV2VideoHubBehavior /><VideoHubSpecModal r={r} tools={tools} /></>]
   ], {
     // The picker grid above is the hub's only video catalog display (the
     // owner retired the separate full-catalog gallery module); the row can

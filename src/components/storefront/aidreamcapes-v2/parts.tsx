@@ -569,8 +569,10 @@ export function Reading({ items, r }: { items: V2Article[]; r: V2Resolvers }) {
   );
 }
 
-export function Faq({ items, title = "Questions", r, guideLink }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string } }) {
+export function Faq({ items, title = "Questions", r, guideLink, lead, collapsible = false, initialVisible = 6 }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string }; lead?: string; collapsible?: boolean; initialVisible?: number }) {
   if (!items?.length) return null;
+  const visibleCount = collapsible ? Math.max(0, initialVisible) : items.length;
+  const hiddenCount = Math.max(0, items.length - visibleCount);
   return (
     <section className="sec" id="faq">
       <div className="wrap">
@@ -578,14 +580,20 @@ export function Faq({ items, title = "Questions", r, guideLink }: { items: V2Faq
           <div className="sec-head" style={{ marginBottom: 0 }}>
             <div className="eyebrow">FAQ</div>
             <h2>{title}</h2>
+            {lead ? <p className="vh-faq-lead">{lead}</p> : null}
           </div>
           <div className="qa">
             {items.map((item, index) => (
-              <details key={item.q} name="adc2-faq" open={index === 0}>
+              <details key={item.q} name="adc2-faq" open={index === 0} className={collapsible && index >= visibleCount ? "rd-faq-hidden" : undefined} data-vh-faq-extra={collapsible && index >= visibleCount ? "true" : undefined}>
                 <summary>{item.q}</summary>
                 <p><RichText r={r} text={item.a} /></p>
               </details>
             ))}
+            {collapsible && hiddenCount > 0 ? (
+              <button aria-expanded="false" className="rd-faq-toggle-btn" data-vh-faq-hidden={hiddenCount} data-vh-faq-total={items.length} data-vh-faq-toggle type="button">
+                Show all {items.length} questions ({hiddenCount} more) ▾
+              </button>
+            ) : null}
             {guideLink?.label && guideLink.href ? (
               <p className="mt-5 text-sm">
                 <a className="font-semibold text-[#c4b5fd] underline underline-offset-4" href={r.href(guideLink.href)}>{guideLink.label} →</a>
@@ -708,6 +716,102 @@ export function ToolRow({ tools, r }: { tools: V2Tool[]; r: V2Resolvers }) {
   return <div className="toolrow">{tools.map((tool) => <ToolLink key={tool.id} r={r} tool={tool} />)}</div>;
 }
 
+/** The video hub's 8-tool gallery: a card per tool with its sample-plan trigger. */
+export function VideoHubToolsSection({ tools, r, eyebrow, title, lead }: { tools: V2Tool[]; r: V2Resolvers; eyebrow: string; title: string; lead?: string }) {
+  if (!tools.length) return null;
+  const hasCategories = tools.some((tool) => Boolean(tool.category));
+  const counts = { asset: 0, format: 0, presenter: 0 };
+  for (const tool of tools) {
+    if (tool.category && (tool.category === "asset" || tool.category === "format" || tool.category === "presenter")) counts[tool.category] += 1;
+  }
+  const filters = [
+    { id: "all", label: `All ${tools.length} Tools` },
+    { id: "asset", label: `Start from Asset (${counts.asset})` },
+    { id: "format", label: `By Ad Format (${counts.format})` },
+    { id: "presenter", label: `With AI Presenter (${counts.presenter})` }
+  ];
+  return (
+    <section className="sec" id="sec-tools">
+      <div className="wrap">
+        <div className="rd-tools-top">
+          <div className="sec-head" style={{ marginBottom: 0 }}>
+            <div className="eyebrow">{eyebrow}</div>
+            <h2>{title}</h2>
+            {lead ? <p>{lead}</p> : null}
+          </div>
+          {hasCategories ? (
+            <div aria-label="Filter video tools" className="rd-filter-bar" id="adc2-vh-tool-filters" role="group">
+              {filters.map((filter, index) => (
+                <button aria-pressed={index === 0 ? "true" : "false"} className={`rd-filter-btn${index === 0 ? " active" : ""}`} data-vh-filter={filter.id} key={filter.id} type="button">
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="rd-tool-grid">
+          {tools.map((tool) => (
+            <article className="rd-tool-card" data-vh-card={tool.id} data-vh-cat={tool.category} key={tool.id}>
+              <div className="rd-tool-media">
+                {tool.image ? <Img fallbackAlt={tool.label} image={tool.image} r={r} /> : null}
+                {tool.io ? <span className="rd-io-badge">{tool.io}</span> : null}
+                {tool.duration ? <span className="rd-dur-badge">{tool.duration}</span> : null}
+                <button aria-label={`Preview ${tool.label} sample plan`} className="rd-play-center" data-vh-spec={tool.id} type="button">▶</button>
+              </div>
+              <div className="rd-tool-body">
+                <h3>{tool.label}</h3>
+                <p>{tool.description}</p>
+                <div className="rd-tool-foot">
+                  <WorkspaceEntryLink className="rd-tool-link" href={r.href(tool.href)}>Explore tool →</WorkspaceEntryLink>
+                  <button className="rd-spec-btn" data-vh-spec={tool.id} type="button">Sample plan</button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** One dialog holding the public sample-video plans for the hub's tools. */
+export function VideoHubSpecModal({ tools, r }: { tools: V2Tool[]; r: V2Resolvers }) {
+  const specTools = tools.filter((tool) => Boolean(tool.concept || tool.beats));
+  if (!specTools.length) return null;
+  return (
+    <div aria-hidden="true" className="rd-modal-backdrop" data-vh-spec-modal id="adc2-vh-spec-modal">
+      <div aria-label="Sample video plan" aria-modal="true" className="rd-modal-card" role="dialog" tabIndex={-1}>
+        {specTools.map((tool, index) => {
+          const num = tools.findIndex((item) => item.id === tool.id) + 1;
+          return (
+            <div className="vh-spec-pane" data-vh-spec-pane={tool.id} hidden={index !== 0} key={tool.id}>
+              <div className="rd-modal-head">
+                <div>
+                  <div className="rd-modal-eyebrow">Sample video plan #{num}</div>
+                  <h3>{tool.label}</h3>
+                </div>
+                <button aria-label="Close sample video plan" className="rd-modal-close" data-vh-spec-close type="button">×</button>
+              </div>
+              <div className="rd-modal-body">
+                <div className="rd-modal-preview">
+                  {tool.image ? <Img fallbackAlt={tool.label} image={tool.image} r={r} /> : null}
+                  {tool.duration ? <div className="rd-modal-caption">{tool.duration} · Sample preview</div> : null}
+                </div>
+                <div className="rd-spec-list">
+                  <div className="rd-spec-box"><strong>Tool page</strong><span>https://www.aivideosugc.com{tool.href}</span></div>
+                  {tool.io ? <div className="rd-spec-box"><strong>Input → Output</strong><span>{tool.io}</span></div> : null}
+                  {tool.concept ? <div className="rd-spec-box"><strong>Sample video idea</strong><span>{tool.concept}</span></div> : null}
+                  {tool.beats ? <div className="rd-spec-box"><strong>Suggested 0–15s pacing</strong><span>{tool.beats}</span></div> : null}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 type MakeTool = V2Tool;
 
 export function MakeToolCard({ tool, r }: { tool: MakeTool; r: V2Resolvers }) {
@@ -810,6 +914,87 @@ export function AudienceTag({ labels }: { labels?: Record<string, string> } = {}
 
 export function Maker({ maker, r, note }: { maker: V2Maker; r: V2Resolvers; note?: string }) {
   const options = maker.options.slice(0, 3);
+  if (maker.modes?.length) {
+    const modes = maker.modes;
+    return (
+      <div aria-label="Start creating" className="maker vh-maker" id="adc2-video-hub-maker" role="group">
+        <div aria-label="Choose how to start" className="rd-hero-tabs" role="tablist">
+          {modes.map((mode, index) => (
+            <button
+              aria-controls={`adc2-vh-pane-${mode.id}`}
+              aria-selected={index === 0 ? "true" : "false"}
+              className={`rd-hero-tab${index === 0 ? " active" : ""}`}
+              data-vh-tab={mode.id}
+              id={`adc2-vh-tab-${mode.id}`}
+              key={mode.id}
+              role="tab"
+              type="button"
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        {modes.map((mode, index) => {
+          const formAction = (r.direct ?? r.href)(mode.action ?? "/app/create");
+          const optRows = options.map(([label, value]) => <span className="opt" key={label}>{label} <b>{value}</b></span>);
+          const foot = (
+            <>
+              <div className="opts">{optRows}</div>
+              <div className="maker-foot">
+                {mode.inputName ? (
+                  <button className="btn btn-grad" type="submit">{mode.cta} →</button>
+                ) : (
+                  <WorkspaceEntryLink className="btn btn-grad" href={r.href(mode.href ?? maker.href)}>{mode.cta} →</WorkspaceEntryLink>
+                )}
+                <small>{maker.footSmall || "Preview exact credit cost before generating"}</small>
+              </div>
+            </>
+          );
+          const paneBody = mode.inputName ? (
+            <>
+              <label className="rd-hero-input-box" htmlFor={`adc2-vh-input-${mode.id}`}>
+                <Sparkles aria-hidden="true" size={18} strokeWidth={2} />
+                <input
+                  autoComplete={mode.id === "url" ? "url" : "off"}
+                  className="rd-hero-text-input"
+                  id={`adc2-vh-input-${mode.id}`}
+                  inputMode={mode.id === "url" ? "url" : "text"}
+                  maxLength={mode.id === "url" ? 2048 : 600}
+                  name={mode.inputName}
+                  placeholder={mode.placeholder}
+                  required
+                  type="text"
+                />
+              </label>
+              {foot}
+            </>
+          ) : (
+            <>
+              <WorkspaceEntryLink className="drop vh-drop" href={r.href(mode.href ?? maker.href)}>
+                <UploadIcon />
+                <div>
+                  <b>{mode.title || maker.uploadTitle || "Drop your product photo here"}</b>
+                  <span>{mode.hint || "JPG, PNG or WebP · any clear photo works"}</span>
+                </div>
+              </WorkspaceEntryLink>
+              {foot}
+            </>
+          );
+          return mode.inputName ? (
+            <form action={formAction} className="vh-pane" data-vh-pane={mode.id} hidden={index !== 0} id={`adc2-vh-pane-${mode.id}`} key={mode.id} method="get" role="tabpanel">
+              {Object.entries(mode.hidden ?? {}).map(([name, value]) => <input key={name} name={name} type="hidden" value={value} />)}
+              {paneBody}
+            </form>
+          ) : (
+            <div className="vh-pane" data-vh-pane={mode.id} hidden={index !== 0} id={`adc2-vh-pane-${mode.id}`} key={mode.id} role="tabpanel">
+              {paneBody}
+            </div>
+          );
+        })}
+        <StartNote note={note} r={r} />
+      </div>
+    );
+  }
   if (maker.urlInput) {
     // Plain GET form: works without JavaScript and sends the link to the workspace.
     return (
@@ -869,7 +1054,15 @@ export function Collage({ cards, r }: { cards: V2Card[]; r: V2Resolvers }) {
       {cards.slice(0, 3).map((card, index) => (
         <figure key={card.key}>
           <Img eager={index === 0} image={card.image} r={r} {...aidreamcapesV2ResponsiveImageProps(card.image.src, AIDREAMCAPES_V2_COLLAGE_SIZES)} />
-          <figcaption>{card.name}</figcaption>
+          {card.heroBadges?.length ? (
+            <div className="rd-vid-badge-top">
+              {card.heroBadges.map((badge) => <span className="rd-pill-dark" key={badge}>{badge}</span>)}
+            </div>
+          ) : null}
+          {card.specTool ? (
+            <button aria-label={`Play sample: ${card.heroCaption || card.name}`} className="rd-play-center" data-vh-spec={card.specTool} type="button">▶</button>
+          ) : null}
+          <figcaption>{card.heroCaption || card.name}</figcaption>
         </figure>
       ))}
     </div>
@@ -1092,6 +1285,9 @@ function TrustTopicIcon({ item, index, isHomeSet }: { item: V2CardBlockItem; ind
 
 /** Decorative icons follow route semantics; labels and destinations stay page-owned. */
 function relatedTopicIcon(href: string) {
+  if (/white-background/.test(href)) return Sparkles;
+  if (/subtitle/.test(href)) return Captions;
+  if (/\/clone(?:\/|$)/.test(href)) return Clapperboard;
   if (/url-to|website-to/.test(href)) return Link;
   if (/actor|avatar|presenter/.test(href)) return UserRound;
   if (/voice|speech|audio|dubb|language/.test(href)) return Mic;
@@ -1108,12 +1304,12 @@ function relatedTopicIcon(href: string) {
   return Sparkles;
 }
 
-export function ThematicLinkChips({ links, r }: { links: { label: string; href: string }[]; r: V2Resolvers }) {
+export function ThematicLinkChips({ links, r }: { links: { label: string; href: string; description?: string }[]; r: V2Resolvers }) {
   return <div className="adc-thematic-links">{links.map((link, index) => {
     const Icon = relatedTopicIcon(link.href);
     return <WorkspaceEntryLink className={`adc-thematic-link adc-topic-${index % 4}`} href={r.href(link.href)} key={link.href}>
       <span aria-hidden="true" className="adc-thematic-icon"><Icon size={21} strokeWidth={1.8} /></span>
-      <span>{link.label}</span><span aria-hidden="true" className="adc-thematic-arrow">↗</span>
+      <span>{link.description ? <><b className="adc-thematic-title">{link.label}</b><small className="adc-thematic-desc">{link.description}</small></> : link.label}</span><span aria-hidden="true" className="adc-thematic-arrow">↗</span>
     </WorkspaceEntryLink>;
   })}</div>;
 }
@@ -1154,9 +1350,34 @@ export function TrustCards({ block, r }: { block?: V2CardBlock; r: V2Resolvers }
 
 // Example cards always carry an "Example" label. A card presented as a real review
 // must name its source; without one it is left out.
-export function ReviewWall({ block, r, id, videos }: { block?: V2ReviewBlock; r: V2Resolvers; id?: string; videos?: Record<string, V2Video> }) {
+export function ReviewWall({ block, r, id, videos, videoHub = false }: { block?: V2ReviewBlock; r: V2Resolvers; id?: string; videos?: Record<string, V2Video>; videoHub?: boolean }) {
   const items = (block?.items ?? []).filter((item) => item.example || Boolean(item.source?.trim()));
   if (!block || !items.length) return null;
+  if (videoHub) {
+    return (
+      <Section id={id} eyebrow="Seller examples" lead={block.lead} title={block.h2}>
+        <CardBlockCss />
+        <div className="v1-cards v1-reviews v1-cols-4 vh-cases">
+          {items.map((item) => (
+            <article className="v1-card" key={`${item.who}-${item.t}`}>
+              {item.img?.src ? (
+                <figure>
+                  <Img fallbackAlt={item.t} image={item.img} r={r} />
+                  <span className="v1-badge">{item.tool || (item.example ? "Example" : item.source)}</span>
+                  {item.specTool ? <button aria-label={`Play sample: ${item.t}`} className="rd-play-center vh-case-play" data-vh-spec={item.specTool} type="button">▶</button> : null}
+                </figure>
+              ) : null}
+              <div className="v1-card-copy">
+                <h3>{item.t}</h3>
+                <p><RichText r={r} text={item.d} /></p>
+                <div className="v1-tag-foot">{item.who}</div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </Section>
+    );
+  }
   if (items.every((item) => item.srcImg && item.img)) return <ShowcaseWall block={block} items={items} r={r} id={id} videos={videos} />;
   return (
     <Section id={id} eyebrow={items.every((item) => item.example) ? "Seller examples" : "Reviews"} lead={block.lead} title={block.h2}>
