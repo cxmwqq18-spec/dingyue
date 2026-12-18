@@ -1,5 +1,6 @@
 import { getStorefrontSitemapPayloadForHost } from "@/lib/seo-indexing";
 import { sitemapXml } from "@/lib/sitemap-xml";
+import { AIDREAMCAPES_SITEMAP_SITE_ID, aidreamcapesSitemapIndexXml } from "@/lib/aidreamcapes-sitemap";
 
 export const dynamic = "force-dynamic";
 
@@ -57,18 +58,23 @@ export async function GET(request: Request): Promise<Response> {
       })
     : payload.entries;
 
-  return new Response(sitemapXml(entries), {
-    headers: {
-      "content-type": "application/xml; charset=utf-8",
-      "cache-control": SITEMAP_CACHE_CONTROL,
-      "cdn-cache-control": SITEMAP_CDN_CACHE_CONTROL,
-      "cloudflare-cdn-cache-control": SITEMAP_CDN_CACHE_CONTROL,
-      "vary": "Host, X-Forwarded-Host, RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch",
-      ...(isGrownstrideHost(forwardedHost) || isGrownstrideHost(host) || localOrStaging
-        ? { "x-robots-tag": "noindex, nofollow" }
-        : {})
+  return new Response(
+    shedLegacyHints && payload.siteId === AIDREAMCAPES_SITEMAP_SITE_ID
+      ? aidreamcapesSitemapIndexXml(payload.entries)
+      : sitemapXml(entries),
+    {
+      headers: {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": SITEMAP_CACHE_CONTROL,
+        "cdn-cache-control": SITEMAP_CDN_CACHE_CONTROL,
+        "cloudflare-cdn-cache-control": SITEMAP_CDN_CACHE_CONTROL,
+        "vary": "Host, X-Forwarded-Host, RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch",
+        ...(isGrownstrideHost(forwardedHost) || isGrownstrideHost(host) || localOrStaging
+          ? { "x-robots-tag": "noindex, nofollow" }
+          : {})
+      }
     }
-  });
+  );
 }
 
 export async function HEAD(request: Request): Promise<Response> {

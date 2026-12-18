@@ -110,7 +110,18 @@ const sitemap = await fetchPath("/sitemap.xml", "application/xml");
 if (sitemap.status !== 200) {
   fail(`sitemap returned ${sitemap.status}${sitemap.error ? ` (${sitemap.error})` : ""}`);
 }
-const locs = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].trim());
+let sitemapXml = sitemap.text;
+const childSitemapPaths = [...sitemapXml.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)]
+  .map((match) => new URL(match[1].trim()).pathname);
+if (childSitemapPaths.length) {
+  sitemapXml = "";
+  for (const childPath of childSitemapPaths) {
+    const child = await fetchPath(childPath, "application/xml");
+    if (child.status !== 200) fail(`${childPath} returned ${child.status}`);
+    sitemapXml += child.text;
+  }
+}
+const locs = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].trim());
 if (!locs.length) fail("sitemap contains no URLs");
 const paths = [];
 for (const loc of locs) {

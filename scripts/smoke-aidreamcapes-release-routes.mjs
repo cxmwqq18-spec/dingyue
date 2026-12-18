@@ -483,16 +483,32 @@ if (legacyQueryLinks || nextHashLinks) {
   checks.push(`home: ${platformPaths.size} selected-platform labels open their platform directory pages`);
 }
 
-const { response: sitemap, html: sitemapXml } = await getText("/sitemap.xml");
-assert.equal(sitemap.status, 200, `sitemap: status ${sitemap.status}`);
-assert.match(sitemapXml, /<urlset[\s>]/i, "sitemap: urlset");
-const sitemapPaths = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/gi)].map((match) => {
+const { response: sitemapIndexResponse, html: sitemapIndexXml } = await getText("/sitemap.xml");
+assert.equal(sitemapIndexResponse.status, 200, `sitemap: status ${sitemapIndexResponse.status}`);
+assert.match(sitemapIndexXml, /<sitemapindex[\s>]/i, "sitemap: index");
+const childSitemapPaths = [...sitemapIndexXml.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)].map((match) => {
   try {
     return new URL(match[1].trim()).pathname;
   } catch {
     return "";
   }
 }).filter(Boolean);
+const expectedChildSitemaps = ["/sitemap-blog.xml", "/sitemap-category.xml", "/sitemap-photo.xml", "/sitemap-video.xml", "/sitemap-watch.xml"];
+assert.deepEqual([...childSitemapPaths].sort(), expectedChildSitemaps, "sitemap: child maps");
+const sitemapPaths = [];
+for (const childPath of childSitemapPaths) {
+  const { response: childResponse, html: childXml } = await getText(childPath);
+  assert.equal(childResponse.status, 200, `${childPath}: status ${childResponse.status}`);
+  assert.match(childXml, /<urlset[\s>]/i, `${childPath}: urlset`);
+  for (const match of childXml.matchAll(/<loc>([^<]+)<\/loc>/gi)) {
+    try {
+      sitemapPaths.push(new URL(match[1].trim()).pathname);
+    } catch {
+      // Ignore malformed locs; the URL assertions below still cover the set.
+    }
+  }
+}
+assert.equal(new Set(sitemapPaths).size, sitemapPaths.length, "sitemap: child maps must not duplicate URLs");
 // The sitemap submits canonical public pages: the nested actor rows are
 // permanent redirects and must never submit. Video detail pages canonicalise
 // to /watch and must not submit a second URL; photo details remain canonical

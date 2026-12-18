@@ -61,3 +61,18 @@ export function sitemapXml(entries: SitemapXmlEntry[]): string {
     "</urlset>"
   ].join("\n");
 }
+
+export function sitemapIndexXml(sitemaps: Array<{ loc: string; lastmod?: string }>): string {
+  const entries = sitemaps.flatMap((sitemap) => [
+    "  <sitemap>",
+    `    <loc>${escapeXml(sitemap.loc)}</loc>`,
+    ...(sitemap.lastmod ? [`    <lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`] : []),
+    "  </sitemap>"
+  ]);
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...entries,
+    "</sitemapindex>"
+  ].join("\n");
+}

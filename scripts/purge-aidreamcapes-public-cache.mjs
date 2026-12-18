@@ -13,7 +13,7 @@ import {
   PUBLIC_HOST,
   buildPublicSurface,
   chunk,
-  parseSitemapPaths,
+  fetchPublicSitemapPaths,
   PURGE_FILE_BATCH,
   PURGE_PREFIX_BATCH
 } from "./lib/aidreamcapes-public-cache-surface.mjs";
@@ -66,10 +66,8 @@ async function resolveZone() {
   return zone.id;
 }
 
-async function fetchSitemap() {
-  const response = await fetch(`${origin}/sitemap.xml`, { headers: { accept: "application/xml,text/xml" } });
-  assert(response.ok, `Sitemap request failed with ${response.status}`);
-  return response.text();
+async function fetchSitemapPaths() {
+  return fetchPublicSitemapPaths(origin);
 }
 
 async function purgeRequest(zone, body, label) {
@@ -87,8 +85,7 @@ async function purgeRequest(zone, body, label) {
   throw new Error(`${label} purge failed: ${lastError?.message ?? "unknown error"}`);
 }
 
-const sitemapXml = await fetchSitemap();
-const paths = parseSitemapPaths(sitemapXml);
+const paths = await fetchSitemapPaths();
 const surface = buildPublicSurface(paths);
 const zone = await resolveZone();
 

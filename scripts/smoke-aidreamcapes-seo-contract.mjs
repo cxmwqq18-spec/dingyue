@@ -412,9 +412,34 @@ for (const path of ["/ai-save-the-date/engagement", "/ai-image-generation/unblur
 
 const sitemap = await get("/sitemap.xml");
 assert.equal(sitemap.status(), 200, `sitemap status: ${sitemap.status()}`);
-const sitemapXml = await sitemap.text();
-assert.equal(XMLValidator.validate(sitemapXml), true, "sitemap must parse as XML");
-const entries = new XMLParser({ isArray: (name) => ["url", "image:image"].includes(name) }).parse(sitemapXml).urlset.url;
+const sitemapIndexXml = await sitemap.text();
+assert.equal(XMLValidator.validate(sitemapIndexXml), true, "sitemap index must parse as XML");
+assert.match(sitemapIndexXml, /<sitemapindex[\s>]/i, "sitemap must be an index");
+assert.doesNotMatch(sitemapIndexXml, /<changefreq\b/i, "sitemap index must not publish changefreq");
+assert.doesNotMatch(sitemapIndexXml, /<priority\b/i, "sitemap index must not publish priority");
+const childSitemapPaths = [...sitemapIndexXml.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)]
+  .map((match) => {
+    const loc = new URL(match[1].trim());
+    assert.equal(loc.origin, "https://www.aivideosugc.com", `sitemap child origin: ${match[1]}`);
+    return loc.pathname;
+  });
+assert.deepEqual(
+  [...childSitemapPaths].sort(),
+  ["/sitemap-blog.xml", "/sitemap-category.xml", "/sitemap-photo.xml", "/sitemap-video.xml", "/sitemap-watch.xml"],
+  "sitemap index children"
+);
+const childParser = new XMLParser({ isArray: (name) => ["url", "image:image"].includes(name) });
+const entries = [];
+let sitemapXml = "";
+for (const childPath of childSitemapPaths) {
+  const child = await get(childPath);
+  assert.equal(child.status(), 200, `${childPath} status: ${child.status()}`);
+  const childXml = await child.text();
+  assert.equal(XMLValidator.validate(childXml), true, `${childPath} must parse as XML`);
+  assert.match(childXml, /<urlset[\s>]/i, `${childPath} must be a urlset`);
+  sitemapXml += `${childXml}\n`;
+  entries.push(...childParser.parse(childXml).urlset.url);
+}
 const pageUrls = entries.map((entry) => entry.loc);
 const imageUrls = entries.flatMap((entry) => (entry["image:image"] || []).map((image) => image["image:loc"]));
 const entriesForReadback = preNavigationMigration

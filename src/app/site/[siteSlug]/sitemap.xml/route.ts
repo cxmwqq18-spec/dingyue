@@ -1,5 +1,6 @@
 import { getStorefrontSitemapPayloadForHost } from "@/lib/seo-indexing";
 import { sitemapXml } from "@/lib/sitemap-xml";
+import { AIDREAMCAPES_SITEMAP_SITE_ID, aidreamcapesSitemapIndexXml } from "@/lib/aidreamcapes-sitemap";
 
 type RouteParams = Promise<{ siteSlug: string }>;
 
@@ -44,7 +45,8 @@ export async function GET(request: Request, { params }: { params: RouteParams })
       }
     });
   }
-  return new Response(sitemapXml(payload.entries), {
+  const splitIndex = siteSlug.toLowerCase() === "aidreamcapes" && payload.siteId === AIDREAMCAPES_SITEMAP_SITE_ID;
+  return new Response(splitIndex ? aidreamcapesSitemapIndexXml(payload.entries) : sitemapXml(payload.entries), {
     headers: {
       "content-type": "application/xml; charset=utf-8",
       "cache-control": "public, max-age=300, s-maxage=900, stale-while-revalidate=86400",

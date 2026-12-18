@@ -12,7 +12,7 @@ import {
   buildPublicSurface,
   cacheRule,
   chunk,
-  parseSitemapPaths,
+  fetchPublicSitemapPaths,
   PURGE_FILE_BATCH,
   PURGE_PREFIX_BATCH
 } from "./lib/aidreamcapes-public-cache-surface.mjs";
@@ -61,9 +61,7 @@ async function resolveZone() {
 }
 
 async function publicSurface() {
-  const response = await fetch(`${origin}/sitemap.xml`, { headers: { accept: "application/xml,text/xml" } });
-  assert(response.ok, `Sitemap request failed with ${response.status}`);
-  return buildPublicSurface(parseSitemapPaths(await response.text()));
+  return buildPublicSurface(await fetchPublicSitemapPaths(origin));
 }
 
 function summarizeRule(rule) {

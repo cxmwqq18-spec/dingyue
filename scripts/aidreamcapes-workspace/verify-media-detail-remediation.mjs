@@ -108,9 +108,22 @@ let sitemapPaths = [];
 try {
   const sitemap = await get(`${origin}${base}/sitemap.xml`);
   if (sitemap.status !== 200) fail("sitemap", `returned ${sitemap.status}`);
-  const $ = load(sitemap.html, { xmlMode: true });
-  sitemapPaths = $("loc").map((_, node) => $(node).text().trim()).get()
-    .map((loc) => new URL(loc).pathname);
+  const index$ = load(sitemap.html, { xmlMode: true });
+  const locs = [];
+  if (/<sitemapindex[\s>]/i.test(sitemap.html)) {
+    const childPaths = [...sitemap.html.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)]
+      .map((match) => new URL(match[1].trim()).pathname);
+    if (childPaths.length !== 5) fail("sitemap", `expected 5 child sitemaps, found ${childPaths.length}`);
+    for (const childPath of childPaths) {
+      const child = await get(`${origin}${base}${childPath}`);
+      if (child.status !== 200) fail("sitemap", `${childPath} returned ${child.status}`);
+      const child$ = load(child.html, { xmlMode: true });
+      locs.push(...child$("loc").map((_, node) => child$(node).text().trim()).get());
+    }
+  } else {
+    locs.push(...index$("loc").map((_, node) => index$(node).text().trim()).get());
+  }
+  sitemapPaths = locs.map((loc) => new URL(loc).pathname);
   if (!sitemapPaths.length) fail("sitemap", "current sitemap must not be empty");
   if (new Set(sitemapPaths).size !== sitemapPaths.length) fail("sitemap", "duplicate canonical URLs");
   const nestedActors = sitemapPaths.filter((value) => /^\/ai-actors\/(?:men|women)\//.test(value));

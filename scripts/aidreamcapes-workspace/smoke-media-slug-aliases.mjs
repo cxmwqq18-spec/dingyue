@@ -185,7 +185,18 @@ for (const mode of ['path', 'host']) {
   }
 
   await check(`${mode}: sitemap excludes every retired address`, async () => {
-    const { html } = await get('/sitemap.xml', mode);
+    const { html: indexXml } = await get('/sitemap.xml', mode);
+    const childPaths = [...indexXml.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)]
+      .map((match) => new URL(match[1].trim()).pathname);
+    let html = indexXml;
+    if (childPaths.length) {
+      html = '';
+      for (const childPath of childPaths) {
+        const child = await get(childPath, mode);
+        assert.equal(child.status, 200, `sitemap child ${childPath} status ${child.status}`);
+        html += child.html;
+      }
+    }
     for (const alias of aliases) {
       assert(!html.includes(`<loc>https://www.aivideosugc.com${alias.oldPath}</loc>`), `sitemap lists retired ${alias.oldPath}`);
     }

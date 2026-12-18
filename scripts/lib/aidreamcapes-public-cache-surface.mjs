@@ -32,6 +32,47 @@ export function parseSitemapPaths(xml) {
   return [...new Set(paths)];
 }
 
+export const AIDREAMCAPES_SITEMAP_CHILD_PATHS = [
+  "/sitemap-watch.xml",
+  "/sitemap-video.xml",
+  "/sitemap-photo.xml",
+  "/sitemap-category.xml",
+  "/sitemap-blog.xml"
+];
+
+export const AIDREAMCAPES_SITEMAP_PATHS = ["/sitemap.xml", ...AIDREAMCAPES_SITEMAP_CHILD_PATHS];
+
+function sitemapIndexChildPaths(xml) {
+  if (!/<sitemapindex[\s>]/i.test(xml)) return [];
+  return [...xml.matchAll(/<sitemap\b[\s\S]*?<loc>\s*([^<]+?)\s*<\/loc>[\s\S]*?<\/sitemap>/gi)]
+    .map((match) => {
+      try {
+        return new URL(match[1].trim()).pathname;
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean);
+}
+
+/** Fetch the public sitemap URLs. A sitemap index is expanded by following its
+ * child maps through the same origin so loopback/candidate runs stay local. */
+export async function fetchPublicSitemapPaths(origin, headers = {}) {
+  const requestHeaders = { accept: "application/xml,text/xml", ...headers };
+  const response = await fetch(`${origin}/sitemap.xml`, { headers: requestHeaders });
+  if (!response.ok) throw new Error(`Sitemap request failed with ${response.status}`);
+  const xml = await response.text();
+  const children = sitemapIndexChildPaths(xml);
+  if (!children.length) return parseSitemapPaths(xml);
+  const paths = new Set();
+  for (const pathname of children) {
+    const childResponse = await fetch(`${origin}${pathname}`, { headers: requestHeaders });
+    if (!childResponse.ok) throw new Error(`Child sitemap request failed with ${childResponse.status}`);
+    for (const path of parseSitemapPaths(await childResponse.text())) paths.add(path);
+  }
+  return [...paths];
+}
+
 /**
  * Turn the public sitemap into a purge plan.
  *
@@ -61,7 +102,7 @@ export function buildPublicSurface(paths) {
   }
   // The home page and the crawler entry points are not covered by a prefix.
   files.add("/");
-  files.add("/sitemap.xml");
+  for (const sitemapPath of AIDREAMCAPES_SITEMAP_PATHS) files.add(sitemapPath);
   files.add("/robots.txt");
   for (const retired of RETIRED_PUBLIC_PATHS) files.add(retired);
   return {
