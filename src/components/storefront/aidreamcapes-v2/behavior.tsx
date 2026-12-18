@@ -347,7 +347,7 @@ export function AidreamcapesV2VideoHubBehavior() {
         video.controls = true;
         video.playsInline = true;
         video.preload = "metadata";
-        video.src = pane.dataset.vhVideoPreviewSrc || src;
+        video.src = src;
         if (pane.dataset.vhVideoPoster) video.poster = pane.dataset.vhVideoPoster;
         video.setAttribute("aria-label", pane.dataset.vhVideoName || "Sample video");
         preview.appendChild(video);

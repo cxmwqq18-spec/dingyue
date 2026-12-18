@@ -791,7 +791,6 @@ export function VideoHubSpecModal({ tools, r }: { tools: V2Tool[]; r: V2Resolver
               data-vh-spec-pane={tool.id}
               data-vh-video-name={video?.name || tool.label}
               data-vh-video-poster={video?.poster ? r.asset(video.poster) : tool.image ? r.asset(tool.image.src) : undefined}
-              data-vh-video-preview-src={video?.previewSrc ? r.asset(video.previewSrc) : undefined}
               data-vh-video-src={video?.src ? r.asset(video.src) : undefined}
               data-vh-video-height={video?.height}
               data-vh-video-width={video?.width}
@@ -814,7 +813,7 @@ export function VideoHubSpecModal({ tools, r }: { tools: V2Tool[]; r: V2Resolver
                   <div className="rd-spec-box"><strong>Tool page</strong><span>https://www.aivideosugc.com{tool.href}</span></div>
                   {tool.io ? <div className="rd-spec-box"><strong>Input → Output</strong><span>{tool.io}</span></div> : null}
                   {tool.concept ? <div className="rd-spec-box"><strong>Sample video idea</strong><span>{tool.concept}</span></div> : null}
-                  {tool.beats ? <div className="rd-spec-box"><strong>Suggested 0–15s pacing</strong><span>{tool.beats}</span></div> : null}
+                  {tool.beats ? <div className="rd-spec-box"><strong>Suggested pacing</strong><span>{tool.beats}</span></div> : null}
                 </div>
               </div>
             </div>
