@@ -306,6 +306,12 @@ export function AidreamcapesV2VideoHubBehavior() {
     const modal = root.querySelector<HTMLElement>("[data-vh-spec-modal]");
     if (modal) {
       const panes = Array.from(modal.querySelectorAll<HTMLElement>("[data-vh-spec-pane]"));
+      const toolIdAliases: Record<string, string> = {
+        "spokesperson-video": "spokesperson-videos",
+        "product-video": "product-videos",
+        "before-after-video": "before-after-videos"
+      };
+      const canonicalToolId = (id: string | undefined) => (id ? toolIdAliases[id] ?? id : "");
       let lastTrigger: HTMLElement | null = null;
       const stopVideo = () => {
         panes.forEach((pane) => {
@@ -358,7 +364,8 @@ export function AidreamcapesV2VideoHubBehavior() {
         play();
       };
       const open = (id: string, trigger: HTMLElement) => {
-        const target = panes.find((pane) => pane.dataset.vhSpecPane === id);
+        const wanted = canonicalToolId(id);
+        const target = panes.find((pane) => canonicalToolId(pane.dataset.vhSpecPane) === wanted);
         if (!target) return;
         stopVideo();
         panes.forEach((pane) => { pane.hidden = pane !== target; });
