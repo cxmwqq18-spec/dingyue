@@ -120,6 +120,10 @@ export interface ActorAsset {
   portraitFallbackUrl?: string;
   genderLabel?: string; appearance?: string; scene?: string; style?: string; description?: string;
   category?: string; talent?: string; sampleLine?: string; action?: string; ambient?: string; sourceRef?: string; portraitPrompt?: string;
+  /** Customer-facing product categories this actor explains well. */
+  goodAt?: string[];
+  /** Short customer-facing actor introduction shown in the workspace dialog. */
+  bio?: string;
   /** Built-in catalog presenter or one the customer created. */
   source?: "builtin" | "owned";
   voice: ActorVoice;

@@ -38,7 +38,7 @@ import { actorLooks, normalizeActor, resolveActorLook } from "./actor-looks";
 import { isValidActorLookId } from "./actor-looks";
 
 type LiveActorScene = { lookId: string; label?: string; scene?: string; imageSrc: string; isDefault?: boolean; order?: number; style?: string; description?: string; action?: string; ambient?: string; portraitPrompt?: string };
-type LiveActorEntry = { legacyImageSrc?: string; scenes: Map<string, LiveActorScene> };
+type LiveActorEntry = { legacyImageSrc?: string; scenes: Map<string, LiveActorScene>; goodAt?: string[]; bio?: string };
 
 function isAllowedActorPortraitPath(imageSrc: string): boolean {
   return /^\/assets\/sites\/site_aidreamcapes\/[A-Za-z0-9_./@%+-]+\.webp$/.test(imageSrc)
@@ -90,8 +90,12 @@ function actorPortraitsFromLivePage(contentJson: unknown): Map<string, LiveActor
         });
       }
       if (rawScenes.length && !scenes.size) continue;
+      const goodAt = Array.isArray(actor.goodAt)
+        ? Array.from(new Set(actor.goodAt.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)))
+        : [];
+      const bio = typeof actor.bio === "string" && actor.bio.trim() ? actor.bio.trim() : undefined;
       if (entries.has(actorId)) throw new WorkspaceError("workspace_actor_catalog_ambiguous", 503);
-      entries.set(actorId, { ...(legacyImageSrc ? { legacyImageSrc } : {}), scenes });
+      entries.set(actorId, { ...(legacyImageSrc ? { legacyImageSrc } : {}), scenes, ...(goodAt.length ? { goodAt } : {}), ...(bio ? { bio } : {}) });
     }
   }
   return entries;
@@ -155,6 +159,8 @@ export async function getWorkspaceActors(siteId: string): Promise<ActorAsset[]> 
     }
     return {
       ...next,
+      ...(live.goodAt ? { goodAt: live.goodAt } : {}),
+      ...(live.bio ? { bio: live.bio } : {}),
       scenes: next.scenes?.map((look) => ({
         ...look,
         portraitFallbackUrl: look.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(look.imageUrl)

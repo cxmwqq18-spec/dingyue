@@ -875,7 +875,7 @@ function IndexPage({ data, r }: Props) {
 }
 
 type V2ActorScene = { lookId?: string; id?: string; label?: string; scene?: string; image?: V2Image; isDefault?: boolean; order?: number };
-type V2ActorCard = { id: string; name: string; style: string; scene: string; age: string; gender: string; use: string; category: string; image: V2Image; href: string; scenes?: V2ActorScene[] };
+type V2ActorCard = { id: string; name: string; style: string; scene: string; age: string; gender: string; use: string; category: string; image: V2Image; href: string; scenes?: V2ActorScene[]; goodAt?: string[]; bio?: string };
 type V2ActorDetail = V2ActorCard & { talent: string; line: string };
 const actorWorkspaceEntry = (actor: Pick<V2ActorCard, "id">, lookId?: string) => ({ view: "actors" as const, query: { actor: actor.id, ...(lookId ? { actorLook: lookId } : {}) }, expires: 0 });
 type V2ActorSceneView = { lookId: string; label: string; scene: string; image: V2Image; isDefault: boolean; order: number };
@@ -959,6 +959,7 @@ function ActorDirectoryPage({ data, r }: Props) {
   const genders = Array.from(new Set(actors.map((actor) => actor.gender))).sort();
   const ages = Array.from(new Set(actors.map((actor) => actor.age))).sort();
   const uses = Array.from(new Set(actors.map((actor) => actor.use))).sort();
+  const categories = Array.from(new Set(actors.flatMap((actor) => Array.isArray(actor.goodAt) ? actor.goodAt.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : []))).sort();
   const howTo = list<V2Item>(data.howTo);
   const honesty = data.honesty as { h2: string; items: V2Item[] } | undefined;
   const cta = data.cta as { title: string; lead: string; href: string } | undefined;
@@ -967,6 +968,7 @@ function ActorDirectoryPage({ data, r }: Props) {
   const actorVisual = data.visual as V2Visual | undefined;
   const filterOptions = [
     { key: "scene", label: "Scene", values: scenes },
+    ...(categories.length ? [{ key: "category", label: "Product category", values: categories }] : []),
     { key: "gender", label: "Gender", values: genders },
     { key: "age", label: "Age range", values: ages },
     { key: "use", label: "Best for", values: uses }
@@ -989,7 +991,7 @@ function ActorDirectoryPage({ data, r }: Props) {
                     {group.map((actor, actorIndex) => {
                       const defaultScene = actorDefaultScene(actor);
                       const sceneCount = actorSceneViews(actor).length;
-                      return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} key={actor.id}>
+                      return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} data-categories={(actor.goodAt ?? []).join("|")} key={actor.id}>
                         {/* Only the first card of the first scene group is the page's LCP candidate, so it is the one image that asks for priority. */}
                         <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(defaultScene.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
                         <div className="actor-card-copy">
@@ -1084,7 +1086,7 @@ function ActorCategoryPage({ data, r }: Props) {
           {actors.map((actor, index) => {
             const defaultScene = actorDefaultScene(actor);
             const sceneCount = actorSceneViews(actor).length;
-            return <li className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} key={actor.id}>
+            return <li className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} data-categories={(actor.goodAt ?? []).join("|")} key={actor.id}>
               <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} />
               <div className="actor-card-copy">
                 <h3>{actor.name}</h3>

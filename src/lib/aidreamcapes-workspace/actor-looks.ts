@@ -95,7 +95,7 @@ export function normalizeActor(actor: ActorAsset): ActorAsset {
 
 /** Searchable text for actor cards: includes every scene label. */
 export function actorSearchText(actor: ActorAsset): string {
-  return [actor.name, actor.genderLabel, actor.ageRange, actor.scene, actor.style, actor.description, actor.category, actor.talent, actor.voice?.label, ...actorLooks(actor).flatMap((look) => [look.label, look.scene, look.style, look.description])]
+  return [actor.name, actor.genderLabel, actor.ageRange, actor.scene, actor.style, actor.description, actor.category, actor.talent, actor.bio, ...(actor.goodAt ?? []), actor.voice?.label, ...actorLooks(actor).flatMap((look) => [look.label, look.scene, look.style, look.description])]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();

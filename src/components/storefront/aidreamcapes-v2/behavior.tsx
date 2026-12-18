@@ -127,6 +127,10 @@ export function AidreamcapesV2ActorFilters() {
             const scenes = (card.dataset.scenes ?? "").split("|").filter(Boolean);
             return card.dataset.scene === value || scenes.includes(value);
           }
+          if (key === "category") {
+            const categories = (card.dataset.categories ?? "").split("|").filter(Boolean);
+            return categories.includes(value);
+          }
           return card.dataset[key] === value;
         });
         card.hidden = !matches;

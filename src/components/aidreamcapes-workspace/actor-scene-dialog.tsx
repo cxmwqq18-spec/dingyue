@@ -51,6 +51,7 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
   const activeIndex = Math.max(0, looks.findIndex((look) => look.lookId === activeLook.lookId));
   const activeImage = activeLook.portraitFallbackUrl ?? activeLook.imageUrl;
   const activeDescription = activeLook.description || actor.description || activeLook.style || actor.style || "";
+  const goodAt = Array.isArray(actor.goodAt) ? actor.goodAt.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
   // Actor-level identity tags only. Scene information belongs to the scene
   // selector section because one actor can own multiple scene looks.
   const tags = [
@@ -85,6 +86,11 @@ export function ActorSceneDialog({ actor, initialLookId, open = true, busy = fal
         </div>
         <div className={styles.infoPanel}>
           <div className={styles.infoScroll}>
+            {actor.bio ? <p className={styles.bio}>{actor.bio}</p> : null}
+            {goodAt.length ? <div className={styles.goodAt}>
+              <strong>Good at explaining</strong>
+              <div className={styles.goodAtChips}>{goodAt.map((item) => <span key={item}>{item}</span>)}</div>
+            </div> : null}
             <div className={styles.scenesHead}>
               <strong>Scenes · {looks.length}</strong>
               <span>Choose a scene for this actor</span>
