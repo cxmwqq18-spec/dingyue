@@ -307,21 +307,66 @@ export function AidreamcapesV2VideoHubBehavior() {
     if (modal) {
       const panes = Array.from(modal.querySelectorAll<HTMLElement>("[data-vh-spec-pane]"));
       let lastTrigger: HTMLElement | null = null;
+      const stopVideo = () => {
+        panes.forEach((pane) => {
+          const video = pane.querySelector<HTMLVideoElement>("video[data-vh-player]");
+          if (video) {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+            video.remove();
+          }
+          pane.classList.remove("is-playing");
+          const poster = pane.querySelector<HTMLElement>(".rd-modal-preview img");
+          if (poster) poster.style.removeProperty("display");
+        });
+      };
       const close = () => {
         if (!modal.classList.contains("open")) return;
+        stopVideo();
         modal.classList.remove("open");
         modal.setAttribute("aria-hidden", "true");
         document.documentElement.style.removeProperty("overflow");
         if (lastTrigger?.isConnected) lastTrigger.focus();
       };
+      const mountVideo = (pane: HTMLElement) => {
+        const preview = pane.querySelector<HTMLElement>(".rd-modal-preview");
+        const src = pane.dataset.vhVideoSrc;
+        if (!preview || !src) return;
+        const posterImg = preview.querySelector<HTMLElement>("img");
+        if (posterImg) posterImg.style.display = "none";
+        const video = document.createElement("video");
+        video.className = "vh-spec-video";
+        video.dataset.vhPlayer = "true";
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = pane.dataset.vhVideoPreviewSrc || src;
+        if (pane.dataset.vhVideoPoster) video.poster = pane.dataset.vhVideoPoster;
+        video.setAttribute("aria-label", pane.dataset.vhVideoName || "Sample video");
+        preview.appendChild(video);
+        pane.classList.add("is-playing");
+        const play = () => {
+          const promise = video.play();
+          if (promise && typeof promise.catch === "function") {
+            promise.catch(() => {
+              video.muted = true;
+              video.play().catch(() => undefined);
+            });
+          }
+        };
+        play();
+      };
       const open = (id: string, trigger: HTMLElement) => {
         const target = panes.find((pane) => pane.dataset.vhSpecPane === id);
         if (!target) return;
+        stopVideo();
         panes.forEach((pane) => { pane.hidden = pane !== target; });
         lastTrigger = trigger;
         modal.classList.add("open");
         modal.setAttribute("aria-hidden", "false");
         document.documentElement.style.overflow = "hidden";
+        mountVideo(target);
         target.querySelector<HTMLElement>("[data-vh-spec-close]")?.focus();
       };
       const onClick = (event: MouseEvent) => {
@@ -338,6 +383,7 @@ export function AidreamcapesV2VideoHubBehavior() {
       document.addEventListener("click", onClick);
       document.addEventListener("keydown", onKey);
       cleanups.push(() => {
+        stopVideo();
         document.removeEventListener("click", onClick);
         document.removeEventListener("keydown", onKey);
         document.documentElement.style.removeProperty("overflow");

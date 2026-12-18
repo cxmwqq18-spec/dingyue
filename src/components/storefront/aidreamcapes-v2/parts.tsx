@@ -783,8 +783,21 @@ export function VideoHubSpecModal({ tools, r }: { tools: V2Tool[]; r: V2Resolver
       <div aria-label="Sample video plan" aria-modal="true" className="rd-modal-card" role="dialog" tabIndex={-1}>
         {specTools.map((tool, index) => {
           const num = tools.findIndex((item) => item.id === tool.id) + 1;
+          const video = tool.video;
+          const previewImage = tool.video?.poster && tool.image ? { ...tool.image, src: tool.video.poster } : tool.image;
           return (
-            <div className="vh-spec-pane" data-vh-spec-pane={tool.id} hidden={index !== 0} key={tool.id}>
+            <div
+              className="vh-spec-pane"
+              data-vh-spec-pane={tool.id}
+              data-vh-video-name={video?.name || tool.label}
+              data-vh-video-poster={video?.poster ? r.asset(video.poster) : tool.image ? r.asset(tool.image.src) : undefined}
+              data-vh-video-preview-src={video?.previewSrc ? r.asset(video.previewSrc) : undefined}
+              data-vh-video-src={video?.src ? r.asset(video.src) : undefined}
+              data-vh-video-height={video?.height}
+              data-vh-video-width={video?.width}
+              hidden={index !== 0}
+              key={tool.id}
+            >
               <div className="rd-modal-head">
                 <div>
                   <div className="rd-modal-eyebrow">Sample video plan #{num}</div>
@@ -794,7 +807,7 @@ export function VideoHubSpecModal({ tools, r }: { tools: V2Tool[]; r: V2Resolver
               </div>
               <div className="rd-modal-body">
                 <div className="rd-modal-preview">
-                  {tool.image ? <Img fallbackAlt={tool.label} image={tool.image} r={r} /> : null}
+                  {previewImage ? <Img fallbackAlt={tool.label} image={previewImage} r={r} /> : null}
                   {tool.duration ? <div className="rd-modal-caption">{tool.duration} · Sample preview</div> : null}
                 </div>
                 <div className="rd-spec-list">

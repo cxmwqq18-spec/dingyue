@@ -290,20 +290,22 @@ export const AIDREAMCAPES_V2_VIDEO_HUB_CSS = `
 .adc2 .sec-head p.vh-faq-lead{margin-top:10px;font-size:14px}
 .adc2 .rd-faq-toggle-btn{margin-top:14px;border:1px solid var(--line-2);background:var(--card);color:#fff;font-size:13px;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .adc2 .rd-faq-toggle-btn:hover{border-color:var(--purple);background:rgba(139,92,246,.12)}
-.adc2 .rd-modal-backdrop{display:none;position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px}
+.adc2 .rd-modal-backdrop{display:none;position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:24px}
 .adc2 .rd-modal-backdrop.open{display:flex}
-.adc2 .rd-modal-card{width:min(680px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#141418;border:1px solid rgba(255,255,255,.16);border-radius:18px;color:#f5f5f7;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.adc2 .rd-modal-head{padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-between;gap:12px}
-.adc2 .rd-modal-head h3{margin:2px 0 0;font-size:18px}
-.adc2 .rd-modal-eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a78bfa}
-.adc2 .rd-modal-close{border:1px solid rgba(255,255,255,.15);background:transparent;color:#fff;width:32px;height:32px;border-radius:8px;font-size:18px;cursor:pointer;line-height:1}
-.adc2 .rd-modal-body{padding:18px 20px 20px;display:grid;grid-template-columns:220px 1fr;gap:18px}
-.adc2 .rd-modal-preview{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:9/14;background:#0a0a0d;border:1px solid rgba(255,255,255,.12)}
+.adc2 .rd-modal-card{width:min(1040px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#141418;border:1px solid rgba(255,255,255,.16);border-radius:20px;color:#f5f5f7;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.adc2 .rd-modal-head{padding:18px 24px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.adc2 .rd-modal-head h3{margin:2px 0 0;font-size:22px}
+.adc2 .rd-modal-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a78bfa}
+.adc2 .rd-modal-close{border:1px solid rgba(255,255,255,.15);background:transparent;color:#fff;width:36px;height:36px;border-radius:9px;font-size:20px;cursor:pointer;line-height:1}
+.adc2 .rd-modal-body{padding:22px 24px 24px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.adc2 .rd-modal-preview{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:9/16;width:100%;max-width:360px;justify-self:center;background:#000;border:1px solid rgba(255,255,255,.12)}
 .adc2 .rd-modal-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.adc2 .vh-spec-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
 .adc2 .rd-modal-caption{position:absolute;bottom:8px;left:8px;right:8px;background:rgba(5,5,8,.78);padding:5px 8px;border-radius:7px;font-size:11px;color:#e9d5ff}
-.adc2 .rd-spec-list{display:flex;flex-direction:column;gap:10px;font-size:13px;color:#b8b8c2}
-.adc2 .rd-spec-box{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px}
-.adc2 .rd-spec-box strong{display:block;color:#fff;font-size:12px;margin-bottom:3px}
+.adc2 .vh-spec-pane.is-playing .rd-modal-caption{display:none}
+.adc2 .rd-spec-list{display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.55;color:#b8b8c2}
+.adc2 .rd-spec-box{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}
+.adc2 .rd-spec-box strong{display:block;color:#fff;font-size:12.5px;margin-bottom:4px}
 .adc2 .v1-cards.v1-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .adc2 .vh-cases figure{position:relative}
 .adc2 .v1-tag-foot{margin-top:auto;padding-top:8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
@@ -311,7 +313,7 @@ export const AIDREAMCAPES_V2_VIDEO_HUB_CSS = `
 @media (max-width:1080px){.adc2 .rd-tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1040px){.adc2 .v1-cards.v1-cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.adc2 .v1-cards.v1-cols-4{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.adc2 .rd-modal-body{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.adc2 .rd-modal-backdrop{padding:12px}.adc2 .rd-modal-head{padding:16px 18px}.adc2 .rd-modal-head h3{font-size:19px}.adc2 .rd-modal-body{grid-template-columns:minmax(0,1fr);padding:18px}.adc2 .rd-modal-preview{max-width:280px}}
 @media (max-width:620px){.adc2 .rd-tool-grid{grid-template-columns:minmax(0,1fr)}}
 `;
 
