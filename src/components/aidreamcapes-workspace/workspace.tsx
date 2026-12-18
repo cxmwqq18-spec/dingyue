@@ -3378,7 +3378,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onVideoReferenceMove={(from, to) => setVideoReferenceUrls((current) => moveItem(current, from, to))}
             videoReferenceFiles={videoReferenceFiles} onVideoFileUpload={(file) => void uploadReferenceFile(file, "video")} onVideoFileRemove={(index) => setVideoReferenceFiles((current) => current.filter((_, i) => i !== index))} onVideoFileMove={(from, to) => setVideoReferenceFiles((current) => moveItem(current, from, to))}
             audioReferenceFiles={audioReferenceFiles} onAudioFileUpload={(file) => void uploadReferenceFile(file, "audio")} onAudioFileRemove={(index) => setAudioReferenceFiles((current) => current.filter((_, i) => i !== index))} onAudioFileMove={(from, to) => setAudioReferenceFiles((current) => moveItem(current, from, to))}
-            onVideoReferenceRemove={(index) => setVideoReferenceUrls((current) => current.filter((_, position) => position !== index))}
+            onVideoReferenceRemove={(index) => {
+              // Cast portraits and the reference strip are one selection: removing
+              // the photo below also drops the actor card above (the reverse is
+              // handled by removeCastActor).
+              const removed = videoReferenceUrls[index];
+              setVideoReferenceUrls((current) => current.filter((_, position) => position !== index));
+              if (!removed) return;
+              for (const entry of castActorEntries) {
+                if (entry.look.imageUrl === removed || entry.look.portraitFallbackUrl === removed) removeCastActor(entry.actor.actorId);
+              }
+            }}
             imageInput={imageInput} onImageInputChange={setImageInput} onImageReferenceUpload={(file) => void uploadImageReference(file)}
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
