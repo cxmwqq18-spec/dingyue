@@ -60,6 +60,11 @@ export function webPosterPathFor(filePath: string): string {
   return path.join(previewRoot(), `${fileKey(filePath)}.poster.jpg`);
 }
 
+/** Cached card/feed thumbnail for generated Library images. */
+export function imagePreviewPathFor(filePath: string): string {
+  return path.join(previewRoot(), `${fileKey(filePath)}.image-preview.webp`);
+}
+
 /** Internal nginx path for a preview file, when the prefix is configured. */
 export function previewXAccelPathFor(filePath: string | undefined): string | undefined {
   const configured = process.env.AIVIDEOSUGC_PREVIEW_X_ACCEL_PREFIX?.trim();
@@ -364,15 +369,82 @@ export async function resolvePreviewVideo(sourcePath: string): Promise<{ filePat
   }
 }
 
+type SharpLike = {
+  (input: string): {
+    rotate: () => {
+      resize: (options: { width: number; height: number; fit: "inside"; withoutEnlargement: boolean }) => {
+        webp: (options: { quality: number }) => { toFile: (target: string) => Promise<unknown> };
+      };
+    };
+  };
+};
+
+async function loadSharpForPreview(): Promise<SharpLike | undefined> {
+  try {
+    const moduleName = "sharp";
+    const mod = await import(/* webpackIgnore: true */ moduleName);
+    return (mod.default ?? mod) as SharpLike;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resize a generated Library image once into a private cached WebP preview.
+ * Library cards request this sidecar instead of streaming the original file.
+ * If sharp is unavailable or the file is not a decodable image, callers fall
+ * back to the original bytes.
+ */
+export async function resolveImagePreviewFile(sourcePath: string): Promise<{ filePath: string; size: number }> {
+  const cached = await freshSidecar(sourcePath, imagePreviewPathFor(sourcePath));
+  if (cached) return cached;
+  const target = imagePreviewPathFor(sourcePath);
+  const pending = inflight.get(target);
+  if (pending) return pending;
+  const promise = (async () => {
+    const sharp = await loadSharpForPreview();
+    if (!sharp) throw new Error("image_preview_sharp_unavailable");
+    const releaseSlot = await acquireTranscodeSlot();
+    try {
+      const maxDimension = Math.max(480, Math.min(1600, Math.trunc(Number(process.env.AIVIDEOSUGC_IMAGE_PREVIEW_MAX_DIMENSION ?? "1200") || 1200)));
+      const quality = Math.max(55, Math.min(90, Math.trunc(Number(process.env.AIVIDEOSUGC_IMAGE_PREVIEW_QUALITY ?? "80") || 80)));
+      const tmpPath = `${target}.${process.pid}.${Date.now()}.tmp.webp`;
+      await mkdir(path.dirname(target), { recursive: true, mode: 0o755 });
+      try {
+        await sharp(sourcePath)
+          .rotate()
+          .resize({ width: maxDimension, height: maxDimension, fit: "inside", withoutEnlargement: true })
+          .webp({ quality })
+          .toFile(tmpPath);
+        await rename(tmpPath, target);
+      } catch (error) {
+        await unlink(tmpPath).catch(() => {});
+        throw error;
+      }
+      const result = await stat(target);
+      if (!result.isFile() || result.size === 0) throw new Error("image_preview_empty");
+      return { filePath: target, size: result.size };
+    } finally {
+      releaseSlot();
+    }
+  })();
+  inflight.set(target, promise);
+  try {
+    return await promise;
+  } finally {
+    inflight.delete(target);
+  }
+}
+
 /**
  * Completion-time prewarm: build the 720p copy, the 480p card copy and the
  * poster the moment a video finishes, so the first play never waits on
- * ffmpeg. Enabled by AIVIDEOSUGC_PREWARM_MEDIA=1; without it this is a no-op
- * and first play keeps the lazy transcode path. Failures are logged and
- * swallowed — playback falls back to the lazy path automatically.
+ * ffmpeg. Runs by default; set AIVIDEOSUGC_PREWARM_MEDIA=0 to disable it and
+ * keep only the lazy transcode path. Failures are logged and swallowed —
+ * playback falls back to the lazy path automatically.
  */
 export async function prewarmWorkspaceVideoArtifacts(sourcePath: string): Promise<void> {
-  if (process.env.AIVIDEOSUGC_PREWARM_MEDIA?.trim() !== "1") return;
+  if (process.env.AIVIDEOSUGC_PREWARM_MEDIA?.trim() === "0") return;
   const results = await Promise.allSettled([
     resolveWebVideo(sourcePath),
     resolvePreviewVideo(sourcePath),

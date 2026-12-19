@@ -13,7 +13,7 @@ import {
 } from "@/lib/stores/asset-store";
 import { customerAssetFilePath, customerAssetRoot } from "@/lib/customer-asset-storage";
 import { generateVideoPosterBytes } from "@/lib/media-watermark";
-import { previewXAccelPathFor, resolvePreviewVideo, resolveVideoPosterFile, resolveWebVideo } from "@/lib/media-web-transcode";
+import { previewXAccelPathFor, resolveImagePreviewFile, resolvePreviewVideo, resolveVideoPosterFile, resolveWebVideo } from "@/lib/media-web-transcode";
 import { signWorkerAssetDownload } from "@/lib/worker";
 import type { NextRequest } from "next/server";
 
@@ -135,6 +135,14 @@ export async function GET(
     // once and cached next to it; the full file is only read for downloads.
     const localPath = asset.storageKey ? customerAssetFilePath(asset.storageKey) : undefined;
     const localVideo = localPath && asset.mimeType.startsWith("video/") && fs.existsSync(localPath) ? localPath : undefined;
+    if (localPath && isInlinePreview && asset.mimeType.startsWith("image/") && fs.existsSync(localPath)) {
+      try {
+        const preview = await resolveImagePreviewFile(localPath);
+        return await serveAssetFile(request, preview.filePath, "image/webp", preview.size, `inline; filename="${asset.id}.webp"`);
+      } catch (error) {
+        console.error("customer_asset_image_preview_failed", error instanceof Error ? error.message : String(error));
+      }
+    }
     if (localVideo && wantsPoster) {
       const poster = await resolveVideoPosterFile(localVideo);
       return await serveAssetFile(request, poster.filePath, "image/jpeg", poster.size, `inline; filename="${asset.id}.jpg"`);

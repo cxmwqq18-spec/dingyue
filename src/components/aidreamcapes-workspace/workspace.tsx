@@ -425,6 +425,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Visited pages stay in memory so going back is instant. Only the task-list
   // JSON is cached/prefetched — never media files, which stay lazy per card.
   const libraryPageCache = useRef(new Map<number, { tasks: WorkspaceTask[]; total: number; at: number }>());
+  // One in-flight request per page + query so an effect re-run and a neighbour
+  // prefetch cannot ask the API for the exact same task page twice.
+  const libraryPageRequests = useRef(new Map<string, Promise<{ tasks: WorkspaceTask[]; total?: number }>>());
   const [step, setStep] = useState<Step>("input");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!initialCatalog || Boolean(customer && initialTaskId));
@@ -1133,6 +1136,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }, []);
 
+  const requestLibraryPage = useCallback((page: number, queryText = librarySearchDebounced) => {
+    const key = `${page}:${queryText}`;
+    const existing = libraryPageRequests.current.get(key);
+    if (existing) return existing;
+    const query = queryText ? `&q=${encodeURIComponent(queryText)}` : "";
+    const pending = request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=${(page - 1) * LIBRARY_PAGE_SIZE}${query}`)
+      .finally(() => { if (libraryPageRequests.current.get(key) === pending) libraryPageRequests.current.delete(key); });
+    libraryPageRequests.current.set(key, pending);
+    return pending;
+  }, [librarySearchDebounced, request]);
+
   const loadLibraryPage = useCallback(async (page: number, options: { force?: boolean } = {}) => {
     if (!customerId) return;
     const serial = ++libraryFetchSerial.current;
@@ -1143,8 +1157,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
     setLibraryPageLoading(!cached);
     try {
-      const query = librarySearchDebounced ? `&q=${encodeURIComponent(librarySearchDebounced)}` : "";
-      const result = await request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=${(page - 1) * LIBRARY_PAGE_SIZE}${query}`);
+      const result = await requestLibraryPage(page);
       const total = result.total ?? result.tasks.length;
       cacheLibraryPage(page, result.tasks, total);
       if (serial !== libraryFetchSerial.current) return;
@@ -1158,7 +1171,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     } finally {
       if (serial === libraryFetchSerial.current) setLibraryPageLoading(false);
     }
-  }, [cacheLibraryPage, customerId, librarySearchDebounced, request]);
+  }, [cacheLibraryPage, customerId, requestLibraryPage]);
 
   useEffect(() => { libraryPageRef.current = libraryPage; }, [libraryPage]);
 
@@ -1172,21 +1185,20 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     void loadLibraryPage(libraryPage);
   }, [customerId, libraryPage, loadLibraryPage, view, librarySearchDebounced]);
 
-  // Prefetch the neighbouring page's list JSON while the browser is idle.
-  // Media is never prefetched in bulk: posters stay lazy per visible card.
+  // Prefetch only the next page's list JSON while the browser is idle. The
+  // previous page is already in memory, and search results must not pollute
+  // the unfiltered page cache. Media stays lazy per visible card.
   useEffect(() => {
-    if (!customerId || view !== "library" || libraryPageCount < 2) return;
-    const targets = [libraryPage + 1, libraryPage - 1].filter((page) => page >= 1 && page <= libraryPageCount && !libraryPageCache.current.has(page));
-    if (!targets.length) return;
+    if (!customerId || view !== "library" || libraryPageCount < 2 || librarySearchDebounced) return;
+    const nextPage = libraryPage + 1;
+    if (nextPage > libraryPageCount || libraryPageCache.current.has(nextPage) || libraryPageRequests.current.has(`${nextPage}:`)) return;
     const timer = window.setTimeout(() => {
-      for (const page of targets) {
-        void request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=${(page - 1) * LIBRARY_PAGE_SIZE}`)
-          .then((result) => cacheLibraryPage(page, result.tasks, result.total ?? result.tasks.length))
-          .catch(() => { /* Prefetch is best-effort. */ });
-      }
-    }, 1200);
+      void requestLibraryPage(nextPage, "")
+        .then((result) => cacheLibraryPage(nextPage, result.tasks, result.total ?? result.tasks.length))
+        .catch(() => { /* Prefetch is best-effort. */ });
+    }, 1600);
     return () => window.clearTimeout(timer);
-  }, [cacheLibraryPage, customerId, libraryPage, libraryPageCount, request, view]);
+  }, [cacheLibraryPage, customerId, libraryPage, libraryPageCount, librarySearchDebounced, requestLibraryPage, view]);
 
   const goToLibraryPage = useCallback((page: number) => {
     const next = Math.max(1, Math.min(page, libraryPageCount));
@@ -1238,7 +1250,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return startWorkspacePolling(async (signal) => {
       try {
         const page = libraryPageRef.current;
-        const result = await request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=${(page - 1) * LIBRARY_PAGE_SIZE}`, { signal });
+        const result = await requestLibraryPage(page, "");
         if (signal.aborted || page !== libraryPageRef.current) return;
         const total = result.total ?? result.tasks.length;
         cacheLibraryPage(page, result.tasks, total);
@@ -1249,7 +1261,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }));
       } catch { /* Library refresh should not interrupt browsing. */ }
     }, 4000);
-  }, [cacheLibraryPage, customerId, libraryInFlight, request]);
+  }, [cacheLibraryPage, customerId, libraryInFlight, requestLibraryPage]);
 
   useEffect(() => {
     if (!customerId) return;
