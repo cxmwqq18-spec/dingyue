@@ -98,6 +98,25 @@ const englishRefResult = await optimizeWan30VideoPrompt(baseInput);
 assert.ok(englishRefResult.optimizedPrompt.includes("@img1"));
 assert.ok(!englishRefResult.optimizedPrompt.includes("Image 1"));
 
+// 1c) 默认英文输出的长否定清单不得被 unverified_claim 误杀；句子中的正向声明仍须拦截。
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({
+  optimizedPrompt: validPayloadFor(input).optimizedPrompt.replace(
+    /避免[^\n]*/u,
+    "Avoid adding any brand story, customer reviews, sales numbers, certification badges, performance promises, medical claims, guaranteed results, price tags, discounts, limited-time offers, free shipping or buy-now language that the user did not provide."
+  )
+}));
+const englishNegativeResult = await optimizeWan30VideoPrompt(baseInput);
+assert.ok(englishNegativeResult.optimizedPrompt.startsWith("真实商品摄影"));
+assert.match(englishNegativeResult.optimizedPrompt, /Avoid adding any brand story/);
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({
+  optimizedPrompt: validPayloadFor(input).optimizedPrompt.replace(
+    /避免[^\n]*/u,
+    "Avoid waterproof claims. This product is waterproof and guaranteed to work."
+  )
+}));
+await assert.rejects(() => optimizeWan30VideoPrompt(baseInput), /unverified_claim/u);
+
 // 2) 无参考图：user 为纯文本，且正文不得提参考图。
 captured.length = 0;
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({

@@ -156,11 +156,19 @@ const UNSUPPORTED_CLAIM_PATTERNS: Array<{ pattern: RegExp; /** A confirmed produ
 ];
 
 function hasPositiveClaim(value: string, pattern: RegExp): boolean {
-  const match = pattern.exec(value);
-  if (!match) return false;
-  const before = value.slice(Math.max(0, (match.index ?? 0) - 56), match.index ?? 0);
-  const clause = before.split(/[.!?;。\n]/).pop() ?? before;
-  return !/\b(?:avoid|without|never|not|no|do not|don't|dont|exclude)\b|避免|不要|禁止|不得|不出现|不写|不做|无|别/i.test(clause);
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const globalPattern = new RegExp(pattern.source, flags);
+  for (const match of value.matchAll(globalPattern)) {
+    const index = match.index ?? 0;
+    const prefix = value.slice(0, index);
+    // Inspect the whole sentence/clause instead of a fixed 56-char window:
+    // English negative tails often enumerate many banned claims after one
+    // "Avoid/No ..." and terms later in the list are still negated.
+    const clause = prefix.split(/[.!?;。\n]/).pop() ?? prefix;
+    const negated = /\b(?:avoid|avoids|avoiding|without|never|not|no|none|nor|cannot|can't|can’t|won't|won’t|do not|don't|don’t|dont|exclude|refuse|prohibit|forbid|prevent)\b|避免|不要|禁止|不得|不出现|不写|不做|无|别/i.test(clause);
+    if (!negated) return true;
+  }
+  return false;
 }
 
 function validateNoInventedClaims(prompt: string, input: Wan30PromptOptimizationInput): void {
@@ -185,7 +193,7 @@ function validateNoSensitiveLeak(prompt: string): void {
 }
 
 function validateHasNegativeConstraints(prompt: string): void {
-  if (!/避免|不要|禁止|不得|不出现|负面|negative/i.test(prompt)) {
+  if (!/避免|不要|禁止|不得|不出现|负面|negative|\b(?:avoid|avoids|avoiding|never|without|do not|don't|don’t|must not|should not|no)\b/i.test(prompt)) {
     throw new Error("wan30_prompt_optimization_negative_missing");
   }
 }
