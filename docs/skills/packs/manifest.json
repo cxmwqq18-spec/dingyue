@@ -1,75 +1,75 @@
 {
-  "packVersion": "hfw-local-2026-12-19",
+  "packVersion": "hfw-native-2026-12-20",
   "siteId": "site_aidreamcapes",
   "skills": [
     {
       "slug": "higgsfield-ugc-product-local",
       "file": "higgsfield-ugc-product-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "3d44f6d7f3c50a2784ce0da984d9cabd20826941941b6f9acba5a54bf7688451",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "4fce48f8d261c8ed7dae3be11f1bd47979c47822fe7d4f62b9967288e40a5fc3",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-review-local",
       "file": "higgsfield-ugc-review-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "80e54e3210f4b75b587ae7c583e2eb79cefa6ce705264c65aef2fc5cde9458dc",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "9855a325e23325de8126321bfa27358382ea5c8c98c78df1df2054a76c112413",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-tutorial-local",
       "file": "higgsfield-ugc-tutorial-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "ac5be3d728e10b1ed44fbb7359d946066553ddba5ce6b562d9816d68a3b3ab5e",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "b3568f138a0af92c6089a16ffd8787faccf8c392a0b55ce1512da11566491f45",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-unboxing-local",
       "file": "higgsfield-ugc-unboxing-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "e7865836345c9fe982b3b9b9a260ce829d5b4bcc5bee822c57f5af4a29cc8f72",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "4be244c4eb05cb8d762ec52ec7a28b0563c1ef06c49b17813de6fbf7d4c1dec2",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-try-on-local",
       "file": "higgsfield-ugc-try-on-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "45f2efb9297996505fd14d9e277b106729150d2b579813315b1ae7616050472a",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "58fc15885b4506386b876245fb6f2d37344bc14178f1f71d2470d53b96c8dbe2",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-website-local",
       "file": "higgsfield-ugc-website-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "d73bc5f547d8f41472b5be441df733dc6058b2a215c0fbe4b90cb984d2afc538",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "82edba7bcf1e4d00bf4b535a9fb284d78cbfecf0c41fff527c44ed72f7679eee",
       "isDefault": false
     },
     {
       "slug": "higgsfield-brand-film-local",
       "file": "higgsfield-brand-film-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "db0aaef7ea3af5777149765f6318006cc0c98436c6f1fa4ac03381bc8359ab24",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "7b38c8e65d04964db3e3a0b94269a37413f556e6fbf6bb57d52d09a4e79c4a85",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ad-multiplier-local",
       "file": "higgsfield-ad-multiplier-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "3036dd2e12d071e2ed451e19cd507152395c061b4d67b3fc327b1f827c41df9d",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "f0204df3c8a1f80f7b43541dd18222752986ecf7f6a802adcf68973d7aa658c9",
       "isDefault": false
     },
     {
       "slug": "higgsfield-marketing-adapt-video-local",
       "file": "higgsfield-marketing-adapt-video-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "54015b9cd8f22ccb6167a68e107035766fd353c533b16298216048186aadc21e",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "59b772828fab489234af2b62db6d529e2b5eb6bae04dfc87df16738bf93cf5f8",
       "isDefault": false
     },
     {
       "slug": "higgsfield-marketing-hook-variants-local",
       "file": "higgsfield-marketing-hook-variants-local.md",
-      "version": "hf-local-2026-12-19-v1",
-      "sha256": "879d70aa8b5342a381d6e2b5ef8eb409fbfc1b774b57425853eeb67c17a119e7",
+      "version": "hf-native-2026-12-20-v1",
+      "sha256": "89fe3972111383c4020b824b1ae094f5d10edb88952ab2617ccdbf65ef722c92",
       "isDefault": false
     }
   ]

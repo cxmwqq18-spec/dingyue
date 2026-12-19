@@ -80,10 +80,11 @@ async function main() {
     assert.ok(finalJob, `job (${job.label}) did not finish in 240s`);
     assert.equal(finalJob.status, 'succeeded', `job (${job.label}) failed: ${JSON.stringify(finalJob.error)}`);
     const optimizedPrompt = finalJob.result.optimizedPrompt;
-    assert.ok(optimizedPrompt.length >= 80 && optimizedPrompt.length <= 5000, 'optimized prompt length out of range');
+    assert.ok(optimizedPrompt.length >= 80 && optimizedPrompt.length <= 9000, 'optimized prompt length out of range');
     assert.doesNotMatch(optimizedPrompt, /\bB[1-7]\b/, 'internal section code B1-B7 leaked into the prompt');
     assert.doesNotMatch(optimizedPrompt, /^#{1,6}\s/m, 'markdown heading leaked into the prompt');
     assert.match(optimizedPrompt, /避免|不要|禁止|不得|\b(?:avoid|avoids|avoiding|never|without|do not|don't|must not|should not|no)\b/i, 'negative constraints missing');
+    assert.match(optimizedPrompt, /Style & Mood:|Reference Structure:|Version 01|Shot Sequence:|Subject & Identity:|Original Cut Point:/, 'selected skill template structure missing');
     assert.doesNotMatch(optimizedPrompt, /(?:1[1-9]|[2-9]\d)\d*\s*秒/, 'prompt mentions a duration exceeding the requested 10s');
     assert.doesNotMatch(optimizedPrompt, /\b(?:1[1-9]|[2-9]\d)\d*\s*(?:-| )?seconds?\b/i, 'prompt mentions a duration exceeding the requested 10s');
     results.push({ label: job.label, jobId, chars: optimizedPrompt.length, optimizerVersion: finalJob.result.optimizerVersion, optimizedPrompt });

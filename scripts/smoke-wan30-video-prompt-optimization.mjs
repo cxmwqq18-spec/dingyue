@@ -89,6 +89,33 @@ assert.equal(userMessage.content.filter((part) => part.type === "image_url").len
 assert.ok(userMessage.content[0].text.includes('"videoTypeInstruction"'), "user payload 必须带视频类型指令");
 assert.ok(userMessage.content[0].text.includes("Product Demo"), "user payload 必须带所选类型");
 
+// 1a-structured) 原 Higgsfield 结构化模板必须原样通过校验，不被压成纯段落。
+const structuredTemplate = [
+  "Style & Mood: UGC iPhone aesthetic — soft neutral daylight from a window, mixed STATIC and FIRST-PERSON-POV camera language, social media vertical format.",
+  "",
+  "Narrative Summary: A 15-second 9:16 1080P four-cut product demo that follows the product from introduction through two distinct demos to a clean result.",
+  "",
+  "Dynamic Description:",
+  "Cut 1 (0-2.5s) — MEDIUM-WIDE STATIC: The product rests on a kitchen counter in natural light while the camera holds completely still and five subtle environment beats unfold; no person speaks. Hard cut to.",
+  "Cut 2 (2.5-7s) — MEDIUM STATIC: One hand picks up the product, applies it in a continuous believable action with right-hand grip and left-hand support, five kinetic beats, mouth closed. Hard cut to.",
+  "Cut 3 (7-11s) — MACRO FIRST-PERSON-POV: A tighter handheld angle on the product mechanism and texture shows a different demo state with five micro-beats. Hard cut to.",
+  "Cut 4 (11-15s) — MEDIUM-WIDE STATIC: The product settles in the finished result state, composed differently from Cut 1, with five micro-beats and a clean hold.",
+  "",
+  "Static Description: A light stone kitchen counter with natural window light from camera-left, small everyday props used only as atmosphere.",
+  "",
+  "Audio: Off-screen female UGC creator voiceover, iPhone microphone audio with natural room tone, NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement: \"Make smooth, creamy foam for your morning latte. One press does the work. Look at that texture. Clean and ready to go.\"",
+  "",
+  "Facial features clear and undistorted, mouth closed throughout. Shot on iPhone, casual handheld framing, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss. No on-screen text, no subtitles, no watermarks. Avoid adding any brand story, reviews, sales numbers, certifications, guaranteed results, price tags, discounts, limited-time offers, free shipping or buy-now language that the user did not provide."
+].join("\n");
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: structuredTemplate }));
+const structuredResult = await optimizeWan30VideoPrompt(baseInput);
+assert.equal(structuredResult.optimizedPrompt, structuredTemplate.trim(), "结构化模板不得被改写或压平成段落");
+assert.ok(structuredResult.optimizedPrompt.includes("Style & Mood:"));
+assert.ok(structuredResult.optimizedPrompt.includes("Cut 1 (0-2.5s)"));
+assert.ok(structuredResult.optimizedPrompt.includes("Audio:"));
+assert.ok(captured[0].messages[0].content.includes("FOLLOW THE SELECTED SKILL'S TEMPLATE"), "平台规则必须要求遵循技能模板");
+
 // 1b) 英文 Image 1 引用同样规范化成 @img1。
 captured.length = 0;
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({

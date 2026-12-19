@@ -6,6 +6,7 @@ import { WAN30_OPTIMIZER_SYSTEM_PREFIX, WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKIL
 import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
+export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
@@ -209,7 +210,7 @@ function validateNoSectionLabels(prompt: string): void {
 function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): string {
   const prompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt.trim() : "";
   if (!prompt) throw new Error("wan30_prompt_optimization_empty_response");
-  if (prompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
+  if (prompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
   if (promptMentionsWrongSettings(prompt, input)) throw new Error("wan30_prompt_optimization_setting_conflict");
   validatePreservedDialogues(prompt, input);
   validateNoInventedClaims(prompt, input);
@@ -225,7 +226,7 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
   "- Reference tokens: refer to uploaded images with @img1, @img2, ... in upload order (never 图1, 图片1 or Image 1). Keep actor/presenter tokens such as @act1, @act2, ... exactly as provided; never replace them with names or translate them.",
-  "- Final output: ONE paste-ready prompt as fluent natural-language prose. Never emit markdown headings, bullet lists, internal section labels or meta commentary. Include explicit avoidance/negative constraints only for real risks of this job. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
+  "- Output format: FOLLOW THE SELECTED SKILL'S TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the version/section template for the other skills). Do not collapse the answer into unstructured prose, do not replace the template with your own layout, and do not omit required template fields. Never emit internal planning checklists, B1-B7 codes, rule commentary, or markdown headings/bullets not present in the skill template. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
 ].join("\n");
 
 function normalizeReferenceTokens(prompt: string, imageCount: number): string {
@@ -282,7 +283,7 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Preserve the exact template labels and structure required by the selected skill; follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
     }
   ];
 }
