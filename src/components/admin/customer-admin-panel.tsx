@@ -354,18 +354,18 @@ export function CustomerAdminPanel({
         </div>
       </div>
       <div className="mt-4 rounded-[12px] border border-[#e4edf8] bg-[#f8fbff] px-4 py-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-          <div>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
             <h3 className="text-[14px] font-semibold text-[#26364a]">新用户注册赠送额度</h3>
             <p className="mt-1 text-[12px] leading-5 text-[#667085]">
               控制新客户首次注册时自动写入的可用点数。默认 0 点，只影响之后注册的客户，已有客户余额请在列表里手动调整。
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="grid gap-1 text-[12px] text-[#667085]">
-              赠送点数
+          <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-[10px] border border-[#dbe7f5] bg-white p-1.5">
+            <label className="flex items-center gap-2 text-[12px] text-[#475467]">
+              <span className="whitespace-nowrap pl-1">赠送点数</span>
               <input
-                className="inputtext h-[34px] w-[120px] text-center"
+                className="h-[32px] w-[92px] rounded-[7px] border border-[#d7dee8] bg-white px-2 text-center text-[13px] font-medium text-[#18212f] outline-none focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
                 disabled={isBusy}
                 min={0}
                 onChange={(event) => setSignupGrant(event.target.value)}
@@ -374,7 +374,7 @@ export function CustomerAdminPanel({
               />
             </label>
             <button
-              className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap"
+              className="admin_btn inline-flex h-[32px] shrink-0 items-center gap-1 whitespace-nowrap px-3 text-[12px]"
               disabled={isBusy}
               onClick={saveSignupCreditGrant}
               type="button"
@@ -385,10 +385,10 @@ export function CustomerAdminPanel({
         </div>
       </div>
       <div className="mt-4 rounded-[12px] border border-[#edf2f7] bg-[#fbfcfe] px-3 py-3">
-        <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <input
-              className="inputtext min-w-[240px]"
+              className="h-[34px] min-w-[220px] flex-1 rounded-[8px] border border-[#d7dee8] bg-white px-3 text-[12px] text-[#18212f] outline-none placeholder:text-[#98a2b3] focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
               disabled={isBusy}
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -398,7 +398,7 @@ export function CustomerAdminPanel({
               value={query}
             />
             <select
-              className="selectmini min-w-[150px]"
+              className="h-[34px] min-w-[140px] rounded-[8px] border border-[#d7dee8] bg-white px-2.5 text-[12px] text-[#18212f] outline-none focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
               disabled={isBusy}
               onChange={(event) => {
                 setStatusFilter(event.target.value as Customer["status"] | "");
@@ -413,41 +413,38 @@ export function CustomerAdminPanel({
             </select>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="admin_btn inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap" disabled={isBusy} onClick={resetFilters} type="button">
+            <button className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap px-3 text-[12px]" disabled={isBusy} onClick={resetFilters} type="button">
               重置
             </button>
-            <button className="admin_btn inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap" disabled={isBusy} onClick={exportCustomers} type="button">
+            <button className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap px-3 text-[12px]" disabled={isBusy} onClick={exportCustomers} type="button">
               导出顾客
             </button>
           </div>
         </div>
       </div>
-      <div className="mt-4 overflow-x-auto">
-        <table className="list min-w-[1240px]">
-          <thead>
-            <tr>
-              <th className="bgtt aleft">客户</th>
-              <th className="bgtt aleft">邮箱</th>
-              <th className="bgtt">状态</th>
-              <th className="bgtt">后台类型</th>
-              <th className="bgtt">登录密码</th>
-              <th className="bgtt">余额</th>
-              <th className="bgtt">调整额度</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleItems.map((customer) => {
-              const admin = adminByEmail.get(customer.email.trim().toLowerCase());
-              return (
-              <tr key={customer.id}>
-                <td className="aleft">
-                  <span className="block font-medium text-[#333]">{customer.name}</span>
-                  <span className="font-mono text-[11px] text-[#999]">{customer.id}</span>
-                </td>
-                <td className="aleft truncate text-[#666]">{customer.email}</td>
-                <td>
+      <div className="mt-4 overflow-hidden rounded-[12px] border border-[#edf2f7] bg-white">
+        <div className="hidden border-b border-[#edf2f7] bg-[#fbfcfe] px-3 py-2.5 text-[12px] font-medium text-[#667085] xl:grid xl:grid-cols-[minmax(170px,1.55fr)_118px_148px_minmax(180px,1.35fr)_106px_minmax(150px,1.1fr)] xl:items-center xl:gap-3">
+          <span>客户 / 邮箱</span>
+          <span>状态</span>
+          <span>后台类型</span>
+          <span>登录密码</span>
+          <span>余额</span>
+          <span>调整额度</span>
+        </div>
+        <div className="divide-y divide-[#edf2f7]">
+          {visibleItems.map((customer) => {
+            const admin = adminByEmail.get(customer.email.trim().toLowerCase());
+            return (
+              <div className="grid gap-3 px-3 py-3 xl:grid-cols-[minmax(170px,1.55fr)_118px_148px_minmax(180px,1.35fr)_106px_minmax(150px,1.1fr)] xl:items-center xl:gap-3" key={customer.id}>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-[#333]" title={customer.name}>{customer.name}</p>
+                  <p className="mt-0.5 truncate text-[12px] text-[#667085]" title={customer.email}>{customer.email}</p>
+                  <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#98a2b3]" title={customer.id}>{customer.id}</p>
+                </div>
+                <div className="flex min-w-0 items-center justify-between gap-2 xl:block">
+                  <span className="shrink-0 text-[11px] text-[#98a2b3] xl:hidden">状态</span>
                   <select
-                    className="selectmini input100"
+                    className="h-[34px] w-[118px] max-w-full rounded-[8px] border border-[#d9e1eb] bg-white px-2.5 text-[12px] text-[#18212f] outline-none focus:border-[#97bfff] xl:w-full"
                     disabled={isBusy}
                     onChange={(event) => updateStatus(customer.id, event.target.value as Customer["status"])}
                     value={customer.status}
@@ -456,75 +453,74 @@ export function CustomerAdminPanel({
                     <option value="past_due">{customerStatusLabels.past_due}</option>
                     <option value="blocked">{customerStatusLabels.blocked}</option>
                   </select>
-                </td>
-                <td>
+                </div>
+                <div className="flex min-w-0 items-center justify-between gap-2 xl:block">
+                  <span className="shrink-0 text-[11px] text-[#98a2b3] xl:hidden">后台类型</span>
                   {admin ? (
-                    <span className="inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 text-[12px] font-semibold text-emerald-700">
-                      <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      {siteAdminRoleLabels[admin.role]}
+                    <span className="inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 truncate rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 text-[12px] font-semibold text-emerald-700">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                      <span className="truncate">{siteAdminRoleLabels[admin.role]}</span>
                     </span>
                   ) : (
-                    <button className="admin_btn inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap" disabled={isBusy} onClick={() => promoteToAdmin(customer)} type="button">
-                      <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    <button className="admin_btn inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap px-2.5 text-[12px]" disabled={isBusy} onClick={() => promoteToAdmin(customer)} type="button">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                       设为管理员
                     </button>
                   )}
-                </td>
-                <td>
-                  <span className="inline-flex items-center justify-center gap-1">
-                    <input
-                      autoComplete="new-password"
-                      className="inputtext h-[30px] w-[120px] text-center"
-                      disabled={isBusy}
-                      onChange={(event) => setPasswordDrafts((current) => ({ ...current, [customer.id]: event.target.value }))}
-                      placeholder="新密码"
-                      type="password"
-                      value={passwordDrafts[customer.id] ?? ""}
-                    />
-                    <button className="admin_btn inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap" disabled={isBusy} onClick={() => resetCustomerPassword(customer)} type="button">
-                      {busyAction?.key === `password:${customer.id}` ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
-                      ) : (
-                        <KeyRound className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      )}
-                      {busyAction?.key === `password:${customer.id}` ? "修改中" : "修改"}
-                    </button>
-                  </span>
-                </td>
-                <td>
-                  <span className="block font-mono text-[#333]">{customer.balance.available} 点</span>
-                  <span className="font-mono text-[11px] text-[#999]">预扣 {customer.balance.reserved} 点</span>
-                </td>
-                <td>
-                  <span className="inline-flex items-center justify-center gap-1">
-                    <input
-                      className="inputtext input100 text-center"
-                      disabled={isBusy}
-                      onChange={(event) => setAdjustments((current) => ({ ...current, [customer.id]: event.target.value }))}
-                      placeholder="+/- 额度"
-                      type="number"
-                      value={adjustments[customer.id] ?? ""}
-                    />
-                    <button className="admin_btn inline-flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap" disabled={isBusy} onClick={() => adjustCredits(customer.id)} type="button">
-                      {busyAction?.key === `credits:${customer.id}` ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
-                      ) : (
-                        <Coins className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      )}
-                      {busyAction?.key === `credits:${customer.id}` ? "调整中" : "调整"}
-                    </button>
-                  </span>
-                </td>
-              </tr>
+                </div>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="w-[52px] shrink-0 text-[11px] text-[#98a2b3] xl:hidden">登录密码</span>
+                  <input
+                    autoComplete="new-password"
+                    className="h-[34px] min-w-0 flex-1 rounded-[8px] border border-[#d7dee8] bg-white px-2 text-center text-[12px] text-[#18212f] outline-none placeholder:text-[#98a2b3] focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
+                    disabled={isBusy}
+                    onChange={(event) => setPasswordDrafts((current) => ({ ...current, [customer.id]: event.target.value }))}
+                    placeholder="新密码"
+                    type="password"
+                    value={passwordDrafts[customer.id] ?? ""}
+                  />
+                  <button className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[12px]" disabled={isBusy} onClick={() => resetCustomerPassword(customer)} type="button">
+                    {busyAction?.key === `password:${customer.id}` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
+                    ) : (
+                      <KeyRound className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    )}
+                    {busyAction?.key === `password:${customer.id}` ? "修改中" : "修改"}
+                  </button>
+                </div>
+                <div className="flex min-w-0 items-center justify-between gap-2 xl:block">
+                  <span className="shrink-0 text-[11px] text-[#98a2b3] xl:hidden">余额</span>
+                  <div className="min-w-0">
+                    <p className="whitespace-nowrap font-mono text-[13px] text-[#333]">{customer.balance.available} 点</p>
+                    <p className="mt-0.5 whitespace-nowrap font-mono text-[10.5px] text-[#98a2b3]">预扣 {customer.balance.reserved} 点</p>
+                  </div>
+                </div>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="w-[52px] shrink-0 text-[11px] text-[#98a2b3] xl:hidden">调整额度</span>
+                  <input
+                    className="h-[34px] min-w-0 flex-1 rounded-[8px] border border-[#d7dee8] bg-white px-2 text-center text-[12px] text-[#18212f] outline-none placeholder:text-[#98a2b3] focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
+                    disabled={isBusy}
+                    onChange={(event) => setAdjustments((current) => ({ ...current, [customer.id]: event.target.value }))}
+                    placeholder="+/-"
+                    type="number"
+                    value={adjustments[customer.id] ?? ""}
+                  />
+                  <button className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[12px]" disabled={isBusy} onClick={() => adjustCredits(customer.id)} type="button">
+                    {busyAction?.key === `credits:${customer.id}` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
+                    ) : (
+                      <Coins className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    )}
+                    {busyAction?.key === `credits:${customer.id}` ? "调整中" : "调整"}
+                  </button>
+                </div>
+              </div>
             );
-            })}
-            {!filteredItems.length ? (
-              <tr>
-                <td className="text-center text-[#999]" colSpan={7}>当前筛选下没有顾客记录。</td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
+          })}
+          {!filteredItems.length ? (
+            <div className="px-4 py-8 text-center text-[13px] text-[#98a2b3]">当前筛选下没有顾客记录。</div>
+          ) : null}
+        </div>
       </div>
       <AdminPagination
         total={filteredItems.length}

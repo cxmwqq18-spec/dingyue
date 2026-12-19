@@ -22,8 +22,9 @@ function envInt(name: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-const adminCustomerAssetTake = envInt("SITE_ADMIN_CUSTOMER_ASSET_TAKE", 300);
 const adminCustomerListTake = envInt("SITE_ADMIN_CUSTOMER_LIST_TAKE", 50);
+const adminAssetPageSizeDefault = envInt("SITE_ADMIN_ASSET_PAGE_SIZE", 20);
+const adminAssetPageSizeMax = envInt("SITE_ADMIN_ASSET_PAGE_SIZE_MAX", 200);
 const adminAlbumPageSizeDefault = envInt("SITE_ADMIN_ALBUM_PAGE_SIZE", 20);
 const adminAlbumPageSizeMax = envInt("SITE_ADMIN_ALBUM_PAGE_SIZE_MAX", 300);
 const adminPackListTake = envInt("SITE_ADMIN_PACK_LIST_TAKE", 100);
@@ -33,6 +34,19 @@ const siteAdminReadConcurrency = envInt("SITE_ADMIN_READ_CONCURRENCY", 2);
 const albumStatuses = new Set<Album["status"]>(["processing", "ready", "hidden"]);
 
 type CustomersPageDetail = "all" | "customers" | "models" | "delivery" | "assets";
+type CustomerAssetKind = "all" | "output_image" | "output_video" | "input";
+type CustomerAssetCounts = { all: number; outputImage: number; outputVideo: number; input: number };
+type CustomerAssetPagination = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  query: string;
+  kind: CustomerAssetKind;
+  dateFrom: string;
+  dateTo: string;
+  counts: CustomerAssetCounts;
+};
 
 function normalizeDetail(value: string | null): CustomersPageDetail {
   if (value === "customers" || value === "models" || value === "delivery" || value === "assets") return value;
@@ -44,7 +58,152 @@ function includeDetail(detail: CustomersPageDetail, target: CustomersPageDetail)
 }
 
 function includeCustomers(detail: CustomersPageDetail): boolean {
-  return detail === "all" || detail === "customers" || detail === "assets";
+  return detail === "all" || detail === "customers";
+}
+
+function normalizeCustomerAssetQuery(value: string | null): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+}
+
+function normalizeCustomerAssetKind(value: string | null): CustomerAssetKind {
+  return value === "output_image" || value === "output_video" || value === "input" ? value : "all";
+}
+
+function normalizeAssetDateInput(value: string | null): string {
+  const raw = (value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "";
+  const [year, month, day] = raw.split("-").map(Number);
+  const date = new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (Number.isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+  return raw;
+}
+
+/** Parse a local calendar day into the [from, next-day) window used by the asset query. */
+function parseAssetDateBoundary(value: string, endExclusive = false): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return undefined;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (endExclusive) date.setDate(date.getDate() + 1);
+  return date;
+}
+
+function assetBaseWhere(siteId: string, query: string, dateFrom: string, dateTo: string): Prisma.AssetUploadWhereInput {
+  const from = parseAssetDateBoundary(dateFrom);
+  const toExclusive = parseAssetDateBoundary(dateTo, true);
+  const search = query
+    ? [
+        { label: { contains: query, mode: "insensitive" as const } },
+        { id: { contains: query, mode: "insensitive" as const } },
+        { storageKey: { contains: query, mode: "insensitive" as const } },
+        { jobId: { contains: query, mode: "insensitive" as const } },
+        { customerId: { contains: query, mode: "insensitive" as const } },
+        { customer: { is: { name: { contains: query, mode: "insensitive" as const } } } },
+        { customer: { is: { email: { contains: query, mode: "insensitive" as const } } } }
+      ]
+    : [];
+  return {
+    siteId,
+    deletedAt: null,
+    ...(from || toExclusive ? { createdAt: { ...(from ? { gte: from } : {}), ...(toExclusive ? { lt: toExclusive } : {}) } } : {}),
+    ...(search.length ? { OR: search } : {})
+  };
+}
+
+function assetKindWhere(kind: CustomerAssetKind): Prisma.AssetUploadWhereInput {
+  if (kind === "output_image") return { role: "output", mimeType: { startsWith: "image/" } };
+  if (kind === "output_video") return { role: "output", mimeType: { startsWith: "video/" } };
+  if (kind === "input") return { role: { not: "output" } };
+  return {};
+}
+
+function emptyAssetCounts(): CustomerAssetCounts {
+  return { all: 0, outputImage: 0, outputVideo: 0, input: 0 };
+}
+
+function assetCountForKind(counts: CustomerAssetCounts, kind: CustomerAssetKind): number {
+  if (kind === "output_image") return counts.outputImage;
+  if (kind === "output_video") return counts.outputVideo;
+  if (kind === "input") return counts.input;
+  return counts.all;
+}
+
+function assetPaginationMeta(params: {
+  page: number;
+  pageSize: number;
+  total: number;
+  query: string;
+  kind: CustomerAssetKind;
+  dateFrom: string;
+  dateTo: string;
+  counts: CustomerAssetCounts;
+}): CustomerAssetPagination {
+  const totalPages = Math.max(1, Math.ceil(params.total / Math.max(params.pageSize, 1)));
+  return { ...params, page: Math.min(Math.max(1, params.page), totalPages), totalPages };
+}
+
+function stateAssetMatches(asset: AssetUpload, params: { siteId: string; query: string; kind: CustomerAssetKind; from?: Date; toExclusive?: Date; customers: PublicCustomer[] }): boolean {
+  if (asset.siteId !== params.siteId || asset.deletedAt) return false;
+  if (params.from || params.toExclusive) {
+    const created = new Date(asset.createdAt).getTime();
+    if (!Number.isFinite(created)) return false;
+    if (params.from && created < params.from.getTime()) return false;
+    if (params.toExclusive && created >= params.toExclusive.getTime()) return false;
+  }
+  if (params.kind === "output_image" && !(asset.role === "output" && asset.mimeType.startsWith("image/"))) return false;
+  if (params.kind === "output_video" && !(asset.role === "output" && asset.mimeType.startsWith("video/"))) return false;
+  if (params.kind === "input" && asset.role === "output") return false;
+  if (!params.query) return true;
+  const normalized = params.query.toLowerCase();
+  const customer = params.customers.find((item) => item.id === asset.customerId);
+  return [asset.label, asset.id, asset.storageKey, asset.jobId ?? "", asset.customerId, customer?.name ?? "", customer?.email ?? ""]
+    .join(" ")
+    .toLowerCase()
+    .includes(normalized);
+}
+
+function paginateStateCustomerAssets(params: {
+  siteId: string;
+  assets: AssetUpload[];
+  customers: PublicCustomer[];
+  query: string;
+  kind: CustomerAssetKind;
+  dateFrom: string;
+  dateTo: string;
+  page: number;
+  pageSize: number;
+}): { assets: AssetUpload[]; assetCustomers: PublicCustomer[]; assetPagination: CustomerAssetPagination } {
+  const from = parseAssetDateBoundary(params.dateFrom);
+  const toExclusive = parseAssetDateBoundary(params.dateTo, true);
+  const sorted = [...params.assets].sort((left, right) => {
+    const byCreatedAt = new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+    return byCreatedAt || left.id.localeCompare(right.id);
+  });
+  const baseMatches = sorted.filter((asset) => stateAssetMatches(asset, { ...params, kind: "all", from, toExclusive }));
+  const counts = emptyAssetCounts();
+  for (const asset of baseMatches) {
+    counts.all += 1;
+    if (asset.role === "output") {
+      if (asset.mimeType.startsWith("image/")) counts.outputImage += 1;
+      else if (asset.mimeType.startsWith("video/")) counts.outputVideo += 1;
+    } else {
+      counts.input += 1;
+    }
+  }
+  const matched = baseMatches.filter((asset) => stateAssetMatches(asset, { ...params, from, toExclusive }));
+  const pagination = assetPaginationMeta({
+    page: params.page,
+    pageSize: params.pageSize,
+    total: assetCountForKind(counts, params.kind),
+    query: params.query,
+    kind: params.kind,
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
+    counts
+  });
+  const pageAssets = matched.slice((pagination.page - 1) * pagination.pageSize, pagination.page * pagination.pageSize);
+  const customerIds = new Set(pageAssets.map((asset) => asset.customerId));
+  return { assets: pageAssets, assetCustomers: params.customers.filter((customer) => customerIds.has(customer.id)), assetPagination: pagination };
 }
 
 type AdminCustomerAsset = AssetUpload & {
@@ -63,16 +222,6 @@ type AdminCustomerAssetJob = {
   createdAt: string;
   updatedAt: string;
 };
-type AdminCustomerAssetJobSummaryRow = {
-  id: string;
-  customerId: string;
-  status: string;
-  requestJson: unknown;
-  resultJson: unknown;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-};
-
 type AlbumPagination = {
   page: number;
   pageSize: number;
@@ -301,29 +450,6 @@ function errorFromResultJson(value: unknown): string | undefined {
   return typeof error === "string" && error.trim().length > 0 ? error : undefined;
 }
 
-async function readCustomerAssetJobSummaries(siteId: string, take: number): Promise<AdminCustomerAssetJobSummaryRow[]> {
-  return prisma.$queryRaw<AdminCustomerAssetJobSummaryRow[]>`
-    SELECT
-      id,
-      "customerId",
-      status,
-      jsonb_strip_nulls(jsonb_build_object('assetIds', "requestJson"->'assetIds')) AS "requestJson",
-      CASE
-        WHEN "resultJson" IS NULL THEN NULL
-        ELSE jsonb_strip_nulls(jsonb_build_object(
-          'outputs', "resultJson"->'outputs',
-          'error', "resultJson"->'error'
-        ))
-      END AS "resultJson",
-      "createdAt",
-      "updatedAt"
-    FROM "GenerationJob"
-    WHERE "siteId" = ${siteId}
-    ORDER BY "createdAt" DESC, id ASC
-    LIMIT ${take}
-  `;
-}
-
 export async function GET(request: Request, { params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const url = new URL(request.url);
@@ -332,6 +458,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
   const albumStatus = normalizeAlbumStatus(url.searchParams.get("albumStatus"));
   const albumPage = requestInt(url.searchParams.get("albumPage"), 1);
   const albumPageSize = clampPageSize(url.searchParams.get("albumPageSize"));
+  const assetPage = requestInt(url.searchParams.get("assetPage"), 1);
+  const assetPageSize = Math.min(adminAssetPageSizeMax, requestInt(url.searchParams.get("assetPageSize"), adminAssetPageSizeDefault));
+  const assetQuery = normalizeCustomerAssetQuery(url.searchParams.get("assetQuery"));
+  const assetKind = normalizeCustomerAssetKind(url.searchParams.get("assetKind"));
+  const assetDateFrom = normalizeAssetDateInput(url.searchParams.get("assetDateFrom"));
+  const assetDateTo = normalizeAssetDateInput(url.searchParams.get("assetDateTo"));
   const perf = createAdminPerfTracker("admin-customers-page", { siteId, detail });
   if (!(await perf.measure("auth", () => hasSiteAdminSession(siteId)))) {
     return adminPerfJson(perf, { error: "site_admin_login_required" }, { status: 401 });
@@ -339,7 +471,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
 
   if (!isPostgresPlatformStateEnabled()) {
     const state = perf.measureSync("context", () => readPlatformState(), { source: "state" });
-    const customerAssets = state.assetUploads.filter((asset) => asset.siteId === siteId && !asset.deletedAt).slice(0, adminCustomerAssetTake);
     const customers = getSiteCustomersFromState(state, siteId).map(toPublicCustomer);
     const packs = getSiteCreativePacksFromState(state, siteId).slice(0, adminPackListTake);
     const albumPageResult = paginateStateAlbums({
@@ -351,163 +482,238 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
       page: albumPage,
       pageSize: albumPageSize
     });
+    const assetPageResult = includeDetail(detail, "assets")
+      ? paginateStateCustomerAssets({
+          siteId,
+          assets: state.assetUploads,
+          customers,
+          query: assetQuery,
+          kind: assetKind,
+          dateFrom: assetDateFrom,
+          dateTo: assetDateTo,
+          page: assetPage,
+          pageSize: assetPageSize
+        })
+      : undefined;
     return adminPerfJson(perf, {
       ok: true,
-      customers,
-      customerModels: getSiteCustomerModelsFromState(state, siteId),
-      albums: albumPageResult.albums,
-      albumCustomers: albumPageResult.albumCustomers,
-      albumPagination: albumPageResult.pagination,
-      packs,
-      customerAssets: customerAssets.map((asset) => toAdminCustomerAsset(asset)),
-      siteAdmins: state.siteAdmins.filter((admin) => admin.siteId === siteId).slice(0, adminSiteAdminListTake),
+      ...(includeDetail(detail, "customers") ? { customers } : {}),
+      ...(includeDetail(detail, "models") ? { customerModels: getSiteCustomerModelsFromState(state, siteId) } : {}),
+      ...(includeDetail(detail, "delivery") ? {
+        albums: albumPageResult.albums,
+        albumCustomers: albumPageResult.albumCustomers,
+        albumPagination: albumPageResult.pagination,
+        packs
+      } : {}),
+      ...(assetPageResult ? {
+        customerAssets: assetPageResult.assets.map((asset) => toAdminCustomerAsset(asset)),
+        customerAssetJobs: [],
+        assetCustomers: assetPageResult.assetCustomers,
+        assetPagination: assetPageResult.assetPagination
+      } : {}),
+      ...(includeDetail(detail, "customers") ? { siteAdmins: state.siteAdmins.filter((admin) => admin.siteId === siteId).slice(0, adminSiteAdminListTake) } : {}),
       signupCreditGrant: state.sites.find((site) => site.id === siteId)?.signupCreditGrant ?? 0
     });
   }
 
   const loadPayload = async () => {
-    const [site, customers, customerModels, albumPageResult, packs, customerAssets, generationJobs, siteAdmins] = await perf.measure("db", () => runDbTasks([
+    const [site, customers, customerModels, albumPageResult, packs, assetResult, siteAdmins] = await perf.measure("db", () => runDbTasks([
       includeDetail(detail, "customers")
         ? () => prisma.site.findUnique({ where: { id: siteId }, select: { id: true, signupCreditGrant: true } })
         : () => Promise.resolve({ id: siteId, signupCreditGrant: 0 }),
       includeCustomers(detail)
         ? () => prisma.customer.findMany({
-        where: { siteId },
-        select: {
-          id: true,
-          siteId: true,
-          email: true,
-          name: true,
-          status: true,
-          balance: { select: { balance: true, reserved: true } }
-        },
-        orderBy: [{ createdAt: "asc" }, { email: "asc" }],
-        take: adminCustomerListTake
-      })
+          where: { siteId },
+          select: {
+            id: true,
+            siteId: true,
+            email: true,
+            name: true,
+            status: true,
+            balance: { select: { balance: true, reserved: true } }
+          },
+          orderBy: [{ createdAt: "asc" }, { email: "asc" }],
+          take: adminCustomerListTake
+        })
         : () => Promise.resolve([]),
-      includeDetail(detail, "models") || includeDetail(detail, "assets")
+      includeDetail(detail, "models")
         ? () => prisma.customerModel.findMany({
-        where: { siteId },
-        select: {
-          id: true,
-          siteId: true,
-          customerId: true,
-          label: true,
-          modelType: true,
-          status: true,
-          inputAssetCount: true,
-          minInputAssets: true,
-          providerModelId: true,
-          trainingJobId: true,
-          failureReason: true,
-          createdAt: true,
-          updatedAt: true
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-        take: adminCustomerListTake
-      })
+          where: { siteId },
+          select: {
+            id: true,
+            siteId: true,
+            customerId: true,
+            label: true,
+            modelType: true,
+            status: true,
+            inputAssetCount: true,
+            minInputAssets: true,
+            providerModelId: true,
+            trainingJobId: true,
+            failureReason: true,
+            createdAt: true,
+            updatedAt: true
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          take: adminCustomerListTake
+        })
         : () => Promise.resolve([]),
       includeDetail(detail, "delivery")
         ? () => listAdminAlbumPage({ siteId, query: albumQuery, status: albumStatus, page: albumPage, pageSize: albumPageSize })
         : () => Promise.resolve(undefined),
       includeDetail(detail, "delivery")
         ? () => prisma.creativePack.findMany({
-        where: { siteId },
-        select: {
-          id: true,
-          siteId: true,
-          name: true,
-          headline: true,
-          description: true,
-          category: true,
-          aiAppSlug: true,
-          status: true,
-          creditCost: true,
-          outputCount: true,
-          trainingRequired: true,
-          generationCount: true,
-          conversionRate: true,
-          imageUrl: true,
-          createdAt: true
-        },
-        orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-        take: adminPackListTake
-      })
-        : () => Promise.resolve([]),
-      includeDetail(detail, "delivery") || includeDetail(detail, "assets")
-        ? () => prisma.assetUpload.findMany({
-        where: {
-          siteId,
-          deletedAt: null,
-          ...(detail === "delivery" ? { role: "output" } : {})
-        },
-        select: {
-          id: true,
-          siteId: true,
-          customerId: true,
-          customerModelId: true,
-          subjectRole: true,
-          jobId: true,
-          label: true,
-          storageKey: true,
-          mimeType: true,
-          role: true,
-          visibility: true,
-          reviewStatus: true,
-          validationStatus: true,
-          validationReport: true,
-          createdAt: true,
-          deletedAt: true
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-        take: adminCustomerAssetTake
-      })
+          where: { siteId },
+          select: {
+            id: true,
+            siteId: true,
+            name: true,
+            headline: true,
+            description: true,
+            category: true,
+            aiAppSlug: true,
+            status: true,
+            creditCost: true,
+            outputCount: true,
+            trainingRequired: true,
+            generationCount: true,
+            conversionRate: true,
+            imageUrl: true,
+            createdAt: true
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+          take: adminPackListTake
+        })
         : () => Promise.resolve([]),
       includeDetail(detail, "assets")
-        ? () => readCustomerAssetJobSummaries(siteId, adminCustomerAssetTake)
-        : () => Promise.resolve([]),
+        ? async () => {
+          const baseWhere = assetBaseWhere(siteId, assetQuery, assetDateFrom, assetDateTo);
+          const groups = await prisma.assetUpload.groupBy({
+            by: ["role", "mimeType"],
+            where: baseWhere,
+            _count: { _all: true }
+          });
+          const counts = emptyAssetCounts();
+          for (const group of groups) {
+            const count = Number(group._count?._all ?? 0);
+            counts.all += count;
+            if (group.role === "output") {
+              if (group.mimeType.startsWith("image/")) counts.outputImage += count;
+              else if (group.mimeType.startsWith("video/")) counts.outputVideo += count;
+            } else {
+              counts.input += count;
+            }
+          }
+          const pagination = assetPaginationMeta({
+            page: assetPage,
+            pageSize: assetPageSize,
+            total: assetCountForKind(counts, assetKind),
+            query: assetQuery,
+            kind: assetKind,
+            dateFrom: assetDateFrom,
+            dateTo: assetDateTo,
+            counts
+          });
+          const assets = pagination.total > 0
+            ? await prisma.assetUpload.findMany({
+              where: { AND: [baseWhere, assetKindWhere(assetKind)] },
+              select: {
+                id: true,
+                siteId: true,
+                customerId: true,
+                customerModelId: true,
+                subjectRole: true,
+                jobId: true,
+                label: true,
+                storageKey: true,
+                mimeType: true,
+                role: true,
+                visibility: true,
+                reviewStatus: true,
+                tags: true,
+                validationStatus: true,
+                validationReport: true,
+                createdAt: true,
+                deletedAt: true
+              },
+              orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+              skip: (pagination.page - 1) * pagination.pageSize,
+              take: pagination.pageSize
+            })
+            : [];
+          return { assets, pagination };
+        }
+        : () => Promise.resolve({ assets: [], pagination: undefined }),
       includeDetail(detail, "customers")
         ? () => prisma.siteAdmin.findMany({
-        where: { siteId },
-        select: { id: true, siteId: true, email: true, displayName: true, role: true, createdAt: true },
-        orderBy: [{ createdAt: "asc" }, { email: "asc" }],
-        take: adminSiteAdminListTake
-      })
+          where: { siteId },
+          select: { id: true, siteId: true, email: true, displayName: true, role: true, createdAt: true },
+          orderBy: [{ createdAt: "asc" }, { email: "asc" }],
+          take: adminSiteAdminListTake
+        })
         : () => Promise.resolve([])
     ], siteAdminReadConcurrency));
 
     if (!site) return undefined;
-    const sourceAssetIdsByJobId = new Map(
-      generationJobs.map((job) => [String(job.id), sourceAssetIdsFromRequestJson(job.requestJson)])
-    );
-    const customerAssetJobs: AdminCustomerAssetJob[] = generationJobs
-      .map((job) => ({
-        id: String(job.id),
-        customerId: String(job.customerId),
-        status: job.status as JobStatus,
-        sourceAssetIds: sourceAssetIdsFromRequestJson(job.requestJson),
-        outputStorageKeys: outputStorageKeysFromResultJson(job.resultJson),
-        error: errorFromResultJson(job.resultJson),
-        createdAt: job.createdAt instanceof Date ? job.createdAt.toISOString() : String(job.createdAt),
-        updatedAt: job.updatedAt instanceof Date ? job.updatedAt.toISOString() : String(job.updatedAt)
-      }))
-      .filter((job) => job.sourceAssetIds.length > 0 || job.outputStorageKeys.length > 0);
+    let customerAssetJobs: AdminCustomerAssetJob[] = [];
+    let assetCustomers: PublicCustomer[] = [];
+    const sourceAssetIdsByJobId = new Map<string, string[]>();
+    if (includeDetail(detail, "assets") && assetResult?.assets.length) {
+      const jobIds = [...new Set(assetResult.assets.map((asset) => asset.jobId).filter((id): id is string => Boolean(id)))];
+      const jobs = jobIds.length
+        ? await prisma.generationJob.findMany({
+          where: { siteId, id: { in: jobIds } },
+          select: { id: true, customerId: true, status: true, requestJson: true, resultJson: true, createdAt: true, updatedAt: true }
+        })
+        : [];
+      for (const job of jobs) sourceAssetIdsByJobId.set(String(job.id), sourceAssetIdsFromRequestJson(job.requestJson));
+      customerAssetJobs = jobs
+        .map((job) => ({
+          id: String(job.id),
+          customerId: String(job.customerId),
+          status: job.status as JobStatus,
+          sourceAssetIds: sourceAssetIdsFromRequestJson(job.requestJson),
+          outputStorageKeys: outputStorageKeysFromResultJson(job.resultJson),
+          error: errorFromResultJson(job.resultJson),
+          createdAt: job.createdAt instanceof Date ? job.createdAt.toISOString() : String(job.createdAt),
+          updatedAt: job.updatedAt instanceof Date ? job.updatedAt.toISOString() : String(job.updatedAt)
+        }))
+        .filter((job) => job.sourceAssetIds.length > 0 || job.outputStorageKeys.length > 0);
+
+      const customerIds = [...new Set(assetResult.assets.map((asset) => asset.customerId))];
+      const customerRows = customerIds.length
+        ? await prisma.customer.findMany({
+          where: { siteId, id: { in: customerIds } },
+          select: {
+            id: true,
+            siteId: true,
+            email: true,
+            name: true,
+            status: true,
+            balance: { select: { balance: true, reserved: true } }
+          }
+        })
+        : [];
+      assetCustomers = customerRows.map((customer) => toPublicCustomerRelational(customer as unknown as Record<string, unknown>));
+    }
     return {
       ok: true,
       ...(includeCustomers(detail) ? { customers: customers.map((customer) => toPublicCustomerRelational(customer as unknown as Record<string, unknown>)) } : {}),
-      ...(includeDetail(detail, "models") || includeDetail(detail, "assets") ? { customerModels: customerModels.map((model) => toCustomerModelRelational(model as unknown as Record<string, unknown>)) } : {}),
+      ...(includeDetail(detail, "models") ? { customerModels: customerModels.map((model) => toCustomerModelRelational(model as unknown as Record<string, unknown>)) } : {}),
       ...(includeDetail(detail, "delivery") && albumPageResult ? {
         albums: albumPageResult.albums.map((album) => toAlbumRelational(album as unknown as Record<string, unknown>)),
         albumCustomers: albumPageResult.albumCustomers,
         albumPagination: albumPageResult.pagination
       } : {}),
       ...(includeDetail(detail, "delivery") ? { packs: packs.map(toCreativePack) } : {}),
-      ...(includeDetail(detail, "delivery") || includeDetail(detail, "assets") ? {
-        customerAssets: customerAssets.map((asset) => {
+      ...(includeDetail(detail, "assets") && assetResult ? {
+        customerAssets: assetResult.assets.map((asset) => {
           const mapped = toAssetUploadRelational(asset as unknown as Record<string, unknown>);
           return toAdminCustomerAsset(mapped, mapped.jobId ? sourceAssetIdsByJobId.get(mapped.jobId) : undefined);
         }),
-        customerAssetJobs
+        customerAssetJobs,
+        assetCustomers,
+        assetPagination: assetResult.pagination
       } : {}),
       ...(includeDetail(detail, "customers") ? { siteAdmins: siteAdmins.map(toSiteAdmin) } : {}),
       signupCreditGrant: site.signupCreditGrant

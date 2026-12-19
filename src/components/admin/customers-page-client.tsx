@@ -1,27 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { GalleryVerticalEnd, Sparkles, UploadCloud, Users } from "lucide-react";
+import { GalleryVerticalEnd, UploadCloud, Users } from "lucide-react";
 import { fetchAdminJson, invalidateAdminJson } from "@/components/admin/admin-api-client";
 import { CustomerAdminPanel } from "@/components/admin/customer-admin-panel";
 import { CustomerAssetWallPanel } from "@/components/admin/customer-asset-wall-panel";
 import { ErpSection, ErpStatGrid } from "@/components/admin/erp-primitives";
-import { ModelTrainingPanel } from "@/components/admin/model-training-panel";
-import type { Album, AssetUpload, CreativePack, CustomerModel, PublicCustomer, SiteAdmin } from "@/lib/types";
-import type { JobStatus } from "@/lib/types";
+import type { Album, PublicCustomer, SiteAdmin } from "@/lib/types";
 
 const customersPageRequestTimeoutMs = 12_000;
-
-type CustomerAssetJob = {
-  id: string;
-  customerId: string;
-  status: JobStatus;
-  sourceAssetIds: string[];
-  outputStorageKeys: string[];
-  error?: string;
-  createdAt: string;
-  updatedAt: string;
-};
 
 type AlbumDeliveryPagination = {
   page: number;
@@ -38,13 +25,9 @@ type AlbumDeliveryPagination = {
 
 type CustomersPagePayload = {
   customers?: PublicCustomer[];
-  customerModels?: CustomerModel[];
   albums?: Album[];
   albumCustomers?: PublicCustomer[];
   albumPagination?: AlbumDeliveryPagination;
-  packs?: CreativePack[];
-  customerAssets?: AssetUpload[];
-  customerAssetJobs?: CustomerAssetJob[];
   siteAdmins?: SiteAdmin[];
   signupCreditGrant: number;
   error?: string;
@@ -55,8 +38,6 @@ type CustomersPageClientProps = {
   initialCustomerCount: number;
   initialAvailableCredits: number;
   initialReservedCredits: number;
-  initialReadyModels: number;
-  initialModelCount: number;
   initialReadyAlbums: number;
   initialAlbumCount: number;
   initialGeneratedAssetCount: number;
@@ -101,26 +82,13 @@ function LoadingSection({ title }: { title: string }) {
   );
 }
 
-function mergeById<T extends { id: string }>(current: T[] | undefined, next: T[] | undefined): T[] | undefined {
-  if (!next) return current;
-  if (!current) return next;
-  const byId = new Map<string, T>();
-  for (const item of current) byId.set(item.id, item);
-  for (const item of next) byId.set(item.id, item);
-  return [...byId.values()];
-}
-
 function mergePayload(current: CustomersPagePayload | null, next: CustomersPagePayload): CustomersPagePayload {
   return {
     signupCreditGrant: current?.signupCreditGrant ?? next.signupCreditGrant ?? 0,
     customers: next.customers ?? current?.customers,
-    customerModels: next.customerModels ?? current?.customerModels,
     albums: next.albums ?? current?.albums,
     albumCustomers: next.albumCustomers ?? current?.albumCustomers,
     albumPagination: next.albumPagination ?? current?.albumPagination,
-    packs: next.packs ?? current?.packs,
-    customerAssets: mergeById(current?.customerAssets, next.customerAssets),
-    customerAssetJobs: next.customerAssetJobs ?? current?.customerAssetJobs,
     siteAdmins: next.siteAdmins ?? current?.siteAdmins
   };
 }
@@ -135,8 +103,6 @@ export function CustomersPageClient({
   initialCustomerCount,
   initialAvailableCredits,
   initialReservedCredits,
-  initialReadyModels,
-  initialModelCount,
   initialReadyAlbums,
   initialAlbumCount,
   initialGeneratedAssetCount,
@@ -144,6 +110,7 @@ export function CustomersPageClient({
 }: CustomersPageClientProps) {
   const [payload, setPayload] = useState<CustomersPagePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [generatedAssetCount, setGeneratedAssetCount] = useState(initialGeneratedAssetCount);
 
   useEffect(() => {
     let active = true;
@@ -154,7 +121,7 @@ export function CustomersPageClient({
       controllers.add(controller);
       return controller;
     }
-    async function loadDetail(detail: "customers" | "models" | "delivery" | "assets") {
+    async function loadDetail(detail: "customers" | "delivery") {
       const controller = nextController();
       try {
         const response = await fetchAdminJson<CustomersPagePayload>(`/api/sites/${siteId}/admin/customers-page?detail=${detail}`, {
@@ -176,17 +143,9 @@ export function CustomersPageClient({
         await loadDetail("customers");
         window.setTimeout(() => {
           if (!active) return;
-          void (async () => {
-            const results = await Promise.allSettled([
-              loadDetail("models"),
-              loadDetail("delivery"),
-              loadDetail("assets")
-            ]);
-            const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
-            if (failed) throw failed.reason;
-          })().catch((error) => {
+          void loadDetail("delivery").catch((error) => {
             if (!active || isAbortError(error)) return;
-            setError(error instanceof Error ? error.message : "顾客明细加载失败。");
+            // 相册交付统计失败不阻塞客户列表与素材墙使用，素材墙内部会独立加载交付数据。
           });
         }, 0);
       } catch (error) {
@@ -204,30 +163,25 @@ export function CustomersPageClient({
 
   const derived = useMemo(() => {
     const customers = payload?.customers ?? [];
-    const customerModels = payload?.customerModels ?? [];
-    const customerAssets = payload?.customerAssets ?? [];
     const albumTotal = payload?.albumPagination?.totalCount ?? initialAlbumCount;
     const readyAlbums = payload?.albumPagination?.readyCount ?? (payload?.albums ? payload.albums.filter((album) => album.status === "ready").length : initialReadyAlbums);
     return {
       blockedCustomers: customers.filter((customer) => customer.status === "blocked").length,
       customerCount: payload ? customers.length : initialCustomerCount,
-      generatedAssets: customerAssets.filter((asset) => asset.role === "output"),
-      inputAssets: customerAssets.filter((asset) => asset.role === "input"),
       albumTotal,
       readyAlbums,
-      readyModels: payload ? customerModels.filter((model) => model.status === "ready").length : initialReadyModels,
       pastDueCustomers: customers.filter((customer) => customer.status === "past_due").length
     };
-  }, [initialAlbumCount, initialCustomerCount, initialReadyAlbums, initialReadyModels, payload]);
+  }, [initialAlbumCount, initialCustomerCount, initialReadyAlbums, payload]);
 
   return (
     <div className="grid gap-5">
       <ErpStatGrid
+        columns={3}
         items={[
           { label: "顾客", value: String(derived.customerCount), detail: `${derived.pastDueCustomers} 个逾期 / ${derived.blockedCustomers} 个封禁`, icon: Users, tone: derived.blockedCustomers ? "bad" : derived.pastDueCustomers ? "warn" : "good" },
           { label: "额度", value: String(initialAvailableCredits), detail: `${initialAvailableCredits} 可用 / ${initialReservedCredits} 预扣`, icon: UploadCloud, tone: initialReservedCredits ? "warn" : "good" },
-          { label: "模型", value: `${derived.readyModels}/${payload?.customerModels?.length || initialModelCount}`, detail: "已就绪客户模型", icon: Sparkles, tone: derived.readyModels ? "good" : "warn" },
-          { label: "相册", value: `${derived.readyAlbums}/${derived.albumTotal}`, detail: `${derived.generatedAssets.length || initialGeneratedAssetCount} 个生成输出`, icon: GalleryVerticalEnd, tone: derived.readyAlbums ? "good" : "warn" }
+          { label: "相册", value: `${derived.readyAlbums}/${derived.albumTotal}`, detail: `${generatedAssetCount} 个生成输出`, icon: GalleryVerticalEnd, tone: derived.readyAlbums ? "good" : "warn" }
         ]}
       />
 
@@ -254,27 +208,15 @@ export function CustomersPageClient({
         </div>
       </ErpSection>
 
-      <div className="grid gap-5">
-        <ErpSection description="模型训练进度、素材要求和训练就绪状态按顾客单独管理。" eyebrow="模型训练" title="客户模型">
-          {payload.customerModels ? (
-            <ModelTrainingPanel customers={payload.customers ?? []} models={payload.customerModels} siteId={siteId} />
-          ) : (
-            <LoadingSection title="客户模型" />
-          )}
-        </ErpSection>
-      </div>
-
       <ErpSection
-        description="AI 成品与客户上传素材统一展示；前台按素材直出，无相册概念。点开素材即可切换交付状态或完成审核。"
+        description="按生成图片、生成视频与客户上传分类查看；支持关键词、时间范围查询与分页浏览，点开素材可查看详情、审核或切换交付状态。"
         eyebrow="顾客素材"
         title="顾客素材墙"
       >
-        {payload.customerAssets && payload.customerModels && payload.customerAssetJobs ? (
+        {payload ? (
           <CustomerAssetWallPanel
-            assetJobs={payload.customerAssetJobs ?? []}
-            assets={payload.customerAssets}
             customers={payload.customers ?? []}
-            models={payload.customerModels}
+            onAssetCountsChange={(counts) => setGeneratedAssetCount(counts.outputImage + counts.outputVideo)}
             siteId={siteId}
           />
         ) : (

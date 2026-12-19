@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download, EyeOff, FileWarning, ImageOff, PlayCircle, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Check, Copy, Download, EyeOff, FileWarning, ImageOff, PlayCircle, Search, Trash2, X } from "lucide-react";
 import { fetchAdminJson } from "@/components/admin/admin-api-client";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { downloadCsv } from "@/components/admin/export-utils";
 import { siteAdminJsonHeaders } from "@/lib/client-csrf";
-import type { Album, AssetUpload, CustomerModel, PublicCustomer } from "@/lib/types";
+import type { Album, AssetUpload, PublicCustomer } from "@/lib/types";
 import type { JobStatus } from "@/lib/types";
-import { StatusPill } from "@/components/ui";
 
 type Tone = "good" | "warn" | "bad" | "neutral";
+type AssetKind = "all" | "output_image" | "output_video" | "input";
+type AssetCounts = { all: number; outputImage: number; outputVideo: number; input: number };
 
 type WallAsset = AssetUpload & {
   previewUrl?: string;
@@ -26,6 +28,27 @@ type WallAssetJob = {
   error?: string;
   createdAt: string;
   updatedAt: string;
+};
+
+type AssetPagination = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  query: string;
+  kind: AssetKind;
+  dateFrom: string;
+  dateTo: string;
+  counts: AssetCounts;
+};
+
+type AssetsPayload = {
+  ok?: boolean;
+  customerAssets?: WallAsset[];
+  customerAssetJobs?: WallAssetJob[];
+  assetCustomers?: PublicCustomer[];
+  assetPagination?: AssetPagination;
+  error?: string;
 };
 
 type AlbumDeliveryPayload = {
@@ -57,32 +80,44 @@ type AlbumPersistResult = {
 type WallDelivery = "ready" | "processing" | "hidden" | "failed";
 
 const deliveryMeta: Record<WallDelivery, { label: string; badge: string }> = {
-  ready: { label: "已就绪", badge: "" },
+  ready: { label: "已就绪", badge: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   processing: { label: "处理中", badge: "border-amber-200 bg-amber-50 text-amber-700" },
   hidden: { label: "已隐藏", badge: "border-zinc-200 bg-zinc-100 text-zinc-600" },
   failed: { label: "生成失败", badge: "border-rose-200 bg-rose-50 text-rose-700" }
 };
 
-const reviewMeta: Record<AssetUpload["reviewStatus"], { label: string; tone: Tone }> = {
-  approved: { label: "已通过", tone: "good" },
-  pending: { label: "待审核", tone: "warn" },
-  rejected: { label: "已拒绝", tone: "bad" }
+const reviewMeta: Record<AssetUpload["reviewStatus"], { label: string; tone: Tone; badge: string }> = {
+  approved: { label: "已通过", tone: "good", badge: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  pending: { label: "待审核", tone: "warn", badge: "border-amber-200 bg-amber-50 text-amber-700" },
+  rejected: { label: "已拒绝", tone: "bad", badge: "border-rose-200 bg-rose-50 text-rose-700" }
 };
+
+const assetTabs: Array<{ value: AssetKind; label: string; countKey: keyof AssetCounts }> = [
+  { value: "all", label: "全部", countKey: "all" },
+  { value: "output_image", label: "生成图片", countKey: "outputImage" },
+  { value: "output_video", label: "生成视频", countKey: "outputVideo" },
+  { value: "input", label: "客户上传", countKey: "input" }
+];
 
 function isVideoAsset(asset: Pick<AssetUpload, "mimeType">): boolean {
   return asset.mimeType.startsWith("video/");
 }
 
-function assetRoleLabel(asset: Pick<AssetUpload, "role" | "mimeType">): string {
-  if (asset.role === "output") return isVideoAsset(asset) ? "AI 输出视频" : "AI 输出图";
-  if (asset.role === "training_input") return "训练图";
-  return isVideoAsset(asset) ? "客户上传视频" : "客户上传源图";
+function assetTypeLabel(asset: Pick<AssetUpload, "role" | "mimeType">): string {
+  if (asset.role === "output") return isVideoAsset(asset) ? "生成视频" : "生成图片";
+  if (asset.role === "training_input") return isVideoAsset(asset) ? "训练视频" : "训练图";
+  return isVideoAsset(asset) ? "客户上传视频" : "客户上传图片";
 }
 
-function assetRoleBadge(asset: Pick<AssetUpload, "role" | "mimeType">): string {
-  if (asset.role === "output") return isVideoAsset(asset) ? "" : "border-sky-200 bg-sky-50 text-sky-700";
-  if (asset.role === "training_input") return "border-violet-200 bg-violet-50 text-violet-700";
-  return "border-amber-200 bg-amber-50 text-amber-700";
+function assetTypeBadgeClass(asset: Pick<AssetUpload, "role" | "mimeType">): string {
+  if (asset.role === "output") return isVideoAsset(asset) ? "border-violet-200 bg-violet-50 text-violet-700" : "border-sky-200 bg-sky-50 text-sky-700";
+  if (asset.role === "training_input") return "border-purple-200 bg-purple-50 text-purple-700";
+  return "border-amber-200 bg-amber-50 text-amber-800";
+}
+
+function assetExtension(asset: Pick<AssetUpload, "mimeType">): string {
+  const subtype = asset.mimeType.split("/")[1] ?? "";
+  return subtype.split("+")[0].replace(/[^a-z0-9]/gi, "").toUpperCase() || "FILE";
 }
 
 function localAssetUrl(storageKeyValue: string, search = ""): string {
@@ -100,13 +135,20 @@ function assetPosterUrl(asset: WallAsset): string {
   return localAssetUrl(asset.storageKey, "?poster=1");
 }
 
-function shortId(value: string | undefined): string {
+function shortId(value: string | undefined, maxLength = 24): string {
   if (!value) return "未关联";
-  return value.length > 24 ? `${value.slice(0, 14)}...${value.slice(-6)}` : value;
+  return value.length > maxLength ? `${value.slice(0, 14)}...${value.slice(-6)}` : value;
 }
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString("zh-CN", { hour12: false });
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN", { hour12: false });
+}
+
+function formatCompactDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function isVideoJob(job: WallAssetJob | undefined): boolean {
@@ -115,6 +157,31 @@ function isVideoJob(job: WallAssetJob | undefined): boolean {
 
 function isFailedJob(job: WallAssetJob | undefined): boolean {
   return job?.status === "failed" || job?.status === "refunded";
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError"
+    || error instanceof Error && (error.name === "AbortError" || error.message.toLowerCase().includes("aborted"));
+}
+
+function buildAssetQuery(params: {
+  page: number;
+  pageSize: number;
+  kind: AssetKind;
+  query: string;
+  dateFrom: string;
+  dateTo: string;
+}): string {
+  const search = new URLSearchParams({
+    detail: "assets",
+    assetPage: String(params.page),
+    assetPageSize: String(params.pageSize),
+    assetKind: params.kind
+  });
+  if (params.query) search.set("assetQuery", params.query);
+  if (params.dateFrom) search.set("assetDateFrom", params.dateFrom);
+  if (params.dateTo) search.set("assetDateTo", params.dateTo);
+  return search.toString();
 }
 
 function buildAlbumIndexes(albums: Album[]) {
@@ -158,11 +225,28 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
-function ThumbFallback({ video = false }: { video?: boolean }) {
+/** 损坏或缺失文件时的占位：卡片和详情弹窗共用，避免出现空白黑块和凌乱的原生破图。 */
+function BrokenAssetPlaceholder({
+  asset,
+  variant = "card"
+}: {
+  asset: Pick<WallAsset, "mimeType">;
+  variant?: "card" | "detail";
+}) {
+  const video = isVideoAsset(asset);
+  const detail = variant === "detail";
+  const dark = video || detail;
   const Icon = video ? PlayCircle : ImageOff;
   return (
-    <span className={`flex h-full w-full items-center justify-center ${video ? "bg-gradient-to-br from-[#2c3546] to-[#151b28] text-white/80" : "bg-gradient-to-br from-[#f8f9fb] to-[#eef0f4] text-[#98a2b3]"}`}>
-      <Icon className="h-6 w-6" strokeWidth={1.6} />
+    <span className={`flex h-full w-full flex-col items-center justify-center px-4 text-center ${dark ? "bg-[radial-gradient(circle_at_50%_24%,#2a3548_0%,#111827_58%,#0b1120_100%)] text-slate-200" : "bg-[radial-gradient(circle_at_50%_20%,#ffffff_0%,#f5f7fb_56%,#eef2f7_100%)] text-slate-500"}`}>
+      <span className={`grid place-items-center rounded-2xl border ${detail ? "h-16 w-16" : "h-11 w-11"} ${dark ? "border-white/15 bg-white/10" : "border-[#dfe6ef] bg-white shadow-[0_10px_26px_-18px_rgba(15,23,42,0.38)]"}`}>
+        <Icon className={detail ? "h-7 w-7" : "h-5 w-5"} strokeWidth={1.65} />
+      </span>
+      <p className={`${detail ? "mt-4 text-[14px]" : "mt-2.5 text-[11.5px]"} font-semibold`}>{video ? "视频文件不可用" : "图片文件不可用"}</p>
+      <p className={`${detail ? "mt-1 text-[12px]" : "mt-0.5 text-[10px]"} max-w-[260px] leading-[18px] opacity-75`}>文件可能已过期、已清理或存储异常</p>
+      <span className={`${detail ? "mt-3 text-[11px]" : "mt-2 text-[9.5px]"} inline-flex items-center rounded-md border px-2 py-0.5 font-mono ${dark ? "border-white/15 bg-white/5 text-slate-300" : "border-[#dfe6ef] bg-white/85 text-slate-500"}`}>
+        {assetExtension(asset)}
+      </span>
     </span>
   );
 }
@@ -173,68 +257,115 @@ function WallThumb({ asset }: { asset: WallAsset }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [asset.id, previewUrl, posterUrl]);
   const src = isVideoAsset(asset) ? posterUrl : previewUrl;
+  if (!src || failed) return <BrokenAssetPlaceholder asset={asset} />;
   return (
-    <span className="absolute inset-0">
-      {src && !failed ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt={`${assetRoleLabel(asset)}预览`} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} src={src} />
-          {isVideoAsset(asset) ? (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white">
-                <PlayCircle className="h-5 w-5" strokeWidth={1.8} />
-              </span>
-            </span>
-          ) : null}
-        </>
-      ) : (
-        <ThumbFallback video={isVideoAsset(asset)} />
-      )}
+    <span className="absolute inset-0 block bg-[#eef1f5]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img alt={`${assetTypeLabel(asset)}预览`} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} src={src} />
+      {isVideoAsset(asset) ? (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/20">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white shadow-sm">
+            <PlayCircle className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+        </span>
+      ) : null}
     </span>
   );
 }
 
-function LightboxField({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function LightboxField({ label, value, mono = false, wide = false }: { label: string; value: string; mono?: boolean; wide?: boolean }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${wide ? "col-span-2" : ""}`}>
       <p className="text-[11px] text-zinc-500">{label}</p>
-      <p className={`mt-0.5 break-words text-[13px] text-zinc-800 ${mono ? "break-all font-mono" : "font-medium"}`} title={value}>{value}</p>
+      <p className={`mt-0.5 break-words text-[13px] leading-5 text-zinc-800 ${mono ? "break-all font-mono text-[12px]" : "font-medium"}`} title={value}>{value}</p>
     </div>
   );
 }
 
 export function CustomerAssetWallPanel({
   siteId,
-  assets,
-  assetJobs = [],
   customers,
-  models = []
+  onAssetCountsChange
 }: {
   siteId: string;
-  assets: WallAsset[];
-  assetJobs?: WallAssetJob[];
   customers: PublicCustomer[];
-  models?: CustomerModel[];
+  onAssetCountsChange?: (counts: AssetCounts) => void;
 }) {
-  const [items, setItems] = useState(assets);
+  const [items, setItems] = useState<WallAsset[]>([]);
+  const [assetJobs, setAssetJobs] = useState<WallAssetJob[]>([]);
+  const [assetCustomers, setAssetCustomers] = useState<PublicCustomer[]>([]);
+  const [pagination, setPagination] = useState<AssetPagination | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [albumsLoaded, setAlbumsLoaded] = useState(false);
-  const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<"all" | "output" | "upload">("all");
-  const [shown, setShown] = useState(20);
-  const [message, setMessage] = useState("AI 成品与客户上传素材统一展示；点开素材完成交付开关或审核操作。");
+  const [queryInput, setQueryInput] = useState("");
+  const [dateFromInput, setDateFromInput] = useState("");
+  const [dateToInput, setDateToInput] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [appliedDateFrom, setAppliedDateFrom] = useState("");
+  const [appliedDateTo, setAppliedDateTo] = useState("");
+  const [filterError, setFilterError] = useState("");
+  const [kind, setKind] = useState<AssetKind>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [exporting, setExporting] = useState(false);
+  const [message, setMessage] = useState("生成图片、生成视频与客户上传分开查看；点开素材查看详情、审核或切换交付状态。");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mediaFailed, setMediaFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const countsCallbackRef = useRef(onAssetCountsChange);
 
   useEffect(() => {
-    setItems(assets);
-  }, [assets]);
+    countsCallbackRef.current = onAssetCountsChange;
+  }, [onAssetCountsChange]);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
+    const query = buildAssetQuery({ page, pageSize, kind, query: appliedQuery, dateFrom: appliedDateFrom, dateTo: appliedDateTo });
+    void fetchAdminJson<AssetsPayload>(`/api/sites/${siteId}/admin/customers-page?${query}`, {
+      ttlMs: 0,
+      timeoutMs: 15_000,
+      init: { signal: controller.signal }
+    })
+      .then((response) => {
+        if (!active) return;
+        if (!response.ok) throw new Error(response.data.error ?? "顾客素材加载失败。");
+        const data = response.data;
+        const nextPagination = data.assetPagination ?? null;
+        setItems(data.customerAssets ?? []);
+        setAssetJobs(data.customerAssetJobs ?? []);
+        setAssetCustomers(data.assetCustomers ?? []);
+        setPagination(nextPagination);
+        if (nextPagination) {
+          countsCallbackRef.current?.(nextPagination.counts);
+        }
+      })
+      .catch((error) => {
+        if (!active || isAbortError(error)) return;
+        setLoadError(error instanceof Error ? error.message : "顾客素材加载失败。");
+        setItems([]);
+        setAssetJobs([]);
+        setPagination(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [appliedDateFrom, appliedDateTo, appliedQuery, kind, page, pageSize, reloadKey, siteId]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const albumUrl = (page: number) =>
-        `/api/sites/${siteId}/admin/customers-page?detail=delivery&albumPage=${page}&albumPageSize=300`;
+      const albumUrl = (pageNumber: number) =>
+        `/api/sites/${siteId}/admin/customers-page?detail=delivery&albumPage=${pageNumber}&albumPageSize=300`;
       try {
         const first = await fetchAdminJson<AlbumDeliveryPayload>(albumUrl(1), { ttlMs: 0, timeoutMs: 15_000 });
         if (!active) return;
@@ -271,8 +402,17 @@ export function CustomerAssetWallPanel({
     };
   }, [siteId]);
 
-  const customerById = useMemo(() => new Map(customers.map((customer) => [customer.id, customer])), [customers]);
-  const modelById = useMemo(() => new Map(models.map((model) => [model.id, model])), [models]);
+  useEffect(() => {
+    setSelectedId(null);
+  }, [appliedDateFrom, appliedDateTo, appliedQuery, kind, page, pageSize]);
+
+  const customerById = useMemo(() => {
+    const map = new Map<string, PublicCustomer>();
+    for (const customer of customers) map.set(customer.id, customer);
+    for (const customer of assetCustomers) map.set(customer.id, customer);
+    return map;
+  }, [assetCustomers, customers]);
+
   const jobById = useMemo(() => {
     const map = new Map<string, WallAssetJob>();
     for (const job of assetJobs) if (!map.has(job.id)) map.set(job.id, job);
@@ -292,26 +432,8 @@ export function CustomerAssetWallPanel({
     };
   }, [albums, jobById]);
 
-  const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return items.filter((asset) => {
-      if (tab === "output" && asset.role !== "output") return false;
-      if (tab === "upload" && asset.role === "output") return false;
-      if (!normalized) return true;
-      const customer = customerById.get(asset.customerId);
-      const model = asset.customerModelId ? modelById.get(asset.customerModelId) : undefined;
-      return [asset.label, asset.id, asset.storageKey, customer?.email ?? "", customer?.name ?? "", model?.label ?? "", asset.jobId ?? ""]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalized);
-    });
-  }, [customerById, items, modelById, query, tab]);
-
-  const visible = filtered.slice(0, shown);
   const selected = selectedId ? items.find((item) => item.id === selectedId) : undefined;
-  const outputCount = items.filter((item) => item.role === "output").length;
-
-  useEffect(() => setShown(20), [query, tab]);
+  const counts: AssetCounts = pagination?.counts ?? { all: 0, outputImage: 0, outputVideo: 0, input: 0 };
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -328,27 +450,79 @@ export function CustomerAssetWallPanel({
     };
   }, [selected]);
 
-  function exportCsv() {
-    downloadCsv(
-      `${siteId}-customer-assets.csv`,
-      filtered.map((asset) => {
-        const customer = customerById.get(asset.customerId);
-        const delivery = deliveryOf(asset);
-        return {
-          素材ID: asset.id,
-          类型: assetRoleLabel(asset),
-          顾客邮箱: customer?.email ?? asset.customerId,
-          顾客名称: customer?.name ?? "",
-          名称: asset.label,
-          审核状态: reviewMeta[asset.reviewStatus].label,
-          交付状态: delivery ? deliveryMeta[delivery].label : "",
-          任务ID: asset.jobId ?? "",
-          创建时间: asset.createdAt
-        };
-      }),
-      ["素材ID", "类型", "顾客邮箱", "顾客名称", "名称", "审核状态", "交付状态", "任务ID", "创建时间"]
-    );
-    setMessage(`已导出 ${filtered.length} 条素材记录。`);
+  useEffect(() => {
+    setMediaFailed(false);
+  }, [selectedId]);
+
+  function submitSearch(event?: FormEvent) {
+    event?.preventDefault();
+    if (dateFromInput && dateToInput && dateFromInput > dateToInput) {
+      setFilterError("开始日期不能晚于结束日期。");
+      return;
+    }
+    setFilterError("");
+    setAppliedQuery(queryInput.trim());
+    setAppliedDateFrom(dateFromInput);
+    setAppliedDateTo(dateToInput);
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setQueryInput("");
+    setDateFromInput("");
+    setDateToInput("");
+    setAppliedQuery("");
+    setAppliedDateFrom("");
+    setAppliedDateTo("");
+    setKind("all");
+    setFilterError("");
+    setPage(1);
+  }
+
+  async function exportCsv() {
+    if (exporting) return;
+    setExporting(true);
+    setMessage("正在导出当前筛选条件下的素材记录…");
+    try {
+      const allAssets: WallAsset[] = [];
+      let currentPage = 1;
+      let totalPages = 1;
+      do {
+        const query = buildAssetQuery({ page: currentPage, pageSize: 100, kind, query: appliedQuery, dateFrom: appliedDateFrom, dateTo: appliedDateTo });
+        const response = await fetchAdminJson<AssetsPayload>(`/api/sites/${siteId}/admin/customers-page?${query}`, {
+          ttlMs: 0,
+          timeoutMs: 20_000
+        });
+        if (!response.ok) throw new Error(response.data.error ?? "导出失败");
+        allAssets.push(...(response.data.customerAssets ?? []));
+        totalPages = response.data.assetPagination?.totalPages ?? 1;
+        currentPage += 1;
+      } while (currentPage <= totalPages && currentPage <= 50);
+      downloadCsv(
+        `${siteId}-customer-assets.csv`,
+        allAssets.map((asset) => {
+          const customer = customerById.get(asset.customerId);
+          const delivery = deliveryOf(asset);
+          return {
+            素材ID: asset.id,
+            类型: assetTypeLabel(asset),
+            顾客邮箱: customer?.email ?? asset.customerId,
+            顾客名称: customer?.name ?? "",
+            名称: asset.label,
+            审核状态: reviewMeta[asset.reviewStatus].label,
+            交付状态: delivery ? deliveryMeta[delivery].label : "",
+            任务ID: asset.jobId ?? "",
+            创建时间: asset.createdAt
+          };
+        }),
+        ["素材ID", "类型", "顾客邮箱", "顾客名称", "名称", "审核状态", "交付状态", "任务ID", "创建时间"]
+      );
+      setMessage(`已导出 ${allAssets.length} 条素材记录。`);
+    } catch (error) {
+      setMessage(error instanceof Error ? `导出失败：${error.message}` : "导出失败，请稍后重试。");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function reviewAsset(asset: WallAsset, reviewStatus: AssetUpload["reviewStatus"]) {
@@ -364,7 +538,7 @@ export function CustomerAssetWallPanel({
       if (!response.ok || !result.asset?.reviewStatus) {
         throw new Error(result.error || "asset_review_failed");
       }
-      const nextStatus = result.asset.reviewStatus!;
+      const nextStatus = result.asset.reviewStatus;
       setItems((current) => current.map((item) => (item.id === asset.id ? { ...item, reviewStatus: nextStatus } : item)));
       setMessage(`${asset.label} 已标记为${reviewMeta[nextStatus].label}。`);
     } catch (error) {
@@ -434,8 +608,11 @@ export function CustomerAssetWallPanel({
         throw new Error(response.data.error || "customer_resource_delete_failed");
       }
       const removedAssets = new Set(response.data.deletedAssetIds ?? [asset.id]);
-      setItems((current) => current.filter((item) => !removedAssets.has(item.id)));
+      const remaining = items.filter((item) => !removedAssets.has(item.id));
+      setItems(remaining);
       if (selectedId && removedAssets.has(selectedId)) setSelectedId(null);
+      if (!remaining.length && page > 1) setPage((current) => Math.max(1, current - 1));
+      setReloadKey((current) => current + 1);
       setMessage(`已删除素材 ${asset.label}。`);
     } catch (error) {
       setMessage(error instanceof Error ? `删除失败：${error.message}` : "删除失败，请稍后重试。");
@@ -444,88 +621,130 @@ export function CustomerAssetWallPanel({
     }
   }
 
-  function tileBadge(asset: WallAsset): { label: string; className: string } | null {
-    const delivery = deliveryOf(asset);
-    if (delivery === "processing") return { label: "处理中", className: "border-amber-200 bg-amber-50 text-amber-700" };
-    if (delivery === "failed") return { label: "生成失败", className: "border-rose-200 bg-rose-50 text-rose-700" };
-    if (delivery === "hidden") return { label: "已隐藏", className: "border-zinc-200 bg-zinc-100 text-zinc-600" };
-    if (asset.reviewStatus === "pending") return { label: "待审核", className: "border-amber-200 bg-amber-50 text-amber-700" };
-    return null;
-  }
-
-  function tileSub(asset: WallAsset): string {
-    const customer = customerById.get(asset.customerId);
-    const bits = [customer?.name ?? customer?.email ?? "未知顾客", formatDate(asset.createdAt).replace(/^\d{4}\//, "")];
+  function statusBadge(asset: WallAsset): { label: string; className: string } {
     if (asset.role === "output") {
-      const delivery = deliveryOf(asset);
-      bits.push(delivery ? deliveryMeta[delivery].label : "已就绪");
-    } else {
-      bits.push(reviewMeta[asset.reviewStatus].label);
+      const delivery = deliveryOf(asset) ?? "ready";
+      if (delivery === "processing" || delivery === "failed" || delivery === "hidden") {
+        return { label: deliveryMeta[delivery].label, className: deliveryMeta[delivery].badge };
+      }
+      if (asset.reviewStatus === "pending") return { label: "待审核", className: reviewMeta.pending.badge };
+      return { label: "已就绪", className: deliveryMeta.ready.badge };
     }
-    return bits.join(" · ");
+    return { label: reviewMeta[asset.reviewStatus].label, className: reviewMeta[asset.reviewStatus].badge };
   }
-
-  const tileClass = (asset: WallAsset): string => {
-    const delivery = deliveryOf(asset);
-    if (asset.role === "output" && delivery !== "processing" && delivery !== "failed" && isVideoAsset(asset)) return "";
-    if (asset.role === "output" && delivery === "processing") return "border-[1.5px] border-dashed border-[#d5dbe4] bg-white";
-    if (asset.role === "output" && delivery === "failed") return "bg-gradient-to-br from-[#3a3f4d] to-[#22262f]";
-    if (asset.role === "output") return "";
-    return "";
-  };
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {([
-            ["all", `全部 ${items.length}`],
-            ["output", `AI 成品 ${outputCount}`],
-            ["upload", `客户上传 ${items.length - outputCount}`]
-          ] as const).map(([value, label]) => (
+        <div className="flex flex-wrap items-center gap-1 rounded-[11px] border border-[#e5eaf1] bg-[#f7f9fc] p-1">
+          {assetTabs.map((item) => (
             <button
-              className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${tab === value ? "bg-sky-50 text-sky-700" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"}`}
-              key={value}
-              onClick={() => setTab(value)}
+              aria-pressed={kind === item.value}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12.5px] font-medium transition ${kind === item.value ? "bg-white text-[#245bd3] shadow-sm ring-1 ring-[#d7e3f7]" : "text-[#667085] hover:bg-white/70 hover:text-[#344054]"}`}
+              key={item.value}
+              onClick={() => {
+                setKind(item.value);
+                setPage(1);
+              }}
               type="button"
             >
-              {label}
+              {item.label}
+              <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${kind === item.value ? "bg-[#eef4ff] text-[#245bd3]" : "bg-[#eef1f6] text-[#7c8798]"}`}>
+                {counts[item.countKey]}
+              </span>
             </button>
           ))}
         </div>
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-          <input
-            className="w-full max-w-[280px] rounded-[9px] border border-black/10 bg-white px-3 py-1.5 text-sm"
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索顾客、任务 ID、素材 ID"
-            value={query}
-          />
-          <button className="admin_btn inline-flex h-[32px] items-center gap-1.5 whitespace-nowrap" onClick={exportCsv} type="button">
-            <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-            导出 CSV
+        <button
+          className="admin_btn inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap px-3 text-[12px] disabled:opacity-55"
+          disabled={loading || exporting}
+          onClick={() => void exportCsv()}
+          type="button"
+        >
+          <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+          {exporting ? "导出中…" : "导出 CSV"}
+        </button>
+      </div>
+
+      <form className="mt-3 rounded-[12px] border border-[#e7edf4] bg-[#fbfcfe] p-3" onSubmit={submitSearch}>
+        <div className="flex flex-wrap items-end gap-2.5">
+          <label className="grid min-w-[220px] flex-1 gap-1.5 text-[11px] font-medium text-[#667085]">
+            搜索关键词
+            <input
+              className="h-[36px] w-full rounded-[9px] border border-[#d7dee8] bg-white px-3 text-[12.5px] text-[#18212f] outline-none placeholder:text-[#98a2b3] focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
+              onChange={(event) => setQueryInput(event.target.value)}
+              placeholder="顾客、任务 ID、素材 ID、名称"
+              value={queryInput}
+            />
+          </label>
+          <label className="grid gap-1.5 text-[11px] font-medium text-[#667085]">
+            开始日期
+            <input
+              className="h-[36px] rounded-[9px] border border-[#d7dee8] bg-white px-3 text-[12.5px] text-[#18212f] outline-none focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
+              onChange={(event) => setDateFromInput(event.target.value)}
+              type="date"
+              value={dateFromInput}
+            />
+          </label>
+          <span className="pb-[10px] text-[12px] text-[#98a2b3]">至</span>
+          <label className="grid gap-1.5 text-[11px] font-medium text-[#667085]">
+            结束日期
+            <input
+              className="h-[36px] rounded-[9px] border border-[#d7dee8] bg-white px-3 text-[12.5px] text-[#18212f] outline-none focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
+              onChange={(event) => setDateToInput(event.target.value)}
+              type="date"
+              value={dateToInput}
+            />
+          </label>
+          <button className="input_btn inline-flex h-[36px] items-center gap-1.5 px-4 text-[12px] disabled:opacity-55" disabled={loading} type="submit">
+            <Search className="h-3.5 w-3.5" strokeWidth={1.8} />
+            搜索
+          </button>
+          <button className="admin_btn inline-flex h-[36px] items-center px-3 text-[12px]" onClick={resetFilters} type="button">
+            重置
           </button>
         </div>
-      </div>
-      <p className="mt-2 text-xs leading-5 text-zinc-400">{message}{albumsLoaded ? "" : " · 正在加载交付状态..."}</p>
+        {filterError ? <p className="mt-2 text-[11px] text-rose-600">{filterError}</p> : null}
+      </form>
 
-      {visible.length ? (
-        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(228px,1fr))] gap-x-[18px] gap-y-5">
-          {visible.map((asset) => {
+      <p className="mt-2.5 text-xs leading-5 text-zinc-400">
+        {message}{albumsLoaded ? "" : " · 正在加载交付状态..."}{loading ? " · 列表加载中..." : ""}
+      </p>
+
+      {loadError ? (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-700">
+          <span>素材加载失败：{loadError}</span>
+          <button className="admin_btn inline-flex h-[30px] items-center px-3 text-[12px]" onClick={() => setReloadKey((current) => current + 1)} type="button">重试</button>
+        </div>
+      ) : !pagination && loading ? (
+        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-5 gap-y-6">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index}>
+              <div className="aspect-video animate-pulse rounded-[12px] bg-[#eef2f7]" />
+              <div className="mt-2 h-4 w-4/5 animate-pulse rounded bg-[#eef2f7]" />
+              <div className="mt-1.5 h-3 w-3/5 animate-pulse rounded bg-[#f1f4f8]" />
+            </div>
+          ))}
+        </div>
+      ) : items.length ? (
+        <div className={`mt-4 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-5 gap-y-6 ${loading ? "opacity-60" : ""}`}>
+          {items.map((asset) => {
             const delivery = deliveryOf(asset);
-            const badge = tileBadge(asset);
             const isProcessing = delivery === "processing";
+            const status = statusBadge(asset);
+            const customer = customerById.get(asset.customerId);
             return (
               <figure
-                className={`cursor-pointer ${delivery === "hidden" ? "opacity-70" : ""}`}
+                className={`flex min-w-0 cursor-pointer flex-col ${delivery === "hidden" ? "opacity-75" : ""}`}
                 key={asset.id}
                 onClick={() => setSelectedId(asset.id)}
-                role="button"
-                tabIndex={0}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") setSelectedId(asset.id);
                 }}
+                role="button"
+                tabIndex={0}
               >
-                <div className={`relative flex aspect-video items-center justify-center overflow-hidden rounded-[12px] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(16,24,40,0.16)] ${tileClass(asset)}`}>
+                <div className={`relative flex aspect-video items-center justify-center overflow-hidden rounded-[12px] border border-black/[0.04] bg-[#eef1f5] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(16,24,40,0.16)] ${asset.role === "output" && delivery === "processing" ? "border-dashed border-[#d5dbe4]" : ""}`}>
                   {isProcessing ? (
                     <span className="flex flex-col items-center gap-2 text-zinc-400">
                       <span className="inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] border-[#c3d4f8] border-t-sky-600" />
@@ -539,20 +758,31 @@ export function CustomerAssetWallPanel({
                   ) : (
                     <WallThumb asset={asset} />
                   )}
-                  {badge ? (
-                    <span className={`absolute right-2 top-2 inline-flex items-center whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold ${badge.className}`}>
-                      {badge.label}
-                    </span>
-                  ) : null}
-                  {asset.role !== "output" || delivery === "hidden" ? (
-                    <span className={`absolute left-2 top-2 inline-flex items-center whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold ${assetRoleBadge(asset) || "border border-white/25 bg-white/25 text-white"}`}>
-                      {asset.role === "output" ? "已隐藏" : assetRoleLabel(asset)}
-                    </span>
-                  ) : null}
+                  <span className={`absolute left-2 top-2 inline-flex max-w-[calc(100%-84px)] items-center truncate rounded-[7px] border px-2 py-1 text-[10px] font-semibold shadow-sm ${assetTypeBadgeClass(asset)}`}>
+                    {assetTypeLabel(asset)}
+                  </span>
+                  <span className={`absolute right-2 top-2 inline-flex items-center whitespace-nowrap rounded-[7px] border px-2 py-1 text-[10px] font-semibold shadow-sm ${status.className}`}>
+                    {status.label}
+                  </span>
                 </div>
-                <figcaption className="px-0.5 pt-2">
-                  <p className="truncate text-[13px] font-semibold text-zinc-900" title={asset.label}>{asset.label}</p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-zinc-500">{tileSub(asset)}</p>
+                <figcaption className="min-h-[82px] px-0.5 pt-2.5">
+                  <p className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-zinc-900" title={asset.label}>{asset.label}</p>
+                  <p className="mt-1 truncate text-[11px] text-zinc-500">
+                    {customer?.name ?? customer?.email ?? "未知顾客"} · {formatCompactDate(asset.createdAt)}
+                  </p>
+                  <div className="mt-1.5 flex min-h-[20px] flex-wrap gap-1 overflow-hidden">
+                    <span className="inline-flex max-w-full items-center truncate rounded-[5px] border border-[#e5eaf1] bg-[#f8fafc] px-1.5 py-0.5 font-mono text-[9.5px] text-[#667085]" title={asset.id}>
+                      ID {shortId(asset.id, 20)}
+                    </span>
+                    {asset.jobId ? (
+                      <span className="inline-flex max-w-full items-center truncate rounded-[5px] border border-[#e5eaf1] bg-[#f8fafc] px-1.5 py-0.5 font-mono text-[9.5px] text-[#667085]" title={asset.jobId}>
+                        任务 {shortId(asset.jobId, 18)}
+                      </span>
+                    ) : null}
+                    {asset.tags?.slice(0, 2).map((tag) => (
+                      <span className="inline-flex items-center rounded-[5px] border border-[#dbe7ff] bg-[#f4f8ff] px-1.5 py-0.5 text-[9.5px] text-[#245bd3]" key={tag}>#{tag}</span>
+                    ))}
+                  </div>
                 </figcaption>
               </figure>
             );
@@ -560,53 +790,80 @@ export function CustomerAssetWallPanel({
         </div>
       ) : (
         <div className="mt-4 rounded-[12px] border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center text-sm text-zinc-500">
-          当前筛选下没有素材。客户上传素材或任务生成结果后会出现在这里。
+          当前筛选下没有素材。可调整搜索词或时间范围，或切换素材分类。
         </div>
       )}
-      {shown < filtered.length ? (
-        <div className="mt-5 text-center">
-          <button className="admin_btn inline-flex h-[34px] items-center" onClick={() => setShown((current) => current + 20)} type="button">
-            加载更多
-          </button>
-          <span className="ml-3 text-xs text-zinc-400">已显示 {Math.min(shown, filtered.length)} / {filtered.length} 条</span>
-        </div>
-      ) : (
-        <div className="mt-5 text-center text-xs text-zinc-400">已显示全部 {filtered.length} 条</div>
-      )}
+
+      {pagination ? (
+        <AdminPagination
+          onPageChange={setPage}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+          page={pagination.page}
+          pageSize={pageSize}
+          total={pagination.total}
+        />
+      ) : null}
 
       {selected ? (() => {
         const customer = customerById.get(selected.customerId);
-        const model = selected.customerModelId ? modelById.get(selected.customerModelId) : undefined;
         const delivery = deliveryOf(selected);
         const isOutput = selected.role === "output";
         const album = isOutput ? albumForOutput(albums, selected) : undefined;
         const job = selected.jobId ? jobById.get(selected.jobId) : undefined;
         const previewUrl = assetPreviewUrl(selected);
         const posterUrl = isVideoAsset(selected) ? assetPosterUrl(selected) : "";
+        const status = statusBadge(selected);
+        const tags = selected.tags?.length ? selected.tags.join(" / ") : "无";
         return (
-          <div aria-label="素材详情" aria-modal="true" className="fixed inset-0 z-[1300] flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-[2px]" onClick={(event) => { if (event.target === event.currentTarget) setSelectedId(null); }} role="dialog">
-            <div className="flex max-h-[92dvh] w-full max-w-[880px] overflow-hidden rounded-[16px] bg-white shadow-2xl">
-              <div className="relative hidden min-h-[340px] flex-[1.4] items-center justify-center bg-[#0b1120] sm:flex">
-                {previewUrl && isVideoAsset(selected) ? (
-                  <video className="max-h-[62dvh] w-full bg-black object-contain" controls poster={posterUrl || undefined} preload="metadata" src={previewUrl} />
-                ) : previewUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img alt={selected.label} className="max-h-[62dvh] w-full object-contain" src={previewUrl} />
+          <div
+            aria-label="素材详情"
+            aria-modal="true"
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-zinc-950/65 p-4 backdrop-blur-[3px]"
+            onClick={(event) => { if (event.target === event.currentTarget) setSelectedId(null); }}
+            role="dialog"
+          >
+            <div className="flex max-h-[92dvh] w-[min(1180px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] bg-white shadow-2xl sm:flex-row">
+              <div className="relative flex min-h-[260px] min-w-0 flex-[1.55] items-center justify-center bg-[#0b1120] sm:min-h-[480px]">
+                {mediaFailed || !previewUrl ? (
+                  <BrokenAssetPlaceholder asset={selected} variant="detail" />
+                ) : isVideoAsset(selected) ? (
+                  <video
+                    className="max-h-[82dvh] w-full bg-black object-contain"
+                    controls
+                    onError={() => setMediaFailed(true)}
+                    poster={posterUrl || undefined}
+                    preload="metadata"
+                    src={previewUrl}
+                  />
                 ) : (
-                  <ThumbFallback video={isVideoAsset(selected)} />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img alt={selected.label} className="max-h-[82dvh] w-full object-contain" onError={() => setMediaFailed(true)} src={previewUrl} />
                 )}
+                <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+                  <span className={`inline-flex items-center rounded-[7px] border px-2 py-1 text-[10px] font-semibold shadow-sm ${assetTypeBadgeClass(selected)}`}>
+                    {assetTypeLabel(selected)}
+                  </span>
+                  <span className={`inline-flex items-center rounded-[7px] border px-2 py-1 text-[10px] font-semibold shadow-sm ${status.className}`}>
+                    {status.label}
+                  </span>
+                </div>
               </div>
-              <div className="flex min-w-[290px] flex-1 flex-col gap-3 overflow-y-auto p-6">
+              <div className="flex min-h-0 w-full min-w-0 flex-col overflow-y-auto p-6 sm:w-[410px] sm:shrink-0">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="min-w-0 break-words pr-2 text-[15.5px] font-bold leading-6 text-zinc-950">{selected.label}</h3>
+                  <h3 className="min-w-0 break-words pr-2 text-[16px] font-bold leading-6 text-zinc-950">{selected.label}</h3>
                   <button aria-label="关闭" className="shrink-0 rounded-[8px] p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" onClick={() => setSelectedId(null)} type="button">
                     <X className="h-4 w-4" strokeWidth={1.8} />
                   </button>
                 </div>
-                <p className="text-[12.5px] text-zinc-500">{customer?.name ?? "未命名顾客"} · {customer?.email ?? selected.customerId}</p>
+                <p className="mt-1.5 break-words text-[12.5px] leading-5 text-zinc-500">
+                  {customer?.name ?? "未命名顾客"} · {customer?.email ?? selected.customerId}
+                </p>
                 {isOutput ? (
-                  <p className="flex items-center gap-1.5 font-mono text-[10.5px] text-zinc-400">
-                    任务 {shortId(selected.jobId)}
+                  <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[10.5px] text-zinc-400">
+                    任务 {selected.jobId ?? "未关联"}
                     {selected.jobId ? (
                       <button
                         aria-label="复制任务 ID"
@@ -623,13 +880,18 @@ export function CustomerAssetWallPanel({
                     ) : null}
                   </p>
                 ) : null}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-zinc-100 pt-3">
-                  <LightboxField label="素材 ID" mono value={shortId(selected.id)} />
-                  <LightboxField label="文件类型" value={selected.mimeType} />
-                  <LightboxField label="创建时间" value={formatDate(selected.createdAt)} />
-                  <LightboxField label="模型" value={model ? `${model.label} / ${model.status}` : "未关联"} />
+                <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-zinc-100 pt-4">
+                  <LightboxField label="素材类型" value={assetTypeLabel(selected)} />
+                  <LightboxField label="文件类型" mono value={selected.mimeType} />
+                  <LightboxField label="创建时间" value={formatDate(selected.createdAt)} wide />
+                  <LightboxField label="素材 ID" mono value={selected.id} wide />
+                  <LightboxField label="顾客 ID" mono value={selected.customerId} wide />
+                  {selected.jobId ? <LightboxField label="任务 ID" mono value={selected.jobId} wide /> : null}
+                  <LightboxField label="审核状态" value={reviewMeta[selected.reviewStatus].label} />
+                  {isOutput ? <LightboxField label="交付状态" value={deliveryMeta[delivery ?? "ready"].label} /> : null}
+                  <LightboxField label="素材标签" value={tags} wide={!isOutput} />
                 </div>
-                <div className="border-t border-zinc-100 pt-3">
+                <div className="mt-4 border-t border-zinc-100 pt-3">
                   {isOutput ? (
                     delivery === "processing" ? (
                       <div className="rounded-[10px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] leading-5 text-amber-700">
@@ -663,12 +925,7 @@ export function CustomerAssetWallPanel({
                         {!album ? <p className="mt-1.5 text-[11px] text-zinc-400">该素材未关联相册交付记录，暂不支持在此切换。</p> : null}
                       </div>
                     )
-                  ) : (
-                    <div>
-                      <p className="mb-1.5 text-[11.5px] font-semibold text-zinc-500">审核状态</p>
-                      <StatusPill label={reviewMeta[selected.reviewStatus].label} tone={reviewMeta[selected.reviewStatus].tone} />
-                    </div>
-                  )}
+                  ) : null}
                 </div>
                 <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-3">
                   {isOutput && selected.previewUrl ? (
