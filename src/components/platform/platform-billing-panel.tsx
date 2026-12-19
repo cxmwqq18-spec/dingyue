@@ -12,6 +12,7 @@ import {
   WorkbenchTableShell
 } from "@/components/admin/design-workbench";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 import { money } from "@/lib/ops";
 import { PlatformSiteAdminLink } from "@/components/platform/platform-site-admin-link";
 
@@ -63,6 +64,8 @@ export function PlatformBillingPanel({
         .includes(normalized);
     });
   }, [connectStatus, launchState, query, snapshots]);
+
+  const pager = usePlatformListPagination(filtered, `${query}|${connectStatus}|${launchState}`);
 
   function reset() {
     setQuery("");
@@ -145,7 +148,7 @@ export function PlatformBillingPanel({
       <WorkbenchTableShell>
         <WorkbenchTableHeader className="md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_0.42fr_0.42fr_180px]" columns={["店铺 / 主域名", "Connect", "套餐/订阅", "收入", "入口"]} />
         {filtered.length ? (
-          filtered.map((snapshot) => {
+          pager.pageItems.map((snapshot) => {
             const launchable = snapshot.site.connect.chargesEnabled && snapshot.site.connect.payoutsEnabled;
             return (
               <WorkbenchTableRow className="md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_0.42fr_0.42fr_180px]" key={snapshot.site.id}>
@@ -190,6 +193,7 @@ export function PlatformBillingPanel({
           <div className="px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的收款站点记录。</div>
         )}
       </WorkbenchTableShell>
+      <PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="个站点" />
     </div>
   );
 }

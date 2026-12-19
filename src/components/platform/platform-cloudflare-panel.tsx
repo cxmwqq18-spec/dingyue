@@ -22,6 +22,7 @@ import {
   ErpToolbarField
 } from "@/components/admin/erp-primitives";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 
 type CloudflareAccountRow = {
   id: string;
@@ -97,6 +98,8 @@ export function PlatformCloudflarePanel({
       return [account.label, account.email, account.accountId, account.status.apiTokenPreview].join(" ").toLowerCase().includes(normalized);
     });
   }, [query, status.accounts]);
+
+  const pager = usePlatformListPagination(filtered, query);
 
   function edit(account: CloudflareAccountRow) {
     setForm({ id: account.id, label: account.label, email: account.email, accountId: account.accountId, apiToken: "", makeCurrent: account.isCurrent });
@@ -266,7 +269,7 @@ export function PlatformCloudflarePanel({
           />
           <WorkbenchTableShell>
             <WorkbenchTableHeader className="md:grid-cols-[minmax(170px,1fr)_minmax(150px,0.75fr)_minmax(140px,0.65fr)_260px]" columns={["账号", "Account ID", "状态", "操作"]} />
-            {filtered.length ? filtered.map((account) => (
+            {filtered.length ? pager.pageItems.map((account) => (
               <WorkbenchTableRow className="md:grid-cols-[minmax(170px,1fr)_minmax(150px,0.75fr)_minmax(140px,0.65fr)_260px]" key={account.id}>
                 <div className="min-w-0">
                   <div className="truncate text-[14px] font-semibold text-[#18212f]">{account.label}</div>
@@ -298,6 +301,7 @@ export function PlatformCloudflarePanel({
               <div className="px-5 py-10 text-center text-[13px] text-[#98a2b3]">暂无 Cloudflare 账号。</div>
             )}
           </WorkbenchTableShell>
+          <PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="个账号" />
         </ErpSection>
       </div>
     </div>

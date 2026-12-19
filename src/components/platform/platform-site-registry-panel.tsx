@@ -10,6 +10,7 @@ import {
   WorkbenchSelect
 } from "@/components/admin/design-workbench";
 import { PlatformSiteAdminLink } from "@/components/platform/platform-site-admin-link";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 
 type PlatformSiteSnapshot = {
   site: {
@@ -109,6 +110,11 @@ export function PlatformSiteRegistryPanel({
       return true;
     });
   }, [filters, snapshots]);
+
+  const pager = usePlatformListPagination(
+    filteredSnapshots,
+    `${filters.title}|${filters.owner}|${filters.email}|${filters.domain}|${filters.status}|${filters.chargeState}`
+  );
 
   const notReadyCount = filteredSnapshots.filter((snapshot) => !snapshot.site.connect.chargesEnabled).length;
   const quickFilterCounts: Record<QuickFilterKey, number> = {
@@ -282,7 +288,7 @@ export function PlatformSiteRegistryPanel({
 
       <div className="grid gap-3">
         {filteredSnapshots.length ? (
-          filteredSnapshots.map((snapshot, index) => {
+          pager.pageItems.map((snapshot, index) => {
             const storefrontHref = `/site/${snapshot.site.slug}`;
             return (
               <SiteRegistryRowCard
@@ -294,7 +300,7 @@ export function PlatformSiteRegistryPanel({
                 domainCount={snapshot.domains.length}
                 enabledAppCount={snapshot.enabledAppCount}
                 healthScore={snapshot.healthScore}
-                index={index + 1}
+                index={(pager.page - 1) * pager.pageSize + index + 1}
                 jobCount={snapshot.jobCount}
                 key={snapshot.site.id}
                 name={snapshot.site.name}
@@ -353,8 +359,10 @@ export function PlatformSiteRegistryPanel({
         )}
       </div>
 
+      <PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="个店铺" />
+
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#e6ebf2] bg-[#fbfcfe] px-4 py-3 text-[12px] text-[#667085]">
-        <span>{`已显示 ${filteredSnapshots.length} / ${snapshots.length} 个店铺`}</span>
+        <span>{`已筛选 ${filteredSnapshots.length} / 共 ${snapshots.length} 个店铺`}</span>
         <span className="font-mono text-[11px] text-[#98a2b3]">platform tenant registry</span>
       </div>
     </div>

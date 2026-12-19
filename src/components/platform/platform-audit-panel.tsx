@@ -12,6 +12,7 @@ import {
   WorkbenchTableShell
 } from "@/components/admin/design-workbench";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 import {
   auditToneOptions,
   formatAuditDateTime,
@@ -49,6 +50,8 @@ export function PlatformAuditPanel({
       return [item.label, eventLabel, item.detail, objectLabel, item.tone, toneLabel].join(" ").toLowerCase().includes(normalized);
     });
   }, [items, query, tone]);
+
+  const pager = usePlatformListPagination(filtered, `${query}|${tone}`);
 
   function reset() {
     setQuery("");
@@ -116,7 +119,7 @@ export function PlatformAuditPanel({
       <WorkbenchTableShell>
         <WorkbenchTableHeader className="md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_0.36fr_0.56fr]" columns={["操作事件", "影响对象", "状态", "发生时间"]} />
         {filtered.length ? (
-          filtered.map((item) => (
+          pager.pageItems.map((item) => (
             <WorkbenchTableRow className="md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_0.36fr_0.56fr]" key={item.id}>
               <div className="min-w-0">
                 <div className="truncate text-[13px] font-medium text-[#18212f]">{labelAuditEvent(item.label)}</div>
@@ -152,6 +155,7 @@ export function PlatformAuditPanel({
           </div>
         )}
       </WorkbenchTableShell>
+      <PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="条记录" />
     </div>
   );
 }

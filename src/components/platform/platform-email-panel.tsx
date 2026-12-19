@@ -23,6 +23,7 @@ import {
   ErpToolbarField
 } from "@/components/admin/erp-primitives";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 
 type EmailTone = "good" | "warn" | "bad" | "neutral";
 
@@ -290,6 +291,9 @@ export function PlatformEmailPanel({
     });
   }, [filter, query, rowMessageBySite, status.sites]);
 
+  const configPager = usePlatformListPagination(resendConfigChoices, `${resendConfigChoices.length}`);
+  const sitesPager = usePlatformListPagination(filteredSites, `${query}|${filter}`);
+
   async function refreshStatus(options: { silent?: boolean } = {}) {
     setLoading(true);
     const response = await fetch("/api/platform/email", { cache: "no-store", credentials: "same-origin" });
@@ -493,12 +497,13 @@ export function PlatformEmailPanel({
           <div className="grid gap-4">
             <WorkbenchTableShell className="rounded-[8px]">
               <WorkbenchTableHeader className="md:grid-cols-[minmax(150px,0.8fr)_minmax(210px,1fr)_minmax(160px,0.8fr)_minmax(130px,0.55fr)]" columns={["账号", "默认 From / Reply-To", "Domains", "状态"]} />
-              {resendConfigChoices.map((config, index) => {
+              {configPager.pageItems.map((config, index) => {
+                const actualIndex = (configPager.page - 1) * configPager.pageSize + index;
                 const domains = config.domains ?? (config.id === "default" ? status.domains : []);
                 return (
                   <WorkbenchTableRow className="md:grid-cols-[minmax(150px,0.8fr)_minmax(210px,1fr)_minmax(160px,0.8fr)_minmax(130px,0.55fr)]" key={config.id}>
                     <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-[#18212f]">{configLabel(config, index)}</div>
+                      <div className="truncate text-[13px] font-semibold text-[#18212f]">{configLabel(config, actualIndex)}</div>
                       <div className="mt-1 truncate font-mono text-[11px] text-[#98a2b3]">{config.apiKeyConfigured ? config.apiKeyPreview : "missing api key"}</div>
                     </div>
                     <div className="min-w-0">
@@ -519,6 +524,7 @@ export function PlatformEmailPanel({
                 );
               })}
             </WorkbenchTableShell>
+            <PlatformListPager onPageChange={configPager.setPage} onPageSizeChange={configPager.setPageSize} page={configPager.page} pageCount={configPager.pageCount} pageSize={configPager.pageSize} total={configPager.total} unit="个 Resend 配置" />
             <ErpFormGrid>
               <ErpField label="Resend API Key">
                 <ErpInput autoComplete="off" onChange={(event) => setApiKey(event.target.value)} placeholder={status.config.apiKeyConfigured ? "留空则保留当前密钥" : "re_..."} type="password" value={apiKey} />
@@ -592,7 +598,7 @@ export function PlatformEmailPanel({
         <WorkbenchTableShell>
           <WorkbenchTableHeader className="md:grid-cols-[minmax(190px,0.95fr)_minmax(190px,0.9fr)_minmax(150px,0.72fr)_minmax(150px,0.65fr)_minmax(260px,1fr)_minmax(110px,max-content)]" columns={["店铺 / 主域名", "发件邮箱", "Resend 配置", "测试状态", "测试结果", "操作"]} />
           {filteredSites.length ? (
-            filteredSites.map((row) => {
+            sitesPager.pageItems.map((row) => {
               const selectedConfig = selectedConfigForSite(row, resendConfigChoices, selectedConfigBySite);
               const rowTestState = testingSiteId === row.site.id ? "sending" : testStateForRow(row, rowMessageBySite[row.site.id]);
               const rowTestMessage = testMessageForRow(row, rowMessageBySite[row.site.id]);
@@ -649,6 +655,7 @@ export function PlatformEmailPanel({
             <div className="px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的邮箱检测记录。</div>
           )}
         </WorkbenchTableShell>
+        <PlatformListPager onPageChange={sitesPager.setPage} onPageSizeChange={sitesPager.setPageSize} page={sitesPager.page} pageCount={sitesPager.pageCount} pageSize={sitesPager.pageSize} total={sitesPager.total} unit="个站点" />
       </ErpSection>
     </div>
   );

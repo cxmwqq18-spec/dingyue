@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloudDownload, Eye, EyeOff, Link2, ReceiptText, RefreshCw, Save, Trash2 } from "lucide-react";
 import { WorkbenchActionButton, WorkbenchTableHeader, WorkbenchTableRow, WorkbenchTableShell } from "@/components/admin/design-workbench";
 import { ErpCheckboxRow, ErpField, ErpFormGrid, ErpInput, ErpSection, ErpToolbar, ErpToolbarField } from "@/components/admin/erp-primitives";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 import { platformJsonHeaders } from "@/lib/client-csrf";
 import { platformAiProviderTypeLabel } from "@/lib/ai-provider-type";
 
@@ -398,6 +399,11 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
     () => relayRows.reduce((total, relay) => total + (payload.providers?.[relay.id]?.length ?? 0), 0),
     [payload.providers, relayRows]
   );
+  const relayPager = usePlatformListPagination(relayRows, `${relayRows.length}`);
+  const planEntries = useMemo(() => plan?.entries ?? [], [plan]);
+  const planPager = usePlatformListPagination(planEntries, plan ? `${plan.relayId}|${plan.entries.length}` : "");
+  const pricingSamples = useMemo(() => pricing?.samples ?? [], [pricing]);
+  const pricingPager = usePlatformListPagination(pricingSamples, pricing ? `${pricing.total}|${pricing.matched}|${pricing.samples.length}` : "");
 
   return (
     <ErpSection
@@ -448,7 +454,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
       <div className="mt-4">
         <WorkbenchTableShell>
           <WorkbenchTableHeader className="md:grid-cols-[minmax(180px,0.8fr)_minmax(200px,1fr)_minmax(150px,0.6fr)_minmax(220px,0.9fr)_minmax(280px,1.2fr)]" columns={["中转平台", "平台地址", "模型目录", "上次同步", "操作"]} />
-          {relayRows.length ? relayRows.map((relay) => {
+          {relayRows.length ? relayPager.pageItems.map((relay) => {
             const synced = payload.providers?.[relay.id] ?? [];
             return (
               <WorkbenchTableRow className="md:grid-cols-[minmax(180px,0.8fr)_minmax(200px,1fr)_minmax(150px,0.6fr)_minmax(220px,0.9fr)_minmax(280px,1.2fr)]" key={relay.id}>
@@ -469,6 +475,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
             <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">还没有中转平台连接。新增中转平台后即可读取上游模型目录并同步为平台通道。</div>
           )}
         </WorkbenchTableShell>
+        <PlatformListPager onPageChange={relayPager.setPage} onPageSizeChange={relayPager.setPageSize} page={relayPager.page} pageCount={relayPager.pageCount} pageSize={relayPager.pageSize} total={relayPager.total} unit="个中转平台" />
       </div>
 
       {plan ? (
@@ -479,7 +486,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
           </div>
           <WorkbenchTableShell>
             <WorkbenchTableHeader className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(120px,0.7fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" columns={["上游模型 ID", "能力类型", "适配协议", "上游计费", "动作", "说明"]} />
-            {plan.entries.map((entry) => (
+            {planPager.pageItems.map((entry) => (
               <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(110px,0.6fr)_minmax(150px,0.8fr)_minmax(120px,0.7fr)_minmax(90px,0.5fr)_minmax(200px,1fr)]" key={`${entry.action}:${entry.upstreamModelId}`}>
                 <div className="truncate font-mono text-[12px] text-[#18212f]">{entry.upstreamModelId || "(未知)"}</div>
                 <div><StatusPill label={platformAiProviderTypeLabel(entry.providerType)} tone={entry.providerType === "video" ? "neutral" : "good"} /></div>
@@ -490,6 +497,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
               </WorkbenchTableRow>
             ))}
           </WorkbenchTableShell>
+          <PlatformListPager onPageChange={planPager.setPage} onPageSizeChange={planPager.setPageSize} page={planPager.page} pageCount={planPager.pageCount} pageSize={planPager.pageSize} total={planPager.total} unit="条差异" />
           {plan.pricing ? <p className="mt-2 text-[11px] leading-5 text-[#667085]">{plan.pricing.ok ? `上游计费元数据：读取 ${plan.pricing.total} 条，命中本次目录 ${plan.pricing.matched} 个模型。` : `上游计费元数据未同步：${plan.pricing.message}`}</p> : null}
         </div>
       ) : null}
@@ -505,7 +513,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
           <p className="mb-3 text-[11px] leading-5 text-[#667085]">{pricing.message}。这里只用于判断模型是按次还是按秒计费；客户价格仍按平台积分规则计算。</p>
           <WorkbenchTableShell>
             <WorkbenchTableHeader className="md:grid-cols-[minmax(200px,1.2fr)_minmax(120px,0.6fr)_minmax(260px,1.6fr)]" columns={["上游模型 ID", "计费形态", "上游表达式"]} />
-            {pricing.samples.map((sample) => (
+            {pricingPager.pageItems.map((sample) => (
               <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(120px,0.6fr)_minmax(260px,1.6fr)]" key={`pricing:${sample.modelName}`}>
                 <div className="truncate font-mono text-[12px] text-[#18212f]">{sample.modelName}</div>
                 <div><StatusPill label={sample.billingMode === "per_second" ? "Per second" : "Per request"} tone={sample.billingMode === "per_second" ? "warn" : "neutral"} /></div>
@@ -513,11 +521,85 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
               </WorkbenchTableRow>
             ))}
           </WorkbenchTableShell>
+          <PlatformListPager onPageChange={pricingPager.setPage} onPageSizeChange={pricingPager.setPageSize} page={pricingPager.page} pageCount={pricingPager.pageCount} pageSize={pricingPager.pageSize} total={pricingPager.total} unit="条计费样例" />
         </div>
       ) : null}
 
       <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
     </ErpSection>
+  );
+}
+
+type SyncResultListItem = {
+  key: string;
+  modelId: string;
+  type?: string;
+  note?: string;
+};
+
+function syncResultTypeLabel(type?: string) {
+  if (type === "video") return "视频";
+  if (type === "image") return "生图";
+  if (type === "text") return "文本";
+  if (type === "audio") return "音频";
+  return type || "未知";
+}
+
+function SyncResultRow({ item }: { item: SyncResultListItem }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2f6] px-3 py-2 text-[12px] first:border-t-0">
+      <span className="font-mono text-[12px] text-[#18212f]">{item.modelId}</span>
+      <StatusPill label={syncResultTypeLabel(item.type)} tone={item.type === "video" ? "neutral" : "good"} />
+      {item.note ? <span className="min-w-0 flex-1 truncate text-[11px] text-[#667085]" title={item.note}>{item.note}</span> : null}
+    </div>
+  );
+}
+
+function SyncResultGroup({
+  title,
+  items,
+  emptyText,
+  collapsible = false,
+  filtering,
+  resetKey
+}: {
+  title: string;
+  items: SyncResultListItem[];
+  emptyText: string;
+  collapsible?: boolean;
+  filtering: boolean;
+  resetKey: string;
+}) {
+  const pager = usePlatformListPagination(items, resetKey);
+  const content = pager.total ? (
+    <>
+      <div className="max-h-[320px] overflow-y-auto">
+        {pager.pageItems.map((item) => <SyncResultRow item={item} key={item.key} />)}
+      </div>
+      <div className="border-t border-[#eef2f6] px-3 pb-2">
+        <PlatformListPager compact onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="条" />
+      </div>
+    </>
+  ) : (
+    <p className="border-t border-[#eef2f6] px-3 py-2 text-[11px] text-[#98a2b3]">{emptyText}</p>
+  );
+
+  if (collapsible) {
+    return (
+      <details className="rounded-[8px] border border-[#e6ebf2] bg-white" open={filtering || undefined}>
+        <summary className="cursor-pointer bg-[#fbfcfe] px-3 py-2 text-[12px] font-semibold text-[#1d2939]">{title}<span className="ml-1.5 text-[#98a2b3]">({items.length})</span></summary>
+        {content}
+      </details>
+    );
+  }
+
+  return (
+    <div className="rounded-[8px] border border-[#e6ebf2] bg-white">
+      <div className="flex items-center justify-between gap-2 bg-[#fbfcfe] px-3 py-2">
+        <span className="text-[12px] font-semibold text-[#1d2939]">{title}<span className="ml-1.5 text-[#98a2b3]">({items.length})</span></span>
+      </div>
+      {content}
+    </div>
   );
 }
 
@@ -536,47 +618,48 @@ function SyncResultCard({ result, onClose }: { result: RelaySyncResult; onClose:
   const hiddenMatched = hidden.filter((item) => matches(item.modelId, item.capability, item.hiddenReason, item.reason));
   const filtering = Boolean(query);
   const anyMatch = created.length + updated.length + removed.length + unchanged.length + hiddenMatched.length > 0;
-  const typeLabel = (type?: string) => {
-    if (type === "video") return "视频";
-    if (type === "image") return "生图";
-    if (type === "text") return "文本";
-    if (type === "audio") return "音频";
-    return type || "未知";
-  };
-  const row = (key: string, modelId: string, type: string | undefined, note?: string) => (
-    <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2f6] px-3 py-2 text-[12px] first:border-t-0" key={key}>
-      <span className="font-mono text-[12px] text-[#18212f]">{modelId}</span>
-      <StatusPill label={typeLabel(type)} tone={type === "video" ? "neutral" : "good"} />
-      {note ? <span className="min-w-0 flex-1 truncate text-[11px] text-[#667085]" title={note}>{note}</span> : null}
-    </div>
-  );
-  const group = (key: string, title: string, rows: ReactNode[], emptyText: string, collapsible = false) => {
-    if (!rows.length && (!filtering || !filter) && collapsible) return null;
-    return (
-      <div className="rounded-[8px] border border-[#e6ebf2] bg-white" key={key}>
-        <div className="flex items-center justify-between gap-2 bg-[#fbfcfe] px-3 py-2">
-          <span className="text-[12px] font-semibold text-[#1d2939]">{title}<span className="ml-1.5 text-[#98a2b3]">({rows.length})</span></span>
-          {collapsible && !filtering ? <span className="text-[11px] text-[#98a2b3]">展开查看（可用上方搜索直接定位）</span> : null}
-        </div>
-        {rows.length ? <div className="max-h-[260px] overflow-y-auto">{rows}</div> : <p className="border-t border-[#eef2f6] px-3 py-2 text-[11px] text-[#98a2b3]">{emptyText}</p>}
-      </div>
-    );
-  };
-  const createdRows = created.map((entry) => row(`c:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, [
-    "新增 · 默认停用",
-    entry.billingMode ? (entry.billingMode === "per_second" ? "按秒" : "按次") : "",
-    entry.billingExpr ?? "",
-    entry.reason ?? ""
-  ].filter(Boolean).join(" · ")));
-  const updatedRows = updated.map((entry) => row(`u:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, [
-    "更新",
-    entry.capabilityChanges?.length ? `能力项 ${entry.capabilityChanges.length} 项` : "",
-    entry.imageCapabilityChanges?.length ? `生图档位 ${entry.imageCapabilityChanges.length} 项` : "",
-    entry.reason ?? ""
-  ].filter(Boolean).join(" · ")));
-  const removedRows = removed.map((entry) => row(`r:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, `下架/移除 · ${entry.reason || "上游已下线"}`));
-  const hiddenRows = hiddenMatched.map((item) => row(`h:${item.modelId}`, item.modelId, item.capability, `跳过（隐藏模型）· ${item.hiddenReason || item.reason || ""}`));
-  const unchangedRows = unchanged.map((entry) => row(`n:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, entry.reason || "无变化"));
+
+  const createdItems: SyncResultListItem[] = created.map((entry) => ({
+    key: `c:${entry.upstreamModelId}`,
+    modelId: entry.upstreamModelId,
+    type: entry.providerType,
+    note: [
+      "新增 · 默认停用",
+      entry.billingMode ? (entry.billingMode === "per_second" ? "按秒" : "按次") : "",
+      entry.billingExpr ?? "",
+      entry.reason ?? ""
+    ].filter(Boolean).join(" · ")
+  }));
+  const updatedItems: SyncResultListItem[] = updated.map((entry) => ({
+    key: `u:${entry.upstreamModelId}`,
+    modelId: entry.upstreamModelId,
+    type: entry.providerType,
+    note: [
+      "更新",
+      entry.capabilityChanges?.length ? `能力项 ${entry.capabilityChanges.length} 项` : "",
+      entry.imageCapabilityChanges?.length ? `生图档位 ${entry.imageCapabilityChanges.length} 项` : "",
+      entry.reason ?? ""
+    ].filter(Boolean).join(" · ")
+  }));
+  const removedItems: SyncResultListItem[] = removed.map((entry) => ({
+    key: `r:${entry.upstreamModelId}`,
+    modelId: entry.upstreamModelId,
+    type: entry.providerType,
+    note: `下架/移除 · ${entry.reason || "上游已下线"}`
+  }));
+  const hiddenItems: SyncResultListItem[] = hiddenMatched.map((item) => ({
+    key: `h:${item.modelId}`,
+    modelId: item.modelId,
+    type: item.capability,
+    note: `跳过（隐藏模型）· ${item.hiddenReason || item.reason || ""}`
+  }));
+  const unchangedItems: SyncResultListItem[] = unchanged.map((entry) => ({
+    key: `n:${entry.upstreamModelId}`,
+    modelId: entry.upstreamModelId,
+    type: entry.providerType,
+    note: entry.reason || "无变化"
+  }));
+  const filterKey = `${query}|${filtering ? "1" : "0"}`;
 
   return (
     <div className="mt-4 rounded-[8px] border border-[#e6ebf2] bg-white p-4">
@@ -610,20 +693,14 @@ function SyncResultCard({ result, onClose }: { result: RelaySyncResult; onClose:
       {applied.created > 0 ? <p className="mb-3 text-[11px] leading-5 text-[#667085]">新增通道默认停用，确认能力与计价后到上方「AI 配置面板 / 模型与供应商」里启用才会对客户展示。</p> : null}
       {filtering && !anyMatch ? <p className="mb-3 rounded-[6px] bg-[#fff7f8] px-3 py-2 text-[12px] text-[#b42318]">本次同步的新增、更新、下架、隐藏跳过和未变列表中都没有匹配「{filter.trim()}」的模型。</p> : null}
       <div className="space-y-3">
-        {group("created", "新增模型（本次同步）", createdRows, "本次没有新增模型。")}
-        {group("updated", "更新模型（本次同步）", updatedRows, "本次没有更新模型。")}
-        {group("removed", "下架 / 移除模型（本次同步）", removedRows, "本次没有下架/移除模型。")}
+        <SyncResultGroup emptyText="本次没有新增模型。" filtering={filtering} items={createdItems} resetKey={`c:${filterKey}:${createdItems.length}`} title="新增模型（本次同步）" />
+        <SyncResultGroup emptyText="本次没有更新模型。" filtering={filtering} items={updatedItems} resetKey={`u:${filterKey}:${updatedItems.length}`} title="更新模型（本次同步）" />
+        <SyncResultGroup emptyText="本次没有下架/移除模型。" filtering={filtering} items={removedItems} resetKey={`r:${filterKey}:${removedItems.length}`} title="下架 / 移除模型（本次同步）" />
         {hidden.length ? (
-          <details className="rounded-[8px] border border-[#e6ebf2] bg-white" open={filtering || undefined}>
-            <summary className="cursor-pointer bg-[#fbfcfe] px-3 py-2 text-[12px] font-semibold text-[#1d2939]">隐藏跳过模型（上游隐藏/内部变体，未同步）<span className="ml-1.5 text-[#98a2b3]">({hidden.length})</span></summary>
-            {hiddenRows.length ? <div className="max-h-[260px] overflow-y-auto">{hiddenRows}</div> : <p className="border-t border-[#eef2f6] px-3 py-2 text-[11px] text-[#98a2b3]">没有匹配的隐藏模型。</p>}
-          </details>
+          <SyncResultGroup collapsible emptyText="没有匹配的隐藏模型。" filtering={filtering} items={hiddenItems} resetKey={`h:${filterKey}:${hiddenItems.length}`} title="隐藏跳过模型（上游隐藏/内部变体，未同步）" />
         ) : null}
-        {unchanged.length ? (
-          <details className="rounded-[8px] border border-[#e6ebf2] bg-white" open={filtering || undefined}>
-            <summary className="cursor-pointer bg-[#fbfcfe] px-3 py-2 text-[12px] font-semibold text-[#1d2939]">未变模型（本次无变化）<span className="ml-1.5 text-[#98a2b3]">({unchanged.length})</span></summary>
-            <div className="max-h-[260px] overflow-y-auto">{unchangedRows}</div>
-          </details>
+        {unchangedItems.length ? (
+          <SyncResultGroup collapsible emptyText="没有匹配的未变模型。" filtering={filtering} items={unchangedItems} resetKey={`n:${filterKey}:${unchangedItems.length}`} title="未变模型（本次无变化）" />
         ) : null}
       </div>
     </div>

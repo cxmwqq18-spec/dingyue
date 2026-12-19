@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { downloadCsv } from "@/components/admin/export-utils";
 import { StatusPill } from "@/components/ui";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 import type { PlatformAiProvider, SiteDomain } from "@/lib/types";
 
 type DomainPanelDomain = SiteDomain & {
@@ -35,6 +36,7 @@ export function DomainPanel({
 }) {
   const [items, setItems] = useState(domains);
   const configuredProviders = providers.filter((provider) => provider.enabled && provider.aiUrl?.trim());
+  const pager = usePlatformListPagination(items);
 
   useEffect(() => {
     setItems(domains);
@@ -81,7 +83,7 @@ export function DomainPanel({
             </tr>
           </thead>
           <tbody>
-            {items.length ? items.map((item) => (
+            {items.length ? pager.pageItems.map((item) => (
               <tr key={item.id}>
                 <td className="aleft">
                   <span className="block font-semibold text-[#18212f]">{item.siteName ?? item.siteId}</span>
@@ -123,6 +125,7 @@ export function DomainPanel({
           </tbody>
         </table>
       </div>
+      <PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="条域名" />
     </div>
   );
 }

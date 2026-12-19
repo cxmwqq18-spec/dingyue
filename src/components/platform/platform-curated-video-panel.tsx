@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { platformJsonHeaders } from "@/lib/client-csrf";
+import { PlatformListPager, usePlatformListPagination } from "@/components/platform/platform-list-pagination";
 
 type CuratedRow = {
   id: string;
@@ -42,6 +43,7 @@ export function PlatformCuratedVideoPanel() {
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const pager = usePlatformListPagination(videos);
 
   async function load() {
     try {
@@ -141,7 +143,7 @@ export function PlatformCuratedVideoPanel() {
             <tr><th className="px-3 py-2">封面</th><th className="px-3 py-2">标题 / 作者</th><th className="px-3 py-2">标签</th><th className="px-3 py-2">状态</th><th className="px-3 py-2">排序</th><th className="px-3 py-2">操作</th></tr>
           </thead>
           <tbody>
-            {videos.map((row) => (
+            {pager.pageItems.map((row) => (
               <tr className="border-t border-[#edf1f6] text-[#344054]" key={row.slug}>
                 <td className="px-3 py-2"><img alt="" className="h-12 w-9 rounded object-cover" src={row.coverPath} /></td>
                 <td className="px-3 py-2"><div className="font-semibold text-[#1d2939]">{row.title}</div><div className="text-[11px] text-[#98a2b3]">{row.creator} · {row.slug}</div></td>
@@ -160,6 +162,7 @@ export function PlatformCuratedVideoPanel() {
           </tbody>
         </table>
       </div>
+      {videos.length ? <div className="px-4 pb-3"><PlatformListPager onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} page={pager.page} pageCount={pager.pageCount} pageSize={pager.pageSize} total={pager.total} unit="个案例" /></div> : null}
 
       {form ? <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setForm(null); }}>
         <div className="max-h-[86vh] w-full max-w-[720px] overflow-auto rounded-xl bg-white p-5 shadow-2xl">
