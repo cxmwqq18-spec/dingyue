@@ -85,6 +85,23 @@ export function WorkspaceSelect({
     const theme = THEME_VARIABLES.map((name) => `${name}:${styles_.getPropertyValue(name)}`).join(";");
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
+    // Phones get a full-width menu anchored to the trigger: easier to read and
+    // every row is a comfortable 44px touch target.
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      const width = Math.round(window.innerWidth - MENU_GUTTER * 2);
+      const preferredHeight = Math.round(Math.min(360, window.innerHeight * 0.55));
+      const openUp = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
+      const available = (openUp ? spaceAbove : spaceBelow) - 12;
+      const maxHeight = Math.max(140, Math.min(preferredHeight, available));
+      setPosition({
+        ...(openUp ? { bottom: Math.round(window.innerHeight - rect.top + 6) } : { top: Math.round(rect.bottom + 6) }),
+        left: MENU_GUTTER,
+        width,
+        maxHeight,
+        theme
+      });
+      return;
+    }
     // The menu always stays inside the viewport: it opens upwards when the
     // control sits near the bottom edge.
     const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;

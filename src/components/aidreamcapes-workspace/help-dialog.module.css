@@ -88,3 +88,14 @@
   .overlay { padding: 14px; }
   .dialog { padding: 22px 18px; }
 }
+
+/* Mobile: full-screen sheet with safe-area padding and 44px close target. */
+@media (max-width: 640px) {
+  .overlay { padding: 0; place-items: stretch; }
+  .dialog { width: 100%; max-width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 15px; }
+  .header { margin-bottom: 14px; }
+  .header h2 { font-size: 20px; }
+  .close { width: 44px; height: 44px; padding: 10px; }
+  .step { padding: 13px; }
+  .primaryLink, .accountLink { display: inline-flex; align-items: center; min-height: 44px; }
+}

@@ -492,3 +492,15 @@
   color: #c9bfff;
   background: color-mix(in srgb, var(--purple, #a394ff) 18%, transparent);
 }
+
+/* Mobile: comfortable category/type chips and search row. */
+@media (max-width: 640px) {
+  .kindFilters { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 2px; scrollbar-width: none; }
+  .kindFilters::-webkit-scrollbar { display: none; }
+  .kind { flex: 0 0 auto; min-height: 40px; padding: 8px 14px; }
+  .search { min-width: 0; width: 100%; min-height: 44px; }
+  .search input { font-size: 16px; }
+  .category { min-height: 40px; padding: 8px 14px; }
+  .filterRow { gap: 8px; }
+  .pageNum, .pageNav, .pageJump input, .pageJump button { min-height: 40px; height: 40px; }
+}

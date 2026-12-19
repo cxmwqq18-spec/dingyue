@@ -711,3 +711,20 @@
 .filterSearch input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink, #101623); font-size: 12px; outline: none; }
 .filterSearch button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font-size: 12px; cursor: pointer; }
 .filterSearch button:hover { border-color: var(--assets-accent, #a394ff); }
+
+/* Mobile: scrollable tag chips, full-width search, 44px tap targets. */
+@media (max-width: 640px) {
+  .toolbar { gap: 8px; }
+  .uploadButton { min-height: 44px; width: 100%; }
+  .assetsFilterBar { gap: 8px; }
+  .assetsFilterBar .filterRow { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 2px; scrollbar-width: none; }
+  .assetsFilterBar .filterRow::-webkit-scrollbar { display: none; }
+  .filterChip { flex: 0 0 auto; min-height: 40px; padding: 8px 13px; }
+  .filterSearch { flex: 1 1 100%; min-width: 0; min-height: 44px; }
+  .filterSearch input { font-size: 16px; }
+  .filterSearch button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+  .searchBox { min-height: 44px; }
+  .searchBox input { font-size: 16px; }
+  .renameButton { width: 36px; height: 36px; }
+  .tagButton { min-height: 36px; }
+}

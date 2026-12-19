@@ -2695,6 +2695,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     .filter((item): item is (typeof WORKSPACE_MODULES)[number] => Boolean(item))
     .filter((item) => item.id !== "starterOffer" || starterOfferNavVisible);
   const navGroups = WORKSPACE_NAV_GROUPS.map((group) => ({ ...group, items: groupModules(group.id) }));
+  const mobilePrimaryTabs = (["home", "multi", "library", "assets"] as const)
+    .map((id) => WORKSPACE_MODULES.find((item) => item.id === id))
+    .filter((item): item is (typeof WORKSPACE_MODULES)[number] => Boolean(item));
+  const isMobileTabActive = (id: WorkspaceView) => view === id || ((view === "agent" || view === "video") && id === "home");
   const sceneOptions = (catalog?.scenes ?? []).map((item) => ({ value: item.id, label: item.name }));
   const editorModelOptions = (() => {
     const models = catalog?.models ?? [];
@@ -2888,15 +2892,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }));
   }).slice(0, 18);
 
+  const isComposerView = view === "home" || view === "agent" || view === "video" || view === "images" || view === "multi";
   // Keep text beside icons/conditional children in host elements: browser
   // translation replaces bare Text nodes that React would otherwise remove.
-  return <div className={`${styles.workspace} ${collapsed ? styles.collapsed : ""} ${mobileOpen ? styles.mobileOpen : ""} ${dark ? styles.dark : ""}`} translate="yes">
+  return <div className={`${styles.workspace} ${collapsed ? styles.collapsed : ""} ${mobileOpen ? styles.mobileOpen : ""} ${dark ? styles.dark : ""} ${isComposerView ? styles.mobileComposerView : ""}`} translate="yes">
     <WorkspaceEntryBehavior />
     {mobileOpen && <button className={styles.closeOverlay} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />}
     {/* Browser translation can change aria-label before React hydrates; keep the
         real text while suppressing the resulting attribute-only mismatch. */}
     <aside className={styles.sidebar} aria-label="Workspace navigation" suppressHydrationWarning>
       <a className={styles.brand} href={basePath || "/"} aria-label="AIVideosUGC storefront"><WorkspaceBrandLogo /><span>AIVideosUGC</span></a>
+      <button type="button" className={styles.drawerClose} onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} aria-hidden="true" /></button>
       <div className={styles.navScroll}>
         {navGroups.map((group) => group.items.length ? <div key={group.id}>
           {group.title ? <><div className={styles.navdivider} /><div className={styles.navlabel}>{group.title}</div></> : null}
@@ -3435,7 +3441,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.pageTitle}><h1>Your Library</h1><p>{libraryTab === "images" ? "Download the images you generated." : "Pick up where you left off or download a finished video."}</p></div>
             <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate(libraryTab === "images" ? "images" : "agent")}><Plus size={16} /><span>{libraryTab === "images" ? "New image" : "New video"}</span></button>
           </div>
-          <div className={styles.choices} role="tablist" aria-label="Library type" style={{ marginBottom: 16 }}>
+          <div className={`${styles.choices} ${styles.libraryChoices}`} role="tablist" aria-label="Library type" style={{ marginBottom: 16 }}>
             <button type="button" role="tab" aria-selected={libraryTab === "videos"} className={`${styles.choice} ${libraryTab === "videos" ? styles.selected : ""}`} onClick={() => setLibraryTab("videos")}>Videos</button>
             <button type="button" role="tab" aria-selected={libraryTab === "images"} className={`${styles.choice} ${libraryTab === "images" ? styles.selected : ""}`} onClick={() => setLibraryTab("images")}>Images</button>
           </div>
@@ -3495,7 +3501,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               <button type="button" className={styles.button} disabled={bulkDeleting} onClick={exitSelectionMode}>Cancel</button>
             </div>
           </div>}
-          <div className={styles.choices} style={{ marginBottom: 20 }}>{["all", "active", "failed", "completed"].map((filter) => <button key={filter} className={`${styles.choice} ${libraryFilter === filter ? styles.selected : ""}`} onClick={() => { setLibraryFilter(filter); if (libraryPage !== 1) goToLibraryPage(1); }}>{filter === "all" ? "All videos" : filter === "active" ? "In progress" : filter === "failed" ? "Failed" : "Completed"}</button>)}</div>
+          <div className={`${styles.choices} ${styles.libraryChoices}`} style={{ marginBottom: 20 }}>{["all", "active", "failed", "completed"].map((filter) => <button key={filter} className={`${styles.choice} ${libraryFilter === filter ? styles.selected : ""}`} onClick={() => { setLibraryFilter(filter); if (libraryPage !== 1) goToLibraryPage(1); }}>{filter === "all" ? "All videos" : filter === "active" ? "In progress" : filter === "failed" ? "Failed" : "Completed"}</button>)}</div>
           {!customer
             ? <div className={styles.empty}><Library size={30} /><h3>Your videos belong here</h3><p>Log in to see your private video library.</p><a href={loginHref} className={`${styles.button} ${styles.primary}`}>Log In</a></div>
             : loading || libraryPageLoading
@@ -3797,6 +3803,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} />}
         {view === "rewards" && <><div className={styles.pageTitle}><h1>Refer & Earn</h1></div><div className={styles.empty}><Gift size={33} /><h3>A referral program is not active yet</h3><p>Find your video projects in Library.</p><button className={styles.button} onClick={() => void navigate("library")}>Open Library</button></div></>}
       </main>
+      <nav className={styles.mobileTabs} aria-label="Primary navigation">
+        {mobilePrimaryTabs.map((item) => {
+          const Icon = moduleIcons[item.id as keyof typeof moduleIcons];
+          const active = isMobileTabActive(item.id);
+          return <a key={item.id} href={workspaceViewHref(basePath, item.id)} className={`${styles.mobileTab} ${active ? styles.mobileTabActive : ""}`} aria-current={active ? "page" : undefined} aria-disabled={busy} onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault(); if (!busy) void navigate(item.id);
+          }}><Icon size={21} strokeWidth={1.8} aria-hidden="true" /><span>{item.title}</span></a>;
+        })}
+        <button type="button" className={styles.mobileTab} onClick={() => setMobileOpen(true)} aria-label="More navigation"><Menu size={21} strokeWidth={1.8} aria-hidden="true" /><span>More</span></button>
+      </nav>
     </div>
     {(modal === "guide" || modal === "support") && <WorkspaceHelpDialog kind={modal} onClose={closeModal} supportHref={supportPath ?? `${basePath}/contact-us`} accountHref={customer ? accountHref : undefined} />}
     {modal === "templates" && renderTemplatePickerDialog()}

@@ -179,3 +179,19 @@
   line-height: 1.25;
   pointer-events: none;
 }
+
+/* Mobile: full-screen actor picker with safe-area padding. */
+@media (max-width: 640px) {
+  .overlay { padding: 0; place-items: stretch; }
+  .dialog { width: 100%; max-width: 100%; max-height: 100dvh; height: 100dvh; border: 0; border-radius: 0; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .close { width: 44px; height: 44px; }
+  .search { min-height: 44px; }
+  .search input { font-size: 16px; }
+  .body { flex: 1 1 auto; min-height: 0; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .card { padding: 6px; }
+  .tab { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+  .tabs { max-width: 100%; }
+  .done { min-height: 44px; font-size: 13px; }
+  .foot { flex: 0 0 auto; }
+}

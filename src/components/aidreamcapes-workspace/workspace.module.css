@@ -911,3 +911,108 @@ textarea.input { resize: vertical; min-height: 100px; }
 .castAddButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 160px; height: 76px; padding: 0 18px; border: 1px dashed #c9ceda; border-radius: 12px; background: var(--surface, #fff); color: var(--ink, #101623); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .castAddButton:hover:not(:disabled) { border-color: var(--purple, #6035ff); background: rgba(96, 53, 255, .06); color: var(--purple, #6035ff); }
 .castAddButton:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- Mobile 9:16 adaptation ---------- */
+.drawerClose { display: none; }
+.mobileTabs { display: none; }
+
+@media (max-width: 760px) {
+  .workspace { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .workspace.mobileComposerView { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .workspace.mobileComposerView .mobileTabs { display: none; }
+  .main { padding: 16px 14px 28px; }
+  .composerMain { padding-top: 12px; }
+  .greeting { margin-bottom: 16px; }
+  .greeting h1 { font-size: 26px; line-height: 1.2; letter-spacing: -1px; margin-bottom: 2px; }
+  .greeting p { font-size: 13px; gap: 6px; }
+  .greeting p svg { width: 16px; height: 16px; }
+
+  /* Header controls stay at a comfortable touch size. */
+  .toolbar { padding: 8px 12px; min-height: 56px; gap: 8px; }
+  .iconButton { min-width: 44px; min-height: 44px; padding: 10px; }
+  .toolbarLeft .pillButton { min-height: 44px; padding: 0 12px; gap: 6px; }
+  .toolbarRight { gap: 4px; }
+  .toolbarRight .button { min-height: 44px; padding: 0 11px; }
+
+  /* Navigation drawer: explicit close button and larger rows. */
+  .sidebar { width: min(304px, 88vw); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .brand { padding-right: 58px; }
+  .drawerClose { display: inline-grid; position: absolute; top: 12px; right: 10px; z-index: 1; width: 44px; height: 44px; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); cursor: pointer; }
+  .navScroll .navitem { min-height: 48px; margin-bottom: 4px; padding: 12px; font-size: 15px; }
+  .navfooter .navitem { min-height: 48px; }
+  .navfooter { padding-bottom: 4px; }
+
+  /* Bottom tab bar for the primary destinations. */
+  .mobileTabs { display: flex; position: fixed; right: 0; bottom: 0; left: 0; z-index: 18; align-items: stretch; gap: 2px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -6px 20px rgba(10, 14, 24, .08); }
+  .workspace .mobileTab { display: flex; flex: 1 1 0; min-width: 0; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 650; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; }
+  .workspace .mobileTab svg { flex: none; width: 21px; height: 21px; }
+  .workspace .mobileTab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace .mobileTabActive { color: var(--purple); background: color-mix(in srgb, var(--purple) 10%, transparent); }
+
+  /* Full-screen dialogs with safe-area padding. */
+  .modalOverlay { padding: 0; align-items: stretch; }
+  .modal { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; min-height: 0; border-radius: 0; padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .detailModal { width: 100%; max-width: 100%; padding: 14px; }
+  .modalHeader .iconButton { min-width: 44px; min-height: 44px; }
+  .detailHead .iconButton { min-width: 44px; min-height: 44px; }
+  .modal.detailModal { width: 100%; max-width: 100%; }
+  .detailFooter { flex-wrap: wrap; }
+  .detailFooter .button { flex: 1 1 auto; min-height: 44px; }
+
+  /* Touch-friendly inputs; 16px avoids iOS focus zoom. */
+  .workspace .input, .workspace textarea, .workspace .titleInput, .workspace .librarySearch input, .workspace .searchBox input, .workspace .actorSearch input, .workspace .templateSearch input { font-size: 16px; }
+  .workspace .durationStep { width: 40px; height: 40px; font-size: 18px; }
+  .workspace .durationNumber { width: 42px; font-size: 16px; }
+  .searchBox, .actorSearch { min-height: 44px; }
+  .choice { min-height: 40px; padding: 9px 14px; }
+  .button, .linkButton { min-height: 40px; }
+  .footerActions .button { min-height: 44px; }
+
+  /* Library toolbar and filter chips. */
+  .libraryToolbar { align-items: stretch; gap: 8px; }
+  .librarySearch { flex: 1 1 100%; min-height: 44px; }
+  .librarySearch input { font-size: 16px; }
+  .librarySort { flex: 1 1 auto; min-width: 0; }
+  .librarySort .choice { flex: 1 1 0; min-height: 44px; padding: 10px 12px; text-align: center; }
+  .librarySelect { min-height: 44px; padding: 0 14px; }
+  .libraryChoices { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 2px; scrollbar-width: none; }
+  .libraryChoices::-webkit-scrollbar { display: none; }
+  .libraryChoices .choice { flex: 0 0 auto; min-height: 44px; padding: 10px 15px; font-size: 13px; }
+  .libraryToolbar + .choices { margin-bottom: 14px; }
+
+  /* Sidebar bottom spacing inside the drawer. */
+  .sidebar .navfooter { margin-top: auto; }
+}
+
+@media (max-width: 420px) {
+  .composer .tab { font-size: 10.5px; gap: 3px; padding: 0 3px; }
+  .composer .tab svg { width: 14px; height: 14px; }
+  .toolbar { padding-inline: 10px; gap: 6px; }
+  .workspace .mobileTab { font-size: 10px; }
+}
+
+/* ---------- AI Avatar / Actor studio on phones ---------- */
+@media (max-width: 760px) {
+  .creatorMain { padding: 16px 12px 28px; }
+  .creatorHeading { margin-bottom: 14px; gap: 8px; }
+  .creatorHeading h1 { font-size: 25px; }
+  .creatorHeading p { font-size: 13px; }
+  .creatorLeft { padding: 12px; }
+  .creatorProductHeading { align-items: flex-start; }
+  .creatorProductGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .creatorUpload { grid-column: 1 / -1; aspect-ratio: auto; min-height: 92px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 14px 16px; text-align: left; }
+  .creatorUpload svg { flex: none; width: 24px; height: 24px; }
+  .creatorUpload strong { flex: none; font-size: 14px; white-space: nowrap; }
+  .creatorUpload span { flex: 1 1 auto; min-width: 0; font-size: 11px; line-height: 1.4; }
+  .creatorPortrait { aspect-ratio: 4 / 3; min-height: 220px; max-height: 360px; }
+  .creatorSelection { flex-wrap: wrap; gap: 10px; }
+  .creatorSelection > div:last-child { width: 100%; }
+  .creatorSelection .button { flex: 1 1 auto; min-height: 44px; justify-content: center; padding: 10px 12px; font-size: 13px; }
+  .creatorVoice audio { min-height: 36px; }
+  .creatorEditor { padding: 14px 12px 12px; }
+  .creatorScriptField, .creatorScriptField textarea { min-height: 180px; }
+  .creatorScriptField textarea { font-size: 16px; line-height: 1.55; padding: 14px; }
+  .creatorSettings { gap: 10px; }
+  .creatorSetting .selectControl > button { min-height: 44px; padding: 8px 10px; font-size: 13px; }
+  .creatorActions .button { min-height: 46px; font-size: 14px; }
+}

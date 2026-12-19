@@ -115,3 +115,17 @@
 :global([class*="workspace_dark"]) .optionActive .optionCopy small { color: #c9c3ee; }
 :global([class*="workspace_dark"]) .menu { border-color: var(--line, #2a2f3a); background: var(--surface, #171a20); }
 :global([class*="workspace_dark"]) .optionIcon { background: #232734; color: #c4c9d4; }
+
+/* Mobile: 16px editor prevents iOS focus zoom; taller tap rows in the @ menu. */
+@media (max-width: 760px) {
+  .editor { min-height: 118px; font-size: 16px; line-height: 1.55; }
+  .editorTall { min-height: 156px; }
+  .placeholder { font-size: 16px; line-height: 1.55; }
+  .chip { font-size: 13px; padding: 2px 8px 2px 4px; }
+  .menu { width: min(320px, calc(100vw - 16px)); padding: 6px; border-radius: 12px; }
+  .option { min-height: 44px; padding: 9px 10px; gap: 10px; }
+  .optionCopy span { font-size: 14px; }
+  .optionCopy small { font-size: 12px; }
+  .menuEmpty { padding: 12px; font-size: 13px; }
+  .menuEmpty button { min-height: 40px; padding: 0 12px; font-size: 12.5px; }
+}

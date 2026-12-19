@@ -170,10 +170,13 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     // explain that photos have to be added before they can be referenced.
     // Keep the panel inside the viewport and inside the composer: clamping
     // prevents the panel from being pushed off-screen on narrow layouts.
-    const anchorFor = (rect: DOMRect) => ({
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 296)),
-      top: Math.min(rect.bottom + 8, window.innerHeight - 72)
-    });
+    const anchorFor = (rect: DOMRect) => {
+      const width = Math.min(window.innerWidth <= 760 ? 320 : 288, window.innerWidth - 16);
+      return {
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+        top: Math.min(rect.bottom + 8, window.innerHeight - 72)
+      };
+    };
     const rect = caretRect();
     setQuery(nextQuery);
     setActiveIndex(0);
