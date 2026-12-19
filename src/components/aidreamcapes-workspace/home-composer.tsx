@@ -97,10 +97,13 @@ export interface HomeComposerProps {
   /** 视频类型（Wan3.0 优化器的工作类型），仅在视频作曲家显示。 */
   videoTypeId?: string;
   onVideoTypeChange?: (videoTypeId: string) => void;
-  /** 提示词优化 skill（管理员维护的技能文件）；多于一课时显示选择器。 */
-  promptSkills?: { slug: string; title: string; summary: string; isDefault: boolean }[];
+  /** 提示词优化 skill（管理员维护的技能文件）；基础风格用于 Video style，增强操作单独选择。 */
+  promptSkills?: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[];
   promptSkillSlug?: string;
   onPromptSkillChange?: (slug: string) => void;
+  /** 可选增强操作（多版本 / 开头变体 / 参考广告改编），叠加在当前基础风格上。 */
+  promptOperationSlug?: string;
+  onPromptOperationChange?: (slug: string) => void;
   /** 用 Wan3.0 skill 优化当前提示词；缺省时隐藏优化按钮。 */
   onOptimizePrompt?: () => void;
   promptOptimizing?: boolean;
@@ -375,11 +378,20 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, promptOperationSlug = "", onPromptOperationChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
   const draftMode = activeTab === "AI Video Agent";
+  const visiblePromptStyles = promptSkills.filter((skill) => skill.kind !== "operation");
+  const promptOperations = promptSkills.filter((skill) => skill.kind === "operation");
+  const basePromptStyles = visiblePromptStyles.length ? visiblePromptStyles : promptSkills;
+  const normalizedPromptSkillSlug = normalizePromptStyleSlug(promptSkillSlug);
+  const selectedPromptStyleSlug = basePromptStyles.some((skill) => skill.slug === normalizedPromptSkillSlug)
+    ? normalizedPromptSkillSlug
+    : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
+  const normalizedOperationSlug = normalizePromptStyleSlug(promptOperationSlug);
+  const selectedOperationSlug = promptOperations.some((skill) => skill.slug === normalizedOperationSlug) ? normalizedOperationSlug : "";
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
@@ -864,19 +876,31 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           <Film size={15} aria-hidden="true" /><span>Templates</span><LayoutGrid size={13} aria-hidden="true" />
         </button>}
         {onOptimizePrompt && <div className={styles.optimizerPanel}>
-          {onPromptSkillChange && promptSkills.length > 0 && <span className={styles.optimizerStyleControl}>
+          {onPromptSkillChange && basePromptStyles.length > 0 && <span className={styles.optimizerStyleControl}>
             <span className={styles.optimizerSkillLabel}>Video style:</span>
-            {promptSkills.length > 1 ? <WorkspaceSelect
+            {basePromptStyles.length > 1 ? <WorkspaceSelect
               ariaLabel="Video style"
               disabled={disabled}
-              value={normalizePromptStyleSlug(promptSkillSlug) || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
-              options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}
+              value={selectedPromptStyleSlug}
+              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
-            /> : <span className={styles.optimizerSkillName}>{promptSkills[0].title}</span>}
+            /> : <span className={styles.optimizerSkillName}>{basePromptStyles[0].title}</span>}
           </span>}
-          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected style" aria-label="Optimize prompt">
+          {onPromptOperationChange && promptOperations.length > 0 && <span className={styles.optimizerStyleControl}>
+            <span className={styles.optimizerSkillLabel}>Enhance:</span>
+            <WorkspaceSelect
+              ariaLabel="Enhancement"
+              disabled={disabled}
+              value={selectedOperationSlug}
+              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title }))]}
+              onChange={(value) => onPromptOperationChange(value)}
+              bare
+              buttonClassName={styles.optimizerSkill}
+            />
+          </span>}
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected video style and optional enhancement" aria-label="Optimize prompt">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>

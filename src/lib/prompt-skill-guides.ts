@@ -1,9 +1,9 @@
 /**
- * Customer-facing detail copy for the prompt styles shown in the workspace picker.
+ * Customer-facing copy for the prompt styles shown in the workspace picker.
  *
  * The long internal skill instructions live in PromptSkill.skillMd and are never
  * shown to customers; this file only carries short, plain-language "best for"
- * hints and one illustrative before/after example per style.
+ * hints and one illustrative before/after example per style or enhancement.
  */
 export type PromptSkillGuideExample = {
   /** What the customer types in the composer. */
@@ -18,94 +18,133 @@ export type PromptSkillGuide = {
 };
 
 export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
-  "wan30-ecommerce": {
+  "higgsfield-ugc-product-local": {
     bestFor: [
-      "Any product video when you are not sure which style fits",
-      "A clear, complete structure: product, scene, shot order, sound and constraints"
+      "A product-first video where the product stays the star",
+      "Narrated demos when you want a simple voiceover and subtle hands-on shots"
     ],
     examples: [
       {
         input: "Stainless steel water bottle, one-hand lid, 15s vertical, product photo attached",
         output:
-          "Real product photography, brushed steel keeps its natural highlights and believable weight. 15s, 9:16, 1080P product showcase with one selling point: one-hand opening. Shot 1 [0-3s]: slow push-in on the bottle standing on a light matte counter... Avoid finger clipping, drifting label text, and the lid floating after release."
+          "Style & Mood: UGC iPhone aesthetic — soft window light, STATIC locked-off framing, social media vertical format. Narrative Summary: PRODUCT-INTRO → PRODUCT-DEMO-A → PRODUCT-DEMO-B → PRODUCT-RESULT..."
       }
     ]
   },
-  "product-shot-catalog": {
+  "higgsfield-ugc-review-local": {
     bestFor: [
-      "Main image videos, single-benefit demos, before/after, how-to, detail and launch shots",
-      "When you want a specific shot type instead of a general product video"
+      "Creator-style reviews and shop visits",
+      "When you want a natural first-person recommendation in a real setting"
     ],
     examples: [
       {
-        input: "Main image video for a stainless steel bottle, 15s vertical, highlight the brushed texture",
+        input: "Creator review of this bottle, 15s vertical, focus on one-hand opening",
         output:
-          "15s, 9:16 main-image video focused on one thing: the brushed texture. Background sampled from the bottle's metal grey, slightly lifted; soft key light from the upper left. Shot 2 [3-7s]: a controlled band of light sweeps left to right and the brushed grain glints as it passes, then settles."
+          "Style & Mood: UGC iPhone aesthetic — handheld selfie framing in a lived-in room. Narrative Summary: a creator introduces the bottle, demonstrates the one-hand lid, and shares a natural closing recommendation..."
       }
     ]
   },
-  "ugc-creator-video": {
+  "higgsfield-ugc-tutorial-local": {
     bestFor: [
-      "Creator-style review, product-first demo, unboxing, try-on and tutorial videos",
-      "When the tone should feel handheld and real, not studio-polished"
+      "Step-by-step product instructions",
+      "Demonstrating how a product works with clear before/after states"
     ],
     examples: [
       {
-        input: "First-person creator review of this bottle, 30s vertical, focus on one-hand opening",
+        input: "How to use this coffee foam maker, 15s vertical, show each step",
         output:
-          "Native handheld vertical footage in a lived-in room with window light, no studio polish. The creator makes no unverified claims about capacity or insulation. Shot 2 [3-9s]: close-up, thumb presses the lid button and the lid pops open while the other hand stays on the desk..."
+          "Style & Mood: UGC iPhone aesthetic — clean counter top-down framing. Narrative Summary: Step 1 Add milk → Step 2 Press once → Step 3 Pour the foam → clean result hold..."
       }
     ]
   },
-  "faceless-explainer": {
+  "higgsfield-ugc-unboxing-local": {
     bestFor: [
-      "Narrated explainers, history-style stories, kids videos and picture stories with no on-camera host",
-      "When voiceover and visuals must line up within a fixed length"
+      "Opening a package and revealing the product",
+      "Showing the first look, packaging details and the real product inside"
     ],
     examples: [
       {
-        input: "45s vertical explainer: why a vacuum bottle stays cool outside with hot water inside",
+        input: "Unbox this gift set, 15s vertical, show the box reveal and first look",
         output:
-          "Clean explainer look alternating real shots and simple diagrams; no host, only hands and the bottle. 0-9s: real shot, hands unscrew the lid and pour hot water... 18-30s: diagram of the double wall with heat stopping at the inner layer. Voiceover stays within the time budget."
+          "Style & Mood: UGC iPhone aesthetic — warm tabletop unboxing setup. Narrative Summary: sealed package → open reveal → product close-up → satisfied final hold..."
       }
     ]
   },
-  "reel-typography": {
+  "higgsfield-ugc-try-on-local": {
     bestFor: [
-      "Word-synced captions, on-screen keywords, tier lists, metric cards and kinetic text for a talking-head clip",
-      "Words and numbers come only from what is actually said"
+      "Clothing, shoes and accessories try-on videos",
+      "Showing fit, fabric details and styling changes with the same creator"
     ],
     examples: [
       {
-        input: "Add word-by-word captions to a talking-head clip and turn key numbers into a trend card, 15s vertical",
+        input: "Same creator tries on this linen shirt, 15s vertical, show fit and fabric",
         output:
-          "Captions sit inside the bottom safe area, white with a thin outline; the current word turns warm yellow. Captions match the spoken words exactly and are never rewritten. When two comparable numbers are spoken, a frosted trend card rises from the bottom edge with the old value on the left and the new value at the end of the line..."
+          "Style & Mood: UGC iPhone aesthetic — handheld mirror-free try-on framing. Narrative Summary: everyday outfit → shirt swap reveal → twirl fit check → fabric detail → final look..."
       }
     ]
   },
-  "post-looks": {
+  "higgsfield-ugc-website-local": {
     bestFor: [
-      "Recolour or relight an existing clip, or build a layered reveal",
-      "Everything else — people, motion, timing, lip sync, audio and on-screen text — stays untouched"
+      "Promoting a website, app or SaaS product",
+      "When you have real screenshots to show alongside a host speaking to camera"
     ],
     examples: [
       {
-        input: "Make this clip warm and low-saturation, keep original captions and lip sync, 15s vertical",
+        input: "Website demo for my booking app, 15s vertical, screenshot attached",
         output:
-          "Colour only: shift white balance warmer, cut saturation by about 20%, lift shadows slightly, keep highlights from clipping. Keep position, people, shot order, framing, lip sync and original audio unchanged. Keep all on-screen text — words, font, position and timing — exactly as it is."
+          "Style & Mood: UGC iPhone aesthetic — natural selfie framing with real screenshot overlays. Narrative Summary: host introduces a booking task, walks through the real screen, and ends with the result..."
       }
     ]
   },
-  "ad-campaign": {
+  "higgsfield-brand-film-local": {
     bestFor: [
-      "Short video ads with a clear goal: a hook, one selling point with visible proof, and a call to action",
-      "Any goal — awareness, clicks or conversion — without invented discounts or claims"
+      "A cinematic brand, storefront or product film",
+      "Atmospheric videos with polished lighting, camera moves and sound"
     ],
     examples: [
       {
-        input: "Drop-proof phone case, 15s vertical ad, conversion goal, product photo attached",
+        input: "Cinematic brand film for a small coffee shop, 15s 16:9, no voiceover",
         output:
-          "Real product photography, 15s, 9:16, 1080P ad with a conversion goal and one selling point: drop protection. Hook = result first: second 1 shows the phone already fitted in the case, steady on a light table... ends on a clear call to action. No invented discounts, ratings or guarantees."
+          "Style & Mood: cinematic brand film — warm practical lighting, slow tracking shots, shallow depth of field. Narrative Summary: opening storefront detail → pour and texture close-ups → warm final brand frame..."
+      }
+    ]
+  },
+  "higgsfield-ad-multiplier-local": {
+    bestFor: [
+      "Turning one ad idea into several testable versions",
+      "Comparing audiences, angles, scenes or markets without changing verified facts"
+    ],
+    examples: [
+      {
+        input: "Make 3 versions of my bottle ad: busy parents, gym goers, office workers",
+        output:
+          "Version 01 · Time Segment: 0–15s · Fixed: product facts and one-hand lid · Changed: audience and scene · Prompt: complete 15s vertical ad for busy parents..."
+      }
+    ]
+  },
+  "higgsfield-marketing-adapt-video-local": {
+    bestFor: [
+      "Borrowing the pacing and persuasion flow of a reference ad",
+      "Creating an original video around your own product without copying the reference"
+    ],
+    examples: [
+      {
+        input: "Use this reference ad structure: pain → failed old option → product reveal → result → CTA; make it about my bottle",
+        output:
+          "Version 01 · Time Segment: 0–15s · Fixed: original product, people and script · Changed: reference structure and beats · Prompt: original 15s vertical script..."
+      }
+    ]
+  },
+  "higgsfield-marketing-hook-variants-local": {
+    bestFor: [
+      "Trying new ways to open an existing video",
+      "Testing several first-three-second hooks while keeping the rest of the video intact"
+    ],
+    examples: [
+      {
+        input: "Keep my 15s bottle ad from 3s onward, give me 3 different openings",
+        output:
+          "Original Cut Point: 3s · Version 01 · First Frame: bottle drops into frame · Spoken Opening: \"One hand is all this lid needs.\" · Full Prompt: 0–3s new opening + original 3–15s body unchanged..."
       }
     ]
   }

@@ -60,7 +60,7 @@ const DeveloperWorkbench = dynamic(() => import("./developer-workbench").then((m
 const VideoPostEditor = dynamic(() => import("./video-post-editor").then((module) => module.VideoPostEditor), { loading: () => <p role="status">Loading video editor…</p> });
 const MusicCatalogPicker = dynamic(() => import("./music-catalog-picker").then((module) => module.MusicCatalogPicker), { loading: () => <p role="status">Loading licensed music…</p> });
 
-import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
@@ -458,8 +458,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Wan3.0 提示词优化：视频工作台类型选择 + 优化任务状态（提交/轮询/结果）。
   const [composerVideoType, setComposerVideoType] = useState<string>("general_product");
   // 提示词优化 skill（管理员维护的技能文件）；空串 = 站点默认。
-  const [promptSkills, setPromptSkills] = useState<{ slug: string; title: string; summary: string; isDefault: boolean }[]>([]);
+  const [promptSkills, setPromptSkills] = useState<{ slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[]>([]);
   const [composerSkillSlug, setComposerSkillSlug] = useState<string>("");
+  const [composerOperationSlug, setComposerOperationSlug] = useState<string>("");
   const [copiedOptimizedPrompt, setCopiedOptimizedPrompt] = useState(false);
   // Snapshot of the references a run optimized against: if the photos are added,
   // removed or reordered after the result is adopted, ask for a re-optimize.
@@ -981,7 +982,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       loads.push(request<{ catalog: WorkspaceCatalog }>("/catalog", { signal: controller.signal }).then((result) => { if (!controller.signal.aborted) setCatalog(result.catalog); }));
     }
     // Prompt-optimization skills (admin-curated); failure just hides the selector.
-    loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
+    loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;
       setPromptSkills(result.skills);
       const preferred = result.skills.find((skill) => skill.isDefault) ?? result.skills[0];
@@ -1332,7 +1333,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // modules saves the current draft and restores the target module's draft, so
   // editing one module never leaks into another.
   type ComposerDraft = {
-    composerVideoType: string; composerSkillSlug: string; composerTab: HomeComposerTab;
+    composerVideoType: string; composerSkillSlug: string; composerOperationSlug: string; composerTab: HomeComposerTab;
     multiCastIds: string[]; multiCastLookIds: Record<string, string>; composerDuration: TaskInput["options"]["duration"]; composerAspect: TaskInput["options"]["aspect"];
     composerModel: string; composerResolution: string; composerActorId: string; composerActorLookId: string; composerProducts: ComposerProduct[];
     composerTitle: string; imageInput: HomeComposerImageInput; videoReferenceUrls: string[]; videoReferenceFiles: string[];
@@ -1341,7 +1342,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const composerDrafts = useRef<Record<string, ComposerDraft>>({});
   function captureComposerDraft(): ComposerDraft {
     return {
-      composerVideoType, composerSkillSlug, composerTab, multiCastIds, multiCastLookIds,
+      composerVideoType, composerSkillSlug, composerOperationSlug, composerTab, multiCastIds, multiCastLookIds,
       composerDuration, composerAspect, composerModel, composerResolution, composerActorId, composerActorLookId,
       composerProducts, composerTitle, imageInput, videoReferenceUrls, videoReferenceFiles,
       audioReferenceFiles, activeCuratedTitle
@@ -1349,7 +1350,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
   function applyComposerDraft(draft: ComposerDraft) {
     const restoredStyleSlug = normalizePromptStyleSlug(draft.composerSkillSlug);
-    setComposerSkillSlug(restoredStyleSlug);
+    const legacyOperationSlug = isPromptStyleOperation(restoredStyleSlug);
+    setComposerSkillSlug(legacyOperationSlug ? "higgsfield-ugc-product-local" : restoredStyleSlug);
+    setComposerOperationSlug(legacyOperationSlug ? restoredStyleSlug : normalizePromptStyleSlug(draft.composerOperationSlug ?? ""));
     setComposerVideoType(restoredStyleSlug || normalizeWan30VideoTypeId(draft.composerVideoType) || "general_product");
     setComposerTab(draft.composerTab);
     setMultiCastIds(draft.multiCastIds);
@@ -1370,7 +1373,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
   function resetComposerDraft() {
     applyComposerDraft({
-      composerVideoType: "general_product", composerSkillSlug: "", composerTab: "AI Video", multiCastIds: [], multiCastLookIds: {},
+      composerVideoType: "general_product", composerSkillSlug: "", composerOperationSlug: "", composerTab: "AI Video", multiCastIds: [], multiCastLookIds: {},
       composerDuration: 15, composerAspect: "9:16", composerModel: "", composerResolution: "", composerActorId: "", composerActorLookId: "",
       composerProducts: [], composerTitle: "", imageInput: { prompt: "", assetUrls: [], aspect: "1:1", toolId: initialImageTool },
       videoReferenceUrls: [], videoReferenceFiles: [], audioReferenceFiles: [], activeCuratedTitle: ""
@@ -2196,6 +2199,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           prompt: source,
           videoTypeId: normalizeWan30VideoTypeId(composerVideoType) ?? "general_product",
           skillSlug: normalizePromptStyleSlug(composerSkillSlug) || undefined,
+          operationSlug: normalizePromptStyleSlug(composerOperationSlug) || undefined,
           durationSeconds: composerDuration,
           aspectRatio: composerAspect,
           resolution: composerResolution || (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions?.[0] || undefined,
@@ -2963,8 +2967,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
-            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
-            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
+            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalizePromptStyleSlug(normalized) || "higgsfield-ugc-product-local"); }}
+            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "higgsfield-ugc-product-local"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }} promptOperationSlug={composerOperationSlug} onPromptOperationChange={(slug) => setComposerOperationSlug(normalizePromptStyleSlug(slug) || "")}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
             imageCreditsNote={composerImageCreditsNote}
           />
@@ -3231,8 +3235,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
-            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
-            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
+            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalizePromptStyleSlug(normalized) || "higgsfield-ugc-product-local"); }}
+            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "higgsfield-ugc-product-local"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }} promptOperationSlug={composerOperationSlug} onPromptOperationChange={(slug) => setComposerOperationSlug(normalizePromptStyleSlug(slug) || "")}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
           />
           {canBrowseTemplates && templatePickerCallout()}
@@ -3261,8 +3265,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} presenterLookId={composerActorLookId} onPresenterChange={setComposerActor} onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={working} canUpload={Boolean(customer)} loginHref={loginHref}
-            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalized); }}
-            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
+            videoTypeId={composerVideoType} onVideoTypeChange={(value) => { const normalized = normalizeWan30VideoTypeId(value) ?? "general_product"; setComposerVideoType(normalized); setComposerSkillSlug(normalizePromptStyleSlug(normalized) || "higgsfield-ugc-product-local"); }}
+            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "higgsfield-ugc-product-local"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }} promptOperationSlug={composerOperationSlug} onPromptOperationChange={(slug) => setComposerOperationSlug(normalizePromptStyleSlug(slug) || "")}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
           />
           {importedBriefNotice()}
@@ -3411,7 +3415,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             onImageReferenceRemove={(index) => setImageInput((current) => ({ ...current, assetUrls: current.assetUrls.filter((_, position) => position !== index) }))} onImageReferenceMove={(from, to) => setImageInput((current) => ({ ...current, assetUrls: moveItem(current.assetUrls, from, to) }))}
             siteId={siteId} customerId={customer?.id} pendingReferences={pendingReferences} onAddImageReferenceUrl={addComposerReferenceUrl} onOpenRecreate={curatedVideos.length ? () => setModal("recreate") : undefined} onOpenSkills={promptSkills.length ? () => setModal("skills") : undefined} recreateLabel={activeCuratedTitle} onClearRecreate={() => setActiveCuratedTitle("")} skillLabel={promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title} onClearSkill={() => setComposerSkillSlug("")} csrfToken={csrfToken}
             presenterId={composerActorId} presenter={catalog?.actors.find((actor) => actor.actorId === composerActorId) ?? null} mentionActors={castActors} onPresenterChange={(actor) => setComposerActorId(actor?.actorId ?? "")} hidePresenterButton onImportUrl={() => setModal("product")} onContinue={continueHomeComposer} onLogin={() => continueToLoginWithDraft()} disabled={busy} canUpload={Boolean(customer)} loginHref={loginHref}
-            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "general_product"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }}
+            promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "higgsfield-ugc-product-local"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }} promptOperationSlug={composerOperationSlug} onPromptOperationChange={(slug) => setComposerOperationSlug(normalizePromptStyleSlug(slug) || "")}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
           />
           <PresenterPicker open={multiCastPickerOpen} actors={catalog?.actors ?? []} selectedId={undefined} onClose={() => setMultiCastPickerOpen(false)} onSelect={(actor, look) => { addCastActor(actor.actorId, look); setMultiCastPickerOpen(false); }} />
@@ -3989,7 +3993,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       </div>
     </section></div>}
     {modal === "promptOptimizer" && (() => {
-      const skillTitle = promptSkills.find((skill) => skill.slug === composerSkillSlug)?.title;
+      const baseSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerSkillSlug))?.title;
+      const operationSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerOperationSlug))?.title;
+      const skillTitle = [baseSkillTitle, operationSkillTitle].filter(Boolean).join(" + ");
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
         <div className={styles.optimizerHead}>
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
@@ -4605,6 +4611,8 @@ function humanError(code?: string) {
     wan30_prompt_optimization_reference_invalid: "One of the reference images can't be used. Replace it and try again.",
     wan30_prompt_optimization_skill_not_found: "The selected prompt style is no longer available. Pick another style and try again.",
     wan30_prompt_optimization_skill_invalid: "The selected prompt style is misconfigured. Contact support if this keeps happening.",
+    wan30_prompt_optimization_operation_invalid: "The selected enhancement is not available for this style. Choose another enhancement and try again.",
+    wan30_prompt_optimization_operation_not_found: "The selected enhancement is no longer available. Refresh the page and try again.",
     wan30_prompt_optimization_section_labels: "The optimized prompt came back in an internal format. Optimizing again usually fixes it.",
     wan30_prompt_optimization_reference_count_invalid: "Too many reference images. Remove a few and try again.",
     wan30_prompt_optimization_reference_image_invalid: "One of the reference images isn't a supported photo format. Use a JPG, PNG, or WebP image.",

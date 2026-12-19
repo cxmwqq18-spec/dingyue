@@ -3,21 +3,23 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import type { Wan30PromptSkillRef } from "@/lib/wan30-video-prompt-optimizer";
-import { normalizePromptStyleSlug, UNIFIED_PROMPT_STYLES, UNIFIED_PROMPT_STYLE_ORDER } from "@/lib/prompt-style-aliases";
+import { normalizePromptStyleSlug, promptStyleKind, UNIFIED_PROMPT_STYLES, UNIFIED_PROMPT_STYLE_ORDER, type PromptStyleKind } from "@/lib/prompt-style-aliases";
 
 export type PromptSkillOption = {
   slug: string;
   title: string;
   summary: string;
   isDefault: boolean;
+  kind: PromptStyleKind;
 };
 
 /** The built-in fallback used when a site has no PromptSkill rows yet. */
-export function builtInPromptSkill(): Wan30PromptSkillRef & { summary: string; isDefault: true } {
+export function builtInPromptSkill(): Wan30PromptSkillRef & { summary: string; isDefault: true; kind: PromptStyleKind } {
   return {
     slug: UNIFIED_PROMPT_STYLES[0].slug,
     title: UNIFIED_PROMPT_STYLES[0].title,
     summary: UNIFIED_PROMPT_STYLES[0].summary,
+    kind: UNIFIED_PROMPT_STYLES[0].kind,
     isDefault: true,
     skillMd: WAN30_PROMPT_SKILL_MD,
     version: WAN30_PROMPT_SKILL_VERSION
@@ -36,7 +38,7 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
       .map((row) => {
         const slug = normalizePromptStyleSlug(row.slug);
         const unified = UNIFIED_PROMPT_STYLES.find((style) => style.slug === slug);
-        return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: slug === UNIFIED_PROMPT_STYLES[0].slug ? true : row.isDefault };
+        return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: slug === UNIFIED_PROMPT_STYLES[0].slug ? true : row.isDefault, kind: unified?.kind ?? promptStyleKind(slug) ?? "style" };
       })
       .filter((item) => {
         if (seen.has(item.slug)) return false;
@@ -46,7 +48,7 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
       .sort((left, right) => (UNIFIED_PROMPT_STYLE_ORDER[left.slug] ?? 99) - (UNIFIED_PROMPT_STYLE_ORDER[right.slug] ?? 99));
   }
   const builtIn = builtInPromptSkill();
-  return [{ slug: builtIn.slug, title: builtIn.title, summary: builtIn.summary, isDefault: true }];
+  return [{ slug: builtIn.slug, title: builtIn.title, summary: builtIn.summary, isDefault: true, kind: builtIn.kind }];
 }
 
 /**

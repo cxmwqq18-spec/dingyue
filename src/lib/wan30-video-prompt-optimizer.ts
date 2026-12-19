@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { generatePlatformText, type PlatformTextContentPart, type PlatformTextMessage } from "@/lib/platform-text-provider";
 import { WAN30_OPTIMIZER_SYSTEM_PREFIX, WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
+import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
@@ -30,8 +31,10 @@ export type Wan30PromptOptimizationInput = {
   resolution: string;
   /** Reference images as data URIs (already ownership-checked by the route). */
   referenceImages: string[];
-  /** Admin-curated skill row resolved by the route. Absent = built-in Wan3.0 skill. */
+  /** Admin-curated base video style skill row resolved by the route. Absent = built-in Wan3.0 skill. */
   skill?: Wan30PromptSkillRef;
+  /** Optional enhancer skill (variations / new openings / reference remake) combined with the base style. */
+  operationSkill?: Wan30PromptSkillRef;
   /** Confirmed product facts from the product-links importer. When present the
    * optimizer states these facts verbatim instead of guessing, and the
    * unverified-claim validator allows the sourced price. */
@@ -74,6 +77,12 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     const { slug, title, skillMd, version } = input.skill;
     if (!/^[\w-]{1,100}$/.test(slug) || !title.trim() || title.length > 200 || !version.trim() || version.length > 100) throw new Error("wan30_prompt_optimization_skill_invalid");
     if (skillMd.trim().length < 200 || skillMd.length > 60_000) throw new Error("wan30_prompt_optimization_skill_invalid");
+  }
+  if (input.operationSkill) {
+    const { slug, title, skillMd, version } = input.operationSkill;
+    if (!isPromptStyleOperation(slug)) throw new Error("wan30_prompt_optimization_operation_invalid");
+    if (!/^[\w-]{1,100}$/.test(slug) || !title.trim() || title.length > 200 || !version.trim() || version.length > 100) throw new Error("wan30_prompt_optimization_operation_invalid");
+    if (skillMd.trim().length < 200 || skillMd.length > 60_000) throw new Error("wan30_prompt_optimization_operation_invalid");
   }
   return { ...input, sourcePrompt, videoTypeId: input.videoTypeId, durationSeconds, aspectRatio: input.aspectRatio.trim(), resolution, referenceImages: input.referenceImages };
 }
@@ -229,6 +238,16 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "- Output format: FOLLOW THE SELECTED SKILL'S TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the version/section template for the other skills). Do not collapse the answer into unstructured prose, do not replace the template with your own layout, and do not omit required template fields. Never emit internal planning checklists, B1-B7 codes, rule commentary, or markdown headings/bullets not present in the skill template. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
 ].join("\n");
 
+/** Extra output rules applied only when an enhancer skill is combined with a base video style. */
+const WAN30_OPERATION_OUTPUT_RULES = [
+  "",
+  "===== Combined enhancement rules (authoritative when an enhancer is selected) =====",
+  "- Two skills are active: one base video style and one enhancement. Follow the enhancement skill's outer output template and exact top-level field labels/order (for example Version 01 / Time Segment / Fixed / Changed / Target Language / Prompt / Acceptance Criteria, or Original Cut Point / First Frame / Spoken Opening / On-screen Text / Evidence / Opening Duration / Total Duration / Join Point / Full Prompt / Seam Check).",
+  "- Do not collapse the response into a single flat base-style prompt when an enhancement is selected. Produce every version/section the enhancement template requires.",
+  "- Inside each version's Prompt or Full Prompt field, write that version's complete video prompt following the base video style's native template, visual language, reference rules, facts and negative constraints. Every version must be self-contained and include explicit avoidance/negative constraints.",
+  "- The enhancement must not invent facts or change the user's settings; keep the confirmed product facts, references and output language rules intact across every version.",
+].join("\n");
+
 function normalizeReferenceTokens(prompt: string, imageCount: number): string {
   if (imageCount <= 0) return prompt;
   const inRange = (raw: string) => {
@@ -263,6 +282,13 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
         ...(input.productBrief.variants?.length ? { variants: input.productBrief.variants } : {}),
         rule: "提示词中涉及产品名称、材质、规格、颜色、尺寸与价格时，只能使用这里的事实；未提供的事实不得编造。"
       }
+    } : {}),
+    ...(input.operationSkill ? {
+      baseVideoStyle: input.skill?.title ?? "Default video style",
+      enhancement: {
+        title: input.operationSkill.title,
+        rule: "Apply this enhancement to the base video style. Use the enhancement skill's outer output template exactly; each Prompt/Full Prompt field must contain the complete video prompt for that version, written in the base video style's native template with the same facts, references and negative constraints."
+      }
     } : {})
   });
   const content: string | PlatformTextContentPart[] = input.referenceImages.length
@@ -271,8 +297,15 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
         ...input.referenceImages.map((dataUri): PlatformTextContentPart => ({ type: "image_url", image_url: { url: dataUri } }))
       ]
     : textPayload;
+  const baseSkillMd = input.skill?.skillMd ?? WAN30_PROMPT_SKILL_MD;
+  const operationSkillMd = input.operationSkill?.skillMd;
+  const systemContent = WAN30_OPTIMIZER_SYSTEM_PREFIX
+    + baseSkillMd
+    + (operationSkillMd ? `\n\n===== Selected enhancement skill =====\n${operationSkillMd}` : "")
+    + WAN30_PLATFORM_OUTPUT_RULES
+    + (operationSkillMd ? WAN30_OPERATION_OUTPUT_RULES : "");
   return [
-    { role: "system", content: WAN30_OPTIMIZER_SYSTEM_PREFIX + (input.skill?.skillMd ?? WAN30_PROMPT_SKILL_MD) + WAN30_PLATFORM_OUTPUT_RULES },
+    { role: "system", content: systemContent },
     { role: "user", content }
   ];
 }
@@ -323,7 +356,7 @@ export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInp
   const normalized = validateWan30OptimizationInput(input);
   const hash = sourceHash(normalized.sourcePrompt);
   const invocationId = crypto.randomUUID();
-  const optimizerVersion = `wan30-video-prompt-optimizer-v1:${normalized.skill?.version ?? WAN30_PROMPT_SKILL_VERSION}`;
+  const optimizerVersion = `wan30-video-prompt-optimizer-v1:${normalized.skill?.version ?? WAN30_PROMPT_SKILL_VERSION}${normalized.operationSkill ? `+${normalized.operationSkill.version}` : ""}`;
   const optimizedPrompt = await generateAndValidate(
     normalized,
     `${optimizerVersion}:${hash}:${normalized.videoTypeId}:${invocationId}`

@@ -1,27 +1,32 @@
 /**
- * 工作台 10 套 Higgsfield 本地 Prompt styles（2026-12-19 导入）。
+ * 工作台 10 套 Higgsfield 本地 Prompt skills（2026-12-19 导入）。
  *
- * 第一项为站点默认技能；旧版 6 套工作台 slug 与旧导入 slug 通过别名映射到新技能，
- * 历史草稿、模板与链接仍可解析。
+ * 前 7 套是可直接选择的基础视频风格（一次优化生成一条视频）；后 3 套是
+ * 可叠加在基础风格上的组合操作（多版本、开头变体、参考广告改编），不再和
+ * 基础风格混在同一个下拉框里。旧版 6 套工作台 slug 与旧导入 slug 通过别名
+ * 映射到基础风格，历史草稿、模板与链接仍可解析。
  */
+export type PromptStyleKind = "style" | "operation";
+
 export type UnifiedPromptStyle = {
   slug: string;
   title: string;
   summary: string;
   isDefault: boolean;
+  kind: PromptStyleKind;
 };
 
 export const UNIFIED_PROMPT_STYLES: readonly UnifiedPromptStyle[] = [
-  { slug: "higgsfield-ugc-product-local", title: "Product Showcase", summary: "Put your product front and center with a clear voiceover and a simple hands-on demo.", isDefault: true },
-  { slug: "higgsfield-ugc-review-local", title: "Creator Review", summary: "A creator talks naturally about your product in a real-life setting.", isDefault: false },
-  { slug: "higgsfield-ugc-tutorial-local", title: "How-To Tutorial", summary: "Show each step clearly so viewers can see how your product works.", isDefault: false },
-  { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing", summary: "Open the package, reveal the product and share the first impression.", isDefault: false },
-  { slug: "higgsfield-ugc-try-on-local", title: "Outfit Try-On", summary: "Show the same creator wearing and styling your product from every angle.", isDefault: false },
-  { slug: "higgsfield-ugc-website-local", title: "Website Demo", summary: "A host presents your website or app while real screenshots appear on screen.", isDefault: false },
-  { slug: "higgsfield-brand-film-local", title: "Brand Film", summary: "A cinematic brand or storefront film with polished lighting, camera moves and sound.", isDefault: false },
-  { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", summary: "Turn one ad idea into several versions to test different audiences, angles or scenes.", isDefault: false },
-  { slug: "higgsfield-marketing-adapt-video-local", title: "Reference Ad Remake", summary: "Use the pacing and persuasion flow of a reference ad for your own original video.", isDefault: false },
-  { slug: "higgsfield-marketing-hook-variants-local", title: "Different Openings", summary: "Keep the rest of your video and test new ways to open it.", isDefault: false }
+  { slug: "higgsfield-ugc-product-local", title: "Product Showcase", summary: "Put your product front and center with a clear voiceover and a simple hands-on demo.", isDefault: true, kind: "style" },
+  { slug: "higgsfield-ugc-review-local", title: "Creator Review", summary: "A creator talks naturally about your product in a real-life setting.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-tutorial-local", title: "How-To Tutorial", summary: "Show each step clearly so viewers can see how your product works.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing", summary: "Open the package, reveal the product and share the first impression.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-try-on-local", title: "Outfit Try-On", summary: "Show the same creator wearing and styling your product from every angle.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-website-local", title: "Website Demo", summary: "A host presents your website or app while real screenshots appear on screen.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-brand-film-local", title: "Brand Film", summary: "A cinematic brand or storefront film with polished lighting, camera moves and sound.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", summary: "Turn one ad idea into several versions to test different audiences, angles or scenes.", isDefault: false, kind: "operation" },
+  { slug: "higgsfield-marketing-adapt-video-local", title: "Reference Ad Remake", summary: "Use the pacing and persuasion flow of a reference ad for your own original video.", isDefault: false, kind: "operation" },
+  { slug: "higgsfield-marketing-hook-variants-local", title: "Different Openings", summary: "Keep the rest of your video and test new ways to open it.", isDefault: false, kind: "operation" }
 ];
 
 export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEntries(UNIFIED_PROMPT_STYLES.map((style, index) => [style.slug, index]));
@@ -33,8 +38,9 @@ export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEnt
 export const PROMPT_STYLE_SLUG_ALIASES: Record<string, string> = {
   "wan30-ecommerce": "higgsfield-ugc-product-local",
   "general_product": "higgsfield-ugc-product-local",
-  "ad-campaign": "higgsfield-ad-multiplier-local",
-  "hook_ad": "higgsfield-ad-multiplier-local",
+  // 旧的通用广告/强钩子模板映射到基础风格；多版本属于增强操作，不能冒充视频风格。
+  "ad-campaign": "higgsfield-ugc-product-local",
+  "hook_ad": "higgsfield-ugc-product-local",
   "ugc-creator-video": "higgsfield-ugc-review-local",
   "ugc_review": "higgsfield-ugc-review-local",
   "product-shot-catalog": "higgsfield-ugc-tutorial-local",
@@ -50,4 +56,14 @@ export function normalizePromptStyleSlug(slug?: string | null): string {
   const raw = String(slug ?? "").trim();
   if (!raw) return "";
   return PROMPT_STYLE_SLUG_ALIASES[raw] ?? raw;
+}
+
+export function promptStyleKind(slug?: string | null): PromptStyleKind | undefined {
+  const normalized = normalizePromptStyleSlug(slug);
+  if (!normalized) return undefined;
+  return UNIFIED_PROMPT_STYLES.find((style) => style.slug === normalized)?.kind;
+}
+
+export function isPromptStyleOperation(slug?: string | null): boolean {
+  return promptStyleKind(slug) === "operation";
 }

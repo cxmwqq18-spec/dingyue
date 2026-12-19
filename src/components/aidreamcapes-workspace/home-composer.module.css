@@ -457,12 +457,12 @@
   .composer .modeButton, .composer .modeChip { min-height: 36px; font-size: 12px; }
   .referenceMismatch { width: 100%; }
   .composer .templateButton { width: 100%; min-height: 44px; justify-content: space-between; padding: 8px 12px; }
-  .optimizerPanel { width: 100%; flex-wrap: nowrap; gap: 8px; padding: 4px 6px 4px 10px; }
-  .optimizerStyleControl { flex: 1 1 auto; min-width: 0; }
+  .optimizerPanel { width: 100%; flex-wrap: wrap; gap: 8px; padding: 4px 6px 4px 10px; }
+  .optimizerStyleControl { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .optimizerStyleControl > :global(div) { min-width: 0; flex: 1 1 auto; }
   .composer .optimizerSkill { max-width: none; min-width: 0; font-size: 12px; }
   .optimizerSkillName { overflow: hidden; text-overflow: ellipsis; }
-  .composer .optimizerRun { flex: none; min-height: 40px; padding: 0 12px; }
+  .composer .optimizerRun { flex: 1 1 100%; justify-content: center; min-height: 40px; padding: 0 12px; }
 
   .templateConfirm { align-items: stretch; flex-direction: column; }
   .templateConfirmActions { width: 100%; }

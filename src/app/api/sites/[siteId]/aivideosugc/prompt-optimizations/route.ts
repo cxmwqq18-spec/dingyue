@@ -16,6 +16,7 @@ import {
 } from "@/lib/wan30-video-prompt-optimizer";
 import { isWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { resolvePromptSkill } from "@/lib/prompt-skills";
+import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 
 const JOB_KIND = "wan30_video_prompt_optimization";
 const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -32,6 +33,7 @@ type RequestBody = {
   referenceUrls?: unknown;
   productBrief?: unknown;
   skillSlug?: unknown;
+  operationSlug?: unknown;
 };
 
 /** 确认过的产品简介：标题/描述/价格/规格，作为优化器的事实锚点。 */
@@ -200,6 +202,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if ((error as Error).message === "prompt_skill_not_found") throw new WorkspaceError("wan30_prompt_optimization_skill_not_found", 400);
       throw error;
     }
+    // 可选增强操作：叠加在基础视频风格之上（多版本 / 开头变体 / 参考广告改编）。
+    const requestedOperationSlug = typeof body.operationSlug === "string" ? body.operationSlug.trim().slice(0, 100) : "";
+    let operationSkill: Awaited<ReturnType<typeof resolvePromptSkill>> | undefined;
+    if (requestedOperationSlug) {
+      const normalizedOperationSlug = normalizePromptStyleSlug(requestedOperationSlug);
+      if (!isPromptStyleOperation(normalizedOperationSlug)) throw new WorkspaceError("wan30_prompt_optimization_operation_invalid", 400);
+      try {
+        operationSkill = await resolvePromptSkill(siteId, normalizedOperationSlug);
+      } catch (error) {
+        if ((error as Error).message === "prompt_skill_not_found") throw new WorkspaceError("wan30_prompt_optimization_operation_not_found", 400);
+        throw error;
+      }
+    }
 
     const idempotencyKey = request.headers.get("idempotency-key")?.trim();
     if (!idempotencyKey) throw new WorkspaceError("idempotency_key_required", 400);
@@ -207,7 +222,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
-      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, productBrief, skillSlug: skill.slug, skillVersion: skill.version
+      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, productBrief,
+      skillSlug: skill.slug, skillVersion: skill.version,
+      operationSlug: operationSkill?.slug ?? "", operationVersion: operationSkill?.version ?? ""
     })).digest("hex");
     const scopedIdempotencyKey = `${siteId}:${customerId}:wan30-prompt:${idempotencyKey}`;
     const existingJob = await getAsyncJobByIdempotency({ kind: JOB_KIND, actorId: customerId, idempotencyKey: scopedIdempotencyKey });
@@ -241,7 +258,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           referenceCount: referenceImages.length,
           skillSlug: skill.slug,
           skillTitle: skill.title,
-          skillVersion: skill.version
+          skillVersion: skill.version,
+          ...(operationSkill ? {
+            operationSlug: operationSkill.slug,
+            operationTitle: operationSkill.title,
+            operationVersion: operationSkill.version
+          } : {})
         },
         run: () => optimizeWan30VideoPrompt({
           sourcePrompt: prompt,
@@ -251,7 +273,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           resolution,
           referenceImages,
           productBrief,
-          skill
+          skill,
+          operationSkill
         })
       });
       if (job.metadata.requestFingerprint !== requestFingerprint) {
