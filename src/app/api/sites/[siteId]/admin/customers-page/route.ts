@@ -34,8 +34,8 @@ const siteAdminReadConcurrency = envInt("SITE_ADMIN_READ_CONCURRENCY", 2);
 const albumStatuses = new Set<Album["status"]>(["processing", "ready", "hidden"]);
 
 type CustomersPageDetail = "all" | "customers" | "models" | "delivery" | "assets";
-type CustomerAssetKind = "all" | "output_image" | "output_video" | "input";
-type CustomerAssetCounts = { all: number; outputImage: number; outputVideo: number; input: number };
+type CustomerAssetKind = "all" | "output_image" | "output_video";
+type CustomerAssetCounts = { all: number; outputImage: number; outputVideo: number };
 type CustomerAssetPagination = {
   page: number;
   pageSize: number;
@@ -66,7 +66,7 @@ function normalizeCustomerAssetQuery(value: string | null): string {
 }
 
 function normalizeCustomerAssetKind(value: string | null): CustomerAssetKind {
-  return value === "output_image" || value === "output_video" || value === "input" ? value : "all";
+  return value === "output_image" || value === "output_video" ? value : "all";
 }
 
 function normalizeAssetDateInput(value: string | null): string {
@@ -104,7 +104,8 @@ function assetBaseWhere(siteId: string, query: string, dateFrom: string, dateTo:
     : [];
   return {
     siteId,
-    deletedAt: null,
+    // 后台素材墙只展示生成输出（含已过期历史），客户上传源素材不在这里展示。
+    role: "output",
     ...(from || toExclusive ? { createdAt: { ...(from ? { gte: from } : {}), ...(toExclusive ? { lt: toExclusive } : {}) } } : {}),
     ...(search.length ? { OR: search } : {})
   };
@@ -113,18 +114,16 @@ function assetBaseWhere(siteId: string, query: string, dateFrom: string, dateTo:
 function assetKindWhere(kind: CustomerAssetKind): Prisma.AssetUploadWhereInput {
   if (kind === "output_image") return { role: "output", mimeType: { startsWith: "image/" } };
   if (kind === "output_video") return { role: "output", mimeType: { startsWith: "video/" } };
-  if (kind === "input") return { role: { not: "output" } };
-  return {};
+  return { role: "output" };
 }
 
 function emptyAssetCounts(): CustomerAssetCounts {
-  return { all: 0, outputImage: 0, outputVideo: 0, input: 0 };
+  return { all: 0, outputImage: 0, outputVideo: 0 };
 }
 
 function assetCountForKind(counts: CustomerAssetCounts, kind: CustomerAssetKind): number {
   if (kind === "output_image") return counts.outputImage;
   if (kind === "output_video") return counts.outputVideo;
-  if (kind === "input") return counts.input;
   return counts.all;
 }
 
@@ -143,16 +142,15 @@ function assetPaginationMeta(params: {
 }
 
 function stateAssetMatches(asset: AssetUpload, params: { siteId: string; query: string; kind: CustomerAssetKind; from?: Date; toExclusive?: Date; customers: PublicCustomer[] }): boolean {
-  if (asset.siteId !== params.siteId || asset.deletedAt) return false;
+  if (asset.siteId !== params.siteId || asset.role !== "output") return false;
   if (params.from || params.toExclusive) {
     const created = new Date(asset.createdAt).getTime();
     if (!Number.isFinite(created)) return false;
     if (params.from && created < params.from.getTime()) return false;
     if (params.toExclusive && created >= params.toExclusive.getTime()) return false;
   }
-  if (params.kind === "output_image" && !(asset.role === "output" && asset.mimeType.startsWith("image/"))) return false;
-  if (params.kind === "output_video" && !(asset.role === "output" && asset.mimeType.startsWith("video/"))) return false;
-  if (params.kind === "input" && asset.role === "output") return false;
+  if (params.kind === "output_image" && !asset.mimeType.startsWith("image/")) return false;
+  if (params.kind === "output_video" && !asset.mimeType.startsWith("video/")) return false;
   if (!params.query) return true;
   const normalized = params.query.toLowerCase();
   const customer = params.customers.find((item) => item.id === asset.customerId);
@@ -183,12 +181,8 @@ function paginateStateCustomerAssets(params: {
   const counts = emptyAssetCounts();
   for (const asset of baseMatches) {
     counts.all += 1;
-    if (asset.role === "output") {
-      if (asset.mimeType.startsWith("image/")) counts.outputImage += 1;
-      else if (asset.mimeType.startsWith("video/")) counts.outputVideo += 1;
-    } else {
-      counts.input += 1;
-    }
+    if (asset.mimeType.startsWith("image/")) counts.outputImage += 1;
+    else if (asset.mimeType.startsWith("video/")) counts.outputVideo += 1;
   }
   const matched = baseMatches.filter((asset) => stateAssetMatches(asset, { ...params, from, toExclusive }));
   const pagination = assetPaginationMeta({
@@ -209,6 +203,7 @@ function paginateStateCustomerAssets(params: {
 type AdminCustomerAsset = AssetUpload & {
   previewUrl: string;
   downloadUrl: string;
+  prompt?: string;
   sourceAssetIds?: string[];
 };
 
@@ -418,13 +413,29 @@ function adminCustomerAssetUrl(asset: Pick<AssetUpload, "storageKey">): string {
   return `/api/local-assets/${encodedPath}`;
 }
 
-function toAdminCustomerAsset(asset: AssetUpload, sourceAssetIds?: string[]): AdminCustomerAsset {
+function toAdminCustomerAsset(asset: AssetUpload, sourceAssetIds?: string[], prompt?: string): AdminCustomerAsset {
   return {
     ...asset,
     previewUrl: adminCustomerAssetUrl(asset),
     downloadUrl: `/api/sites/${asset.siteId}/customers/${asset.customerId}/assets/${asset.id}/download`,
+    ...(prompt ? { prompt } : {}),
     ...(sourceAssetIds?.length ? { sourceAssetIds } : {})
   };
+}
+
+/** Generated outputs keep their historical prompt in GenerationJob.requestJson even after the media file expires. */
+function promptFromRequestJson(value: unknown): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  const record = value as Record<string, unknown>;
+  const direct = typeof record.prompt === "string" ? record.prompt.trim() : "";
+  if (direct) return direct.slice(0, 20_000);
+  const fields = record.fields && typeof record.fields === "object" && !Array.isArray(record.fields)
+    ? record.fields as Record<string, unknown>
+    : undefined;
+  for (const candidate of [fields?.userDirection, fields?.creativeDirection, fields?.promptNote]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim().slice(0, 20_000);
+  }
+  return "";
 }
 
 function sourceAssetIdsFromRequestJson(value: unknown): string[] {
@@ -596,13 +607,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
           const counts = emptyAssetCounts();
           for (const group of groups) {
             const count = Number(group._count?._all ?? 0);
+            if (group.role !== "output") continue;
             counts.all += count;
-            if (group.role === "output") {
-              if (group.mimeType.startsWith("image/")) counts.outputImage += count;
-              else if (group.mimeType.startsWith("video/")) counts.outputVideo += count;
-            } else {
-              counts.input += count;
-            }
+            if (group.mimeType.startsWith("image/")) counts.outputImage += count;
+            else if (group.mimeType.startsWith("video/")) counts.outputVideo += count;
           }
           const pagination = assetPaginationMeta({
             page: assetPage,
@@ -658,6 +666,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
     let customerAssetJobs: AdminCustomerAssetJob[] = [];
     let assetCustomers: PublicCustomer[] = [];
     const sourceAssetIdsByJobId = new Map<string, string[]>();
+    const promptByJobId = new Map<string, string>();
     if (includeDetail(detail, "assets") && assetResult?.assets.length) {
       const jobIds = [...new Set(assetResult.assets.map((asset) => asset.jobId).filter((id): id is string => Boolean(id)))];
       const jobs = jobIds.length
@@ -666,7 +675,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
           select: { id: true, customerId: true, status: true, requestJson: true, resultJson: true, createdAt: true, updatedAt: true }
         })
         : [];
-      for (const job of jobs) sourceAssetIdsByJobId.set(String(job.id), sourceAssetIdsFromRequestJson(job.requestJson));
+      for (const job of jobs) {
+        sourceAssetIdsByJobId.set(String(job.id), sourceAssetIdsFromRequestJson(job.requestJson));
+        const prompt = promptFromRequestJson(job.requestJson);
+        if (prompt) promptByJobId.set(String(job.id), prompt);
+      }
       customerAssetJobs = jobs
         .map((job) => ({
           id: String(job.id),
@@ -709,7 +722,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
       ...(includeDetail(detail, "assets") && assetResult ? {
         customerAssets: assetResult.assets.map((asset) => {
           const mapped = toAssetUploadRelational(asset as unknown as Record<string, unknown>);
-          return toAdminCustomerAsset(mapped, mapped.jobId ? sourceAssetIdsByJobId.get(mapped.jobId) : undefined);
+          return toAdminCustomerAsset(
+            mapped,
+            mapped.jobId ? sourceAssetIdsByJobId.get(mapped.jobId) : undefined,
+            mapped.jobId ? promptByJobId.get(mapped.jobId) : undefined
+          );
         }),
         customerAssetJobs,
         assetCustomers,

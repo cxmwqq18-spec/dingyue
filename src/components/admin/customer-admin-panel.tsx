@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { Coins, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { Coins, KeyRound, Loader2, Search, ShieldCheck } from "lucide-react";
 import { fetchAdminJson } from "@/components/admin/admin-api-client";
 import { AdminPagination, clampPage, pageItems, adminPageSizeOptions } from "@/components/admin/admin-pagination";
 import { downloadCsv } from "@/components/admin/export-utils";
@@ -89,6 +89,7 @@ export function CustomerAdminPanel({
   const [adminItems, setAdminItems] = useState(siteAdmins);
   const [adjustments, setAdjustments] = useState<Record<string, string>>({});
   const [passwordDrafts, setPasswordDrafts] = useState<Record<string, string>>({});
+  const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<Customer["status"] | "">("");
   const [page, setPage] = useState(1);
@@ -201,7 +202,14 @@ export function CustomerAdminPanel({
     }
   }
 
+  function submitSearch(event?: FormEvent) {
+    event?.preventDefault();
+    setQuery(queryInput.trim());
+    setPage(1);
+  }
+
   function resetFilters() {
+    setQueryInput("");
     setQuery("");
     setStatusFilter("");
     setPage(1);
@@ -385,17 +393,14 @@ export function CustomerAdminPanel({
         </div>
       </div>
       <div className="mt-4 rounded-[12px] border border-[#edf2f7] bg-[#fbfcfe] px-3 py-3">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <form className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between" onSubmit={submitSearch}>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <input
               className="h-[34px] min-w-[220px] flex-1 rounded-[8px] border border-[#d7dee8] bg-white px-3 text-[12px] text-[#18212f] outline-none placeholder:text-[#98a2b3] focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
               disabled={isBusy}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => setQueryInput(event.target.value)}
               placeholder="搜索客户名、邮箱、客户 ID"
-              value={query}
+              value={queryInput}
             />
             <select
               className="h-[34px] min-w-[140px] rounded-[8px] border border-[#d7dee8] bg-white px-2.5 text-[12px] text-[#18212f] outline-none focus:border-[#97bfff] focus:ring-2 focus:ring-[#1b77f3]/10"
@@ -413,6 +418,10 @@ export function CustomerAdminPanel({
             </select>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button className="input_btn inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-[12px] disabled:opacity-55" disabled={isBusy} type="submit">
+              <Search className="h-3.5 w-3.5" strokeWidth={1.8} />
+              搜索
+            </button>
             <button className="admin_btn inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap px-3 text-[12px]" disabled={isBusy} onClick={resetFilters} type="button">
               重置
             </button>
@@ -420,7 +429,7 @@ export function CustomerAdminPanel({
               导出顾客
             </button>
           </div>
-        </div>
+        </form>
       </div>
       <div className="mt-4 overflow-hidden rounded-[12px] border border-[#edf2f7] bg-white">
         <div className="hidden border-b border-[#edf2f7] bg-[#fbfcfe] px-3 py-2.5 text-[12px] font-medium text-[#667085] xl:grid xl:grid-cols-[minmax(170px,1.55fr)_118px_148px_minmax(180px,1.35fr)_106px_minmax(150px,1.1fr)] xl:items-center xl:gap-3">

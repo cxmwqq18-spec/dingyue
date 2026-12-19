@@ -181,7 +181,7 @@ export function CustomersPageClient({
         items={[
           { label: "顾客", value: String(derived.customerCount), detail: `${derived.pastDueCustomers} 个逾期 / ${derived.blockedCustomers} 个封禁`, icon: Users, tone: derived.blockedCustomers ? "bad" : derived.pastDueCustomers ? "warn" : "good" },
           { label: "额度", value: String(initialAvailableCredits), detail: `${initialAvailableCredits} 可用 / ${initialReservedCredits} 预扣`, icon: UploadCloud, tone: initialReservedCredits ? "warn" : "good" },
-          { label: "相册", value: `${derived.readyAlbums}/${derived.albumTotal}`, detail: `${generatedAssetCount} 个生成输出`, icon: GalleryVerticalEnd, tone: derived.readyAlbums ? "good" : "warn" }
+          { label: "相册", value: `${derived.readyAlbums}/${derived.albumTotal}`, detail: `${generatedAssetCount} 个生成输出（含过期历史）`, icon: GalleryVerticalEnd, tone: derived.readyAlbums ? "good" : "warn" }
         ]}
       />
 
@@ -209,7 +209,7 @@ export function CustomersPageClient({
       </ErpSection>
 
       <ErpSection
-        description="按生成图片、生成视频与客户上传分类查看；支持关键词、时间范围查询与分页浏览，点开素材可查看详情、审核或切换交付状态。"
+        description="按生成图片与生成视频分类查看；支持关键词、时间范围查询与分页浏览，过期记录仍保留历史提示词，点开可查看详情。"
         eyebrow="顾客素材"
         title="顾客素材墙"
       >

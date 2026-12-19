@@ -10,12 +10,13 @@ import type { Album, AssetUpload, PublicCustomer } from "@/lib/types";
 import type { JobStatus } from "@/lib/types";
 
 type Tone = "good" | "warn" | "bad" | "neutral";
-type AssetKind = "all" | "output_image" | "output_video" | "input";
-type AssetCounts = { all: number; outputImage: number; outputVideo: number; input: number };
+type AssetKind = "all" | "output_image" | "output_video";
+type AssetCounts = { all: number; outputImage: number; outputVideo: number };
 
 type WallAsset = AssetUpload & {
   previewUrl?: string;
   downloadUrl?: string;
+  prompt?: string;
   sourceAssetIds?: string[];
 };
 
@@ -77,13 +78,14 @@ type AlbumPersistResult = {
 };
 
 /** 交付状态：从生成任务 + 相册记录推导（前台已无相册概念，这里只作为交付开关的数据载体） */
-type WallDelivery = "ready" | "processing" | "hidden" | "failed";
+type WallDelivery = "ready" | "processing" | "hidden" | "failed" | "expired";
 
 const deliveryMeta: Record<WallDelivery, { label: string; badge: string }> = {
   ready: { label: "已就绪", badge: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   processing: { label: "处理中", badge: "border-amber-200 bg-amber-50 text-amber-700" },
   hidden: { label: "已隐藏", badge: "border-zinc-200 bg-zinc-100 text-zinc-600" },
-  failed: { label: "生成失败", badge: "border-rose-200 bg-rose-50 text-rose-700" }
+  failed: { label: "生成失败", badge: "border-rose-200 bg-rose-50 text-rose-700" },
+  expired: { label: "已过期", badge: "border-zinc-200 bg-zinc-100 text-zinc-600" }
 };
 
 const reviewMeta: Record<AssetUpload["reviewStatus"], { label: string; tone: Tone; badge: string }> = {
@@ -95,9 +97,12 @@ const reviewMeta: Record<AssetUpload["reviewStatus"], { label: string; tone: Ton
 const assetTabs: Array<{ value: AssetKind; label: string; countKey: keyof AssetCounts }> = [
   { value: "all", label: "全部", countKey: "all" },
   { value: "output_image", label: "生成图片", countKey: "outputImage" },
-  { value: "output_video", label: "生成视频", countKey: "outputVideo" },
-  { value: "input", label: "客户上传", countKey: "input" }
+  { value: "output_video", label: "生成视频", countKey: "outputVideo" }
 ];
+
+function isExpiredAsset(asset: Pick<AssetUpload, "deletedAt">): boolean {
+  return Boolean(asset.deletedAt);
+}
 
 function isVideoAsset(asset: Pick<AssetUpload, "mimeType">): boolean {
   return asset.mimeType.startsWith("video/");
@@ -225,25 +230,29 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
-/** 损坏或缺失文件时的占位：卡片和详情弹窗共用，避免出现空白黑块和凌乱的原生破图。 */
+/** 损坏、缺失或已过期文件时的占位：卡片和详情弹窗共用。 */
 function BrokenAssetPlaceholder({
   asset,
-  variant = "card"
+  variant = "card",
+  expired = false
 }: {
   asset: Pick<WallAsset, "mimeType">;
   variant?: "card" | "detail";
+  expired?: boolean;
 }) {
   const video = isVideoAsset(asset);
   const detail = variant === "detail";
   const dark = video || detail;
   const Icon = video ? PlayCircle : ImageOff;
+  const title = expired ? (video ? "视频已过期" : "图片已过期") : (video ? "视频文件不可用" : "图片文件不可用");
+  const hint = expired ? "已超过 15 天保留期，历史提示词仍保留，点开可查看" : "文件暂不可用或已被清理";
   return (
     <span className={`flex h-full w-full flex-col items-center justify-center px-4 text-center ${dark ? "bg-[radial-gradient(circle_at_50%_24%,#2a3548_0%,#111827_58%,#0b1120_100%)] text-slate-200" : "bg-[radial-gradient(circle_at_50%_20%,#ffffff_0%,#f5f7fb_56%,#eef2f7_100%)] text-slate-500"}`}>
       <span className={`grid place-items-center rounded-2xl border ${detail ? "h-16 w-16" : "h-11 w-11"} ${dark ? "border-white/15 bg-white/10" : "border-[#dfe6ef] bg-white shadow-[0_10px_26px_-18px_rgba(15,23,42,0.38)]"}`}>
         <Icon className={detail ? "h-7 w-7" : "h-5 w-5"} strokeWidth={1.65} />
       </span>
-      <p className={`${detail ? "mt-4 text-[14px]" : "mt-2.5 text-[11.5px]"} font-semibold`}>{video ? "视频文件不可用" : "图片文件不可用"}</p>
-      <p className={`${detail ? "mt-1 text-[12px]" : "mt-0.5 text-[10px]"} max-w-[260px] leading-[18px] opacity-75`}>文件可能已过期、已清理或存储异常</p>
+      <p className={`${detail ? "mt-4 text-[14px]" : "mt-2.5 text-[11.5px]"} font-semibold`}>{title}</p>
+      <p className={`${detail ? "mt-1 text-[12px]" : "mt-0.5 text-[10px]"} max-w-[260px] leading-[18px] opacity-75`}>{hint}</p>
       <span className={`${detail ? "mt-3 text-[11px]" : "mt-2 text-[9.5px]"} inline-flex items-center rounded-md border px-2 py-0.5 font-mono ${dark ? "border-white/15 bg-white/5 text-slate-300" : "border-[#dfe6ef] bg-white/85 text-slate-500"}`}>
         {assetExtension(asset)}
       </span>
@@ -256,6 +265,7 @@ function WallThumb({ asset }: { asset: WallAsset }) {
   const posterUrl = isVideoAsset(asset) ? assetPosterUrl(asset) : "";
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [asset.id, previewUrl, posterUrl]);
+  if (isExpiredAsset(asset)) return <BrokenAssetPlaceholder asset={asset} expired />;
   const src = isVideoAsset(asset) ? posterUrl : previewUrl;
   if (!src || failed) return <BrokenAssetPlaceholder asset={asset} />;
   return (
@@ -311,7 +321,7 @@ export function CustomerAssetWallPanel({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [exporting, setExporting] = useState(false);
-  const [message, setMessage] = useState("生成图片、生成视频与客户上传分开查看；点开素材查看详情、审核或切换交付状态。");
+  const [message, setMessage] = useState("生成图片与生成视频分开查看；过期记录保留历史提示词，点开素材查看详情。");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mediaFailed, setMediaFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -423,6 +433,7 @@ export function CustomerAssetWallPanel({
     const { byJob, byCover } = buildAlbumIndexes(albums);
     return (asset: WallAsset): WallDelivery | null => {
       if (asset.role !== "output") return null;
+      if (isExpiredAsset(asset)) return "expired";
       const job = asset.jobId ? jobById.get(asset.jobId) : undefined;
       if (isVideoJob(job)) return "processing";
       if (isFailedJob(job)) return "failed";
@@ -433,7 +444,7 @@ export function CustomerAssetWallPanel({
   }, [albums, jobById]);
 
   const selected = selectedId ? items.find((item) => item.id === selectedId) : undefined;
-  const counts: AssetCounts = pagination?.counts ?? { all: 0, outputImage: 0, outputVideo: 0, input: 0 };
+  const counts: AssetCounts = pagination?.counts ?? { all: 0, outputImage: 0, outputVideo: 0 };
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -511,11 +522,14 @@ export function CustomerAssetWallPanel({
             名称: asset.label,
             审核状态: reviewMeta[asset.reviewStatus].label,
             交付状态: delivery ? deliveryMeta[delivery].label : "",
+            文件状态: isExpiredAsset(asset) ? "已过期" : "有效",
+            过期时间: asset.deletedAt ?? "",
             任务ID: asset.jobId ?? "",
+            历史提示词: asset.prompt ?? "",
             创建时间: asset.createdAt
           };
         }),
-        ["素材ID", "类型", "顾客邮箱", "顾客名称", "名称", "审核状态", "交付状态", "任务ID", "创建时间"]
+        ["素材ID", "类型", "顾客邮箱", "顾客名称", "名称", "审核状态", "交付状态", "文件状态", "过期时间", "任务ID", "历史提示词", "创建时间"]
       );
       setMessage(`已导出 ${allAssets.length} 条素材记录。`);
     } catch (error) {
@@ -624,7 +638,7 @@ export function CustomerAssetWallPanel({
   function statusBadge(asset: WallAsset): { label: string; className: string } {
     if (asset.role === "output") {
       const delivery = deliveryOf(asset) ?? "ready";
-      if (delivery === "processing" || delivery === "failed" || delivery === "hidden") {
+      if (delivery === "processing" || delivery === "failed" || delivery === "hidden" || delivery === "expired") {
         return { label: deliveryMeta[delivery].label, className: deliveryMeta[delivery].badge };
       }
       if (asset.reviewStatus === "pending") return { label: "待审核", className: reviewMeta.pending.badge };
@@ -735,7 +749,7 @@ export function CustomerAssetWallPanel({
             const customer = customerById.get(asset.customerId);
             return (
               <figure
-                className={`flex min-w-0 cursor-pointer flex-col ${delivery === "hidden" ? "opacity-75" : ""}`}
+                className={`flex min-w-0 cursor-pointer flex-col ${delivery === "hidden" || delivery === "expired" ? "opacity-80" : ""}`}
                 key={asset.id}
                 onClick={() => setSelectedId(asset.id)}
                 onKeyDown={(event) => {
@@ -779,6 +793,9 @@ export function CustomerAssetWallPanel({
                         任务 {shortId(asset.jobId, 18)}
                       </span>
                     ) : null}
+                    {asset.prompt ? (
+                      <span className="inline-flex items-center rounded-[5px] border border-[#cfe0fb] bg-[#f4f8ff] px-1.5 py-0.5 text-[9.5px] text-[#245bd3]">含历史提示词</span>
+                    ) : null}
                     {asset.tags?.slice(0, 2).map((tag) => (
                       <span className="inline-flex items-center rounded-[5px] border border-[#dbe7ff] bg-[#f4f8ff] px-1.5 py-0.5 text-[9.5px] text-[#245bd3]" key={tag}>#{tag}</span>
                     ))}
@@ -816,6 +833,7 @@ export function CustomerAssetWallPanel({
         const previewUrl = assetPreviewUrl(selected);
         const posterUrl = isVideoAsset(selected) ? assetPosterUrl(selected) : "";
         const status = statusBadge(selected);
+        const isExpired = isExpiredAsset(selected);
         const tags = selected.tags?.length ? selected.tags.join(" / ") : "无";
         return (
           <div
@@ -827,7 +845,9 @@ export function CustomerAssetWallPanel({
           >
             <div className="flex max-h-[92dvh] w-[min(1180px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] bg-white shadow-2xl sm:flex-row">
               <div className="relative flex min-h-[260px] min-w-0 flex-[1.55] items-center justify-center bg-[#0b1120] sm:min-h-[480px]">
-                {mediaFailed || !previewUrl ? (
+                {isExpired ? (
+                  <BrokenAssetPlaceholder asset={selected} expired variant="detail" />
+                ) : mediaFailed || !previewUrl ? (
                   <BrokenAssetPlaceholder asset={selected} variant="detail" />
                 ) : isVideoAsset(selected) ? (
                   <video
@@ -884,6 +904,7 @@ export function CustomerAssetWallPanel({
                   <LightboxField label="素材类型" value={assetTypeLabel(selected)} />
                   <LightboxField label="文件类型" mono value={selected.mimeType} />
                   <LightboxField label="创建时间" value={formatDate(selected.createdAt)} wide />
+                  {selected.deletedAt ? <LightboxField label="过期时间" value={formatDate(selected.deletedAt)} wide /> : null}
                   <LightboxField label="素材 ID" mono value={selected.id} wide />
                   <LightboxField label="顾客 ID" mono value={selected.customerId} wide />
                   {selected.jobId ? <LightboxField label="任务 ID" mono value={selected.jobId} wide /> : null}
@@ -891,9 +912,40 @@ export function CustomerAssetWallPanel({
                   {isOutput ? <LightboxField label="交付状态" value={deliveryMeta[delivery ?? "ready"].label} /> : null}
                   <LightboxField label="素材标签" value={tags} wide={!isOutput} />
                 </div>
+                {isOutput ? (
+                  <div className="mt-4 border-t border-zinc-100 pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11.5px] font-semibold text-zinc-500">历史提示词</p>
+                      {selected.prompt ? (
+                        <button
+                          className="admin_btn inline-flex h-[26px] items-center gap-1 px-2 text-[11px]"
+                          onClick={async () => {
+                            const ok = await copyText(selected.prompt ?? "");
+                            setMessage(ok ? "已复制历史提示词。" : "复制失败，请手动选择提示词复制。");
+                          }}
+                          type="button"
+                        >
+                          <Copy className="h-3 w-3" strokeWidth={1.8} />
+                          复制提示词
+                        </button>
+                      ) : null}
+                    </div>
+                    {selected.prompt ? (
+                      <p className="mt-2 max-h-[190px] overflow-y-auto whitespace-pre-wrap break-words rounded-[9px] border border-[#e7edf4] bg-[#f8fafc] px-3 py-2.5 text-[11.5px] leading-5 text-[#344054]">
+                        {selected.prompt}
+                      </p>
+                    ) : (
+                      <p className="mt-1.5 text-[11px] leading-5 text-zinc-400">该记录未保存历史提示词。</p>
+                    )}
+                  </div>
+                ) : null}
                 <div className="mt-4 border-t border-zinc-100 pt-3">
                   {isOutput ? (
-                    delivery === "processing" ? (
+                    delivery === "expired" ? (
+                      <div className="rounded-[10px] border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-[12px] leading-5 text-zinc-600">
+                        文件已超过 15 天保留期并清理；本条历史记录与提示词仍保留，可用于回溯或二次创作。
+                      </div>
+                    ) : delivery === "processing" ? (
                       <div className="rounded-[10px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] leading-5 text-amber-700">
                         生成进行中，完成后自动对顾客可见；如长时间无进展请到任务进程排查。
                       </div>
@@ -928,7 +980,7 @@ export function CustomerAssetWallPanel({
                   ) : null}
                 </div>
                 <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-3">
-                  {isOutput && selected.previewUrl ? (
+                  {isOutput && selected.previewUrl && !isExpired ? (
                     <a className="admin_btn inline-flex h-[30px] items-center" href={selected.previewUrl} rel="noreferrer" target="_blank">
                       打开原文件
                     </a>
@@ -955,7 +1007,7 @@ export function CustomerAssetWallPanel({
                       拒绝
                     </button>
                   ) : null}
-                  {isOutput && delivery === "hidden" ? (
+                  {isOutput && delivery === "hidden" && !isExpired ? (
                     <button
                       className="admin_btn inline-flex h-[30px] items-center gap-1 disabled:opacity-50"
                       disabled={busyId === selected.id || !album}
@@ -967,15 +1019,19 @@ export function CustomerAssetWallPanel({
                     </button>
                   ) : null}
                   <span className="flex-1" />
-                  <button
-                    className="admin_btn inline-flex h-[30px] items-center gap-1 border-rose-200 bg-rose-50 text-rose-700 disabled:opacity-50"
-                    disabled={busyId === selected.id}
-                    onClick={() => void deleteAsset(selected)}
-                    type="button"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    删除
-                  </button>
+                  {isExpired ? (
+                    <span className="text-[11px] text-zinc-400">过期历史记录仅保留查看</span>
+                  ) : (
+                    <button
+                      className="admin_btn inline-flex h-[30px] items-center gap-1 border-rose-200 bg-rose-50 text-rose-700 disabled:opacity-50"
+                      disabled={busyId === selected.id}
+                      onClick={() => void deleteAsset(selected)}
+                      type="button"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      删除
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
