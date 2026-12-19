@@ -77,7 +77,7 @@ if (!entries.length) {
 const planned = [];
 for (const entry of entries) {
   if (entry.isDefault) {
-    console.error(`${entry.slug}: manifest requests isDefault=true. Only wan30-ecommerce may be the site default.`);
+    console.error(`${entry.slug}: manifest requests isDefault=true. Imported skills must leave isDefault=false; set the site default explicitly.`);
     process.exit(1);
   }
   const filePath = path.join(PACK_DIR, entry.file);
@@ -215,7 +215,8 @@ try {
           assert.equal(readback.skillMd, item.skillMd, `${item.slug}: readback skillMd mismatch`);
           assert.equal(readback.version, item.version, `${item.slug}: readback version mismatch`);
           assert.equal(readback.status, 'active', `${item.slug}: readback status mismatch`);
-          assert.equal(readback.isDefault, false, `${item.slug}: imported skills must not be default`);
+          const beforeRow = beforeRows.find((row) => row.siteId === siteId && row.slug === item.slug);
+          assert.equal(readback.isDefault, beforeRow?.isDefault ?? false, `${item.slug}: import must preserve the existing default flag`);
         }
       }
 

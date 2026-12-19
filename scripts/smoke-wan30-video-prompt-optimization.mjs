@@ -73,17 +73,30 @@ const currentHook = hookRespond(() => validPayloadFor(baseInput));
 (globalThis).__dingyuePlatformTextProviderTestHook = currentHook;
 const result = await optimizeWan30VideoPrompt(baseInput);
 assert.ok(result.optimizedPrompt.includes("Make smooth, creamy foam"));
+assert.ok(result.optimizedPrompt.includes("@img1"), "优化结果必须把 图1 规范化为 @img1 引用 token");
+assert.ok(!result.optimizedPrompt.includes("图1"), "优化结果不应残留裸 图1 引用");
 assert.match(result.optimizerVersion, /^wan30-video-prompt-optimizer-v1:wan30-skill-/u);
 
 const systemMessage = captured[0].messages[0];
 assert.equal(systemMessage.role, "system");
 assert.ok(systemMessage.content.startsWith(WAN30_OPTIMIZER_SYSTEM_PREFIX), "system 必须以固定前缀开头（缓存前缀）");
 assert.ok(systemMessage.content.includes(WAN30_PROMPT_SKILL_MD), "system 必须包含 skill 全文");
+assert.ok(systemMessage.content.includes("write optimizedPrompt in English by default"), "system 必须包含默认英文输出规则");
+assert.ok(systemMessage.content.includes("refer to uploaded images with @img1"), "system 必须包含 @imgN 参考图引用规则");
 const userMessage = captured[0].messages[1];
 assert.ok(Array.isArray(userMessage.content), "带参考图时 user 必须是多模态 parts");
 assert.equal(userMessage.content.filter((part) => part.type === "image_url").length, 1);
 assert.ok(userMessage.content[0].text.includes('"videoTypeInstruction"'), "user payload 必须带视频类型指令");
-assert.ok(userMessage.content[0].text.includes("How-to"), "user payload 必须带所选类型");
+assert.ok(userMessage.content[0].text.includes("Product Demo"), "user payload 必须带所选类型");
+
+// 1b) 英文 Image 1 引用同样规范化成 @img1。
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({
+  optimizedPrompt: validPayloadFor(input).optimizedPrompt.replace("图1", "Image 1")
+}));
+const englishRefResult = await optimizeWan30VideoPrompt(baseInput);
+assert.ok(englishRefResult.optimizedPrompt.includes("@img1"));
+assert.ok(!englishRefResult.optimizedPrompt.includes("Image 1"));
 
 // 2) 无参考图：user 为纯文本，且正文不得提参考图。
 captured.length = 0;

@@ -1,3 +1,5 @@
+> **2026-12-19 更新**：工作台已切换到 10 个 Higgsfield 本地技能，默认 `higgsfield-ugc-product-local`，旧 6 套技能行已标记 `retired` 隐藏。当前清单、格式与导入命令见 `docs/skills/packs/README.md` 与 `docs/skills/packs/manifest.json`；下方历史段落保留作为旧 6 套技能时期的记录。
+
 # 本站视频提示词技能库（Skill Library）
 
 本文档是「AI 视频工作台提示词优化」所用技能库的总索引，说明技能库的真实运行机制、现有技能、候选技能，以及新增技能的标准流程。所有技能资料文档放在本目录下。

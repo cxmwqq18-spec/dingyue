@@ -211,6 +211,27 @@ function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimiz
   return prompt;
 }
 
+/** Platform-level rules appended after the selected skill; they override conflicting language/reference guidance inside skillMd. */
+const WAN30_PLATFORM_OUTPUT_RULES = [
+  "",
+  "===== Platform output rules (authoritative; override conflicting guidance above) =====",
+  "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
+  "- Reference tokens: refer to uploaded images with @img1, @img2, ... in upload order (never 图1, 图片1 or Image 1). Keep actor/presenter tokens such as @act1, @act2, ... exactly as provided; never replace them with names or translate them.",
+  "- Final output: ONE paste-ready prompt as fluent natural-language prose. Never emit markdown headings, bullet lists, internal section labels or meta commentary. Include explicit avoidance/negative constraints only for real risks of this job. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
+].join("\n");
+
+function normalizeReferenceTokens(prompt: string, imageCount: number): string {
+  if (imageCount <= 0) return prompt;
+  const inRange = (raw: string) => {
+    const index = Number(raw);
+    return Number.isInteger(index) && index >= 1 && index <= imageCount;
+  };
+  return prompt
+    .replace(/@(?:img|image)\s*(\d{1,2})/gi, (match, raw) => inRange(raw) ? `@img${Number(raw)}` : match)
+    .replace(/@?图\s*(\d{1,2})/g, (match, raw) => inRange(raw) ? `@img${Number(raw)}` : match)
+    .replace(/\b(?:reference\s+image|image|photo)\s*#?\s*(\d{1,2})\b/gi, (match, raw) => inRange(raw) ? `@img${Number(raw)}` : match);
+}
+
 function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMessage[] {
   const videoType = wan30VideoType(input.videoTypeId);
   const textPayload = JSON.stringify({
@@ -242,7 +263,7 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       ]
     : textPayload;
   return [
-    { role: "system", content: WAN30_OPTIMIZER_SYSTEM_PREFIX + (input.skill?.skillMd ?? WAN30_PROMPT_SKILL_MD) },
+    { role: "system", content: WAN30_OPTIMIZER_SYSTEM_PREFIX + (input.skill?.skillMd ?? WAN30_PROMPT_SKILL_MD) + WAN30_PLATFORM_OUTPUT_RULES },
     { role: "user", content }
   ];
 }
@@ -253,7 +274,7 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and reference at most 图${input.referenceImages.length}.`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
     }
   ];
 }
@@ -274,7 +295,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     first = { text: "", providerId: "unknown", providerLabel: "Unknown text provider" };
   }
   try {
-    return validatePayload(parsePayload(first.text), input);
+    return normalizeReferenceTokens(validatePayload(parsePayload(first.text), input), input.referenceImages.length);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "wan30_prompt_optimization_invalid_response";
     const repaired = await generatePlatformText({
@@ -285,7 +306,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS,
       retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
-    return validatePayload(parsePayload(repaired.text), input);
+    return normalizeReferenceTokens(validatePayload(parsePayload(repaired.text), input), input.referenceImages.length);
   }
 }
 

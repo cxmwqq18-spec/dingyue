@@ -24,7 +24,7 @@ loadRuntimeEnv();
 const PACK_DIR = path.join('docs', 'skills', 'packs');
 const asJson = process.argv.slice(2).includes('--json');
 const SITE_ID = 'site_aidreamcapes';
-const DEFAULT_SLUG = 'wan30-ecommerce';
+const DEFAULT_SLUG = 'higgsfield-ugc-product-local';
 const MIN_CHARS = 200;
 const MAX_CHARS = 60_000;
 
@@ -80,7 +80,7 @@ async function resolve(slug) {
       select: { slug: true, version: true }
     }));
   if (row) return row;
-  return { slug: 'wan30-ecommerce', version: 'builtin-fallback' };
+  return { slug: DEFAULT_SLUG, version: 'builtin-fallback' };
 }
 
 try {
@@ -98,13 +98,26 @@ try {
     return `${rows.length} active skills, first=${rows[0].slug}`;
   });
 
-  await check('5 个导入技能均为 active 且非默认', () => {
+  await check('10 个导入技能均为 active；仅默认技能 isDefault=true', () => {
     for (const slug of expected.keys()) {
       const row = rows.find((item) => item.slug === slug);
       assert.ok(row, `${slug} is not active`);
-      assert.equal(row.isDefault, false, `${slug} must not be default`);
+      assert.equal(row.isDefault, slug === DEFAULT_SLUG, `${slug} default flag mismatch`);
     }
+    assert.equal(rows.length, expected.size, `expected ${expected.size} active skills, found ${rows.length}`);
     return `${expected.size} imported skills active`;
+  });
+
+  await check('旧的 6 套工作台技能已隐藏（retired）', async () => {
+    const legacy = await db.promptSkill.findMany({
+      where: { siteId: SITE_ID, slug: { in: ['general_product', 'hook_ad', 'ugc_review', 'product_demo', 'voiceover_explainer', 'cinematic_launch'] } },
+      select: { slug: true, status: true, isDefault: true }
+    });
+    for (const row of legacy) {
+      assert.equal(row.status, 'retired', `${row.slug} is still ${row.status}`);
+      assert.equal(row.isDefault, false, `${row.slug} must not be default`);
+    }
+    return `${legacy.length} legacy rows retired`;
   });
 
   await check('导入技能内容与 manifest 一致（版本 + sha256 + 长度）', async () => {
@@ -117,7 +130,7 @@ try {
       assert.equal(got, want.sha256, `${slug} content differs from manifest file`);
       assert.ok(want.chars >= MIN_CHARS && want.chars <= MAX_CHARS, `${slug} length outside bounds`);
     }
-    return 'all 5 match manifest';
+    return 'all 10 match manifest';
   });
 
   await check('列表接口字段完整（slug/title/summary/isDefault）', () => {
@@ -136,7 +149,7 @@ try {
       assert.equal(resolved.slug, slug);
       assert.equal(resolved.version, want.version);
     }
-    return '5/5 resolve';
+    return '10/10 resolve';
   });
 
   await check('不存在的 slug 返回 not_found（路由转 400）', async () => {
@@ -152,7 +165,7 @@ try {
 
   // Retire / fallback drill: real UPDATE, real resolve, then forced rollback.
   await check('retire 演练：retired 后指定返回 404，未指定回落默认（事务回滚）', async () => {
-    const target = 'post-looks';
+    const target = 'higgsfield-brand-film-local';
     await db
       .$transaction(async (tx) => {
         await tx.promptSkill.update({ where: { siteId_slug: { siteId: SITE_ID, slug: target } }, data: { status: 'retired' } });

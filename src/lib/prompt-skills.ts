@@ -31,11 +31,17 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
     select: { slug: true, title: true, summary: true, isDefault: true }
   });
   if (rows.length) {
+    const seen = new Set<string>();
     return rows
       .map((row) => {
         const slug = normalizePromptStyleSlug(row.slug);
         const unified = UNIFIED_PROMPT_STYLES.find((style) => style.slug === slug);
         return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: slug === UNIFIED_PROMPT_STYLES[0].slug ? true : row.isDefault };
+      })
+      .filter((item) => {
+        if (seen.has(item.slug)) return false;
+        seen.add(item.slug);
+        return true;
       })
       .sort((left, right) => (UNIFIED_PROMPT_STYLE_ORDER[left.slug] ?? 99) - (UNIFIED_PROMPT_STYLE_ORDER[right.slug] ?? 99));
   }

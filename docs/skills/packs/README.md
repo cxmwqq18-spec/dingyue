@@ -90,21 +90,28 @@ DATABASE_TARGET=production node scripts/import-prompt-skills.mjs --apply-product
 
 如果将来确实要按视频类型强制筛选，需要先给表加列，并同步修改 `listActivePromptSkills`，那属于另一轮变更。
 
-## 六、当前技能清单
+## 六、当前技能清单（2026-12-19 Higgsfield 本地技能导入）
 
-见 `manifest.json`。首批 5 个：
+见 `manifest.json`，当前 active 10 个（旧 6 个源文件已归档到 `docs/skills/legacy-packs-20261217/`，数据库行 status=retired 保留回滚）：
 
 | slug | title | 适用重点 |
 | --- | --- | --- |
-| `product-shot-catalog` | Product shot catalog | 商品镜头意图与动效档位 |
-| `ugc-creator-video` | UGC creator video | 六形态选型与真实性闸门 |
-| `faceless-explainer` | Faceless explainer | 频道类型与逐句配音配额 |
-| `reel-typography` | Reel typography | 字幕与文字特效的取值优先级 |
-| `post-looks` | Post looks | 只改一维的负向约束模板 |
-| `ad-campaign` | Video ad campaign | 广告片的钩子/证明/CTA 与事实分层 |
+| `higgsfield-ugc-product-local` | UGC Product Hero | 产品主角 + 沉默辅助人物 + 画外音，四拍产品演示（默认技能） |
+| `higgsfield-ugc-review-local` | UGC Creator Review | 达人固定人设第一人称口播/探店，八拍节奏与真实手机感 |
+| `higgsfield-ugc-tutorial-local` | UGC Tutorial | 实物使用步骤，每拍一个可完成动作与状态承接 |
+| `higgsfield-ugc-unboxing-local` | UGC Unboxing | 密封包装 → 揭晓 → 产品特写 → 满意收束 |
+| `higgsfield-ugc-try-on-local` | UGC Try-On | 同人试穿、换装硬切、无手微距细节与衣物连续性 |
+| `higgsfield-ugc-website-local` | Website & SaaS Ad | 主持人单镜头口播 + 真实截图后期叠加，不生成假 UI |
+| `higgsfield-brand-film-local` | Brand Film | 电影感品牌片：物理锁定、光线优先级、镜头与声音连续 |
+| `higgsfield-ad-multiplier-local` | Ad Multiplier | 同基准多版本广告，每版只改一个变量、事实不变 |
+| `higgsfield-marketing-adapt-video-local` | Ad Structure Remix | 借参考广告说服结构做原创，不复用人物台词镜头 |
+| `higgsfield-marketing-hook-variants-local` | Hook Variants | 只重写开头钩子，保留原片后段与接点 |
+
+> 源包来自 `/Users/a1/Downloads/Higg商业广告视频-本地技能`；同步保留在原仓库 `.agents/skills/higgsfield-*` 供项目开发 agent 按文件夹方式读取/执行。原包中 2 个带本机拼接脚本的技能在网页提示词优化器内只保留文字创作规则。
 
 ## 七、语言约定
 
 - **`title` / `summary` 用英文**：`title` 会被前台下拉框直接渲染，站点面向海外流量，必须与工作台其它英文文案一致。
 - **正文用中文**：技能正文是注入 system 的内部作业指令，不进入顾客可见界面；用中文便于本地维护与评审。
-- 输出语言跟随顾客输入：英文输入出英文提示词、中文输入出中文提示词；技能正文本身保持中文。
+- 技能正文保持中文，仅作为内部 system 指令。
+- 输出语言由优化器平台规则统一控制：**默认英文**；仅当顾客原文明确要求/强制指定其他语言（如中文、法语）时才按指定语言输出；引用图片统一为 `@img1` 等 token。
