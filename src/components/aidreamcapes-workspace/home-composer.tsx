@@ -865,9 +865,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         </button>}
         {onOptimizePrompt && <div className={styles.optimizerPanel}>
           {onPromptSkillChange && promptSkills.length > 0 && <span className={styles.optimizerStyleControl}>
-            <span className={styles.optimizerSkillLabel}>Style:</span>
+            <span className={styles.optimizerSkillLabel}>Video style:</span>
             {promptSkills.length > 1 ? <WorkspaceSelect
-              ariaLabel="Style"
+              ariaLabel="Video style"
               disabled={disabled}
               value={normalizePromptStyleSlug(promptSkillSlug) || promptSkills.find((skill) => skill.isDefault)?.slug || promptSkills[0].slug}
               options={promptSkills.map((skill) => ({ value: skill.slug, label: skill.title }))}

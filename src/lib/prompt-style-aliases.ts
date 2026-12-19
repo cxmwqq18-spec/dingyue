@@ -12,16 +12,16 @@ export type UnifiedPromptStyle = {
 };
 
 export const UNIFIED_PROMPT_STYLES: readonly UnifiedPromptStyle[] = [
-  { slug: "higgsfield-ugc-product-local", title: "UGC Product Hero", summary: "Product-first UGC ad with a silent helper, voiceover and a four-beat product arc.", isDefault: true },
-  { slug: "higgsfield-ugc-review-local", title: "UGC Creator Review", summary: "Creator-led talking-head review and shop visit with authentic iPhone UGC pacing.", isDefault: false },
-  { slug: "higgsfield-ugc-tutorial-local", title: "UGC Tutorial", summary: "Step-by-step hands-on product demo with clear mechanics, state changes and readable steps.", isDefault: false },
-  { slug: "higgsfield-ugc-unboxing-local", title: "UGC Unboxing", summary: "Sealed package to reveal, product focus and satisfied payoff in a crisp UGC unboxing arc.", isDefault: false },
-  { slug: "higgsfield-ugc-try-on-local", title: "UGC Try-On", summary: "Eight-beat UGC try-on with outfit continuity, twirl reveal and hand-free fabric macro shots.", isDefault: false },
-  { slug: "higgsfield-ugc-website-local", title: "Website & SaaS Ad", summary: "Host-led website or SaaS ad pairing natural selfie speech with real screenshot overlays.", isDefault: false },
-  { slug: "higgsfield-brand-film-local", title: "Brand Film", summary: "Cinematic brand or storefront film with physics, lighting, lens and sound continuity.", isDefault: false },
-  { slug: "higgsfield-ad-multiplier-local", title: "Ad Multiplier", summary: "Independent ad variations across audience, market, product angle or scene without changing confirmed facts.", isDefault: false },
-  { slug: "higgsfield-marketing-adapt-video-local", title: "Ad Structure Remix", summary: "Borrow a reference ad persuasion structure into an original script and video prompt.", isDefault: false },
-  { slug: "higgsfield-marketing-hook-variants-local", title: "Hook Variants", summary: "Replace only the opening hook while preserving the retained body, join point and audio continuity.", isDefault: false }
+  { slug: "higgsfield-ugc-product-local", title: "Product Showcase", summary: "Put your product front and center with a clear voiceover and a simple hands-on demo.", isDefault: true },
+  { slug: "higgsfield-ugc-review-local", title: "Creator Review", summary: "A creator talks naturally about your product in a real-life setting.", isDefault: false },
+  { slug: "higgsfield-ugc-tutorial-local", title: "How-To Tutorial", summary: "Show each step clearly so viewers can see how your product works.", isDefault: false },
+  { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing", summary: "Open the package, reveal the product and share the first impression.", isDefault: false },
+  { slug: "higgsfield-ugc-try-on-local", title: "Outfit Try-On", summary: "Show the same creator wearing and styling your product from every angle.", isDefault: false },
+  { slug: "higgsfield-ugc-website-local", title: "Website Demo", summary: "A host presents your website or app while real screenshots appear on screen.", isDefault: false },
+  { slug: "higgsfield-brand-film-local", title: "Brand Film", summary: "A cinematic brand or storefront film with polished lighting, camera moves and sound.", isDefault: false },
+  { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", summary: "Turn one ad idea into several versions to test different audiences, angles or scenes.", isDefault: false },
+  { slug: "higgsfield-marketing-adapt-video-local", title: "Reference Ad Remake", summary: "Use the pacing and persuasion flow of a reference ad for your own original video.", isDefault: false },
+  { slug: "higgsfield-marketing-hook-variants-local", title: "Different Openings", summary: "Keep the rest of your video and test new ways to open it.", isDefault: false }
 ];
 
 export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEntries(UNIFIED_PROMPT_STYLES.map((style, index) => [style.slug, index]));
