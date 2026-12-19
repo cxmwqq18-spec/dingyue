@@ -49,6 +49,50 @@ function contentFromResponse(payload: unknown): string {
   return "";
 }
 
+const RETRYABLE_TEXT_PROVIDER_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const TEXT_PROVIDER_MAX_ATTEMPTS = 3;
+const TEXT_PROVIDER_RETRY_DELAYS_MS = [600, 1800];
+
+function textProviderRetryDelayMs(attempt: number): number {
+  const configured = process.env.PLATFORM_TEXT_PROVIDER_RETRY_DELAY_MS;
+  if (configured !== undefined && configured.trim() !== "") {
+    const value = Number(configured);
+    if (Number.isFinite(value) && value >= 0) return value;
+  }
+  return TEXT_PROVIDER_RETRY_DELAYS_MS[Math.min(attempt, TEXT_PROVIDER_RETRY_DELAYS_MS.length - 1)] ?? 0;
+}
+
+function isRetryableProviderNetworkError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "AbortError" || error.name === "TimeoutError") return false;
+  const cause = (error as Error & { cause?: { code?: unknown; message?: unknown } }).cause;
+  const detail = [error.name, error.message, cause?.code, cause?.message].filter(Boolean).join(" ").toLowerCase();
+  return /fetch failed|network|socket|econnreset|econnrefused|etimedout|enotfound|eai_again|und_err/.test(detail);
+}
+
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+}
+
+function waitForProviderRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return signal?.aborted ? Promise.reject(abortReason(signal)) : Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortReason(signal));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal ? abortReason(signal) : Object.assign(new Error("This operation was aborted"), { name: "AbortError" }));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function callPlatformTextProvider(params: {
   provider: PlatformAiProvider;
   messages: PlatformTextMessage[];
@@ -60,26 +104,45 @@ export async function callPlatformTextProvider(params: {
   /** Combined with the timeout so callers can propagate client aborts. */
   signal?: AbortSignal;
 }): Promise<string> {
-  const timedSignal = AbortSignal.any([AbortSignal.timeout(params.timeoutMs ?? 30_000), ...(params.signal ? [params.signal] : [])]);
-  const response = await (params.fetcher ?? fetch)(platformTextChatCompletionsUrl(params.provider.aiUrl), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${params.provider.apiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": params.idempotencyKey
-    },
-    body: JSON.stringify({
-      model: params.provider.modelType,
-      temperature: params.temperature,
-      messages: params.messages
-    }),
-    cache: "no-store",
-    signal: timedSignal
+  const url = platformTextChatCompletionsUrl(params.provider.aiUrl);
+  const body = JSON.stringify({
+    model: params.provider.modelType,
+    temperature: params.temperature,
+    messages: params.messages
   });
-  if (!response.ok) throw new Error(`text_provider_http_${response.status}`);
-  const text = contentFromResponse(await response.json().catch(() => ({})));
-  if (!text) throw new Error("text_provider_empty_response");
-  return text;
+  for (let attempt = 0; attempt < TEXT_PROVIDER_MAX_ATTEMPTS; attempt += 1) {
+    const timedSignal = AbortSignal.any([AbortSignal.timeout(params.timeoutMs ?? 30_000), ...(params.signal ? [params.signal] : [])]);
+    let response: Response;
+    try {
+      response = await (params.fetcher ?? fetch)(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${params.provider.apiKey}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": params.idempotencyKey
+        },
+        body,
+        cache: "no-store",
+        signal: timedSignal
+      });
+    } catch (error) {
+      const canRetry = attempt < TEXT_PROVIDER_MAX_ATTEMPTS - 1 && !params.signal?.aborted && isRetryableProviderNetworkError(error);
+      if (!canRetry) throw error;
+      await waitForProviderRetry(textProviderRetryDelayMs(attempt), params.signal);
+      continue;
+    }
+    if (!response.ok) {
+      const canRetry = attempt < TEXT_PROVIDER_MAX_ATTEMPTS - 1 && RETRYABLE_TEXT_PROVIDER_STATUSES.has(response.status);
+      if (!canRetry) throw new Error(`text_provider_http_${response.status}`);
+      await response.body?.cancel().catch(() => undefined);
+      await waitForProviderRetry(textProviderRetryDelayMs(attempt), params.signal);
+      continue;
+    }
+    const text = contentFromResponse(await response.json().catch(() => ({})));
+    if (!text) throw new Error("text_provider_empty_response");
+    return text;
+  }
+  throw new Error("text_provider_request_failed");
 }
 
 export async function generatePlatformText(params: PlatformTextGenerationParams): Promise<PlatformTextGenerationResult> {
