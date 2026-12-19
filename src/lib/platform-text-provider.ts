@@ -25,6 +25,8 @@ type PlatformTextGenerationParams = {
   mockText: string;
   /** Overrides the provider call's default 30s budget (long skill-driven generations need more). */
   timeoutMs?: number;
+  /** Per-call override for transient retry backoff; the array length sets max retries. */
+  retryDelaysMs?: readonly number[];
 };
 
 export function platformTextChatCompletionsUrl(aiUrl: string): string {
@@ -50,16 +52,15 @@ function contentFromResponse(payload: unknown): string {
 }
 
 const RETRYABLE_TEXT_PROVIDER_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
-const TEXT_PROVIDER_MAX_ATTEMPTS = 3;
-const TEXT_PROVIDER_RETRY_DELAYS_MS = [600, 1800];
+const DEFAULT_TEXT_PROVIDER_RETRY_DELAYS_MS = [600, 1800];
 
-function textProviderRetryDelayMs(attempt: number): number {
+function textProviderRetryDelayMs(retryDelaysMs: readonly number[], attempt: number): number {
   const configured = process.env.PLATFORM_TEXT_PROVIDER_RETRY_DELAY_MS;
   if (configured !== undefined && configured.trim() !== "") {
     const value = Number(configured);
     if (Number.isFinite(value) && value >= 0) return value;
   }
-  return TEXT_PROVIDER_RETRY_DELAYS_MS[Math.min(attempt, TEXT_PROVIDER_RETRY_DELAYS_MS.length - 1)] ?? 0;
+  return retryDelaysMs[attempt] ?? retryDelaysMs[retryDelaysMs.length - 1] ?? 0;
 }
 
 function isRetryableProviderNetworkError(error: unknown): boolean {
@@ -103,6 +104,8 @@ export async function callPlatformTextProvider(params: {
   timeoutMs?: number;
   /** Combined with the timeout so callers can propagate client aborts. */
   signal?: AbortSignal;
+  /** Per-call override for transient retry backoff; the array length sets max retries. */
+  retryDelaysMs?: readonly number[];
 }): Promise<string> {
   const url = platformTextChatCompletionsUrl(params.provider.aiUrl);
   const body = JSON.stringify({
@@ -110,7 +113,9 @@ export async function callPlatformTextProvider(params: {
     temperature: params.temperature,
     messages: params.messages
   });
-  for (let attempt = 0; attempt < TEXT_PROVIDER_MAX_ATTEMPTS; attempt += 1) {
+  const retryDelaysMs = params.retryDelaysMs ?? DEFAULT_TEXT_PROVIDER_RETRY_DELAYS_MS;
+  const maxAttempts = retryDelaysMs.length + 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const timedSignal = AbortSignal.any([AbortSignal.timeout(params.timeoutMs ?? 30_000), ...(params.signal ? [params.signal] : [])]);
     let response: Response;
     try {
@@ -126,16 +131,16 @@ export async function callPlatformTextProvider(params: {
         signal: timedSignal
       });
     } catch (error) {
-      const canRetry = attempt < TEXT_PROVIDER_MAX_ATTEMPTS - 1 && !params.signal?.aborted && isRetryableProviderNetworkError(error);
+      const canRetry = attempt < maxAttempts - 1 && !params.signal?.aborted && isRetryableProviderNetworkError(error);
       if (!canRetry) throw error;
-      await waitForProviderRetry(textProviderRetryDelayMs(attempt), params.signal);
+      await waitForProviderRetry(textProviderRetryDelayMs(retryDelaysMs, attempt), params.signal);
       continue;
     }
     if (!response.ok) {
-      const canRetry = attempt < TEXT_PROVIDER_MAX_ATTEMPTS - 1 && RETRYABLE_TEXT_PROVIDER_STATUSES.has(response.status);
+      const canRetry = attempt < maxAttempts - 1 && RETRYABLE_TEXT_PROVIDER_STATUSES.has(response.status);
       if (!canRetry) throw new Error(`text_provider_http_${response.status}`);
       await response.body?.cancel().catch(() => undefined);
-      await waitForProviderRetry(textProviderRetryDelayMs(attempt), params.signal);
+      await waitForProviderRetry(textProviderRetryDelayMs(retryDelaysMs, attempt), params.signal);
       continue;
     }
     const text = contentFromResponse(await response.json().catch(() => ({})));
@@ -165,7 +170,8 @@ export async function generatePlatformText(params: PlatformTextGenerationParams)
     messages: params.messages,
     temperature: params.temperature,
     idempotencyKey: params.idempotencyKey,
-    timeoutMs: params.timeoutMs
+    timeoutMs: params.timeoutMs,
+    retryDelaysMs: params.retryDelaysMs
   });
   return { text, providerId: provider.id, providerLabel: provider.label };
 }

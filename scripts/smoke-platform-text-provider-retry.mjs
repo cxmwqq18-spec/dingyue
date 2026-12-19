@@ -58,7 +58,7 @@ const jsonOk = () => new Response(JSON.stringify({ choices: [{ message: { conten
   assert.equal(new Headers(calls[1].init.headers).get("Idempotency-Key"), "same-key");
 }
 
-// 2) Two transient failures then success: all three attempts are allowed.
+// 2) Two transient failures then success: all three default attempts are allowed.
 {
   let calls = 0;
   const fetcher = async () => {
@@ -72,7 +72,7 @@ const jsonOk = () => new Response(JSON.stringify({ choices: [{ message: { conten
   assert.equal(calls, 3);
 }
 
-// 3) Three transient failures surface the upstream status code.
+// 3) Three transient failures surface the upstream status code (default 2 retries = 3 attempts).
 {
   let calls = 0;
   const fetcher = async () => { calls += 1; return new Response("bad gateway", { status: 502 }); };
@@ -81,6 +81,22 @@ const jsonOk = () => new Response(JSON.stringify({ choices: [{ message: { conten
     /text_provider_http_502/
   );
   assert.equal(calls, 3);
+}
+
+// 3b) Custom retry schedule allows more attempts for long-running async jobs.
+{
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    if (calls <= 3) return new Response("busy", { status: 503 });
+    return jsonOk();
+  };
+  const text = await callPlatformTextProvider({
+    provider, messages, temperature: 0.7, idempotencyKey: "long-retry", fetcher,
+    retryDelaysMs: [0, 0, 0, 0]
+  });
+  assert.equal(text, "optimized prompt");
+  assert.equal(calls, 4);
 }
 
 // 4) Permanent 4xx is not retried.

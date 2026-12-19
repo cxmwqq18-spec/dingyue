@@ -9,6 +9,8 @@ export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
+/** Ride out short upstream relay overloads (CPU 503 / gateway 502) inside the job. */
+const WAN30_OPTIMIZER_RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 15_000, 25_000, 35_000, 40_000];
 
 export type Wan30PromptSkillRef = {
   slug: string;
@@ -264,7 +266,8 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       temperature: 0.7,
       idempotencyKey,
       mockText: mockPayload(input),
-      timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS
+      timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS,
+      retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
   } catch (error) {
     if (!(error instanceof Error) || error.message !== "text_provider_empty_response") throw error;
@@ -279,7 +282,8 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       temperature: 0.2,
       idempotencyKey: `${idempotencyKey}:repair`,
       mockText: mockPayload(input),
-      timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS
+      timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS,
+      retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
     return validatePayload(parsePayload(repaired.text), input);
   }
