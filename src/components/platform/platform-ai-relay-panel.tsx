@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CloudDownload, Eye, EyeOff, Link2, ReceiptText, RefreshCw, Save, Trash2 } from "lucide-react";
 import { WorkbenchActionButton, WorkbenchTableHeader, WorkbenchTableRow, WorkbenchTableShell } from "@/components/admin/design-workbench";
@@ -59,6 +59,8 @@ type RelayPlanEntry = {
   providerId?: string;
   billingMode?: "per_request" | "per_second";
   billingExpr?: string;
+  capabilityChanges?: string[];
+  imageCapabilityChanges?: string[];
 };
 
 type RelayPlan = {
@@ -68,7 +70,33 @@ type RelayPlan = {
   updated: number;
   unchanged: number;
   removed: number;
+  preservedNonGeneration?: number;
   pricing?: { ok: boolean; matched: number; total: number; message: string };
+};
+
+type RelayHiddenEntry = {
+  modelId: string;
+  capability?: string;
+  reason?: string;
+  hiddenReason: string;
+};
+
+type RelayAppliedCounts = {
+  created: number;
+  updated: number;
+  removed: number;
+  renamed?: number;
+  unchanged: number;
+  capabilityUpdated?: number;
+  imageCapabilityUpdated?: number;
+};
+
+type RelaySyncResult = {
+  relayLabel: string;
+  syncedAt: string;
+  plan: RelayPlan;
+  hidden: RelayHiddenEntry[];
+  applied: RelayAppliedCounts;
 };
 
 type PricingPreview = {
@@ -84,7 +112,7 @@ const actionLabel: Record<RelayPlanEntry["action"], string> = {
   create: "新增",
   update: "更新",
   unchanged: "未变",
-  remove: "停用"
+  remove: "下架"
 };
 
 function relayErrorLabel(code?: string, message?: string) {
@@ -115,6 +143,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
   const [saving, setSaving] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [plan, setPlan] = useState<RelayPlan | null>(null);
+  const [syncResult, setSyncResult] = useState<RelaySyncResult | null>(null);
   const [pricing, setPricing] = useState<PricingPreview | null>(null);
   const [keyVisible, setKeyVisible] = useState(false);
   const [pricingTokenVisible, setPricingTokenVisible] = useState(false);
@@ -137,7 +166,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
 
   async function request(endpoint: string, init: RequestInit) {
     const response = await fetch(endpoint, { ...init, credentials: "same-origin", headers: platformJsonHeaders(init.headers) });
-    const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; plan?: RelayPlan; apiKey?: string; pricingApiToken?: string; pricing?: PricingPreview; relay?: RelayRow; relays?: RelayRow[]; providers?: Record<string, RelayProviderRow[]> };
+    const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; plan?: RelayPlan; hidden?: RelayHiddenEntry[]; applied?: RelayAppliedCounts; apiKey?: string; pricingApiToken?: string; pricing?: PricingPreview; relay?: RelayRow; relays?: RelayRow[]; providers?: Record<string, RelayProviderRow[]> };
     if (!response.ok) {
       if (response.status === 401 && result.error === "platform_login_required") router.push("/platform/login");
       throw new Error(relayErrorLabel(result.error, result.message));
@@ -271,6 +300,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
   async function preview(relay: RelayRow) {
     setSyncingId(relay.id);
     setPlan(null);
+    setSyncResult(null);
     try {
       const result = await request("/api/platform/ai-relays", {
         method: "POST",
@@ -288,11 +318,26 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
   async function sync(relay: RelayRow) {
     setSyncingId(relay.id);
     setPlan(null);
+    setSyncResult(null);
     try {
       const result = await request("/api/platform/ai-relays", {
         method: "POST",
         body: JSON.stringify({ action: "sync", relayId: relay.id })
       });
+      if (result.plan) {
+        setSyncResult({
+          relayLabel: relay.label,
+          syncedAt: new Date().toISOString(),
+          plan: result.plan,
+          hidden: result.hidden ?? [],
+          applied: result.applied ?? {
+            created: result.plan.created ?? 0,
+            updated: result.plan.updated ?? 0,
+            removed: result.plan.removed ?? 0,
+            unchanged: result.plan.unchanged ?? 0
+          }
+        });
+      }
       let syncMessage = result.message ?? "同步完成。";
       // New channels arrive without prices (the relay only returns model ids).
       // Point the operator at the one-click standard price instead of leaving
@@ -323,7 +368,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
       } catch {
         // The hint is supplementary; the sync result already stands.
       }
-      setMessage(syncMessage);
+      setMessage(`${syncMessage} 本次同步明细见下方「本次同步结果」。`);
       // 同步响应已带回最新总览，直接落地；旧服务端没有这两个字段时再退回完整拉取。
       if (result.relays && result.providers) setPayload({ ok: true, relays: result.relays, providers: result.providers });
       else await load();
@@ -449,6 +494,8 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
         </div>
       ) : null}
 
+      {syncResult ? <SyncResultCard onClose={() => setSyncResult(null)} result={syncResult} /> : null}
+
       {pricing ? (
         <div className="mt-4 rounded-[8px] border border-[#e6ebf2] bg-white p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -471,5 +518,114 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
 
       <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
     </ErpSection>
+  );
+}
+
+function SyncResultCard({ result, onClose }: { result: RelaySyncResult; onClose: () => void }) {
+  const [filter, setFilter] = useState("");
+  const { plan, hidden, applied } = result;
+  const query = filter.trim().toLowerCase();
+  const matches = (...parts: Array<string | undefined | null>) => !query || parts.some((part) => (part ?? "").toLowerCase().includes(query));
+  const entriesOf = (action: RelayPlanEntry["action"]) => plan.entries.filter((entry) => (
+    entry.action === action && matches(entry.upstreamModelId, entry.label, entry.providerType, entry.reason)
+  ));
+  const created = entriesOf("create");
+  const updated = entriesOf("update");
+  const removed = entriesOf("remove");
+  const unchanged = entriesOf("unchanged");
+  const hiddenMatched = hidden.filter((item) => matches(item.modelId, item.capability, item.hiddenReason, item.reason));
+  const filtering = Boolean(query);
+  const anyMatch = created.length + updated.length + removed.length + unchanged.length + hiddenMatched.length > 0;
+  const typeLabel = (type?: string) => {
+    if (type === "video") return "视频";
+    if (type === "image") return "生图";
+    if (type === "text") return "文本";
+    if (type === "audio") return "音频";
+    return type || "未知";
+  };
+  const row = (key: string, modelId: string, type: string | undefined, note?: string) => (
+    <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2f6] px-3 py-2 text-[12px] first:border-t-0" key={key}>
+      <span className="font-mono text-[12px] text-[#18212f]">{modelId}</span>
+      <StatusPill label={typeLabel(type)} tone={type === "video" ? "neutral" : "good"} />
+      {note ? <span className="min-w-0 flex-1 truncate text-[11px] text-[#667085]" title={note}>{note}</span> : null}
+    </div>
+  );
+  const group = (key: string, title: string, rows: ReactNode[], emptyText: string, collapsible = false) => {
+    if (!rows.length && (!filtering || !filter) && collapsible) return null;
+    return (
+      <div className="rounded-[8px] border border-[#e6ebf2] bg-white" key={key}>
+        <div className="flex items-center justify-between gap-2 bg-[#fbfcfe] px-3 py-2">
+          <span className="text-[12px] font-semibold text-[#1d2939]">{title}<span className="ml-1.5 text-[#98a2b3]">({rows.length})</span></span>
+          {collapsible && !filtering ? <span className="text-[11px] text-[#98a2b3]">展开查看（可用上方搜索直接定位）</span> : null}
+        </div>
+        {rows.length ? <div className="max-h-[260px] overflow-y-auto">{rows}</div> : <p className="border-t border-[#eef2f6] px-3 py-2 text-[11px] text-[#98a2b3]">{emptyText}</p>}
+      </div>
+    );
+  };
+  const createdRows = created.map((entry) => row(`c:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, [
+    "新增 · 默认停用",
+    entry.billingMode ? (entry.billingMode === "per_second" ? "按秒" : "按次") : "",
+    entry.billingExpr ?? "",
+    entry.reason ?? ""
+  ].filter(Boolean).join(" · ")));
+  const updatedRows = updated.map((entry) => row(`u:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, [
+    "更新",
+    entry.capabilityChanges?.length ? `能力项 ${entry.capabilityChanges.length} 项` : "",
+    entry.imageCapabilityChanges?.length ? `生图档位 ${entry.imageCapabilityChanges.length} 项` : "",
+    entry.reason ?? ""
+  ].filter(Boolean).join(" · ")));
+  const removedRows = removed.map((entry) => row(`r:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, `下架/移除 · ${entry.reason || "上游已下线"}`));
+  const hiddenRows = hiddenMatched.map((item) => row(`h:${item.modelId}`, item.modelId, item.capability, `跳过（隐藏模型）· ${item.hiddenReason || item.reason || ""}`));
+  const unchangedRows = unchanged.map((entry) => row(`n:${entry.upstreamModelId}`, entry.upstreamModelId, entry.providerType, entry.reason || "无变化"));
+
+  return (
+    <div className="mt-4 rounded-[8px] border border-[#e6ebf2] bg-white p-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-[14px] font-semibold text-[#1d2939]">本次同步结果 · {result.relayLabel}</h3>
+          <p className="mt-1 text-[11px] leading-5 text-[#667085]">同步时间 {new Date(result.syncedAt).toLocaleString("zh-CN")}。新增 {applied.created} 条、更新 {applied.updated} 条、下架/移除 {applied.removed} 条、未变 {applied.unchanged} 条、隐藏跳过 {hidden.length} 条。</p>
+        </div>
+        <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={onClose} type="button">关闭</button>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <StatusPill label={`新增 ${applied.created}`} tone={applied.created ? "good" : "neutral"} />
+        <StatusPill label={`更新 ${applied.updated}`} tone={applied.updated ? "good" : "neutral"} />
+        <StatusPill label={`下架 ${applied.removed}`} tone={applied.removed ? "warn" : "neutral"} />
+        <StatusPill label={`未变 ${applied.unchanged}`} tone="neutral" />
+        <StatusPill label={`隐藏跳过 ${hidden.length}`} tone={hidden.length ? "warn" : "neutral"} />
+        {applied.capabilityUpdated ? <StatusPill label={`能力更新 ${applied.capabilityUpdated}`} tone="good" /> : null}
+        {applied.imageCapabilityUpdated ? <StatusPill label={`生图档位更新 ${applied.imageCapabilityUpdated}`} tone="good" /> : null}
+        {plan.preservedNonGeneration ? <StatusPill label={`保留非生成通道 ${plan.preservedNonGeneration}`} tone="neutral" /> : null}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <input
+          aria-label="筛选本次同步的模型"
+          className="h-[34px] w-full max-w-[340px] rounded-[6px] border border-[#d5dbe5] px-3 text-[12px] text-[#18212f]"
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="按模型名筛选本次结果（例如 happywan）"
+          value={filter}
+        />
+        {filtering ? <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setFilter("")} type="button">清空筛选</button> : null}
+      </div>
+      {applied.created > 0 ? <p className="mb-3 text-[11px] leading-5 text-[#667085]">新增通道默认停用，确认能力与计价后到上方「AI 配置面板 / 模型与供应商」里启用才会对客户展示。</p> : null}
+      {filtering && !anyMatch ? <p className="mb-3 rounded-[6px] bg-[#fff7f8] px-3 py-2 text-[12px] text-[#b42318]">本次同步的新增、更新、下架、隐藏跳过和未变列表中都没有匹配「{filter.trim()}」的模型。</p> : null}
+      <div className="space-y-3">
+        {group("created", "新增模型（本次同步）", createdRows, "本次没有新增模型。")}
+        {group("updated", "更新模型（本次同步）", updatedRows, "本次没有更新模型。")}
+        {group("removed", "下架 / 移除模型（本次同步）", removedRows, "本次没有下架/移除模型。")}
+        {hidden.length ? (
+          <details className="rounded-[8px] border border-[#e6ebf2] bg-white" open={filtering || undefined}>
+            <summary className="cursor-pointer bg-[#fbfcfe] px-3 py-2 text-[12px] font-semibold text-[#1d2939]">隐藏跳过模型（上游隐藏/内部变体，未同步）<span className="ml-1.5 text-[#98a2b3]">({hidden.length})</span></summary>
+            {hiddenRows.length ? <div className="max-h-[260px] overflow-y-auto">{hiddenRows}</div> : <p className="border-t border-[#eef2f6] px-3 py-2 text-[11px] text-[#98a2b3]">没有匹配的隐藏模型。</p>}
+          </details>
+        ) : null}
+        {unchanged.length ? (
+          <details className="rounded-[8px] border border-[#e6ebf2] bg-white" open={filtering || undefined}>
+            <summary className="cursor-pointer bg-[#fbfcfe] px-3 py-2 text-[12px] font-semibold text-[#1d2939]">未变模型（本次无变化）<span className="ml-1.5 text-[#98a2b3]">({unchanged.length})</span></summary>
+            <div className="max-h-[260px] overflow-y-auto">{unchangedRows}</div>
+          </details>
+        ) : null}
+      </div>
+    </div>
   );
 }
