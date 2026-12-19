@@ -61,6 +61,7 @@ const VideoPostEditor = dynamic(() => import("./video-post-editor").then((module
 const MusicCatalogPicker = dynamic(() => import("./music-catalog-picker").then((module) => module.MusicCatalogPicker), { loading: () => <p role="status">Loading licensed music…</p> });
 
 import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { parsePromptVersions, type PromptVersionOption } from "@/lib/prompt-version-parser";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
@@ -465,7 +466,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Snapshot of the references a run optimized against: if the photos are added,
   // removed or reordered after the result is adopted, ask for a re-optimize.
   const [optimizedRefsSnapshot, setOptimizedRefsSnapshot] = useState<string[] | null>(null);
-  const [promptOptimizer, setPromptOptimizer] = useState<{ status: "submitting" | "polling" | "succeeded" | "failed"; sourcePrompt: string; optimizedPrompt?: string; error?: string; refs?: string[] } | null>(null);
+  const [promptOptimizer, setPromptOptimizer] = useState<{ status: "submitting" | "polling" | "succeeded" | "failed"; sourcePrompt: string; optimizedPrompt?: string; variants?: PromptVersionOption[]; variantCutPoint?: string; error?: string; refs?: string[] } | null>(null);
+  const [optimizerVariantIndex, setOptimizerVariantIndex] = useState(0);
   // Prompt text before an adopted optimization, so the composer can offer "Undo original".
   const [promptBeforeOptimize, setPromptBeforeOptimize] = useState<string | null>(null);
   const promptOptimizing = Boolean(promptOptimizer && (promptOptimizer.status === "submitting" || promptOptimizer.status === "polling"));
@@ -2181,6 +2183,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const refsForOptimization = composerTab === "AI Video" ? videoReferenceUrls : [];
     setPromptBeforeOptimize(null);
     setPromptOptimizer({ status: "submitting", sourcePrompt: source });
+    setOptimizerVariantIndex(0);
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
     // The confirmed product brief rides along so the optimized prompt states
@@ -2213,7 +2216,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         await new Promise((resolve) => setTimeout(resolve, 3000));
         const { job } = await request<{ job: { status: "queued" | "running" | "succeeded" | "failed"; result?: { optimizedPrompt: string }; error?: { message?: string } | null } }>(`/prompt-optimizations/${accepted.jobId}`);
         if (job.status === "succeeded" && job.result?.optimizedPrompt) {
-          setPromptOptimizer({ status: "succeeded", sourcePrompt: source, optimizedPrompt: job.result.optimizedPrompt, refs: refsForOptimization });
+          const parsed = parsePromptVersions(job.result.optimizedPrompt);
+          setPromptOptimizer({
+            status: "succeeded",
+            sourcePrompt: source,
+            optimizedPrompt: job.result.optimizedPrompt,
+            ...(parsed ? { variants: parsed.versions, variantCutPoint: parsed.originalCutPoint } : {}),
+            refs: refsForOptimization
+          });
+          setOptimizerVariantIndex(0);
           return;
         }
         if (job.status === "failed") {
@@ -2228,13 +2239,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }
 
-  /** 采用优化结果：写回作曲家输入框（仍可手改），并关闭弹层。 */
+  /** 采用优化结果：写回作曲家输入框（多版本时采用当前选中的版本），并关闭弹层。 */
   function adoptOptimizedPrompt() {
-    if (promptOptimizer?.status === "succeeded" && promptOptimizer.optimizedPrompt) {
-      if (promptOptimizer.sourcePrompt && promptOptimizer.sourcePrompt !== promptOptimizer.optimizedPrompt) {
+    const selectedVariant = promptOptimizer?.variants?.[optimizerVariantIndex] ?? promptOptimizer?.variants?.[0];
+    const optimizedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt;
+    if (promptOptimizer?.status === "succeeded" && optimizedPrompt) {
+      if (promptOptimizer.sourcePrompt && promptOptimizer.sourcePrompt !== optimizedPrompt) {
         setPromptBeforeOptimize(promptOptimizer.sourcePrompt);
       }
-      setPrompt(promptOptimizer.optimizedPrompt);
+      setPrompt(optimizedPrompt);
       // Bind the snapshot to the prompt that now sits in the composer: only an
       // adopted result can go stale when its photos are added, removed or reordered.
       setOptimizedRefsSnapshot(promptOptimizer.refs ?? []);
@@ -2263,6 +2276,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const source = promptOptimizer?.sourcePrompt ?? "";
     if (!source) return;
     setPromptOptimizer(null);
+    setOptimizerVariantIndex(0);
     void optimizeCurrentPrompt(source);
   }
 
@@ -3804,7 +3818,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             } catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't open your presenter."); }
           })();
         }} />}
-        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} />}
+        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} onRemakeStructure={(structurePrompt) => {
+        const navigation = navigate("home");
+        setComposerTab("AI Video");
+        writePromptAt("home:AI Video", structurePrompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH));
+        setComposerSkillSlug("higgsfield-ugc-product-local");
+        setComposerOperationSlug("higgsfield-marketing-adapt-video-local");
+        setComposerTitle("");
+        setMessage("Reference ad structure loaded. Review the prompt and tap Optimize prompt to create an original video prompt.");
+        setMessageKind("info");
+        void navigation;
+      }} />}
         {view === "rewards" && <><div className={styles.pageTitle}><h1>Refer & Earn</h1></div><div className={styles.empty}><Gift size={33} /><h3>A referral program is not active yet</h3><p>Find your video projects in Library.</p><button className={styles.button} onClick={() => void navigate("library")}>Open Library</button></div></>}
       </main>
       <nav className={styles.mobileTabs} aria-label="Primary navigation">
@@ -3996,12 +4020,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const baseSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerSkillSlug))?.title;
       const operationSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerOperationSlug))?.title;
       const skillTitle = [baseSkillTitle, operationSkillTitle].filter(Boolean).join(" + ");
+      const optimizerVariants = promptOptimizer?.variants ?? [];
+      const selectedVariant = optimizerVariants[optimizerVariantIndex] ?? optimizerVariants[0];
+      const displayedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt ?? "";
+      const multipleVersions = optimizerVariants.length > 1;
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
         <div className={styles.optimizerHead}>
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
           <div className={styles.optimizerHeadCopy}>
             <h2>Optimize prompt</h2>
-            <p>Rewrites your prompt in the selected style{skillTitle ? ` (${skillTitle})` : ""}. Usually about a minute.</p>
+            <p>Rewrites your prompt in the selected style{skillTitle ? ` (${skillTitle})` : ""}.{multipleVersions ? ` ${optimizerVariants.length} versions are ready to compare.` : ""} Usually about a minute.</p>
           </div>
           <button className={styles.iconButton} onClick={closeModal} aria-label="Close dialog"><X size={23} /></button>
         </div>
@@ -4014,14 +4042,31 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.optimizerCardHead}><span>Original</span><span className={styles.optimizerCount}>{promptOptimizer.sourcePrompt.length} characters</span></div>
             <p className={styles.optimizerText}>{promptOptimizer.sourcePrompt}</p>
           </div>
-          {promptOptimizer.status === "succeeded" && promptOptimizer.optimizedPrompt && <div className={`${styles.optimizerCard} ${styles.optimizerResult}`}>
+          {promptOptimizer.status === "succeeded" && displayedPrompt && <div className={`${styles.optimizerCard} ${styles.optimizerResult}`}>
             <div className={styles.optimizerCardHead}>
-              <span>{skillTitle ? `Optimized · ${skillTitle}` : "Optimized prompt"}</span>
-              <button type="button" className={styles.optimizerCopy} onClick={() => { void navigator.clipboard?.writeText(promptOptimizer.optimizedPrompt ?? ""); setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }}>
+              <span>{selectedVariant ? `${selectedVariant.label}${skillTitle ? ` · ${skillTitle}` : ""}` : (skillTitle ? `Optimized · ${skillTitle}` : "Optimized prompt")}</span>
+              <button type="button" className={styles.optimizerCopy} onClick={() => { void navigator.clipboard?.writeText(displayedPrompt); setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }}>
                 {copiedOptimizedPrompt ? <Check size={13} /> : <Copy size={13} />}<span>{copiedOptimizedPrompt ? "Copied" : "Copy"}</span>
               </button>
             </div>
-            <p className={styles.optimizerText}>{promptOptimizer.optimizedPrompt}</p>
+            {multipleVersions ? <div className={styles.optimizerVariants} role="tablist" aria-label="Generated versions">
+              {optimizerVariants.map((variant, index) => <button
+                key={variant.id}
+                type="button"
+                role="tab"
+                aria-selected={index === optimizerVariantIndex}
+                className={`${styles.optimizerVariantTab} ${index === optimizerVariantIndex ? styles.optimizerVariantTabActive : ""}`}
+                onClick={() => setOptimizerVariantIndex(index)}
+              >
+                <strong>{variant.label}</strong>
+                {variant.summary ? <span title={variant.summary}>{variant.summary}</span> : null}
+              </button>)}
+            </div> : null}
+            {promptOptimizer.variantCutPoint ? <p className={styles.optimizerVariantMeta}>Original cut point: {promptOptimizer.variantCutPoint}</p> : null}
+            {selectedVariant?.fields.length ? <dl className={styles.optimizerVariantFields}>
+              {selectedVariant.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}
+            </dl> : null}
+            <p className={styles.optimizerText}>{displayedPrompt}</p>
           </div>}
           {promptOptimizer.status === "failed" && <div className={`${styles.notice} ${styles.error}`} role="alert" style={{ margin: 0 }}>{promptOptimizer.error || "Prompt optimization failed."}</div>}
           <div className={styles.optimizerFooter}>
@@ -4029,7 +4074,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {promptOptimizer.status === "succeeded" && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>Optimize again</button>}
             <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizer.status !== "succeeded"}
               onClick={() => { if (promptOptimizer.status === "succeeded") adoptOptimizedPrompt(); else if (promptOptimizer.status === "failed") retryPromptOptimization(); }}>
-              {promptOptimizer.status === "succeeded" ? <><Check size={16} /><span>Use this prompt</span></>
+              {promptOptimizer.status === "succeeded" ? <><Check size={16} /><span>{multipleVersions && selectedVariant ? `Use ${selectedVariant.label}` : "Use this prompt"}</span></>
                 : promptOptimizer.status === "failed" ? <><WandSparkles size={15} /><span>Try again</span></>
                 : <><Loader2 size={15} className={styles.spin} /><span>Optimizing…</span></>}
             </button>
@@ -4160,6 +4205,46 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
 
   function languageLabel(language: string) { return catalog?.languages.find((item) => item.value === language)?.label ?? language; }
+
+  /** Load a saved task's prompt and settings back into the composer with an enhancement operation ready. */
+  function startTaskVariation(item: WorkspaceTask, operation: "variations" | "openings") {
+    const source = String(item.input.fields.description ?? item.input.creativeDirection ?? Object.values(item.input.fields).find((value) => typeof value === "string" && value.trim()) ?? "").trim();
+    if (!source) {
+      setMessage("This task has no saved prompt to reuse. Open it and add a prompt first.");
+      setMessageKind("error");
+      return;
+    }
+    const instruction = operation === "variations"
+      ? "Create 3 distinct versions for testing while keeping the confirmed product facts the same."
+      : "Create 3 different openings while keeping the rest of the video the same.";
+    const nextPrompt = `${instruction}\n\n${source}`.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
+    const restoredStyle = normalizePromptStyleSlug(item.input.options.style);
+    const baseStyle = restoredStyle && !isPromptStyleOperation(restoredStyle) ? restoredStyle : "higgsfield-ugc-product-local";
+    setDetailTaskId(null);
+    const navigation = navigate("home");
+    setComposerTab("AI Video");
+    writePromptAt("home:AI Video", nextPrompt);
+    if (item.input.modelId) setComposerModel(item.input.modelId);
+    setComposerAspect(item.input.options.aspect);
+    setComposerDuration(item.input.options.duration);
+    setComposerResolution(item.input.options.resolution ?? "");
+    setVideoReferenceUrls(Object.values(item.input.images).flat().slice(0, 4));
+    setVideoReferenceFiles(item.input.referenceVideos ?? []);
+    setAudioReferenceFiles(item.input.referenceAudios ?? []);
+    if (item.input.actorId) {
+      setComposerActorId(item.input.actorId);
+      setComposerActorLookId(item.input.actorLookId ?? "");
+    }
+    setComposerSkillSlug(baseStyle);
+    setComposerOperationSlug(operation === "variations" ? "higgsfield-ad-multiplier-local" : "higgsfield-marketing-hook-variants-local");
+    setComposerTitle("");
+    setMessage(operation === "variations"
+      ? "Variation brief loaded. Review the prompt and tap Optimize prompt to compare versions before generating."
+      : "New-opening brief loaded. Review the prompt and tap Optimize prompt to compare new openings before generating.");
+    setMessageKind("info");
+    void navigation;
+  }
+
   function renderTaskCards(items: WorkspaceTask[]) {
     return <div className={styles.taskGrid} translate="no">{items.map((item) => {
       const scene = catalog?.scenes.find((entry) => entry.id === item.sceneId);
@@ -4229,6 +4314,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           }
           : undefined}
         retryDisabled={busy || itemRunning || bulkDeleting}
+        onMakeVariations={() => startTaskVariation(item, "variations")}
+        onNewOpenings={() => startTaskVariation(item, "openings")}
       />;
     })}</div>;
   }

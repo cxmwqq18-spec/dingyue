@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Download, FileVideo, Pencil, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Download, FileVideo, Pencil, Play, RefreshCw, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import styles from "./library.module.css";
 import { MediaFallback } from "./media-fallback";
 
@@ -63,6 +63,9 @@ export interface LibraryTaskCardProps {
   /** Render failures can be retried for free: existing clips are reused. */
   onRetryRender?: () => void;
   retryDisabled?: boolean;
+  /** Open the composer with Ad Variations / Different Openings prefilled from this task. */
+  onMakeVariations?: () => void;
+  onNewOpenings?: () => void;
 }
 
 /**
@@ -100,7 +103,9 @@ export function LibraryTaskCard({
   onToggleSelect,
   onRename,
   onRetryRender,
-  retryDisabled
+  retryDisabled,
+  onMakeVariations,
+  onNewOpenings
 }: LibraryTaskCardProps) {
   const [active, setActive] = useState(0);
   // The grid shows a light poster until the customer presses play: mounting a
@@ -385,6 +390,18 @@ export function LibraryTaskCard({
               <button type="button" className={styles.open} disabled={retryDisabled} onClick={onRetryRender}>
                 <RotateCcw size={15} />
                 <span>Retry render</span>
+              </button>
+            )}
+            {onMakeVariations && (
+              <button type="button" className={styles.open} disabled={disabled} onClick={onMakeVariations}>
+                <Sparkles size={15} />
+                <span>Make variations</span>
+              </button>
+            )}
+            {onNewOpenings && (
+              <button type="button" className={styles.open} disabled={disabled} onClick={onNewOpenings}>
+                <RefreshCw size={15} />
+                <span>Try new openings</span>
               </button>
             )}
           </div>

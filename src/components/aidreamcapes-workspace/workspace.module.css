@@ -585,8 +585,19 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerCopy:hover { border-color: #b39dff; color: #5720ff; }
 .optimizerText { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.62; color: var(--ink); max-height: 34dvh; overflow-y: auto; }
 .optimizerCard:not(.optimizerResult) .optimizerText { color: var(--muted); max-height: 13dvh; font-size: 12.5px; }
+.optimizerVariants { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.optimizerVariantTab { display: grid; gap: 2px; max-width: min(100%, 210px); padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 12px; text-align: left; cursor: pointer; }
+.optimizerVariantTab strong { font-weight: 650; }
+.optimizerVariantTab span { overflow: hidden; color: var(--muted); font-size: 10.5px; font-weight: 400; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.optimizerVariantTab:hover { border-color: #b39dff; }
+.optimizerVariantTabActive { border-color: #7a51f0; background: #f4f0ff; color: #4016bd; }
+.optimizerVariantMeta { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+.optimizerVariantFields { display: grid; gap: 5px; margin: 0 0 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.optimizerVariantFields > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; font-size: 11.5px; line-height: 1.45; }
+.optimizerVariantFields dt { color: var(--muted); font-weight: 600; }
+.optimizerVariantFields dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .optimizerFooter { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 3px; }
-@media (max-width: 640px) { .optimizerHead { padding: 18px 18px 15px; } .optimizerBody { padding: 15px 18px 17px; } .optimizerFooter { flex-wrap: wrap; } .optimizerFooter .button { flex: 1; } }
+@media (max-width: 640px) { .optimizerHead { padding: 18px 18px 15px; } .optimizerBody { padding: 15px 18px 17px; } .optimizerFooter { flex-wrap: wrap; } .optimizerFooter .button { flex: 1; } .optimizerVariantFields > div { grid-template-columns: 1fr; gap: 2px; } }
 @media (prefers-reduced-motion: reduce) { .optimizerProgressBar { animation: none; transform: none; } }
 
 /* ---- Library pager (one page of cards at a time) ---- */
