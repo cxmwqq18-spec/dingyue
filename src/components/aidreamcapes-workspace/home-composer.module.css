@@ -49,9 +49,10 @@
 .referenceRow { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: flex-start; }
 .referenceRow .references { flex: 0 0 auto; }
 .referenceUploadColumn { display: flex; width: 76px; flex: 0 0 76px; flex-direction: column; align-items: center; gap: 5px; }
-.referenceCount { width: 100%; color: var(--muted, #73777d); font-size: 10px; line-height: 1.25; text-align: center; white-space: nowrap; }
+.referenceCount { width: 100%; color: var(--muted, #73777d); font-size: 10px; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .referenceStrip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 9px; }
-.thumbnail, .upload { width: 76px; height: 76px; border-radius: 9px; position: relative; }
+.thumbnail { width: 76px; height: 76px; border-radius: 9px; position: relative; }
+.upload { width: 76px; height: auto; min-height: 76px; border-radius: 9px; position: relative; }
 .thumbnail { border: 1px solid var(--line, #e3e6ec); overflow: hidden; background: var(--surface, #fff); }
 .thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumbnail video { width: 100%; height: 100%; object-fit: cover; display: block; background: #141414; }
@@ -114,8 +115,9 @@
   .imagePromptField textarea { min-height: 190px; font-size: 15px; }
   .references { padding: 0 0 12px; }
   .referenceUploadColumn { width: 66px; flex-basis: 66px; }
-  .thumbnail, .upload { width: 66px; height: 66px; }
-  .upload > span { font-size: 9px; white-space: nowrap; }
+  .thumbnail { width: 66px; height: 66px; }
+  .upload { width: 66px; min-height: 66px; }
+  .upload > span { font-size: 9px; }
   .footer { align-items: flex-end; padding: 9px; }
   .controls { gap: 6px; }
   .controlButton, .setting { min-height: 36px; gap: 5px; padding: 6px 7px; font-size: 11px; }
@@ -342,7 +344,7 @@
 
 
 /* One type scale inside the composer: 12px controls, 10px micro labels. */
-.upload > span { max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.2; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.upload > span { max-width: 100%; font-size: 10px; line-height: 1.2; font-weight: 500; text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .referenceCount { font-size: 10px; }
 .modeButton { font-size: 12px; }
 .modeChip { font-size: 12px; }
