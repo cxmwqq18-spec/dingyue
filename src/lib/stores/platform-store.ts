@@ -16,6 +16,8 @@ import type { AiGatewayGroup, AuditLogEntry, Order, PlatformAiProvider, Platform
 import { inferPlatformAiProviderType, normalizePlatformAiProviderType, platformAiProviderTypes, type PlatformAiProviderType } from "@/lib/ai-provider-type";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import {
+  deriveAiProviderVideoDurationAnchors,
+  isValidAiProviderVideoDurationRange,
   normalizeAiProviderReferenceLimit,
   normalizeAiProviderVideoAspectRatios,
   normalizeAiProviderVideoDurations,
@@ -1786,6 +1788,9 @@ export async function upsertPlatformAiProviderRelational(params: {
   videoAspectRatios?: string[];
   videoResolutions?: string[];
   videoNativeSpeech?: boolean | null;
+  billingMode?: string;
+  minDuration?: number | null;
+  maxDuration?: number | null;
   priceEnabled?: boolean;
   priceCredits?: number;
   priceVideoDurations?: unknown;
@@ -1807,6 +1812,20 @@ export async function upsertPlatformAiProviderRelational(params: {
   const aiUrl = params.aiUrl.trim() || existing?.aiUrl || "";
   const modelType = params.modelType.trim();
   const providerType = normalizePlatformAiProviderType(params.providerType, existing?.providerType ? normalizePlatformAiProviderType(existing.providerType) : inferPlatformAiProviderType({ label: params.label, aiUrl, modelType }));
+  const existingBillingMode = existing?.billingMode === "per_second" ? "per_second" : "per_request";
+  const requestedBillingMode = params.billingMode === "per_second" || params.billingMode === "per_request" ? params.billingMode : existingBillingMode;
+  const billingMode = providerType === "video" && requestedBillingMode === "per_second" ? "per_second" : "per_request";
+  const rawMinDuration = params.minDuration !== undefined ? params.minDuration : existing?.minDuration ?? null;
+  const rawMaxDuration = params.maxDuration !== undefined ? params.maxDuration : existing?.maxDuration ?? null;
+  // 按次计费只保留固定秒数档位；按秒计费才保存连续窗口，并用区间内档位做价格锚点。
+  const hasDurationRange = providerType === "video" && billingMode === "per_second"
+    && isValidAiProviderVideoDurationRange(rawMinDuration, rawMaxDuration);
+  const minDuration = hasDurationRange ? Math.trunc(Number(rawMinDuration)) : null;
+  const maxDuration = hasDurationRange ? Math.trunc(Number(rawMaxDuration)) : null;
+  const baseVideoDurations = normalizeProviderVideoDurations(params.videoDurations ?? existing?.videoDurations);
+  const videoDurations = hasDurationRange
+    ? deriveAiProviderVideoDurationAnchors(baseVideoDurations, minDuration, maxDuration)
+    : baseVideoDurations;
   const providerRecord = await prisma.$transaction(async (tx) => {
     const existingProviderType = existing ? normalizePlatformAiProviderType(existing.providerType) : providerType;
     const providerCount = await tx.platformAiProvider.count({ where: { providerType } });
@@ -1849,10 +1868,13 @@ export async function upsertPlatformAiProviderRelational(params: {
             imageOutputFormat: normalizeImageProviderOutputFormat(params.imageOutputFormat ?? existing.imageOutputFormat),
             apiProtocol: normalizeAiProviderProtocol(params.apiProtocol ?? existing.apiProtocol),
             videoModelFamily: params.videoModelFamily === "grok" || params.videoModelFamily === "gemini" ? params.videoModelFamily : params.videoModelFamily === "auto" ? "auto" : existing.videoModelFamily,
-            videoDurations: normalizeProviderVideoDurations(params.videoDurations ?? existing.videoDurations),
+            videoDurations,
             videoAspectRatios: normalizeProviderVideoAspectRatios(params.videoAspectRatios ?? existing.videoAspectRatios),
             videoResolutions: normalizeAiProviderVideoResolutions(params.videoResolutions ?? existing.videoResolutions),
             videoNativeSpeech: params.videoNativeSpeech !== undefined ? params.videoNativeSpeech : existing.videoNativeSpeech,
+            billingMode,
+            minDuration,
+            maxDuration,
             priceEnabled: params.priceEnabled ?? existing.priceEnabled ?? false,
             priceCredits: normalizePriceCredits(params.priceCredits ?? existing.priceCredits),
             priceVideoDurations: normalizeProviderPriceMatrix(params.priceVideoDurations ?? existing.priceVideoDurations),
@@ -1894,10 +1916,13 @@ export async function upsertPlatformAiProviderRelational(params: {
             imageOutputFormat: normalizeImageProviderOutputFormat(params.imageOutputFormat),
             apiProtocol: normalizeAiProviderProtocol(params.apiProtocol),
             videoModelFamily: params.videoModelFamily === "grok" || params.videoModelFamily === "gemini" ? params.videoModelFamily : "auto",
-            videoDurations: normalizeProviderVideoDurations(params.videoDurations),
+            videoDurations,
             videoAspectRatios: normalizeProviderVideoAspectRatios(params.videoAspectRatios),
             videoResolutions: normalizeAiProviderVideoResolutions(params.videoResolutions),
             videoNativeSpeech: params.videoNativeSpeech ?? null,
+            billingMode,
+            minDuration,
+            maxDuration,
             priceEnabled: params.priceEnabled ?? false,
             priceCredits: normalizePriceCredits(params.priceCredits),
             priceVideoDurations: normalizeProviderPriceMatrix(params.priceVideoDurations),

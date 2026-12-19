@@ -24,6 +24,7 @@ import {
   isValidAiProviderReferenceLimit,
   isValidAiProviderVideoAspectRatio,
   isValidAiProviderVideoDuration,
+  isValidAiProviderVideoDurationRange,
   isValidAiProviderVideoResolution
 } from "@/lib/ai-provider-video-options";
 
@@ -117,6 +118,8 @@ async function payload(extra: Record<string, unknown> = {}) {
       priceAudioInput: provider.priceAudioInput,
       priceAudioInputPerSecond: provider.priceAudioInputPerSecond,
       billingMode: provider.billingMode ?? "per_request",
+      minDuration: provider.minDuration ?? null,
+      maxDuration: provider.maxDuration ?? null,
       billingExpr: provider.billingExpr ?? null,
       upstreamPricingSyncedAt: provider.upstreamPricingSyncedAt ?? null,
       groupId: provider.groupId ?? null,
@@ -196,6 +199,9 @@ export async function PUT(request: NextRequest) {
     videoAspectRatios?: string[];
     videoResolutions?: string[];
     videoNativeSpeech?: boolean | null;
+    billingMode?: string;
+    minDuration?: unknown;
+    maxDuration?: unknown;
     priceEnabled?: boolean;
     priceCredits?: number;
     priceVideoDurations?: unknown;
@@ -217,8 +223,22 @@ export async function PUT(request: NextRequest) {
   if (!body.id && !body.aiUrl?.trim()) return NextResponse.json({ error: "missing_ai_provider_url" }, { status: 400 });
   if (!body.modelType?.trim()) return NextResponse.json({ error: "missing_ai_provider_model_type" }, { status: 400 });
   if (body.apiProtocol !== undefined && normalizeAiProviderProtocol(body.apiProtocol) !== body.apiProtocol) return NextResponse.json({ error: "invalid_ai_provider_protocol" }, { status: 400 });
-  const existing = body.id && body.providerType === undefined ? await getPlatformAiProviderRelational(body.id) : undefined;
+  const existing = body.id ? await getPlatformAiProviderRelational(body.id) : undefined;
   const providerType = normalizePlatformAiProviderType(body.providerType, existing?.providerType ?? inferPlatformAiProviderType({ label: body.label, aiUrl: body.aiUrl, modelType: body.modelType }));
+  if (body.billingMode !== undefined && body.billingMode !== "per_request" && body.billingMode !== "per_second") return NextResponse.json({ error: "invalid_ai_provider_billing_mode" }, { status: 400 });
+  const requestedBillingMode = body.billingMode ?? existing?.billingMode ?? "per_request";
+  const effectiveBillingMode = providerType === "video" && requestedBillingMode === "per_second" ? "per_second" : "per_request";
+  let minDuration: number | null = null;
+  let maxDuration: number | null = null;
+  if (providerType === "video" && effectiveBillingMode === "per_second") {
+    const candidateMin = body.minDuration === undefined ? existing?.minDuration : body.minDuration;
+    const candidateMax = body.maxDuration === undefined ? existing?.maxDuration : body.maxDuration;
+    if (!isValidAiProviderVideoDurationRange(candidateMin, candidateMax)) {
+      return NextResponse.json({ error: "invalid_ai_provider_video_duration_range" }, { status: 400 });
+    }
+    minDuration = Math.trunc(Number(candidateMin));
+    maxDuration = Math.trunc(Number(candidateMax));
+  }
   const allowedProtocols = providerType === "video"
     ? ["auto", "lk888-media", "openai-videos", "huitu-openapi", "tokengo-media"]
     : providerType === "image"
@@ -270,6 +290,9 @@ export async function PUT(request: NextRequest) {
     videoAspectRatios: body.videoAspectRatios,
     videoResolutions: body.videoResolutions,
     videoNativeSpeech: body.videoNativeSpeech,
+    billingMode: effectiveBillingMode,
+    minDuration,
+    maxDuration,
     priceEnabled: body.priceEnabled,
     priceCredits: body.priceCredits,
     priceVideoDurations: body.priceVideoDurations,

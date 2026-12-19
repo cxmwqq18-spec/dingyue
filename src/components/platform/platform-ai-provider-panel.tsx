@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, Eye, EyeOff, PlugZap, Power, PowerOff, Plus, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import {
@@ -38,9 +38,13 @@ import type { AiProviderProtocolSetting } from "@/lib/video-provider-family";
 import {
   AI_PROVIDER_REFERENCE_LIMIT_MAX,
   AI_PROVIDER_VIDEO_ASPECT_OPTIONS,
+  AI_PROVIDER_VIDEO_DURATION_MAX,
+  AI_PROVIDER_VIDEO_DURATION_MIN,
   AI_PROVIDER_VIDEO_DURATION_OPTIONS,
   AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS,
-  AI_PROVIDER_VIDEO_RESOLUTION_OPTIONS
+  AI_PROVIDER_VIDEO_RESOLUTION_OPTIONS,
+  deriveAiProviderVideoDurationAnchors,
+  isValidAiProviderVideoDurationRange
 } from "@/lib/ai-provider-video-options";
 import { resolveAiProviderPrice } from "@/lib/ai-provider-pricing";
 import { groupProvidersByFamily } from "@/lib/ai-model-family";
@@ -97,8 +101,10 @@ type AiProviderRow = {
   priceVideoInputPerSecond?: number;
   priceAudioInput?: number;
   priceAudioInputPerSecond?: number;
-  /** 上游计费形态（只读，来自中转计费元数据）：按次 / 按秒。 */
+  /** 上游计费形态：按次选择固定秒数档位，按秒维护连续时长范围。 */
   billingMode?: "per_request" | "per_second";
+  minDuration?: number | null;
+  maxDuration?: number | null;
   billingExpr?: string | null;
   upstreamPricingSyncedAt?: string | null;
   status: {
@@ -169,6 +175,8 @@ type ProviderFormState = {
   apiProtocol: AiProviderProtocolSetting;
   videoModelFamily: "auto" | "grok" | "gemini";
   videoDurations: number[];
+  minDuration: number;
+  maxDuration: number;
   videoAspectRatios: string[];
   videoResolutions: string[];
   videoNativeSpeech: boolean | null;
@@ -195,8 +203,8 @@ type ProviderFormState = {
   priceVideoInputPerSecond: number;
   priceAudioInput: number;
   priceAudioInputPerSecond: number;
-  /** 上游计费元数据（只读展示，保存时不回传）。 */
-  billingMode?: "per_request" | "per_second";
+  /** 计费方式：按次维护固定档位，按秒维护连续时长范围。 */
+  billingMode: "per_request" | "per_second";
   billingExpr?: string;
   upstreamPricingSyncedAt?: string;
   groupId: string | null;
@@ -223,10 +231,28 @@ const videoResolutionOptions: string[] = [...AI_PROVIDER_VIDEO_RESOLUTION_OPTION
 /** 图片画质档位。 */
 const imageQualityOptions = ["auto", "low", "medium", "high"] as const;
 
+function durationRangeFromProvider(
+  durations: number[] | undefined,
+  minDuration?: number | null,
+  maxDuration?: number | null
+): { minDuration: number; maxDuration: number } {
+  const sorted = [...new Set((durations ?? [6, 10, 15]).filter((value) => Number.isSafeInteger(value) && value > 0))].sort((left, right) => left - right);
+  const min = Number(minDuration);
+  const max = Number(maxDuration);
+  if (Number.isSafeInteger(min) && Number.isSafeInteger(max)
+    && min >= AI_PROVIDER_VIDEO_DURATION_MIN && max <= AI_PROVIDER_VIDEO_DURATION_MAX && min <= max) {
+    return { minDuration: min, maxDuration: max };
+  }
+  return {
+    minDuration: Math.max(AI_PROVIDER_VIDEO_DURATION_MIN, sorted[0] ?? 4),
+    maxDuration: Math.min(AI_PROVIDER_VIDEO_DURATION_MAX, sorted.at(-1) ?? 30)
+  };
+}
+
 function emptyProviderForm(providerType: PlatformAiProviderType, priority = 0): ProviderFormState {
   return {
     id: "", label: "", aiUrl: "", apiKey: "", modelType: "", providerType,
-    apiProtocol: "auto", videoModelFamily: "auto", videoDurations: [6, 10, 15],
+    apiProtocol: "auto", videoModelFamily: "auto", videoDurations: [6, 10, 15], minDuration: 4, maxDuration: 30, billingMode: "per_request",
     videoAspectRatios: ["9:16", "1:1", "16:9"], videoResolutions: [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS], videoNativeSpeech: null, priority,
     makeCurrent: true, enabled: true, supportsGenerationN: false,
     supportsEditN: providerType === "image", maxImagesPerRequest: providerType === "image" ? 8 : 1,
@@ -240,6 +266,8 @@ function emptyProviderForm(providerType: PlatformAiProviderType, priority = 0): 
 }
 
 function providerForm(provider: AiProviderRow): ProviderFormState {
+  const videoDurations = provider.videoDurations?.length ? provider.videoDurations : [6, 10, 15];
+  const durationRange = durationRangeFromProvider(videoDurations, provider.minDuration, provider.maxDuration);
   return {
     ...emptyProviderForm(provider.providerType, provider.priority),
     id: provider.id,
@@ -248,7 +276,9 @@ function providerForm(provider: AiProviderRow): ProviderFormState {
     modelType: provider.modelType,
     apiProtocol: provider.apiProtocol ?? "auto",
     videoModelFamily: provider.videoModelFamily ?? "auto",
-    videoDurations: provider.videoDurations?.length ? provider.videoDurations : [6, 10, 15],
+    videoDurations,
+    minDuration: durationRange.minDuration,
+    maxDuration: durationRange.maxDuration,
     videoAspectRatios: provider.videoAspectRatios?.length ? provider.videoAspectRatios : ["9:16", "1:1", "16:9"],
     videoResolutions: provider.videoResolutions?.length ? provider.videoResolutions : [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS],
     videoNativeSpeech: provider.videoNativeSpeech ?? null,
@@ -298,6 +328,8 @@ function errorLabel(code?: string): string {
     missing_ai_provider_model_type: "请输入模型 ID。",
     invalid_ai_provider_priority: "调用优先级必须是 0 或更大的整数。",
     invalid_ai_provider_video_durations: "视频时长必须是 1–120 秒之间的整数，至少保留一个。",
+    invalid_ai_provider_video_duration_range: "按秒计费的时长范围需为 1–120 之间的整数，且最短时长不能大于最长时长。",
+    invalid_ai_provider_billing_mode: "计费方式不正确，请选择按次或按秒。",
     invalid_ai_provider_video_aspects: "视频画幅格式不正确，请使用「宽:高」格式，例如 9:16。",
     invalid_ai_provider_video_resolutions: "视频分辨率格式不正确，请使用 720p 这类档位，至少保留一个。",
     invalid_ai_provider_reference_limit: `参考素材上限必须是 0–${AI_PROVIDER_REFERENCE_LIMIT_MAX} 的整数（0 表示不支持）。`,
@@ -313,11 +345,21 @@ function normalizeProviderPriority(value: unknown, fallback = 0) {
   return Number.isFinite(numeric) ? Math.max(0, Math.trunc(numeric)) : Math.max(0, Math.trunc(fallback));
 }
 
+function providerDurationText(provider: Pick<AiProviderRow, "billingMode" | "minDuration" | "maxDuration" | "videoDurations">) {
+  const min = Number(provider.minDuration);
+  const max = Number(provider.maxDuration);
+  if (provider.billingMode === "per_second"
+    && Number.isSafeInteger(min) && Number.isSafeInteger(max) && min > 0 && max >= min) {
+    return `${min}–${max}s 按秒`;
+  }
+  return `${(provider.videoDurations ?? [6, 10, 15]).join("/")}s`;
+}
+
 function providerCapabilityText(provider: AiProviderRow) {
   if (provider.providerType === "video") {
     const speech = provider.videoNativeSpeech === null || provider.videoNativeSpeech === undefined ? "音频自动识别" : provider.videoNativeSpeech ? "原生音频" : "无原生音频";
     const references = `参考素材 图${provider.maxImagesPerRequest}/视频${provider.maxVideoInputs ?? 1}/音频${provider.maxAudioInputs ?? 1}`;
-    return `${(provider.videoDurations ?? [6, 10, 15]).join("/")}s · ${(provider.videoAspectRatios ?? ["9:16", "1:1", "16:9"]).join("/")} · ${(provider.videoResolutions ?? [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS]).join("/")} · ${speech} · ${references}`;
+    return `${providerDurationText(provider)} · ${(provider.videoAspectRatios ?? ["9:16", "1:1", "16:9"]).join("/")} · ${(provider.videoResolutions ?? [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS]).join("/")} · ${speech} · ${references}`;
   }
   if (provider.providerType === "image") {
     const mode = provider.supportsEditN ? "支持图生图" : "纯文生图";
@@ -378,6 +420,64 @@ function currentProviderIdsFromProviders(providers: AiProviderRow[]): Record<Pla
   })) as Record<PlatformAiProviderType, string>;
 }
 
+/** 能力卡片：统一标题、留白与底部输入区，三列高度一致、底边对齐。 */
+function CapabilityCard({
+  label,
+  aside,
+  children,
+  footer
+}: {
+  label: string;
+  aside?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full min-h-[220px] min-w-0 flex-col rounded-xl border border-[#e5eaf1] bg-[#fbfcfe] p-3.5">
+      <div className="flex min-h-[28px] items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-[#344054]">{label}</span>
+        <div className="flex shrink-0 items-center gap-1.5">{aside}</div>
+      </div>
+      <div className="mt-2.5 min-w-0 flex-1">{children}</div>
+      {footer ? <div className="mt-3 border-t border-dashed border-[#e5eaf1] pt-2.5">{footer}</div> : null}
+    </div>
+  );
+}
+
+/** 计费方式切换：按次选固定档位，按秒维护连续范围。 */
+function BillingModeSwitch({
+  value,
+  onChange,
+  disabled = false
+}: {
+  value: "per_request" | "per_second";
+  onChange: (value: "per_request" | "per_second") => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      aria-label="计费方式"
+      className={`inline-flex h-7 items-center rounded-md border border-[#dbe3ef] bg-white p-0.5 ${disabled ? "opacity-90" : ""}`}
+      role="group"
+      title={disabled ? "计费方式由上游计费元数据决定" : undefined}
+    >
+      {(["per_request", "per_second"] as const).map((mode) => (
+        <button
+          aria-pressed={value === mode}
+          className={`inline-flex h-6 items-center rounded px-2 text-[10px] font-semibold transition ${value === mode ? "bg-[#eef4ff] text-[#245bd3]" : disabled ? "text-[#98a2b3]" : "text-[#667085] hover:text-[#344054]"}`}
+          disabled={disabled}
+          key={mode}
+          onClick={() => onChange(mode)}
+          title={disabled ? "计费方式由上游计费元数据决定" : mode === "per_request" ? "按次计费：选择固定时长档位" : "按秒计费：维护连续时长范围"}
+          type="button"
+        >
+          {mode === "per_request" ? "按次" : "按秒"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 能力多选：与时长/画幅一致的轻量按钮组，避免复选框换行后高度参差。 */
 function CapabilityOptionGroup<T extends string | number>({
   label,
@@ -386,7 +486,8 @@ function CapabilityOptionGroup<T extends string | number>({
   format = (value) => String(value),
   onToggle,
   addPlaceholder,
-  onAdd
+  onAdd,
+  aside
 }: {
   label: string;
   options: readonly T[];
@@ -396,6 +497,7 @@ function CapabilityOptionGroup<T extends string | number>({
   addPlaceholder?: string;
   /** 返回错误文案表示添加失败；返回 null 表示已写入表单。 */
   onAdd?: (rawValue: string) => string | null;
+  aside?: ReactNode;
 }) {
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState("");
@@ -413,11 +515,27 @@ function CapabilityOptionGroup<T extends string | number>({
     setDraftError("");
   };
   return (
-    <div className="flex flex-col rounded-lg border border-[#e5eaf1] bg-[#fbfcfe] p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-[#475467]">{label}</span>
-        <span className="font-mono text-[10px] text-[#98a2b3]">已选 {selected.length}</span>
-      </div>
+    <CapabilityCard
+      aside={aside ?? <span className="font-mono text-[10px] text-[#98a2b3]">已选 {selected.length}</span>}
+      footer={onAdd ? (
+        <>
+          <div className="flex gap-1.5">
+            <input
+              aria-label={`${label}自定义档位`}
+              className="erp-input h-7 min-w-0 flex-1 text-[12px]"
+              onChange={(event) => { setDraft(event.target.value); setDraftError(""); }}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); submitDraft(); } }}
+              placeholder={addPlaceholder}
+              type="text"
+              value={draft}
+            />
+            <button className="inline-flex h-7 shrink-0 items-center rounded-md border border-[#c7d2e4] bg-white px-2 text-[12px] font-medium text-[#344054] hover:border-[#245bd3] hover:text-[#245bd3]" onClick={submitDraft} type="button">+ 添加</button>
+          </div>
+          <p className={`mt-1 min-h-[28px] text-[10px] leading-[14px] ${draftError ? "text-[#b42318]" : "text-[#98a2b3]"}`}>{draftError || "可添加供应商支持的任意档位，格式不合法会提示"}</p>
+        </>
+      ) : undefined}
+      label={label}
+    >
       <div className="flex flex-wrap gap-1.5">
         {effectiveOptions.map((option) => {
           const active = selected.includes(option);
@@ -436,24 +554,7 @@ function CapabilityOptionGroup<T extends string | number>({
           );
         })}
       </div>
-      {onAdd ? (
-        <div className="mt-2 border-t border-dashed border-[#e5eaf1] pt-2">
-          <div className="flex gap-1.5">
-            <input
-              aria-label={`${label}自定义档位`}
-              className="erp-input h-7 min-w-0 flex-1 text-[12px]"
-              onChange={(event) => { setDraft(event.target.value); setDraftError(""); }}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); submitDraft(); } }}
-              placeholder={addPlaceholder}
-              type="text"
-              value={draft}
-            />
-            <button className="inline-flex h-7 shrink-0 items-center rounded-md border border-[#c7d2e4] bg-white px-2 text-[12px] font-medium text-[#344054] hover:border-[#245bd3] hover:text-[#245bd3]" onClick={submitDraft} type="button">+ 添加</button>
-          </div>
-          <p className={`mt-1 min-h-[14px] text-[10px] leading-[14px] ${draftError ? "text-[#b42318]" : "text-[#98a2b3]"}`}>{draftError || "可添加供应商支持的任意档位，格式不合法会提示"}</p>
-        </div>
-      ) : null}
-    </div>
+    </CapabilityCard>
   );
 }
 
@@ -535,7 +636,9 @@ function pricePreviewText(form: ProviderFormState): { headline: string; detail: 
   }
   const capabilityType = form.providerType;
   const durationSeconds = form.providerType === "video"
-    ? [...form.videoDurations].sort((left, right) => left - right)[0] ?? 6
+    ? form.billingMode === "per_second"
+      ? Math.min(form.maxDuration, Math.max(form.minDuration, 15))
+      : [...form.videoDurations].sort((left, right) => left - right)[0] ?? 6
     : null;
   const resolution = form.providerType === "video"
     ? form.videoResolutions[0] ?? null
@@ -667,6 +770,28 @@ function ProviderEditor({
       return { ...current, [key]: next } as ProviderFormState;
     });
   };
+  const changeBillingMode = (billingMode: "per_request" | "per_second") => {
+    setForm((current) => {
+      if (!current || current.billingMode === billingMode) return current;
+      if (billingMode === "per_second") {
+        // 从按次切换到按秒时，用当前固定档位初始化范围，保存前可继续调整。
+        const sorted = [...current.videoDurations].sort((left, right) => left - right);
+        return {
+          ...current,
+          billingMode,
+          minDuration: sorted[0] ?? current.minDuration,
+          maxDuration: sorted.at(-1) ?? current.maxDuration
+        };
+      }
+      return { ...current, billingMode };
+    });
+  };
+  const setDurationBound = (key: "minDuration" | "maxDuration", rawValue: string) => {
+    const parsed = Number(rawValue);
+    if (!rawValue.trim() || !Number.isFinite(parsed)) return;
+    const next = Math.max(AI_PROVIDER_VIDEO_DURATION_MIN, Math.min(AI_PROVIDER_VIDEO_DURATION_MAX, Math.trunc(parsed)));
+    update(key, next);
+  };
   // 自定义档位与接口校验共用同一套规则，避免“后台能加、保存被拒”。
   const addCustomNumber = (key: "videoDurations", rawValue: string): string | null => {
     const parsed = Math.trunc(Number(rawValue.trim()));
@@ -708,6 +833,14 @@ function ProviderEditor({
       ? [["auto", "自动识别旧通道"], ["tokengo-image", "TokenGo Images"], ["openai-compatible", "OpenAI 兼容"]] as Array<[AiProviderProtocolSetting, string]>
       : [["auto", "自动识别旧通道"], ["openai-compatible", "OpenAI 兼容"]] as Array<[AiProviderProtocolSetting, string]>;
   const pricePreview = pricePreviewText(form);
+  const isPerSecondVideo = form.providerType === "video" && form.billingMode === "per_second";
+  const billingModeLocked = Boolean(form.upstreamPricingSyncedAt || form.billingExpr);
+  const durationRangeInvalid = isPerSecondVideo && !isValidAiProviderVideoDurationRange(form.minDuration, form.maxDuration);
+  const priceDurationRows = form.providerType === "video"
+    ? isPerSecondVideo
+      ? deriveAiProviderVideoDurationAnchors(form.videoDurations, form.minDuration, form.maxDuration)
+      : [...form.videoDurations].sort((left, right) => left - right)
+    : [];
 
   return (
     <div className="fixed inset-0 z-[1200] flex justify-end bg-slate-950/45 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
@@ -766,12 +899,65 @@ function ProviderEditor({
                     <label className="grid gap-1.5"><span className="text-[12px] text-[#475467]">参考音频</span><input className="erp-input" max={AI_PROVIDER_REFERENCE_LIMIT_MAX} min={0} onChange={(event) => update("maxAudioInputs", Math.max(0, Math.min(AI_PROVIDER_REFERENCE_LIMIT_MAX, Math.trunc(Number(event.target.value) || 0))))} type="number" value={form.maxAudioInputs} /><span className="text-[10px] leading-4 text-[#98a2b3]">条 / 次</span></label>
                   </div>
                 </div>
-                <div className="mt-3 grid gap-3 lg:grid-cols-3">
-                  <CapabilityOptionGroup addPlaceholder="如 8，回车添加" format={(duration) => `${duration} 秒`} label="支持时长" onAdd={(raw) => addCustomNumber("videoDurations", raw)} onToggle={(duration) => toggleNumber("videoDurations", duration)} options={durationOptions} selected={form.videoDurations} />
+                <div className="mt-3 grid items-stretch gap-3 lg:grid-cols-3">
+                  {isPerSecondVideo ? (
+                    <CapabilityCard
+                      aside={<BillingModeSwitch disabled={billingModeLocked} onChange={changeBillingMode} value={form.billingMode} />}
+                      footer={(
+                        <p className={`min-h-[28px] text-[10px] leading-[14px] ${durationRangeInvalid ? "text-[#b42318]" : "text-[#98a2b3]"}`}>
+                          {durationRangeInvalid ? "最短时长不能大于最长时长" : "按秒计费：范围内任意整秒均可选择"}
+                        </p>
+                      )}
+                      label="支持时长"
+                    >
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+                        <label className="grid gap-1.5">
+                          <span className="text-[10px] font-medium text-[#98a2b3]">最短（秒）</span>
+                          <input
+                            aria-label="最短时长"
+                            className={`erp-input text-right font-mono ${durationRangeInvalid ? "!border-[#fda29b]" : ""}`}
+                            max={AI_PROVIDER_VIDEO_DURATION_MAX}
+                            min={AI_PROVIDER_VIDEO_DURATION_MIN}
+                            onChange={(event) => setDurationBound("minDuration", event.target.value)}
+                            type="number"
+                            value={form.minDuration}
+                          />
+                        </label>
+                        <span className="pb-2.5 text-[12px] text-[#98a2b3]">–</span>
+                        <label className="grid gap-1.5">
+                          <span className="text-[10px] font-medium text-[#98a2b3]">最长（秒）</span>
+                          <input
+                            aria-label="最长时长"
+                            className={`erp-input text-right font-mono ${durationRangeInvalid ? "!border-[#fda29b]" : ""}`}
+                            max={AI_PROVIDER_VIDEO_DURATION_MAX}
+                            min={AI_PROVIDER_VIDEO_DURATION_MIN}
+                            onChange={(event) => setDurationBound("maxDuration", event.target.value)}
+                            type="number"
+                            value={form.maxDuration}
+                          />
+                        </label>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md border border-[#dbe7ff] bg-[#f4f8ff] px-2.5 py-2">
+                        <span className="text-[11px] font-semibold text-[#245bd3]">{form.minDuration}–{form.maxDuration} 秒</span>
+                        <span className="text-[10px] text-[#5b73a5]">连续范围</span>
+                      </div>
+                    </CapabilityCard>
+                  ) : (
+                    <CapabilityOptionGroup
+                      addPlaceholder="如 8，回车添加"
+                      aside={<BillingModeSwitch disabled={billingModeLocked} onChange={changeBillingMode} value={form.billingMode} />}
+                      format={(duration) => `${duration} 秒`}
+                      label="支持时长"
+                      onAdd={(raw) => addCustomNumber("videoDurations", raw)}
+                      onToggle={(duration) => toggleNumber("videoDurations", duration)}
+                      options={durationOptions}
+                      selected={form.videoDurations}
+                    />
+                  )}
                   <CapabilityOptionGroup addPlaceholder="如 4:5，回车添加" label="支持画幅" onAdd={addCustomAspect} onToggle={(aspect) => toggleNumber("videoAspectRatios", aspect)} options={aspectOptions} selected={form.videoAspectRatios} />
                   <CapabilityOptionGroup addPlaceholder="如 1440p，回车添加" label="支持分辨率" onAdd={addCustomResolution} onToggle={(resolution) => toggleNumber("videoResolutions", resolution)} options={videoResolutionOptions} selected={form.videoResolutions} />
                 </div>
-                <p className="mt-3 rounded-md border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">时长 / 画幅 / 分辨率都可添加自定义档位（如 8 秒、4:5、1440p），保存后工作台目录会展示这些档位。参考音频克隆和首尾帧传输尚未接入这些旧通道；参考素材上限用于能力展示与任务派发校验。</p>
+                <p className="mt-3 rounded-md border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">按次计费模型选择固定秒数档位；按秒计费模型直接维护连续时长范围（例如 4–30 秒），范围内任意整秒可用。画幅和分辨率可添加自定义档位（如 4:5、1440p）。参考音频克隆和首尾帧传输尚未接入这些旧通道；参考素材上限用于能力展示与任务派发校验。</p>
               </section>
             ) : null}
 
@@ -797,29 +983,32 @@ function ProviderEditor({
               <div className="mb-1 flex items-center gap-2"><span className="grid h-6 w-6 place-items-center rounded-md bg-amber-50 text-[11px] font-semibold text-amber-700">03</span><h3 className="text-[14px] font-semibold text-[#1d2939]">价格与计费</h3></div>
               <div className="mb-4 ml-8 grid gap-1 text-[11px] leading-5 text-[#667085]">
                 <p>1. 填「基础价」：每次生成固定收取的积分，工作台直接展示这个数。</p>
-                <p>2. 需要差异价再填「档位价」：例如 15 秒比 6 秒贵、1080p 比 720p 贵；留空的档位按基础价收，分辨率档位优先于时长档位。</p>
+                <p>2. 需要差异价再填「档位价」：例如 15 秒比 6 秒贵、1080p 比 720p 贵；按秒计费时未单独填写的时长按基础价折算，分辨率档位优先于时长档位。</p>
                 <p>3. 「参考素材附加费」可选：客户上传参考图 / 视频 / 音频时按条或按秒加收，不填就不加收。</p>
                 <p className="text-[#98a2b3]">关闭开关则全部沿用主题价与应用价；关闭不会清除已保存的价格。</p>
               </div>
               <div className="rounded-xl border border-[#e5eaf1] bg-[#fbfcfe]">
-                <div className="flex flex-col gap-2 border-b border-[#e5eaf1] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-[13px] font-semibold text-[#1d2939]">模型级计价</p>
-                    <p className="mt-0.5 text-[11px] leading-5 text-[#667085]">{form.priceEnabled ? "本模型价格覆盖主题价，工作台会直接展示下面的积分。" : "当前沿用主题价与应用价，下面的档位价不会生效。"}</p>
-                    {formulaNote ? <p className="mt-1 text-[11px] leading-5 text-[#245bd3]">{formulaNote}</p> : null}
-                    {form.upstreamPricingSyncedAt ? <p className="mt-1 text-[11px] leading-5 text-[#667085]">上游计费：<span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">{billingModeLabel(form.billingMode)}</span>{form.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{form.billingExpr}</span> : null}</p> : null}
+                <div className="border-b border-[#e5eaf1] px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-[#1d2939]">模型级计价</p>
+                      <p className="mt-0.5 text-[11px] leading-5 text-[#667085]">{form.priceEnabled ? "本模型价格覆盖主题价，工作台会直接展示下面的积分。" : "当前沿用主题价与应用价，下面的档位价不会生效。"}</p>
+                      {formulaNote ? <p className="mt-1 text-[11px] leading-5 text-[#245bd3]">{formulaNote}</p> : null}
+                      {form.upstreamPricingSyncedAt ? <p className="mt-1 text-[11px] leading-5 text-[#667085]">上游计费：<span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">{billingModeLabel(form.billingMode)}</span>{form.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{form.billingExpr}</span> : null}</p> : null}
+                    </div>
+                    <button aria-checked={form.priceEnabled} className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[12px] font-medium transition ${form.priceEnabled ? "border-[#245bd3] bg-[#eef4ff] text-[#245bd3]" : "border-[#e2e8f0] bg-white text-[#667085] hover:border-[#c7d2e4]"}`} onClick={() => update("priceEnabled", !form.priceEnabled)} role="switch" type="button">
+                      <span aria-hidden="true" className={`flex h-4 w-7 items-center rounded-full p-0.5 transition ${form.priceEnabled ? "justify-end bg-[#245bd3]" : "justify-start bg-[#cbd5e1]"}`}><span className="h-3 w-3 rounded-full bg-white" /></span>
+                      {form.priceEnabled ? "已启用" : "已关闭"}
+                    </button>
                   </div>
-                  <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式（USD/秒 × 时长 × 分辨率倍数 × 毛利）试算，保存后才生效">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
-                  <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式试算（USD/秒 × 时长 × 分辨率倍数 × 毛利），填入表单但不保存">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
-                  {form.providerType === "video" ? <button className="admin_btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-[12px]" onClick={() => {
-                    const durations = [...new Set([...form.videoDurations, 15, 30])].sort((left, right) => left - right);
-                    const tiers = Object.fromEntries(durations.map((seconds) => [String(seconds), Math.max(1, Math.round(seconds * 20 / 15))]));
-                    setForm((current) => current ? { ...current, priceEnabled: true, priceCredits: tiers["15"], priceVideoDurations: tiers, priceVideoResolutions: {} } : current);
-                  }} type="button" title="15 秒 20 积分、30 秒 40 积分，其他时长按同一秒单价换算">套用标准价 15s=20 / 30s=40</button> : null}
-                  <button aria-checked={form.priceEnabled} className={`inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-full border px-3 text-[12px] font-medium transition sm:self-auto ${form.priceEnabled ? "border-[#245bd3] bg-[#eef4ff] text-[#245bd3]" : "border-[#e2e8f0] bg-white text-[#667085]"}`} onClick={() => update("priceEnabled", !form.priceEnabled)} role="switch" type="button">
-                    <span aria-hidden="true" className={`flex h-4 w-7 items-center rounded-full p-0.5 transition ${form.priceEnabled ? "justify-end bg-[#245bd3]" : "justify-start bg-[#cbd5e1]"}`}><span className="h-3 w-3 rounded-full bg-white" /></span>
-                    {form.priceEnabled ? "已启用" : "已关闭"}
-                  </button>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button className="admin_btn inline-flex h-8 items-center gap-1 px-3 text-[11px]" disabled={formulaBusy} onClick={() => void draftFormulaPrice()} type="button" title="按上游成本公式（USD/秒 × 时长 × 分辨率倍数 × 毛利）试算，保存后才生效">{formulaBusy ? "计算中…" : "按成本公式计算"}</button>
+                    {form.providerType === "video" ? <button className="admin_btn inline-flex h-8 items-center gap-1 px-3 text-[11px]" onClick={() => {
+                      const durations = [...new Set([...priceDurationRows, 15, 30])].sort((left, right) => left - right);
+                      const tiers = Object.fromEntries(durations.map((seconds) => [String(seconds), Math.max(1, Math.round(seconds * 20 / 15))]));
+                      setForm((current) => current ? { ...current, priceEnabled: true, priceCredits: tiers["15"], priceVideoDurations: tiers, priceVideoResolutions: {} } : current);
+                    }} type="button" title="15 秒 20 积分、30 秒 40 积分，其他时长按同一秒单价换算">套用标准价 15s=20 / 30s=40</button> : null}
+                  </div>
                 </div>
                 {form.priceEnabled ? (
                   <div className="grid gap-5 p-4">
@@ -839,8 +1028,8 @@ function ProviderEditor({
                       <p className="text-[10px] leading-4 text-[#98a2b3]">附加费只在客户上传对应素材时收取；全部保持 0 表示不额外收费。</p>
                     </div>
                     {form.providerType === "video" ? (
-                      <div className="grid gap-3 lg:grid-cols-2">
-                        <PriceTierTable caption="留空 = 基础价" matrix={form.priceVideoDurations} onChange={(key, rawValue) => updatePriceMatrix("priceVideoDurations", key, rawValue)} rows={[...form.videoDurations].sort((left, right) => left - right).map((duration) => ({ key: String(duration), label: `${duration} 秒` }))} title="时长档位价" />
+                      <div className="grid items-start gap-3 lg:grid-cols-2">
+                        <PriceTierTable caption={isPerSecondVideo ? "留空 = 按基础价折算" : "留空 = 基础价"} matrix={form.priceVideoDurations} onChange={(key, rawValue) => updatePriceMatrix("priceVideoDurations", key, rawValue)} rows={priceDurationRows.map((duration) => ({ key: String(duration), label: `${duration} 秒` }))} title={isPerSecondVideo ? "时长锚点价（按秒计费）" : "时长档位价"} />
                         <PriceTierTable caption="留空 = 基础价" matrix={form.priceVideoResolutions} onChange={(key, rawValue) => updatePriceMatrix("priceVideoResolutions", key, rawValue)} rows={form.videoResolutions.map((resolution) => ({ key: resolution, label: resolution }))} title="分辨率档位价" />
                       </div>
                     ) : null}
@@ -854,7 +1043,7 @@ function ProviderEditor({
                       <p className="text-[12px] font-semibold text-[#1d3f8f]">{pricePreview.headline}</p>
                       <p className="mt-0.5 text-[11px] leading-5 text-[#4b6aa8]">{pricePreview.detail}</p>
                     </div>
-                    <p className="text-[10px] leading-4 text-[#98a2b3]">档位价互相覆盖：同时命中时长与分辨率时，分辨率价优先；未填写的档位回落到基础价。</p>
+                    <p className="text-[10px] leading-4 text-[#98a2b3]">{isPerSecondVideo ? "按秒计费未填写的时长按时长锚点单价折算；分辨率价命中时优先于时长价。" : "档位价互相覆盖：同时命中时长与分辨率时，分辨率价优先；未填写的档位回落到基础价。"}</p>
                   </div>
                 ) : (
                   <p className="px-4 py-4 text-[12px] leading-5 text-[#98a2b3]">开启后可维护基础价、档位价与参考素材附加费；关闭不会清除已保存的价格。</p>
@@ -864,9 +1053,9 @@ function ProviderEditor({
 
             <section className="border-t border-[#edf1f6] pt-5">
               <div className="mb-3 flex items-center gap-2"><span className="grid h-6 w-6 place-items-center rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">04</span><h3 className="text-[14px] font-semibold text-[#1d2939]">调度策略</h3></div>
-              <ErpFormGrid>
+              <ErpFormGrid className="items-start">
                 <ErpField label="调用优先级" hint="数字越小越先调用；同类型通道按此值 fallback。"><ErpInput min={0} onChange={(event) => update("priority", normalizeProviderPriority(event.target.value))} type="number" value={form.priority} /></ErpField>
-                <ErpField label="通道状态"><ErpSelect onChange={(event) => { const enabled = event.target.value === "enabled"; update("enabled", enabled); if (!enabled) update("makeCurrent", false); }} value={form.enabled ? "enabled" : "disabled"}><option value="enabled">{form.providerType === "audio" ? "启用配置" : "启用，加入生成队列"}</option><option value="disabled">禁用，保留配置</option></ErpSelect></ErpField>
+                <ErpField label="通道状态" hint="禁用后保留配置，但不会派发给后续新任务。"><ErpSelect onChange={(event) => { const enabled = event.target.value === "enabled"; update("enabled", enabled); if (!enabled) update("makeCurrent", false); }} value={form.enabled ? "enabled" : "disabled"}><option value="enabled">{form.providerType === "audio" ? "启用配置" : "启用，加入生成队列"}</option><option value="disabled">禁用，保留配置</option></ErpSelect></ErpField>
               </ErpFormGrid>
               <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型组的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.familyOverride} label="锁定归组（按规则重新归组时不移动本通道）" onChange={(value) => update("familyOverride", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
             </section>
@@ -1157,7 +1346,10 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     try { const parsed = new URL(form.aiUrl.trim()); if (!["https:", "http:"].includes(parsed.protocol)) throw new Error(); } catch { return "请输入有效的 http/https AI URL。"; }
     if (action === "save" && !form.apiKey.trim() && !form.id) return "请输入 API Key。";
     if (action === "test" && !form.apiKey.trim() && !form.id) return "请先填写 API Key 后再测试连接。";
-    if (form.providerType === "video" && (!form.videoDurations.length || !form.videoAspectRatios.length || !form.videoResolutions.length)) return "视频至少选择一个时长、一个画幅和一个分辨率。";
+    if (form.providerType === "video" && (!form.videoAspectRatios.length || !form.videoResolutions.length)) return "视频至少选择一个画幅和一个分辨率。";
+    if (form.providerType === "video" && form.billingMode === "per_second") {
+      if (!isValidAiProviderVideoDurationRange(form.minDuration, form.maxDuration)) return "按秒计费时长范围需为 1–120 之间的整数，且最短时长不能大于最长时长。";
+    } else if (form.providerType === "video" && !form.videoDurations.length) return "按次计费视频至少选择一个固定时长档位。";
     if (form.providerType === "video" && [form.maxVideoInputs, form.maxAudioInputs].some((value) => !Number.isInteger(value) || value < 0 || value > AI_PROVIDER_REFERENCE_LIMIT_MAX)) return `参考视频/音频上限必须是 0–${AI_PROVIDER_REFERENCE_LIMIT_MAX} 的整数。`;
     return "";
   }
@@ -1168,7 +1360,24 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     if (error) { setEditorMessage(error); return; }
     setSaving(true); setEditorMessage("正在保存供应商配置…");
     try {
-      const result = await request("/api/platform/ai-providers", { method: "PUT", body: JSON.stringify({ ...editorForm, apiKey: editorForm.apiKey.trim() || undefined, groupId: editorForm.groupId ?? null, variantLabel: editorForm.variantLabel.trim() || null, isDefaultVariant: editorForm.isDefaultVariant, familyOverride: editorForm.familyOverride }) });
+      const perSecond = editorForm.providerType === "video" && editorForm.billingMode === "per_second";
+      const videoDurations = perSecond
+        ? deriveAiProviderVideoDurationAnchors(editorForm.videoDurations, editorForm.minDuration, editorForm.maxDuration)
+        : [...editorForm.videoDurations].sort((left, right) => left - right);
+      const result = await request("/api/platform/ai-providers", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...editorForm,
+          videoDurations,
+          minDuration: perSecond ? editorForm.minDuration : null,
+          maxDuration: perSecond ? editorForm.maxDuration : null,
+          apiKey: editorForm.apiKey.trim() || undefined,
+          groupId: editorForm.groupId ?? null,
+          variantLabel: editorForm.variantLabel.trim() || null,
+          isDefaultVariant: editorForm.isDefaultVariant,
+          familyOverride: editorForm.familyOverride
+        })
+      });
       setStatus(result);
       setMessage(editorForm.priceEnabled
         ? `${editorForm.label.trim()} 已保存，模型级价格已生效。`
