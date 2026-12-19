@@ -1,5 +1,5 @@
 {
-  "packVersion": "hfw-native-2026-12-20",
+  "packVersion": "hfw-clean-2026-12-20",
   "siteId": "site_aidreamcapes",
   "skills": [
     {
@@ -54,22 +54,22 @@
     {
       "slug": "higgsfield-ad-multiplier-local",
       "file": "higgsfield-ad-multiplier-local.md",
-      "version": "hf-native-2026-12-20-v1",
-      "sha256": "f0204df3c8a1f80f7b43541dd18222752986ecf7f6a802adcf68973d7aa658c9",
+      "version": "hf-clean-2026-12-20-v1",
+      "sha256": "79f61f2a7cd679069709156aedde28438506bc01d35f3f8a4ab9431c9515e99b",
       "isDefault": false
     },
     {
       "slug": "higgsfield-marketing-adapt-video-local",
       "file": "higgsfield-marketing-adapt-video-local.md",
-      "version": "hf-native-2026-12-20-v1",
-      "sha256": "59b772828fab489234af2b62db6d529e2b5eb6bae04dfc87df16738bf93cf5f8",
+      "version": "hf-clean-2026-12-20-v1",
+      "sha256": "d593708ec0aa8fcb2a96164de1354c5bf836e953a6edfb679a094ec770cdfdc8",
       "isDefault": false
     },
     {
       "slug": "higgsfield-marketing-hook-variants-local",
       "file": "higgsfield-marketing-hook-variants-local.md",
-      "version": "hf-native-2026-12-20-v1",
-      "sha256": "89fe3972111383c4020b824b1ae094f5d10edb88952ab2617ccdbf65ef722c92",
+      "version": "hf-clean-2026-12-20-v1",
+      "sha256": "52a51a84dfa05bcd0f773d1d4291ad619c217840e285e440584a82e1211555b3",
       "isDefault": false
     }
   ]

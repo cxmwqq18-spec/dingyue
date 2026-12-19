@@ -210,6 +210,12 @@ function validateHasNegativeConstraints(prompt: string): void {
 
 /** The seven-section skill is an internal checklist; section codes must never
  * reach the merchant-facing prompt (B1–B7 labels, markdown headings). */
+/** Reject workflow/planning document fields: optimizedPrompt must be the user-ready prompt only. */
+function validateNoPlanningMetadata(prompt: string): void {
+  const metadataField = /^\s*(?:[-*]\s*)?(?:Version\s+\d+\s*)?(?:Time Segment|Fixed|Changed|Target Language|Acceptance Criteria|Seam Check|Reference Structure|Concept|Character\s*\/\s*Presenter|Opening Options|Selected Opening|CTA Options|Selected CTA|On-screen Text|Missing Assets\s*\/\s*Production Notes|Post-test Variables|Final Original Prompt|Original Cut Point|First Frame|Spoken Opening|Evidence|Opening Duration|Join Point|Full Prompt|Prompt)\s*:/im;
+  if (metadataField.test(prompt)) throw new Error("wan30_prompt_optimization_planning_metadata");
+}
+
 function validateNoSectionLabels(prompt: string): void {
   if (/\bB[1-7]\b/.test(prompt) || /^#{1,6}\s/m.test(prompt)) {
     throw new Error("wan30_prompt_optimization_section_labels");
@@ -222,6 +228,7 @@ function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimiz
   if (prompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
   if (promptMentionsWrongSettings(prompt, input)) throw new Error("wan30_prompt_optimization_setting_conflict");
   validatePreservedDialogues(prompt, input);
+  validateNoPlanningMetadata(prompt);
   validateNoInventedClaims(prompt, input);
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
@@ -235,17 +242,17 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
   "- Reference tokens: refer to uploaded images with @img1, @img2, ... in upload order (never 图1, 图片1 or Image 1). Keep actor/presenter tokens such as @act1, @act2, ... exactly as provided; never replace them with names or translate them.",
-  "- Output format: FOLLOW THE SELECTED SKILL'S TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the version/section template for the other skills). Do not collapse the answer into unstructured prose, do not replace the template with your own layout, and do not omit required template fields. Never emit internal planning checklists, B1-B7 codes, rule commentary, or markdown headings/bullets not present in the skill template. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
+  "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). The entire optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Only when the user explicitly asks for multiple versions/openings should you output each complete prompt separated by a minimal label such as Version 1 / Version 2. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
 ].join("\n");
 
 /** Extra output rules applied only when an enhancer skill is combined with a base video style. */
 const WAN30_OPERATION_OUTPUT_RULES = [
   "",
-  "===== Combined enhancement rules (authoritative when an enhancer is selected) =====",
-  "- Two skills are active: one base video style and one enhancement. Follow the enhancement skill's outer output template and exact top-level field labels/order (for example Version 01 / Time Segment / Fixed / Changed / Target Language / Prompt / Acceptance Criteria, or Original Cut Point / First Frame / Spoken Opening / On-screen Text / Evidence / Opening Duration / Total Duration / Join Point / Full Prompt / Seam Check).",
-  "- Do not collapse the response into a single flat base-style prompt when an enhancement is selected. Produce every version/section the enhancement template requires.",
-  "- Inside each version's Prompt or Full Prompt field, write that version's complete video prompt following the base video style's native template, visual language, reference rules, facts and negative constraints. Every version must be self-contained and include explicit avoidance/negative constraints.",
-  "- The enhancement must not invent facts or change the user's settings; keep the confirmed product facts, references and output language rules intact across every version.",
+  "===== Combined enhancement rules (authoritative when an enhancement is selected) =====",
+  "- Two skills are active: one base video style and one enhancement. Apply the enhancement's creative intent INTERNALLY to the base video style; the final optimizedPrompt must be ONLY the finished, user-ready video prompt(s) written in the base video style's native template (Style & Mood / Narrative Summary / Dynamic Description / Cut 1... / Static Description / Audio for UGC styles, time blocks for Brand Film, single-shot fields for Website Demo).",
+  "- If the user did NOT explicitly ask for multiple versions or openings, return exactly ONE complete clean prompt. If the user explicitly asked for N versions/openings, return N complete ready-to-use prompts, each written in the base style's native template, separated only by a minimal label such as Version 1 / Version 2 (or Opening 1 / Opening 2).",
+  "- NEVER output workflow or planning fields in optimizedPrompt: no Version 01 metadata blocks, Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Concept, Opening Options, Selected Opening, CTA Options, Selected CTA, On-screen Text, Missing Assets, Post-test Variables, Final Original Prompt, Original Cut Point, First Frame, Spoken Opening, Evidence, Opening Duration, Join Point, Full Prompt, or Prompt: prefixes. Those are internal reasoning only.",
+  "- Every output prompt must be self-contained, preserve the base style's visual language, @imgN/@actN references, confirmed facts, output language rules and explicit avoidance/negative constraints. The enhancement must not invent facts or change the user's settings.",
 ].join("\n");
 
 function normalizeReferenceTokens(prompt: string, imageCount: number): string {
@@ -287,7 +294,7 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       baseVideoStyle: input.skill?.title ?? "Default video style",
       enhancement: {
         title: input.operationSkill.title,
-        rule: "Apply this enhancement to the base video style. Use the enhancement skill's outer output template exactly; each Prompt/Full Prompt field must contain the complete video prompt for that version, written in the base video style's native template with the same facts, references and negative constraints."
+        rule: "Apply this enhancement internally to the base video style. Return only the finished prompt(s): one clean base-style prompt by default, or N complete base-style prompts separated by minimal Version/Opening labels only when the user explicitly asks for multiple versions. Never return workflow metadata fields."
       }
     } : {})
   });
@@ -316,7 +323,7 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Preserve the exact template labels and structure required by the selected skill; follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
     }
   ];
 }

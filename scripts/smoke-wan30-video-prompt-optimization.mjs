@@ -114,7 +114,7 @@ assert.equal(structuredResult.optimizedPrompt, structuredTemplate.trim(), "结�
 assert.ok(structuredResult.optimizedPrompt.includes("Style & Mood:"));
 assert.ok(structuredResult.optimizedPrompt.includes("Cut 1 (0-2.5s)"));
 assert.ok(structuredResult.optimizedPrompt.includes("Audio:"));
-assert.ok(captured[0].messages[0].content.includes("FOLLOW THE SELECTED SKILL'S TEMPLATE"), "平台规则必须要求遵循技能模板");
+assert.ok(captured[0].messages[0].content.includes("FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE"), "平台规则必须要求遵循基础风格模板");
 
 // 1b) 英文 Image 1 引用同样规范化成 @img1。
 captured.length = 0;
@@ -184,6 +184,22 @@ await assert.rejects(() => optimizeWan30VideoPrompt(baseInput), /dialogue_missin
   optimizedPrompt: validPayloadFor(baseInput).optimizedPrompt.replace(/避免[^\n]*\n?/gu, "")
 }));
 await assert.rejects(() => optimizeWan30VideoPrompt(baseInput), /negative_missing/u);
+
+// 7) 增强操作组合：最终只允许干净基础风格提示词；最小 Version 标签可接受，策划元数据必须被拒绝并进入 repair。
+const adMultiplierSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ad-multiplier-local.md", "utf8");
+const operationSkill = { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", version: "hf-clean-2026-12-20-v1", skillMd: adMultiplierSkillMd };
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: structuredTemplate }));
+const combinedResult = await optimizeWan30VideoPrompt({ ...baseInput, operationSkill });
+assert.equal(combinedResult.optimizedPrompt, structuredTemplate.trim());
+assert.match(captured[0].messages[0].content, /Combined enhancement rules/);
+assert.match(captured[0].messages[0].content, /NEVER output workflow or planning fields/);
+
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond((input) => ({
+  optimizedPrompt: "Version 01\nTime Segment: 0-15 seconds\nFixed: base ad\nChanged: N/A\nTarget Language: English\nPrompt: " + structuredTemplate + "\nAcceptance Criteria: clean"
+}));
+await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, operationSkill }), /planning_metadata/u);
 
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");

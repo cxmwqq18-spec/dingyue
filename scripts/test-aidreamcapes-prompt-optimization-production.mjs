@@ -84,7 +84,8 @@ async function main() {
     assert.doesNotMatch(optimizedPrompt, /\bB[1-7]\b/, 'internal section code B1-B7 leaked into the prompt');
     assert.doesNotMatch(optimizedPrompt, /^#{1,6}\s/m, 'markdown heading leaked into the prompt');
     assert.match(optimizedPrompt, /避免|不要|禁止|不得|\b(?:avoid|avoids|avoiding|never|without|do not|don't|must not|should not|no)\b/i, 'negative constraints missing');
-    assert.match(optimizedPrompt, /Style & Mood:|Reference Structure:|Version 01|Shot Sequence:|Subject & Identity:|Original Cut Point:/, 'selected skill template structure missing');
+    assert.match(optimizedPrompt, /Style & Mood:|Shot Sequence:|Subject & Identity:|Version 1:/, 'base video style template structure missing');
+    assert.doesNotMatch(optimizedPrompt, /^(?:Version\s+\d+\s*)?(?:Time Segment|Fixed|Changed|Target Language|Acceptance Criteria|Seam Check|Reference Structure|Opening Options|Selected Opening|CTA Options|Selected CTA|Missing Assets|Post-test Variables|Original Cut Point|Full Prompt|Prompt)\s*:/im, 'planning metadata leaked into optimized prompt');
     assert.doesNotMatch(optimizedPrompt, /(?:1[1-9]|[2-9]\d)\d*\s*秒/, 'prompt mentions a duration exceeding the requested 10s');
     assert.doesNotMatch(optimizedPrompt, /\b(?:1[1-9]|[2-9]\d)\d*\s*(?:-| )?seconds?\b/i, 'prompt mentions a duration exceeding the requested 10s');
     results.push({ label: job.label, jobId, chars: optimizedPrompt.length, optimizerVersion: finalJob.result.optimizerVersion, optimizedPrompt });
