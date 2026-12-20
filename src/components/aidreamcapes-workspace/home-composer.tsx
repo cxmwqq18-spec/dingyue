@@ -14,6 +14,7 @@ import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
 import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
@@ -104,8 +105,11 @@ export interface HomeComposerProps {
   /** 可选增强操作（多版本 / 开头变体 / 参考广告改编），叠加在当前基础风格上。 */
   promptOperationSlug?: string;
   onPromptOperationChange?: (slug: string) => void;
-  /** 用 Wan3.0 skill 优化当前提示词；缺省时隐藏优化按钮。 */
+  /** 用 Wan3.0 skill 或静态广告工作流优化当前提示词；缺省时隐藏优化按钮。 */
   onOptimizePrompt?: () => void;
+  /** AI Image：静态广告工作流（产品图 / 评价广告 / 研究广告 / 标题变体 / 调尺寸 / 本地化）。 */
+  imageAdWorkflowSlug?: string;
+  onImageAdWorkflowChange?: (slug: string) => void;
   promptOptimizing?: boolean;
   /** Photos changed after the adopted prompt was optimized: ask for a re-optimize. */
   referenceMismatch?: boolean;
@@ -378,11 +382,12 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   </div>;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, promptOperationSlug = "", onPromptOperationChange, onOptimizePrompt, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, promptOperationSlug = "", onPromptOperationChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
   const draftMode = activeTab === "AI Video Agent";
+  const selectedImageAdWorkflow = findStaticAdWorkflow(imageAdWorkflowSlug);
   const visiblePromptStyles = promptSkills.filter((skill) => skill.kind !== "operation");
   const promptOperations = promptSkills.filter((skill) => skill.kind === "operation");
   const basePromptStyles = visiblePromptStyles.length ? visiblePromptStyles : promptSkills;
@@ -859,13 +864,33 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         />
         <span className={styles.characterCount}>{`${promptValue.length} / ${WORKSPACE_PROMPT_MAX_LENGTH}`}</span>
       </div>
-      {/* 视频类型 + 优化 skill + Wan3.0 优化：单独一行，紧跟提示词输入区。 */}
-      {(videoMode || draftMode) && <div className={styles.optimizerRow}>
+      {/* 视频类型 / 图片广告工作流 + 优化：单独一行，紧跟提示词输入区。 */}
+      {(videoMode || draftMode || imageMode) && <div className={styles.optimizerRow}>
         {(videoMode || draftMode) && (onOpenRecreate || recreateLabel || appliedTemplate) && <div className={styles.modeRow}>
           {onOpenRecreate && <button type="button" className={styles.modeButton} disabled={disabled} onClick={onOpenRecreate}><Sparkles size={14} aria-hidden="true" /><span>Recreate a hit</span></button>}
           {recreateLabel && <span className={styles.modeChip}>Recreating: {recreateLabel}<button type="button" onClick={onClearRecreate} aria-label="Clear recreated video">×</button></span>}
           {appliedTemplate && <span className={styles.modeChip}>Template: {appliedTemplate.title}<button type="button" onClick={() => setAppliedTemplate(null)} aria-label="Clear template">×</button></span>}
         </div>}
+        {imageMode ? (
+          <div className={styles.optimizerPanel}>
+            {onImageAdWorkflowChange && <span className={styles.optimizerStyleControl}>
+              <span className={styles.optimizerSkillLabel}>Ad workflow:</span>
+              <WorkspaceSelect
+                ariaLabel="Image ad workflow"
+                disabled={disabled}
+                value={selectedImageAdWorkflow.slug}
+                options={STATIC_AD_WORKFLOWS.map((workflow) => ({ value: workflow.slug, label: workflow.title }))}
+                onChange={(value) => onImageAdWorkflowChange(value)}
+                bare
+                buttonClassName={styles.optimizerSkill}
+              />
+            </span>}
+            {onOptimizePrompt && <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the image prompt for the selected ad workflow" aria-label="Optimize prompt">
+              {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
+              <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
+            </button>}
+          </div>
+        ) : <>
         {referenceMismatch && <div className={styles.referenceMismatch} role="status">
           <TriangleAlert size={14} aria-hidden="true" />
           <span>The photos changed after this prompt was optimized. Optimize again so the prompt matches your images.</span>
@@ -905,6 +930,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
+        </>}
         </>}
       </div>}
       <div className={styles.footer}>

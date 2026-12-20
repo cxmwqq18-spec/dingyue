@@ -79,6 +79,37 @@
 .creativeStats i { color: var(--muted, #707482); font-style: normal; }
 .freshness { margin-top: 11px !important; color: var(--muted, #707482); font-size: 9px; text-align: right; }
 
+.planCard { margin-top: 20px; border-top: 1px solid var(--line, #e3e4e8); padding-top: 17px; }
+.planHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.planHeading h2 { margin-top: 4px !important; font-size: 17px; font-weight: 680; letter-spacing: -.025em; line-height: 1.2; }
+.planBadge { display: inline-flex; flex: 0 0 auto; align-items: center; border: 1px solid var(--line, #e3e4e8); border-radius: 999px; padding: 5px 9px; color: var(--muted, #707482); background: var(--analytics-accent-soft); font-size: 9px; font-weight: 650; }
+.planIntro { margin-top: 7px !important; color: var(--muted, #707482); font-size: 10.5px; line-height: 1.55; }
+.planForm { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.planField { display: grid; flex: 1 1 180px; min-width: 150px; gap: 6px; color: var(--ink, #171923); font-size: 10px; font-weight: 640; }
+.planField small { color: var(--muted, #707482); font-size: 9px; font-weight: 400; }
+.planField input { min-height: 36px !important; font-size: 11px !important; }
+.planButton { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; border: 1px solid var(--analytics-accent); border-radius: 7px; padding: 7px 15px; color: #fff; background: var(--analytics-accent); font-size: 10.5px; font-weight: 650; cursor: pointer; }
+.planButton:hover:not(:disabled) { border-color: color-mix(in srgb, var(--analytics-accent) 82%, #111); background: color-mix(in srgb, var(--analytics-accent) 88%, #111); }
+.planResult { display: grid; gap: 10px; margin-top: 14px; }
+.planSummary { border-radius: 8px; padding: 9px 11px; color: var(--muted, #707482); background: var(--analytics-accent-soft); font-size: 10px; line-height: 1.5; }
+.planList { display: grid; gap: 8px; }
+.planItem { border: 1px solid var(--line, #e3e4e8); border-radius: 9px; padding: 11px 12px; background: var(--surface, #fff); }
+.planItemHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.planItemHead h3 { min-width: 0; overflow-wrap: anywhere; font-size: 12px; font-weight: 680; }
+.planAction { display: inline-flex; flex: 0 0 auto; align-items: center; border: 1px solid transparent; border-radius: 999px; padding: 3px 8px; font-size: 8.5px; font-weight: 720; letter-spacing: .05em; text-transform: uppercase; }
+.planActionScale { border-color: #c5e4cf; color: #21623a; background: #e9f7ee; }
+.planActionMaintain { border-color: #cbd8f7; color: #3555a0; background: #edf2ff; }
+.planActionTest { border-color: #f0ddb0; color: #72520e; background: #fff6df; }
+.planActionWatch { border-color: #dcd0f5; color: #5d3f91; background: #f4efff; }
+.planActionPause { border-color: #f1c9d0; color: #8b2d38; background: #fdecef; }
+.planItem > p { margin-top: 6px !important; color: var(--muted, #707482); font-size: 10.5px; line-height: 1.5; }
+.planMeta { display: grid; gap: 5px; margin: 8px 0 0; }
+.planMeta > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; font-size: 10px; line-height: 1.45; }
+.planMeta dt { color: var(--muted, #707482); font-weight: 600; }
+.planMeta dd { margin: 0; color: var(--ink, #171923); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.planNext { border-radius: 8px; padding: 9px 11px; color: var(--ink, #171923); background: var(--analytics-accent-soft); font-size: 10.5px; line-height: 1.5; }
+.planNext strong { font-weight: 680; }
+
 .empty { display: grid; min-height: 260px; align-content: center; justify-items: center; padding: 30px 18px; text-align: center; }
 .emptyGlyph { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 15px; border-radius: 13px; color: var(--analytics-accent); background: var(--analytics-accent-soft); font-size: 19px; }
 .empty .sectionEyebrow { margin-bottom: 8px; }
@@ -142,6 +173,11 @@
 
 @media (max-width: 480px) {
   .header h1 { font-size: 29px; }
+  .planForm { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .planField { min-width: 0; }
+  .planButton { width: 100%; }
+  .planHeading { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .planMeta > div { grid-template-columns: 1fr; gap: 2px; }
   .sourceNote { padding: 10px 11px; }
   .sourceNote p { font-size: 10px; }
   .filterCard { padding: 12px; }

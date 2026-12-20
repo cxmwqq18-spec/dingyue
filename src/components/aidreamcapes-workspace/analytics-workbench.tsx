@@ -5,6 +5,7 @@ import { customerJsonHeaders } from "@/lib/client-csrf";
 import { workspaceLoginHref } from "@/lib/aidreamcapes-workspace/login";
 import styles from "./analytics-workbench.module.css";
 import { WorkspaceSelect } from "./workspace-select";
+import { buildCampaignPlan, formatCampaignMoney, type CampaignPlan } from "@/lib/aidreamcapes-workspace/campaign-plan";
 
 type Provider = "meta_ads" | "tiktok_ads" | "google_ads" | "youtube_ads" | "pinterest_ads" | "snapchat_ads";
 type MetricRecord = {
@@ -223,6 +224,10 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
   const [staged, setStaged] = useState<StagedImport | null>(null);
   const [fileError, setFileError] = useState("");
   const [manual, setManual] = useState<MetricRecord>(() => ({ providerRecordId: "", creativeId: "", creativeName: "", date: utcToday(), currency: "USD", spend: "", impressions: "", clicks: "", conversions: "" }));
+  const [planBudget, setPlanBudget] = useState("");
+  const [planTargetCpa, setPlanTargetCpa] = useState("");
+  const [planError, setPlanError] = useState("");
+  const [campaignPlan, setCampaignPlan] = useState<CampaignPlan | null>(null);
   const requestRoot = useMemo(() => `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/analytics`, [siteId]);
 
   useEffect(() => {
@@ -254,6 +259,56 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
       .finally(() => { if (!controller.signal.aborted) setBusy(""); });
     return () => controller.abort();
   }, [siteId, requestRoot, filters.from, filters.to, filters.currency, reloadKey]);
+
+  useEffect(() => {
+    setCampaignPlan(null);
+    setPlanError("");
+  }, [summary]);
+
+  function submitPlan(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPlanError("");
+    if (!summary?.metrics || !summary.creatives.length) {
+      setPlanError("Import a report with creative results before building a plan.");
+      return;
+    }
+    let budget: number | null = null;
+    if (planBudget.trim()) {
+      const parsed = Number(planBudget);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        setPlanError("Enter a next period budget greater than 0, or leave it blank.");
+        return;
+      }
+      budget = parsed;
+    }
+    let targetCpa: number | null = null;
+    if (planTargetCpa.trim()) {
+      const parsed = Number(planTargetCpa);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        setPlanError("Enter a target cost per conversion greater than 0, or leave it blank.");
+        return;
+      }
+      targetCpa = parsed;
+    }
+    setCampaignPlan(buildCampaignPlan({
+      creatives: summary.creatives.map((creative) => ({
+        key: `${creative.provider}:${creative.providerAccountId}:${creative.creativeId}`,
+        name: creative.creativeName || creative.creativeId,
+        provider: creative.provider,
+        providerAccountId: creative.providerAccountId,
+        creativeId: creative.creativeId,
+        spend: creative.metrics.spend,
+        impressions: creative.metrics.impressions,
+        clicks: creative.metrics.clicks,
+        conversions: creative.metrics.conversions,
+        cpa: creative.metrics.cpa
+      })),
+      currency: summary.metrics.currency,
+      overallCpa: summary.metrics.cpa,
+      budget,
+      targetCpa
+    }));
+  }
 
   const importQuery = (payloadValue: ImportPayload) => {
     const payload = validatePayload(payloadValue);
@@ -340,6 +395,8 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
     const next = { ...filterDraft, currency };
     setFilterDraft(next);
     setFilters(next);
+    setCampaignPlan(null);
+    setPlanError("");
   }
 
   const uploadLabel = importMode === "csv" ? "Choose CSV report" : "Choose JSON report";
@@ -420,6 +477,43 @@ export function AnalyticsWorkbench({ siteId, csrfToken, disabled = false }: Anal
                 ))}
               </div> : <div className={styles.empty}><h3>No creative results in this range</h3><p>Try a different date or currency filter.</p></div>}
               <p className={styles.freshness}>Latest report added {summary.freshness ? dateLabel(summary.freshness.latestImportAt.slice(0, 10)) : "—"}</p>
+              <section className={styles.planCard} aria-label="Budget and test plan">
+                <div className={styles.planHeading}>
+                  <div><p className={styles.sectionEyebrow}>NEXT STEPS</p><h2>Budget &amp; test plan</h2></div>
+                  <span className={styles.planBadge}>Suggestions only</span>
+                </div>
+                <p className={styles.planIntro}>Use this report to decide what to scale, pause or test next. Nothing is changed in your ad accounts.</p>
+                <form className={styles.planForm} onSubmit={submitPlan}>
+                  <label className={styles.planField}><span>Next period budget <small>(optional)</small></span><input aria-label="Next period budget" inputMode="decimal" placeholder="e.g. 500" value={planBudget} onChange={(event) => setPlanBudget(event.target.value)} disabled={disabled} /></label>
+                  <label className={styles.planField}><span>Target cost per conversion <small>(optional)</small></span><input aria-label="Target cost per conversion" inputMode="decimal" placeholder="Optional" value={planTargetCpa} onChange={(event) => setPlanTargetCpa(event.target.value)} disabled={disabled} /></label>
+                  <button className={styles.planButton} type="submit" disabled={disabled}>Build plan</button>
+                </form>
+                {planError ? <p className={styles.inlineError} role="alert">{planError}</p> : null}
+                {campaignPlan ? <div className={styles.planResult} role="status">
+                  <p className={styles.planSummary}>
+                    {campaignPlan.targetCpa != null ? `Target cost per conversion: ${formatCampaignMoney(campaignPlan.currency, campaignPlan.targetCpa)}. ` : ""}
+                    {campaignPlan.budget != null ? `Total budget cap: ${formatCampaignMoney(campaignPlan.currency, campaignPlan.budget)}. ` : ""}
+                    Review again in {campaignPlan.reviewAfterDays} days.
+                  </p>
+                  {campaignPlan.recommendations.length ? <div className={styles.planList}>
+                    {campaignPlan.recommendations.map((recommendation) => {
+                      const actionClass = styles[`planAction${recommendation.action.charAt(0).toUpperCase()}${recommendation.action.slice(1)}`];
+                      return <article className={styles.planItem} key={recommendation.key}>
+                        <div className={styles.planItemHead}>
+                          <h3>{recommendation.name}</h3>
+                          <span className={`${styles.planAction} ${actionClass ?? ""}`}>{recommendation.actionLabel}</span>
+                        </div>
+                        <p>{recommendation.reason}</p>
+                        <dl className={styles.planMeta}>
+                          {campaignPlan.budget != null ? <div><dt>Suggested budget</dt><dd>{recommendation.suggestedBudget != null ? formatCampaignMoney(campaignPlan.currency, recommendation.suggestedBudget) : "—"}</dd></div> : null}
+                          <div><dt>Success check</dt><dd>{recommendation.successCriteria}</dd></div>
+                        </dl>
+                      </article>;
+                    })}
+                  </div> : null}
+                  <p className={styles.planNext}><strong>Test next:</strong> {campaignPlan.nextTest}</p>
+                </div> : null}
+              </section>
             </>
           ) : null}
           {!isLoading && !error && summary && !summary.dataAvailable ? (
