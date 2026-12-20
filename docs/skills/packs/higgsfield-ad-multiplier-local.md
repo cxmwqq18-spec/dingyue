@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ad-multiplier-local
-title: Ad Variations
+title: Multiple Ad Versions
 slug: higgsfield-ad-multiplier-local
 summary: Turn one ad idea into several versions to test different audiences, angles or scenes.
-version: hf-clean-2026-12-20-v1
+version: hf-clean-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

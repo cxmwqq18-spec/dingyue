@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-review-local
-title: Creator Review
+title: Product Review Video
 slug: higgsfield-ugc-review-local
-summary: A creator talks naturally about your product in a real-life setting.
-version: hf-native-2026-12-20-v1
+summary: A creator reviews and demonstrates your product on camera in a real-life setting.
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

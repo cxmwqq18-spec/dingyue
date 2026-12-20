@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-product-local
-title: Product Showcase
+title: Product Showcase Video
 slug: higgsfield-ugc-product-local
 summary: Put your product front and center with a clear voiceover and a simple hands-on demo.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

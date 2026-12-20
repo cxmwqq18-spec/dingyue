@@ -1,9 +1,9 @@
 ---
 name: higgsfield-brand-film-local
-title: Brand Film
+title: Brand Story Video
 slug: higgsfield-brand-film-local
 summary: A cinematic brand or storefront film with polished lighting, camera moves and sound.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

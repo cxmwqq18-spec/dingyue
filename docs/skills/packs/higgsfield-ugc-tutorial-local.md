@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-tutorial-local
-title: How-To Tutorial
+title: How-To Demo Video
 slug: higgsfield-ugc-tutorial-local
 summary: Show each step clearly so viewers can see how your product works.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

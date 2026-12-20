@@ -96,16 +96,16 @@ DATABASE_TARGET=production node scripts/import-prompt-skills.mjs --apply-product
 
 | slug | title | 适用重点 |
 | --- | --- | --- |
-| `higgsfield-ugc-product-local` | UGC Product Hero | 产品主角 + 沉默辅助人物 + 画外音，四拍产品演示（默认技能） |
-| `higgsfield-ugc-review-local` | UGC Creator Review | 达人固定人设第一人称口播/探店，八拍节奏与真实手机感 |
-| `higgsfield-ugc-tutorial-local` | UGC Tutorial | 实物使用步骤，每拍一个可完成动作与状态承接 |
-| `higgsfield-ugc-unboxing-local` | UGC Unboxing | 密封包装 → 揭晓 → 产品特写 → 满意收束 |
-| `higgsfield-ugc-try-on-local` | UGC Try-On | 同人试穿、换装硬切、无手微距细节与衣物连续性 |
-| `higgsfield-ugc-website-local` | Website & SaaS Ad | 主持人单镜头口播 + 真实截图后期叠加，不生成假 UI |
-| `higgsfield-brand-film-local` | Brand Film | 电影感品牌片：物理锁定、光线优先级、镜头与声音连续 |
-| `higgsfield-ad-multiplier-local` | Ad Multiplier | 同基准多版本广告，每版只改一个变量、事实不变 |
-| `higgsfield-marketing-adapt-video-local` | Ad Structure Remix | 借参考广告说服结构做原创，不复用人物台词镜头 |
-| `higgsfield-marketing-hook-variants-local` | Hook Variants | 只重写开头钩子，保留原片后段与接点 |
+| `higgsfield-ugc-product-local` | Product Showcase Video | 产品主角 + 沉默辅助人物 + 画外音，四拍产品演示（默认技能） |
+| `higgsfield-ugc-review-local` | Product Review Video | 达人固定人设第一人称口播/探店，八拍节奏与真实手机感 |
+| `higgsfield-ugc-tutorial-local` | How-To Demo Video | 实物使用步骤，每拍一个可完成动作与状态承接 |
+| `higgsfield-ugc-unboxing-local` | Unboxing Video | 密封包装 → 揭晓 → 产品特写 → 满意收束 |
+| `higgsfield-ugc-try-on-local` | Clothing Try-On | 同人试穿、换装硬切、无手微距细节与衣物连续性 |
+| `higgsfield-ugc-website-local` | Website Demo Video | 主持人单镜头口播 + 真实截图后期叠加，不生成假 UI |
+| `higgsfield-brand-film-local` | Brand Story Video | 电影感品牌片：物理锁定、光线优先级、镜头与声音连续 |
+| `higgsfield-ad-multiplier-local` | Multiple Ad Versions | 同基准多版本广告，每版只改一个变量、事实不变 |
+| `higgsfield-marketing-adapt-video-local` | Adapt a Reference Ad | 借参考广告说服结构做原创，不复用人物台词镜头 |
+| `higgsfield-marketing-hook-variants-local` | Different Video Openings | 只重写开头钩子，保留原片后段与接点 |
 
 > 源包来自 `/Users/a1/Downloads/Higg商业广告视频-本地技能`；同步保留在原仓库 `.agents/skills/higgsfield-*` 供项目开发 agent 按文件夹方式读取/执行。原包中 2 个带本机拼接脚本的技能在网页提示词优化器内只保留文字创作规则。
 

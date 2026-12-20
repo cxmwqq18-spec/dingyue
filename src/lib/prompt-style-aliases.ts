@@ -17,16 +17,16 @@ export type UnifiedPromptStyle = {
 };
 
 export const UNIFIED_PROMPT_STYLES: readonly UnifiedPromptStyle[] = [
-  { slug: "higgsfield-ugc-product-local", title: "Product Showcase", summary: "Put your product front and center with a clear voiceover and a simple hands-on demo.", isDefault: true, kind: "style" },
-  { slug: "higgsfield-ugc-review-local", title: "Creator Review", summary: "A creator talks naturally about your product in a real-life setting.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-ugc-tutorial-local", title: "How-To Tutorial", summary: "Show each step clearly so viewers can see how your product works.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing", summary: "Open the package, reveal the product and share the first impression.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-ugc-try-on-local", title: "Outfit Try-On", summary: "Show the same creator wearing and styling your product from every angle.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-ugc-website-local", title: "Website Demo", summary: "A host presents your website or app while real screenshots appear on screen.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-brand-film-local", title: "Brand Film", summary: "A cinematic brand or storefront film with polished lighting, camera moves and sound.", isDefault: false, kind: "style" },
-  { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", summary: "Turn one ad idea into several versions to test different audiences, angles or scenes.", isDefault: false, kind: "operation" },
-  { slug: "higgsfield-marketing-adapt-video-local", title: "Reference Ad Remake", summary: "Use the pacing and persuasion flow of a reference ad for your own original video.", isDefault: false, kind: "operation" },
-  { slug: "higgsfield-marketing-hook-variants-local", title: "Different Openings", summary: "Keep the rest of your video and test new ways to open it.", isDefault: false, kind: "operation" }
+  { slug: "higgsfield-ugc-product-local", title: "Product Showcase Video", summary: "Put your product front and center with a clear voiceover and a simple hands-on demo.", isDefault: true, kind: "style" },
+  { slug: "higgsfield-ugc-review-local", title: "Product Review Video", summary: "A creator reviews and demonstrates your product on camera in a real-life setting.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-tutorial-local", title: "How-To Demo Video", summary: "Show each step clearly so viewers can see how your product works.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing Video", summary: "Open the package, reveal the product and share the first impression.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-try-on-local", title: "Clothing Try-On", summary: "Show the same creator wearing and styling your product from every angle.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ugc-website-local", title: "Website Demo Video", summary: "A host presents your website or app while real screenshots appear on screen.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-brand-film-local", title: "Brand Story Video", summary: "A cinematic brand or storefront film with polished lighting, camera moves and sound.", isDefault: false, kind: "style" },
+  { slug: "higgsfield-ad-multiplier-local", title: "Multiple Ad Versions", summary: "Turn one ad idea into several versions to test different audiences, angles or scenes.", isDefault: false, kind: "operation" },
+  { slug: "higgsfield-marketing-adapt-video-local", title: "Adapt a Reference Ad", summary: "Use the pacing and persuasion flow of a reference ad for your own original video.", isDefault: false, kind: "operation" },
+  { slug: "higgsfield-marketing-hook-variants-local", title: "Different Video Openings", summary: "Keep the rest of your video and test new ways to open it.", isDefault: false, kind: "operation" }
 ];
 
 export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEntries(UNIFIED_PROMPT_STYLES.map((style, index) => [style.slug, index]));

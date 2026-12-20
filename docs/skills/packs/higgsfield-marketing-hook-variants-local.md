@@ -1,9 +1,9 @@
 ---
 name: higgsfield-marketing-hook-variants-local
-title: Different Openings
+title: Different Video Openings
 slug: higgsfield-marketing-hook-variants-local
 summary: Keep the rest of your video and test new ways to open it.
-version: hf-clean-2026-12-20-v1
+version: hf-clean-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

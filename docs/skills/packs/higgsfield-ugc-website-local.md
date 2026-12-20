@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-website-local
-title: Website Demo
+title: Website Demo Video
 slug: higgsfield-ugc-website-local
 summary: A host presents your website or app while real screenshots appear on screen.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

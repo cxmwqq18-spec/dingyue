@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-unboxing-local
-title: Unboxing
+title: Unboxing Video
 slug: higgsfield-ugc-unboxing-local
 summary: Open the package, reveal the product and share the first impression.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

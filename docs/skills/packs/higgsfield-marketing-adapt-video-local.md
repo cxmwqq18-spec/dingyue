@@ -1,9 +1,9 @@
 ---
 name: higgsfield-marketing-adapt-video-local
-title: Reference Ad Remake
+title: Adapt a Reference Ad
 slug: higgsfield-marketing-adapt-video-local
 summary: Use the pacing and persuasion flow of a reference ad for your own original video.
-version: hf-clean-2026-12-20-v1
+version: hf-clean-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 

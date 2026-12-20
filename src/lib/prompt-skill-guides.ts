@@ -118,7 +118,7 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
       {
         input: "Make 3 versions of my bottle ad: busy parents, gym goers, office workers",
         output:
-          "Version 01 · Time Segment: 0–15s · Fixed: product facts and one-hand lid · Changed: audience and scene · Prompt: complete 15s vertical ad for busy parents..."
+          "Version 1 — Style & Mood: UGC iPhone aesthetic, warm kitchen window light... Dynamic Description: Cut 1 (0-2.5s) ... Cut 4 (11-15s) ... Audio: Off-screen parent voiceover... Version 2 — [complete clean prompt for gym goers]..."
       }
     ]
   },
@@ -131,7 +131,7 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
       {
         input: "Use this reference ad structure: pain → failed old option → product reveal → result → CTA; make it about my bottle",
         output:
-          "Version 01 · Time Segment: 0–15s · Fixed: original product, people and script · Changed: reference structure and beats · Prompt: original 15s vertical script..."
+          "Style & Mood: UGC iPhone aesthetic — soft window light, handheld selfie framing... Narrative Summary: pain → old option fails → product reveal → visible result → clear next step... Dynamic Description: Cut 1 (0-2.5s) ... Cut 4 (11-15s) ... Audio: Natural creator voiceover..."
       }
     ]
   },
@@ -144,7 +144,7 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
       {
         input: "Keep my 15s bottle ad from 3s onward, give me 3 different openings",
         output:
-          "Original Cut Point: 3s · Version 01 · First Frame: bottle drops into frame · Spoken Opening: \"One hand is all this lid needs.\" · Full Prompt: 0–3s new opening + original 3–15s body unchanged..."
+          "Version 1 — Style & Mood: UGC iPhone aesthetic... Dynamic Description: Cut 1 (0-3s) bottle drops into frame with the opening line \"One hand is all this lid needs.\" Hard cut to. Cut 2 (3-15s) original body retained unchanged... Audio: Natural creator voiceover..."
       }
     ]
   }

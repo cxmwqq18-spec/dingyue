@@ -1,9 +1,9 @@
 ---
 name: higgsfield-ugc-try-on-local
-title: Outfit Try-On
+title: Clothing Try-On
 slug: higgsfield-ugc-try-on-local
 summary: Show the same creator wearing and styling your product from every angle.
-version: hf-native-2026-12-20-v1
+version: hf-native-2026-12-20-v2
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
