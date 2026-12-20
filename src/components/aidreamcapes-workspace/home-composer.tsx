@@ -13,7 +13,7 @@ import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
-import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
@@ -99,7 +99,7 @@ export interface HomeComposerProps {
   videoTypeId?: string;
   onVideoTypeChange?: (videoTypeId: string) => void;
   /** 提示词优化 skill（管理员维护的技能文件）；基础风格用于 Video style，增强操作单独选择。 */
-  promptSkills?: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[];
+  promptSkills?: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation"; people?: string; peopleHint?: string }[];
   promptSkillSlug?: string;
   onPromptSkillChange?: (slug: string) => void;
   /** 可选增强操作（多版本 / 开头变体 / 参考广告改编），叠加在当前基础风格上。 */
@@ -397,6 +397,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
   const normalizedOperationSlug = normalizePromptStyleSlug(promptOperationSlug);
   const selectedOperationSlug = promptOperations.some((skill) => skill.slug === normalizedOperationSlug) ? normalizedOperationSlug : "";
+  const selectedPeopleHint = selectedPromptStyleSlug ? promptPeopleLabel(selectedPromptStyleSlug, selectedOperationSlug) : "";
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
@@ -907,7 +908,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Video style"
               disabled={disabled}
               value={selectedPromptStyleSlug}
-              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title }))}
+              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title, hint: `People: ${skill.peopleHint ?? "Same as base style"}` }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -919,7 +920,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Enhancement"
               disabled={disabled}
               value={selectedOperationSlug}
-              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title }))]}
+              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: `People: ${skill.peopleHint ?? "Same as base style"}` }))]}
               onChange={(value) => onPromptOperationChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -930,6 +931,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
+        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
         </>}
         </>}
       </div>}

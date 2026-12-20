@@ -460,7 +460,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Wan3.0 提示词优化：视频工作台类型选择 + 优化任务状态（提交/轮询/结果）。
   const [composerVideoType, setComposerVideoType] = useState<string>("general_product");
   // 提示词优化 skill（管理员维护的技能文件）；空串 = 站点默认。
-  const [promptSkills, setPromptSkills] = useState<{ slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[]>([]);
+  const [promptSkills, setPromptSkills] = useState<{ slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation"; people?: string; peopleHint?: string }[]>([]);
   const [composerSkillSlug, setComposerSkillSlug] = useState<string>("");
   const [composerOperationSlug, setComposerOperationSlug] = useState<string>("");
   // AI Image 静态广告工作流（产品图 / 评价广告 / 研究广告 / 标题变体 / 调尺寸 / 本地化）。
@@ -987,7 +987,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       loads.push(request<{ catalog: WorkspaceCatalog }>("/catalog", { signal: controller.signal }).then((result) => { if (!controller.signal.aborted) setCatalog(result.catalog); }));
     }
     // Prompt-optimization skills (admin-curated); failure just hides the selector.
-    loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation" }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
+    loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation"; people?: string; peopleHint?: string }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;
       setPromptSkills(result.skills);
       const preferred = result.skills.find((skill) => skill.isDefault) ?? result.skills[0];
