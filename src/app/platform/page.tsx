@@ -23,6 +23,7 @@ import { PlatformSiteAdminLink } from "@/components/platform/platform-site-admin
 import { PlatformAuditPanel } from "@/components/platform/platform-audit-panel";
 import { PlatformAiProviderPanel } from "@/components/platform/platform-ai-provider-panel";
 import { PlatformCuratedVideoPanel } from "@/components/platform/platform-curated-video-panel";
+import { PlatformWorkspaceTemplatePanel } from "@/components/platform/platform-workspace-template-panel";
 import { PlatformAiRelayPanel } from "@/components/platform/platform-ai-relay-panel";
 import { PlatformBillingPanel } from "@/components/platform/platform-billing-panel";
 import { PlatformCloudflarePanel } from "@/components/platform/platform-cloudflare-panel";
@@ -455,6 +456,10 @@ async function PlatformModuleContent({
 
         <ErpSection description="Home 展示的精选案例：客户点「Use this video」只会预填提示词与一张参考帧，不会复制原视频。" eyebrow="home showcase" title="精选案例">
           <PlatformCuratedVideoPanel />
+        </ErpSection>
+
+        <ErpSection description="工作台 Templates 弹层里的视频模板与真实封面；替换封面或发布后立即生效。" eyebrow="workspace templates" title="视频模板">
+          <PlatformWorkspaceTemplatePanel />
         </ErpSection>
 
         <ErpSection description="AI 中转默认对所有站点域名可用；域名新增仍在站点工厂处理，这里只查看全平台使用范围和少量兜底策略。" eyebrow="域名与网关" title="域名与网关工作台">
