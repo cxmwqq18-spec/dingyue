@@ -47,6 +47,7 @@ import { AIDREAMCAPES_V2_ACTOR_CARD_SIZES } from "./image-sizes";
 import { AidreamcapesDirectoryLanding } from "./directory-landings";
 import { AboutCompanyPage, type AboutCompanyData } from "./about-company";
 import { CatalogCardsSection, DirectoryLandingV2, HeroModes, type V2CategoryCardsBlock, type V2DirectoryRedesignData, type V2HeroMode } from "./category-redesign";
+import { PublicActorSceneModal, type PublicActorScene } from "./public-actor-scenes";
 
 export const AIDREAMCAPES_V2_SECTION_TYPE = "aidreamcapes_v2_page";
 
@@ -969,11 +970,12 @@ function ActorDirectoryPage({ data, r }: Props) {
   const actorVisual = data.visual as V2Visual | undefined;
   const hubs = [
     { id: "all", label: "All Scenes" },
+    { id: "indoor", label: "Indoor (All)" },
+    { id: "outdoor", label: "Outdoor & Park" },
     { id: "living", label: "Living Room & Home" },
     { id: "kitchen", label: "Kitchen" },
     { id: "office", label: "Office & Podcast" },
     { id: "cafe", label: "Cafe" },
-    { id: "outdoor", label: "Outdoor & Park" },
     { id: "gym", label: "Gym & Fitness" },
     { id: "car", label: "Car & Travel" }
   ];
@@ -990,19 +992,72 @@ function ActorDirectoryPage({ data, r }: Props) {
   const actorHubIds = (actor: V2ActorCard) => {
     const names = actorSceneNames(actor);
     if (!names.length) names.push(actorDefaultScene(actor).scene);
-    return Array.from(new Set(names.map(hubForScene))).join("|");
+    const specific = new Set<string>(names.map(hubForScene));
+    if (["living", "kitchen", "office", "cafe", "gym"].some((hub) => specific.has(hub))) specific.add("indoor");
+    if (specific.has("outdoor")) specific.add("outdoor");
+    return Array.from(specific).join("|");
   };
   const legacyScenes = list<{ label: string; href: string }>(data.legacySceneLinks);
   const legacyAges = list<{ label: string; href: string }>(data.legacyAgeLinks);
   const generatedSceneLinks = (legacyScenes.length ? legacyScenes : list<string>(data.actorScenes).map((scene) => ({ label: scene, href: `/ai-actors/scene/${scene.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` })));
   const generatedAgeLinks = legacyAges.length ? legacyAges : ["20s", "30s", "40s", "50s", "60s+"].map((label) => ({ label, href: `/ai-actors/age-range/${label === "60s+" ? "60s-plus" : label}` }));
   const directoryHeading = text(data.directoryH2) || "Cast by Scene, Gender, and Age";
+  const multiSceneActors = actors.filter((actor) => actorSceneViews(actor).length > 1);
+  const collageActors = multiSceneActors.slice(0, 4);
+  const modalActors: PublicActorScene[] = actors.map((actor) => ({
+    id: actor.id,
+    name: actor.name,
+    gender: actor.gender,
+    age: actor.age,
+    style: actor.style || "",
+    use: actor.use || "",
+    detailHref: actorCardHref(actor),
+    createHref: actor.href || "/app/create",
+    scenes: actorSceneViews(actor).map((scene, index) => ({ id: scene.lookId || `${actor.id}-${index}`, label: scene.label || scene.scene || `Scene ${index + 1}`, scene: scene.scene || scene.label || "Scene", image: scene.image }))
+  }));
+  const whyBlock = {
+    eyebrow: "Why use it",
+    title: text(data.benefitsH2) || "Why Shops Cast an AI Actor",
+    lead: text(data.benefitsLead) || "Move faster, test more than one face, and keep the line you already approved.",
+    columns: 3 as const,
+    variant: "why" as const,
+    items: list<V2Item>(data.benefits).map((item, index) => ({
+      title: item.t,
+      body: item.d,
+      badge: ["Fast Launch", "A/B Hooks", "Script Lock"][index] ?? "",
+      image: item.img
+    }))
+  };
+  const whereSection = list<V2MoreSection>(data.more_sections)[0];
+  const whereBlock = whereSection ? {
+    eyebrow: "Where it runs",
+    title: whereSection.h2 || "Where an AI Actor Can Carry the Ad",
+    lead: whereSection.lead || "The same face can sell in the places you already publish.",
+    columns: 4 as const,
+    variant: "where" as const,
+    items: list<V2Item>(whereSection.items).map((item, index) => ({
+      title: item.t,
+      body: item.d,
+      badge: ["Paid Social", "Product Page", "TikTok & Reels", "Feature Demo"][index] ?? "",
+      image: item.img
+    }))
+  } : undefined;
   return <>
     <Crumbs items={data.breadcrumbs} r={r} />
-    <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1}>
+    <PageHero eyebrow={data.eyebrow} lead={data.lead} right={collageActors.length ? <div className="actor-hero-collage" aria-label="Verified live multi-scene AI actors">{collageActors.map((actor) => {
+      const scenes = actorSceneViews(actor);
+      const primary = scenes[0];
+      const secondary = scenes[1];
+      return <figure key={actor.id}>
+        <Img fallbackAlt={`${actor.name} in ${primary.scene}`} eager image={primary.image} r={r} />
+        {secondary ? <span className="actor-hero-collage-inset"><Img fallbackAlt={`${actor.name} in ${secondary.scene}`} image={secondary.image} r={r} /></span> : null}
+        <figcaption>{actor.name} · {secondary?.label || primary.label}</figcaption>
+      </figure>;
+    })}</div> : undefined} title={data.h1}>
       <div className="actor-hero-pills" aria-label="Jump to an actor scene">
         {hubs.filter((hub) => hub.id !== "all").map((hub) => <a data-actor-hub-jump={hub.id} href="#actor-directory" key={hub.id}>{hub.label}</a>)}
       </div>
+      {multiSceneActors.length ? <p className="v-dir-notice" style={{ marginTop: 14 }}>Preview real multi-scene presenters in the library. {multiSceneActors.length} of {actors.length} actors include two verified live scenes.</p> : null}
     </PageHero>
     <section className="actor-directory-section" id="actor-directory" aria-label="AI actor directory">
       <div className="wrap">
@@ -1058,11 +1113,12 @@ function ActorDirectoryPage({ data, r }: Props) {
               const sceneCount = actorSceneViews(actor).length;
               return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-hubs={actorHubIds(actor)} data-name={`${actor.name} ${actor.style || ""} ${actor.use || ""}`} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} data-categories={(actor.goodAt ?? []).join("|")} key={actor.id}>
                 <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(defaultScene.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
-                {sceneCount > 1 ? <span className="actor-scene-count">{sceneCount} scenes</span> : null}
+                {sceneCount > 1 ? <span className="actor-scene-count">{sceneCount} live scenes</span> : null}
                 <div className="actor-card-copy">
                   <h3>{actor.name}</h3>
                   <p className="actor-style">{actor.style}</p>
                   <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}</p>
+                  <button className="actor-card-scene-btn" data-actor-scene-open={actor.id} type="button">Preview Scenes{sceneCount > 1 ? ` (${sceneCount})` : ""}</button>
                   <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
                 </div>
               </article>;
@@ -1072,14 +1128,15 @@ function ActorDirectoryPage({ data, r }: Props) {
       </div>
     </section>
     <AidreamcapesV2ActorFilters />
+    <PublicActorSceneModal actors={modalActors} />
     <section className="actor-support-copy"><div className="wrap"><Intro paras={list<string>(data.intro)} /></div></section>
-    <BenefitsSection data={data} fallbackTitle="Why sellers cast an AI actor" r={r} />
+    {whyBlock.items.length ? <CatalogCardsSection block={whyBlock} r={r} /> : null}
     {actorVisual ? <VisualSteps buttonLabel="Make my video" stepsH2={text(data.stepsH2)} stepsLead={text(data.stepsLead)} visual={actorVisual} r={r} /> : null}
     {howTo.length ? <Section eyebrow="How it works" lead={text(data.stepsLead)} title={text(data.stepsH2) || "Make a spoken product ad"}><Steps items={howTo} /></Section> : null}
-    <MoreSections r={r} sections={data.more_sections as never} />
+    {whereBlock && whereBlock.items.length ? <CatalogCardsSection block={whereBlock} r={r} /> : null}
     {honesty ? <Section eyebrow="Responsible use" title={honesty.h2}><Boxes className="ben" items={honesty.items} /></Section> : null}
-    <ReviewWall block={data.reviews as V2ReviewBlock | undefined} r={r} />
-    <Faq items={data.faq} title={text(data.faqH2) || "Questions About AI Actors for Video Ads"} r={r} />
+    <ReviewWall block={data.reviews as V2ReviewBlock | undefined} r={r} variant="actors" />
+    <Faq items={data.faq} openFirst={false} title={text(data.faqH2) || "Questions About AI Actors for Video Ads"} r={r} />
     {cta?.href ? <CtaBand href={r.href(cta.href)} lead={cta.lead} r={r} title={cta.title} /> : null}
     {(relatedGroups.length || actorRelatedLinks.length) ? <Section eyebrow="Explore more" lead={text(data.relatedLead) || undefined} title={text(data.relatedH2) || "Related Tools"}>
       {actorRelatedLinks.length ? <ThematicLinkChips links={actorRelatedLinks} r={r} /> : null}

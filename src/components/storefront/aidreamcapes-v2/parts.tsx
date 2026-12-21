@@ -569,12 +569,12 @@ export function Reading({ items, r }: { items: V2Article[]; r: V2Resolvers }) {
   );
 }
 
-export function Faq({ items, title = "Questions", r, guideLink, lead, collapsible = false, initialVisible = 6 }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string }; lead?: string; collapsible?: boolean; initialVisible?: number }) {
+export function Faq({ items, title = "Questions", r, guideLink, lead, collapsible = false, initialVisible = 6, openFirst = true }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string }; lead?: string; collapsible?: boolean; initialVisible?: number; openFirst?: boolean }) {
   if (!items?.length) return null;
   const visibleCount = collapsible ? Math.min(items.length, Math.max(0, initialVisible)) : items.length;
   const hiddenCount = Math.max(0, items.length - visibleCount);
   const faqDetails = (item: V2Faq, index: number, nested = false) => (
-    <details key={item.q} name={nested ? undefined : "adc2-faq"} open={!nested && index === 0}>
+    <details key={item.q} name={nested ? undefined : "adc2-faq"} open={!nested && openFirst && index === 0}>
       <summary>{item.q}</summary>
       <p><RichText r={r} text={item.a} /></p>
     </details>
@@ -1364,7 +1364,7 @@ export function TrustCards({ block, r }: { block?: V2CardBlock; r: V2Resolvers }
 
 // Example cards always carry an "Example" label. A card presented as a real review
 // must name its source; without one it is left out.
-export function ReviewWall({ block, r, id, videos, videoHub = false }: { block?: V2ReviewBlock; r: V2Resolvers; id?: string; videos?: Record<string, V2Video>; videoHub?: boolean }) {
+export function ReviewWall({ block, r, id, videos, videoHub = false, variant }: { block?: V2ReviewBlock; r: V2Resolvers; id?: string; videos?: Record<string, V2Video>; videoHub?: boolean; variant?: "actors" }) {
   const items = (block?.items ?? []).filter((item) => item.example || Boolean(item.source?.trim()));
   if (!block || !items.length) return null;
   if (videoHub) {
@@ -1396,7 +1396,7 @@ export function ReviewWall({ block, r, id, videos, videoHub = false }: { block?:
   return (
     <Section id={id} eyebrow={items.every((item) => item.example) ? "Seller examples" : "Reviews"} lead={block.lead} title={block.h2}>
       <CardBlockCss />
-      <div className={`v1-cards v1-reviews${items.length === 4 ? " v1-cols-4" : ""}`}>
+      <div className={`v1-cards v1-reviews${items.length === 4 ? " v1-cols-4" : ""}${variant ? ` ${variant}-cases` : ""}`}>
         {items.map((item) => (
           <BlockCard before={(item.tool || item.example) ? <span className="v1-badge">{item.tool || "Example"}</span> : null} item={item} key={`${item.who}-${item.t}`} r={r}>
             <span className="v1-who">{item.who}</span>

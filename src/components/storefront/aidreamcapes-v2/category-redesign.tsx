@@ -19,6 +19,8 @@ export type V2CategoryCardsBlock = {
   title: string;
   lead?: string;
   id?: string;
+  columns?: 3 | 4;
+  variant?: "why" | "where";
   items: V2CategoryCard[];
 };
 
@@ -65,7 +67,7 @@ export type V2DirectoryRedesignData = {
 function CardGrid({ block, r, steps = false, id }: { block: Omit<V2CategoryCardsBlock, "id">; r: V2Resolvers; steps?: boolean; id?: string }) {
   return (
     <Section eyebrow={block.eyebrow ?? (steps ? "How it works" : "Examples")} id={id} lead={block.lead} title={block.title}>
-      <div className={`v-cat-cards${steps ? " v-cat-steps" : ""}`}>
+      <div className={`v-cat-cards${steps ? " v-cat-steps" : ""} v-cat-cols-${block.columns ?? 4}${block.variant ? ` v-cat-${block.variant}` : ""}`}>
         {block.items.map((item, index) => (
           <article className="v-cat-card" key={`${item.title}-${index}`}>
             {item.image ? (
