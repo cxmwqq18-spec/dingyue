@@ -509,6 +509,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [composerResolution, setComposerResolution] = useState("");
   const [composerQuote, setComposerQuote] = useState<{ available: boolean; credits?: number } | null>(null);
   const [pendingGenerate, setPendingGenerate] = useState<{ scene: SceneSchema; input: TaskInput; title: string; productBrief?: PendingProductBrief; source?: { sourcePage: string; presetId: string; sourceUpdatedAt: string }; surface: "composer" | "agent" | "product"; quote?: ActionQuote } | null>(null);
+  const customerId = customer?.id;
   // Escape closes the showcase/skill pickers like every other modal.
   useEffect(() => {
     if (modal !== "recreate" && modal !== "skills") return;
@@ -594,6 +595,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     pendingObjectUrls.current.clear();
   }, []);
   useEffect(() => {
+    if (!customerId) { setComposerQuote(null); return; }
     if (composerTab === "AI Image") { setComposerQuote(null); return; }
     let cancelled = false;
     const timer = setTimeout(() => {
@@ -616,7 +618,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       }).then((result) => { if (!cancelled) setComposerQuote(result.quote); }).catch(() => { if (!cancelled) setComposerQuote(null); });
     }, 400);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [composerTab, composerModel, composerDuration, composerAspect, composerResolution, videoReferenceUrls.length, videoReferenceFiles.length, audioReferenceFiles.length, composerProducts.length, catalog]);
+  }, [customerId, composerTab, composerModel, composerDuration, composerAspect, composerResolution, videoReferenceUrls.length, videoReferenceFiles.length, audioReferenceFiles.length, composerProducts.length, catalog]);
   const [presetSceneId, setPresetSceneId] = useState(initialPreset?.sceneId);
   const currentRef = useRef<WorkspaceTask | null>(null);
   const savedRef = useRef<WorkspaceTask | null>(null);
@@ -627,7 +629,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const privateModalRef = useRef<HTMLElement>(null);
   const navigationSerial = useRef(0);
-  const customerId = customer?.id;
   const visibleView = useRef(view);
   visibleView.current = view;
   const scene = catalog?.scenes.find((item) => item.id === task?.sceneId);
@@ -986,13 +987,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (!initialCatalog) {
       loads.push(request<{ catalog: WorkspaceCatalog }>("/catalog", { signal: controller.signal }).then((result) => { if (!controller.signal.aborted) setCatalog(result.catalog); }));
     }
-    // Prompt-optimization skills (admin-curated); failure just hides the selector.
-    loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation"; people?: string; peopleHint?: string }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted) return;
-      setPromptSkills(result.skills);
-      const preferred = result.skills.find((skill) => skill.isDefault) ?? result.skills[0];
-      setComposerSkillSlug((current) => current || preferred?.slug || "");
-    }).catch(() => { }));
+    // Prompt-optimization skills (admin-curated) are only loaded for signed-in
+    // customers; the endpoint is authenticated and guests cannot use it.
+    if (customerId) {
+      loads.push(request<{ skills: { slug: string; title: string; summary: string; isDefault: boolean; kind?: "style" | "operation"; people?: string; peopleHint?: string }[] }>("/prompt-skills", { signal: controller.signal }).then((result) => {
+        if (controller.signal.aborted) return;
+        setPromptSkills(result.skills);
+        const preferred = result.skills.find((skill) => skill.isDefault) ?? result.skills[0];
+        setComposerSkillSlug((current) => current || preferred?.slug || "");
+      }).catch(() => { }));
+    }
     if (customerId && taskId) {
       setLoading(true);
       loads.push(request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`, { signal: controller.signal }).then((result) => {
