@@ -342,6 +342,7 @@ export const AIDREAMCAPES_V2_CATEGORY_CSS = `
 .adc2 .v-cat-media{position:relative;aspect-ratio:16/10;margin:0;overflow:hidden;background:#0d0d10}
 .adc2 .v-cat-media.v-cat-ratio-portrait{aspect-ratio:9/16}
 .adc2 .v-cat-media img{display:block;width:100%;height:100%;object-fit:cover}
+.adc2 .v-cat-media .v-preview-box{width:100%;height:100%}
 .adc2 .v-cat-badge{position:absolute;top:10px;right:10px;z-index:2;padding:3px 8px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(5,5,8,.78);color:#fff;font-size:10.5px;font-weight:700}
 .adc2 .v-cat-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(10,10,14,.65);color:#fff;font-size:12px;text-decoration:none}
 .adc2 .v-cat-copy{display:flex;flex:1;flex-direction:column;gap:7px;padding:17px 17px 18px}

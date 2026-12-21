@@ -2,6 +2,17 @@ import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-li
 import type { ReactNode } from "react";
 import { Crumbs, Faq, Img, RichText, Section } from "./parts";
 import type { V2Crumb, V2Faq, V2Image, V2Resolvers } from "./types";
+import { Adc2VideoPreview } from "./video-preview-card";
+
+export type V2CategoryVideo = {
+  src: string;
+  previewSrc?: string;
+  poster?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  name?: string;
+};
 
 export type V2CategoryCard = {
   title: string;
@@ -9,6 +20,7 @@ export type V2CategoryCard = {
   tag?: string;
   badge?: string;
   image?: V2Image;
+  video?: V2CategoryVideo;
   href?: string;
   label?: string;
   ratio?: string;
@@ -72,9 +84,26 @@ function CardGrid({ block, r, steps = false, id }: { block: Omit<V2CategoryCards
           <article className="v-cat-card" key={`${item.title}-${index}`}>
             {item.image ? (
               <figure className={`v-cat-media${item.ratio ? ` v-cat-ratio-${item.ratio}` : ""}`}>
-                <Img fallbackAlt={item.title} image={item.image} r={r} />
+                {item.video?.src ? (
+                  <Adc2VideoPreview
+                    ariaLabel={item.title}
+                    forceAspectRatio={item.ratio === "portrait" ? "9 / 16" : "16 / 10"}
+                    media={{
+                      src: r.asset(item.video.src),
+                      previewSrc: item.video.previewSrc ? r.asset(item.video.previewSrc) : undefined,
+                      poster: r.asset(item.video.poster || item.image.src),
+                      width: item.video.width,
+                      height: item.video.height,
+                      duration: item.video.duration,
+                      name: item.video.name || item.title
+                    }}
+                    posterEager={false}
+                  />
+                ) : (
+                  <Img fallbackAlt={item.title} image={item.image} r={r} />
+                )}
                 {item.tag || item.badge ? <span className="v-cat-badge">{item.badge || item.tag}</span> : null}
-                {item.href ? <WorkspaceEntryLink aria-label={`Open ${item.title}`} className="v-cat-play" href={item.href}>▶</WorkspaceEntryLink> : null}
+                {item.href && !item.video?.src ? <WorkspaceEntryLink aria-label={`Open ${item.title}`} className="v-cat-play" href={item.href}>▶</WorkspaceEntryLink> : null}
               </figure>
             ) : null}
             <div className="v-cat-copy">

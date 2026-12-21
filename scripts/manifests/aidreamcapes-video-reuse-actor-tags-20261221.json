@@ -1,0 +1,1751 @@
+{
+  "siteId": "site_aidreamcapes",
+  "createdAt": "2026-12-21T13:18:47.458Z",
+  "codeCommit": null,
+  "pages": {
+    "/ai-actors": {
+      "base": "761d17ff18e593be63053cf9aff8eb994ec44c32426edee549f9310d837a3847",
+      "expected": "4a9e6383e22f16ef7085da88a51cee62d4c1f20adabb511e3de8e8a9d4fe5f49"
+    },
+    "/ai-video-generation/image-to-video": {
+      "base": "cf2b920a73e0b0bf66fe30402e8a5958d846f3a941bfd9a0bc9502d241b0f0d6",
+      "expected": "6790759bd24ff0f925ee26411f5ca0a7d5b9c218616a966a150691d9cf068ab7"
+    },
+    "/ai-video-generation/url-to-video": {
+      "base": "14b9d26c5265634dca82523c8897cd1ab65e526d4d0559d385e11a83981b822c",
+      "expected": "517e059651d765324bee51ec199b72a69f0c666df4865925af7d1e0dc11ec9f9"
+    },
+    "/ai-video-generation/video-ads": {
+      "base": "6fc6dca4d30690084e18ec7f58fde50092aefb03d2759baf86834aace2361254",
+      "expected": "48ed9134cf16b37f1ec725e2adebba0e74f55d5324bb4f1569396caaebc1d11b"
+    },
+    "/ai-video-generation/product-video": {
+      "base": "df3a0454d0afb48170c67cb1267b83b39245cc21476375eff4fb931648d8f100",
+      "expected": "cc0b8a5f771c8d67e5869436613a3a62ffccc37ab740dd81fd899fd2a3007bda"
+    },
+    "/ai-video-generation/before-after-video": {
+      "base": "f8b4a59fb98f116ce40e9c0dfa28d182e59c52b0d34e9f6560ff8d14fcaab380",
+      "expected": "385ff8529187eccf8fda20cd6e295aa01b5d7c0b8dae2d10de6606d149100062"
+    },
+    "/ai-video-generation/spokesperson-video": {
+      "base": "6cd72f112e7803956f04b603563f827901838dda5c366c72ae78effc1ea64493",
+      "expected": "b2fd146cd76511eac37f22c45fa41bd9f44d5879ecdde0a9690922fdd245d42f"
+    },
+    "/ai-video-generation/text-to-video": {
+      "base": "c57097da390606e618e6c0eccbbc5059895f88b31a2bf75b46e4d7c19751f7ab",
+      "expected": "bf9d5d10e5cc6f4837484d0b07892079aa9710273d6be65e1a5702e838e2c3ef"
+    },
+    "/ai-video-generation/ai-twin": {
+      "base": "83c1d36578912ca11730389e5882dc88ebec204a1cb4a1d6634b44dd3884b132",
+      "expected": "2b7c69202c1951a3763a8cb27b87a79bc65ffcea7074082180aab7ee2c15f4cd"
+    }
+  },
+  "assetCount": 175,
+  "assets": [
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[0].video",
+      "src": "/ai-video-generation/mint-shower-speaker-bathroom-concert.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/mint-shower-speaker-bathroom-concert-p10.mp4",
+      "poster": {
+        "alt": "A creator presses a mint-green speaker onto bathroom tile and turns her shower into a concert, steam, water and all.",
+        "src": "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[1].video",
+      "src": "/ai-video-generation/mint-speaker-tile-steam-session.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/mint-speaker-tile-steam-session-p10.mp4",
+      "poster": {
+        "alt": "The mint-green speaker back on the bathroom tile in a second take, steam in the air and the playlist doing its thing.",
+        "src": "/ai-image-generation/mint-speaker-tile-steam-session-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[2].video",
+      "src": "/ai-video-generation/green-notebook-desk-ritual.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/green-notebook-desk-ritual-p10.mp4",
+      "poster": {
+        "alt": "At a wooden desk she pairs a green notebook with its pen and shows the layout she uses to plan her week.",
+        "src": "/ai-image-generation/green-notebook-desk-ritual-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[3].video",
+      "src": "/ai-video-generation/black-speaker-balcony-soundtest.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/black-speaker-balcony-soundtest-p10.mp4",
+      "poster": {
+        "alt": "On the balcony table he sets a small black speaker, taps play and lets the city evening carry the sound.",
+        "src": "/ai-image-generation/black-speaker-balcony-soundtest-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[4].video",
+      "src": "/ai-video-generation/wrinkled-shirt-steamer-rescue.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/wrinkled-shirt-steamer-rescue-p10.mp4",
+      "poster": {
+        "alt": "A wrinkled light-blue shirt goes from crumpled to crisp under a handheld steamer in his bedroom.",
+        "src": "/ai-image-generation/wrinkled-shirt-steamer-rescue-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[5].video",
+      "src": "/ai-video-generation/canvas-tote-everyday-carry.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/canvas-tote-everyday-carry-p10.mp4",
+      "poster": {
+        "alt": "At the entryway table she loads a canvas tote the way she actually packs it: laptop, bottle, pouch, keys.",
+        "src": "/ai-image-generation/canvas-tote-everyday-carry-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[6].video",
+      "src": "/ai-video-generation/wide-leg-work-pants-fit-check.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/wide-leg-work-pants-fit-check-p10.mp4",
+      "poster": {
+        "alt": "She holds up grey-taupe wide-leg work pants, then shows the fit from desk chair to full-length mirror.",
+        "src": "/ai-image-generation/wide-leg-work-pants-fit-check-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[7].video",
+      "src": "/ai-video-generation/cream-chunky-cardigan-two-ways.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cream-chunky-cardigan-two-ways-p10.mp4",
+      "poster": {
+        "alt": "In front of a full-length mirror she styles a cream chunky-knit cardigan two ways: open over a tee, then belted.",
+        "src": "/ai-image-generation/cream-chunky-cardigan-two-ways-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[8].video",
+      "src": "/ai-video-generation/washed-graphic-tee-fabric-close-up.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/washed-graphic-tee-fabric-close-up-p10.mp4",
+      "poster": {
+        "alt": "A second bedroom session with the washed-graphic cotton tee, this time lingering on the faded sunset print and the softness of the washed cotton.",
+        "src": "/ai-image-generation/washed-graphic-tee-fabric-close-up-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[9].video",
+      "src": "/ai-video-generation/blue-shirt-steamer-second-take.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/blue-shirt-steamer-second-take-p10.mp4",
+      "poster": {
+        "alt": "A second take of the steamer rescue for the light-blue shirt, with a closer collar-and-cuff finish.",
+        "src": "/ai-image-generation/blue-shirt-steamer-second-take-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[10].video",
+      "src": "/ai-video-generation/canvas-tote-pack-with-me.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/canvas-tote-pack-with-me-p10.mp4",
+      "poster": {
+        "alt": "A pack-with-me take on the canvas tote: she narrates each pocket as she loads it at the entryway table.",
+        "src": "/ai-image-generation/canvas-tote-pack-with-me-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[11].video",
+      "src": "/ai-video-generation/black-dress-pants-fold-test.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/black-dress-pants-fold-test-p10.mp4",
+      "poster": {
+        "alt": "She holds up folded black dress pants at the edge of her bed, then shows the drape and the crease after a day.",
+        "src": "/ai-image-generation/black-dress-pants-fold-test-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[12].video",
+      "src": "/ai-video-generation/navy-cardigan-one-piece-two-looks.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/navy-cardigan-one-piece-two-looks-p10.mp4",
+      "poster": {
+        "alt": "She lifts a navy cardigan and restyles it twice in front of the mirror: layered over a knit, then over a shirt.",
+        "src": "/ai-image-generation/navy-cardigan-one-piece-two-looks-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[13].video",
+      "src": "/ai-video-generation/white-tee-wardrobe-basic-check.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/white-tee-wardrobe-basic-check-p10.mp4",
+      "poster": {
+        "alt": "She holds up a plain white tee and shows the three outfits she builds around it in one bedroom mirror session.",
+        "src": "/ai-image-generation/white-tee-wardrobe-basic-check-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[14].video",
+      "src": "/ai-video-generation/whitening-strips-black-friday-tease.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/whitening-strips-black-friday-tease-p10.mp4",
+      "poster": {
+        "alt": "At her bathroom counter she holds up a whitening-strips kit and teases the Black Friday deal before showing the strips.",
+        "src": "/ai-image-generation/whitening-strips-black-friday-tease-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[15].video",
+      "src": "/ai-video-generation/skincare-gift-set-unbox-routine.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/skincare-gift-set-unbox-routine-p10.mp4",
+      "poster": {
+        "alt": "She lifts a skincare gift set out at her vanity and walks through each piece in the box as a ready-made routine.",
+        "src": "/ai-image-generation/skincare-gift-set-unbox-routine-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[16].video",
+      "src": "/ai-video-generation/pink-tint-stick-lip-and-cheek.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pink-tint-stick-lip-and-cheek-p10.mp4",
+      "poster": {
+        "alt": "One pink stick does both: she swipes it on her lips for tint, then dots it on her cheeks for a fresh flush.",
+        "src": "/ai-image-generation/pink-tint-stick-lip-and-cheek-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[17].video",
+      "src": "/ai-video-generation/jelly-mask-sunday-reset.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/jelly-mask-sunday-reset-p10.mp4",
+      "poster": {
+        "alt": "On Sunday night she scoops a spoonful of clear jelly mask, spreads it on and lets it set before peeling it off.",
+        "src": "/ai-image-generation/jelly-mask-sunday-reset-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[18].video",
+      "src": "/ai-video-generation/green-cleanser-black-friday-deal.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/green-cleanser-black-friday-deal-p10.mp4",
+      "poster": {
+        "alt": "She holds up a green pump-bottle cleanser at the bathroom counter and teases the Black Friday price before her routine.",
+        "src": "/ai-image-generation/green-cleanser-black-friday-deal-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[19].video",
+      "src": "/ai-video-generation/everyday-lipstick-vanity-check.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/everyday-lipstick-vanity-check-p10.mp4",
+      "poster": {
+        "alt": "At her vanity she opens a lipstick, swatches it on her hand and wears it as her everyday shade.",
+        "src": "/ai-image-generation/everyday-lipstick-vanity-check-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[20].video",
+      "src": "/ai-video-generation/green-clay-mask-sunday-reset.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/green-clay-mask-sunday-reset-p10.mp4",
+      "poster": {
+        "alt": "On a marble bathroom counter she opens a green clay-mask jar and paints it on for her Sunday reset.",
+        "src": "/ai-image-generation/green-clay-mask-sunday-reset-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[21].video",
+      "src": "/ai-video-generation/chili-crisp-oil-rice-upgrade.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/chili-crisp-oil-rice-upgrade-p10.mp4",
+      "poster": {
+        "alt": "He spoons crispy chili oil over a bowl of rice and lets the crunch and the sizzle do the selling.",
+        "src": "/ai-image-generation/chili-crisp-oil-rice-upgrade-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[22].video",
+      "src": "/ai-video-generation/orange-drink-mix-morning-ritual.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/orange-drink-mix-morning-ritual-p10.mp4",
+      "poster": {
+        "alt": "She tears an orange stick pack into her water bottle, watches it fizz and drinks her new morning ritual.",
+        "src": "/ai-image-generation/orange-drink-mix-morning-ritual-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[23].video",
+      "src": "/ai-video-generation/squeeze-bottle-hot-sauce-tacos.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/squeeze-bottle-hot-sauce-tacos-p10.mp4",
+      "poster": {
+        "alt": "He squirts a bright red hot sauce over a plate of tacos and takes the bite that proves the heat.",
+        "src": "/ai-image-generation/squeeze-bottle-hot-sauce-tacos-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[24].video",
+      "src": "/ai-video-generation/iced-citrus-drink-mix-switch.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/iced-citrus-drink-mix-switch-p10.mp4",
+      "poster": {
+        "alt": "He drops ice into a tall glass, pours a citrus drink mix over it and swaps his afternoon soda for good.",
+        "src": "/ai-image-generation/iced-citrus-drink-mix-switch-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[0].video",
+      "src": "/ai-video-generation/mint-shower-speaker-bathroom-concert.mp4",
+      "previewSrc": "/ai-video-generation/mint-shower-speaker-bathroom-concert-p10.mp4",
+      "poster": "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[1].video",
+      "src": "/ai-video-generation/wrinkled-shirt-steamer-rescue.mp4",
+      "previewSrc": "/ai-video-generation/wrinkled-shirt-steamer-rescue-p10.mp4",
+      "poster": "/ai-image-generation/wrinkled-shirt-steamer-rescue-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[2].video",
+      "src": "/ai-video-generation/canvas-tote-everyday-carry.mp4",
+      "previewSrc": "/ai-video-generation/canvas-tote-everyday-carry-p10.mp4",
+      "poster": "/ai-image-generation/canvas-tote-everyday-carry-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/image-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[3].video",
+      "src": "/ai-video-generation/green-notebook-desk-ritual.mp4",
+      "previewSrc": "/ai-video-generation/green-notebook-desk-ritual-p10.mp4",
+      "poster": "/ai-image-generation/green-notebook-desk-ritual-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/url-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[0].video",
+      "src": "/ai-video-generation/sealed-box-order-unboxing.mp4",
+      "previewSrc": "/ai-video-generation/sealed-box-order-unboxing-p10.mp4",
+      "poster": "/assets/sites/site_aidreamcapes/examples/hub-playback/sealed-box-order-unboxing.webp"
+    },
+    {
+      "page": "/ai-video-generation/url-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[1].video",
+      "src": "/ai-video-generation/umbrella-opens-for-coverage.mp4",
+      "previewSrc": "/ai-video-generation/umbrella-opens-for-coverage-p10.mp4",
+      "poster": "/assets/sites/site_aidreamcapes/examples/hub-playback/umbrella-opens-for-coverage.webp"
+    },
+    {
+      "page": "/ai-video-generation/url-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[2].video",
+      "src": "/ai-video-generation/quiet-unboxing-makeup-tools.mp4",
+      "previewSrc": "/ai-video-generation/quiet-unboxing-makeup-tools-p10.mp4",
+      "poster": "/assets/sites/site_aidreamcapes/examples/hub-playback/quiet-unboxing-makeup-tools.webp"
+    },
+    {
+      "page": "/ai-video-generation/url-to-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[3].video",
+      "src": "/ai-video-generation/canvas-tote-everyday-carry.mp4",
+      "previewSrc": "/ai-video-generation/canvas-tote-everyday-carry-p10.mp4",
+      "poster": "/ai-image-generation/canvas-tote-everyday-carry-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[0].video",
+      "src": "/ai-video-generation/quiet-unboxing-makeup-tools.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/quiet-unboxing-makeup-tools-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Quiet Unboxing: Makeup Tools",
+        "src": "/ai-image-generation/quiet-unboxing-makeup-tools-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[1].video",
+      "src": "/ai-video-generation/cinematic-watch-detail.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cinematic-watch-detail-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Cinematic Watch Detail",
+        "src": "/ai-image-generation/cinematic-watch-detail-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[2].video",
+      "src": "/ai-video-generation/bedroom-try-on-knitwear.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/bedroom-try-on-knitwear-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Bedroom Try-On: Knitwear",
+        "src": "/ai-image-generation/bedroom-try-on-knitwear-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[3].video",
+      "src": "/ai-video-generation/street-style-linen-set.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/street-style-linen-set-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Street Style: Linen Set",
+        "src": "/ai-image-generation/street-style-linen-set-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[4].video",
+      "src": "/ai-video-generation/lifestyle-app-recommendation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/lifestyle-app-recommendation-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Lifestyle App Recommendation",
+        "src": "/ai-image-generation/lifestyle-app-recommendation-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[5].video",
+      "src": "/ai-video-generation/streamer-reaction-app.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/streamer-reaction-app-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Streamer Reaction: App",
+        "src": "/ai-image-generation/streamer-reaction-app-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[6].video",
+      "src": "/ai-video-generation/routine-demo-cream.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/routine-demo-cream-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Routine Demo: Cream",
+        "src": "/ai-image-generation/routine-demo-cream-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[7].video",
+      "src": "/ai-video-generation/bathroom-review-moisturizer.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/bathroom-review-moisturizer-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Bathroom Review: Moisturizer",
+        "src": "/ai-image-generation/bathroom-review-moisturizer-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[8].video",
+      "src": "/ai-video-generation/get-ready-unboxing-knitwear.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/get-ready-unboxing-knitwear-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Get-Ready Unboxing: Knitwear",
+        "src": "/ai-image-generation/get-ready-unboxing-knitwear-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[9].video",
+      "src": "/ai-video-generation/mirror-selfie-denim.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/mirror-selfie-denim-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Mirror Selfie: Denim",
+        "src": "/ai-image-generation/mirror-selfie-denim-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[10].video",
+      "src": "/ai-video-generation/360-showcase-linen-shirt.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/360-showcase-linen-shirt-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for 360 Showcase: Linen Shirt",
+        "src": "/ai-image-generation/360-showcase-linen-shirt-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[11].video",
+      "src": "/ai-video-generation/street-interview-fitness-gear.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/street-interview-fitness-gear-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Street Interview: Fitness Gear",
+        "src": "/ai-image-generation/street-interview-fitness-gear-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[12].video",
+      "src": "/ai-video-generation/tutor-demo-study-tool.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/tutor-demo-study-tool-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Tutor Demo: Study Tool",
+        "src": "/ai-image-generation/tutor-demo-study-tool-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[13].video",
+      "src": "/ai-video-generation/talking-head-skin-lesson.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/talking-head-skin-lesson-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Talking Head: Skin Lesson",
+        "src": "/ai-image-generation/talking-head-skin-lesson-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[14].video",
+      "src": "/ai-video-generation/first-person-discovery-court-gear.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/first-person-discovery-court-gear-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for First-Person Discovery: Court Gear",
+        "src": "/ai-image-generation/first-person-discovery-court-gear-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[15].video",
+      "src": "/ai-video-generation/hook-home-app-walkthrough.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/hook-home-app-walkthrough-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Hook: Home App Walkthrough",
+        "src": "/ai-image-generation/hook-home-app-walkthrough-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[16].video",
+      "src": "/ai-video-generation/finance-hook-phone-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/finance-hook-phone-demo-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Finance Hook: Phone Demo",
+        "src": "/ai-image-generation/finance-hook-phone-demo-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[17].video",
+      "src": "/ai-video-generation/realtor-walkthrough-home.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/realtor-walkthrough-home-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Realtor Walkthrough: Home",
+        "src": "/ai-image-generation/realtor-walkthrough-home-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[18].video",
+      "src": "/ai-video-generation/sensory-hook-citrus-sip.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sensory-hook-citrus-sip-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Sensory Hook: Citrus Sip",
+        "src": "/ai-image-generation/sensory-hook-citrus-sip-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[19].video",
+      "src": "/ai-video-generation/street-interview-snack-bite.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/street-interview-snack-bite-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Street Interview: Snack Bite",
+        "src": "/ai-image-generation/street-interview-snack-bite-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[20].video",
+      "src": "/ai-video-generation/running-shoe-creator-showcase.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/running-shoe-creator-showcase-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Running Shoe Creator Showcase",
+        "src": "/ai-image-generation/running-shoe-creator-showcase-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[21].video",
+      "src": "/ai-video-generation/trail-shoe-lace-up-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/trail-shoe-lace-up-demo-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Trail Shoe Lace-Up Demo",
+        "src": "/ai-image-generation/trail-shoe-lace-up-demo-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[22].video",
+      "src": "/ai-video-generation/berry-bowl-first-bite-reel.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/berry-bowl-first-bite-reel-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Berry Bowl First Bite Reel",
+        "src": "/ai-image-generation/berry-bowl-first-bite-reel-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[23].video",
+      "src": "/ai-video-generation/resistance-band-home-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/resistance-band-home-demo-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Resistance Band Home Demo",
+        "src": "/ai-image-generation/resistance-band-home-demo-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[24].video",
+      "src": "/ai-video-generation/pendant-creator-try-on.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pendant-creator-try-on-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Pendant Creator Try-On",
+        "src": "/ai-image-generation/pendant-creator-try-on-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[25].video",
+      "src": "/ai-video-generation/silver-signet-macro-reveal.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/silver-signet-macro-reveal-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Silver Signet Macro Reveal",
+        "src": "/ai-image-generation/silver-signet-macro-reveal-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[26].video",
+      "src": "/ai-video-generation/wooden-toy-parent-play.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/wooden-toy-parent-play-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Wooden Toy Parent Play",
+        "src": "/ai-image-generation/wooden-toy-parent-play-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[27].video",
+      "src": "/ai-video-generation/dog-harness-park-setup.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/dog-harness-park-setup-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Dog Harness Park Setup",
+        "src": "/ai-image-generation/dog-harness-park-setup-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[28].video",
+      "src": "/ai-video-generation/pet-brush-living-room-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pet-brush-living-room-demo-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Pet Brush Living Room Demo",
+        "src": "/ai-image-generation/pet-brush-living-room-demo-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[29].video",
+      "src": "/ai-video-generation/post-workout-bottle-check-in.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/post-workout-bottle-check-in-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Post-Workout Bottle Check-In",
+        "src": "/ai-image-generation/post-workout-bottle-check-in-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[30].video",
+      "src": "/ai-video-generation/kettlebell-powder-reveal-reel.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/kettlebell-powder-reveal-reel-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Kettlebell Powder Reveal Reel",
+        "src": "/ai-image-generation/kettlebell-powder-reveal-reel-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[31].video",
+      "src": "/ai-video-generation/kitchen-appliance-evening-demo-reel.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/kitchen-appliance-evening-demo-reel-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Kitchen Appliance Evening Demo Reel",
+        "src": "/ai-image-generation/kitchen-appliance-evening-demo-reel-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[32].video",
+      "src": "/ai-video-generation/low-profile-keyboard-review.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/low-profile-keyboard-review-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Low Profile Keyboard Review",
+        "src": "/ai-image-generation/low-profile-keyboard-review-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[33].video",
+      "src": "/ai-video-generation/pump-moisturizer-routine-reel.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pump-moisturizer-routine-reel-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Pump Moisturizer Routine Reel",
+        "src": "/ai-image-generation/pump-moisturizer-routine-reel-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[34].video",
+      "src": "/ai-video-generation/sage-overshirt-unboxing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sage-overshirt-unboxing-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Sage Overshirt Unboxing",
+        "src": "/ai-image-generation/sage-overshirt-unboxing-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[35].video",
+      "src": "/ai-video-generation/mint-face-mist-hook.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/mint-face-mist-hook-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Mint Face Mist Hook",
+        "src": "/ai-image-generation/mint-face-mist-hook-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[36].video",
+      "src": "/ai-video-generation/stadium-hydration-fan-moment.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/stadium-hydration-fan-moment-p10.mp4",
+      "poster": {
+        "alt": "Input reference photo for Stadium Hydration Fan Moment",
+        "src": "/ai-image-generation/stadium-hydration-fan-moment-ref.jpg"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[37].video",
+      "src": "/ai-video-generation/sealed-box-order-unboxing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sealed-box-order-unboxing-p10.mp4",
+      "poster": {
+        "alt": "On her living-room table she slices open a sealed shipping box she has waited all week for and lifts the first item out.",
+        "src": "/ai-image-generation/sealed-box-order-unboxing-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[38].video",
+      "src": "/ai-video-generation/night-serum-order-packing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/night-serum-order-packing-p10.mp4",
+      "poster": {
+        "alt": "At her workbench she packs a customer order: small night-serum bottles wrapped in tissue into a kraft mailer, sealed and labelled.",
+        "src": "/ai-image-generation/night-serum-order-packing-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.adFormats.items[0].video",
+      "src": "/ai-video-generation/quiet-unboxing-makeup-tools.mp4",
+      "previewSrc": "/ai-video-generation/quiet-unboxing-makeup-tools-p10.mp4",
+      "poster": "/ai-image-generation/quiet-unboxing-makeup-tools-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.adFormats.items[1].video",
+      "src": "/ai-video-generation/cinematic-watch-detail.mp4",
+      "previewSrc": "/ai-video-generation/cinematic-watch-detail-p10.mp4",
+      "poster": "/ai-image-generation/cinematic-watch-detail-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.adFormats.items[2].video",
+      "src": "/ai-video-generation/lifestyle-app-recommendation.mp4",
+      "previewSrc": "/ai-video-generation/lifestyle-app-recommendation-p10.mp4",
+      "poster": "/ai-image-generation/lifestyle-app-recommendation-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/video-ads",
+      "path": "sections.v2_main.settings.data.adFormats.items[3].video",
+      "src": "/ai-video-generation/routine-demo-cream.mp4",
+      "previewSrc": "/ai-video-generation/routine-demo-cream-p10.mp4",
+      "poster": "/ai-image-generation/routine-demo-cream-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[0].video",
+      "src": "/ai-video-generation/umbrella-opens-for-coverage.mp4",
+      "previewSrc": "/ai-video-generation/umbrella-opens-for-coverage-p10.mp4",
+      "poster": {
+        "alt": "Compact plain umbrella opens fully on a rainy sidewalk.",
+        "src": "/ai-image-generation/k1-product-videos-picker-umbrella-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[1].video",
+      "src": "/ai-video-generation/folding-bike-hinge-opens.mp4",
+      "previewSrc": "/ai-video-generation/folding-bike-hinge-opens-p10.mp4",
+      "poster": {
+        "alt": "Hands unfold a plain dark folding bicycle and inspect its central hinge.",
+        "src": "/ai-image-generation/k1-product-videos-picker-folding-bike-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[2].video",
+      "src": "/ai-video-generation/desk-lamp-switches-on.mp4",
+      "previewSrc": "/ai-video-generation/desk-lamp-switches-on-p10.mp4",
+      "poster": {
+        "alt": "Warm oak desk lamp turns on beside a book and a plain ceramic mug.",
+        "src": "/ai-image-generation/k1-product-videos-picker-lamp-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[3].video",
+      "src": "/ai-video-generation/drawer-trays-slide-into-place.mp4",
+      "previewSrc": "/ai-video-generation/drawer-trays-slide-into-place-p10.mp4",
+      "poster": {
+        "alt": "Divided drawer trays slide into a drawer and hold a few everyday items.",
+        "src": "/ai-image-generation/k1-product-videos-picker-drawer-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[4].video",
+      "src": "/ai-video-generation/travel-charger-packs-away.mp4",
+      "previewSrc": "/ai-video-generation/travel-charger-packs-away-p10.mp4",
+      "poster": {
+        "alt": "Plain compact charger and coiled cable packed inside a fabric travel pouch.",
+        "src": "/ai-image-generation/b2f8-product-videos-picker-charger-r1-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[5].video",
+      "src": "/ai-video-generation/laptop-sleeve-opens-for-fit.mp4",
+      "previewSrc": "/ai-video-generation/laptop-sleeve-opens-for-fit-p10.mp4",
+      "poster": {
+        "alt": "Hands open a padded laptop sleeve to show its plain interior.",
+        "src": "/ai-image-generation/k1-product-videos-picker-laptop-sleeve-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[6].video",
+      "src": "/ai-video-generation/lunchbox-latch-clicks-shut.mp4",
+      "previewSrc": "/ai-video-generation/lunchbox-latch-clicks-shut-p10.mp4",
+      "poster": {
+        "alt": "Hand presses the side latch of a clear glass lunch container with a plain white lid.",
+        "src": "/ai-image-generation/k1-product-videos-strip-lunchbox-latch-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[7].video",
+      "src": "/ai-video-generation/water-bottle-demo-cap-twists-open.mp4",
+      "previewSrc": "/ai-video-generation/water-bottle-demo-cap-twists-open-p10.mp4",
+      "poster": {
+        "alt": "Middle-aged Black man twists open a plain sage reusable water bottle in a bright kitchen.",
+        "src": "/ai-image-generation/f11-r10-product-videos-water-bottle-review-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[8].video",
+      "src": "/ai-video-generation/drink-demo-first-sip-reaction.mp4",
+      "previewSrc": "/ai-video-generation/drink-demo-first-sip-reaction-p10.mp4",
+      "poster": {
+        "alt": "Older East Asian woman tastes sparkling citrus water beside a plain glass bottle.",
+        "src": "/ai-image-generation/f11-r10-product-videos-sparkling-water-taste-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[9].video",
+      "src": "/ai-video-generation/yogurt-demo-spoonful-tasted.mp4",
+      "previewSrc": "/ai-video-generation/yogurt-demo-spoonful-tasted-p10.mp4",
+      "poster": {
+        "alt": "Middle-aged South Asian man tastes plain mango yogurt from a ceramic cup.",
+        "src": "/ai-image-generation/f11-r10-product-videos-mango-yogurt-taste-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[10].video",
+      "src": "/ai-video-generation/silver-magnetic-ring-desk-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/silver-magnetic-ring-desk-demo-p10.mp4",
+      "poster": {
+        "alt": "At his desk, a creator snaps a silver magnetic ring grip onto his phone and shows the hold, the stand angle and one-handed use.",
+        "src": "/ai-image-generation/silver-magnetic-ring-desk-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[11].video",
+      "src": "/ai-video-generation/open-ear-sports-earbuds-park-walk.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/open-ear-sports-earbuds-park-walk-p10.mp4",
+      "poster": {
+        "alt": "On a park path a runner fits open-ear sports earbuds, takes a call and keeps the ambient sound of the park while music plays.",
+        "src": "/ai-image-generation/open-ear-sports-earbuds-park-walk-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[12].video",
+      "src": "/ai-video-generation/thin-magnetic-power-bank-unboxing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/thin-magnetic-power-bank-unboxing-p10.mp4",
+      "poster": {
+        "alt": "He lifts a plain white box at his desk, slides out a slim lavender magnetic power bank and shows how thin it is against his phone.",
+        "src": "/ai-image-generation/thin-magnetic-power-bank-unboxing-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[13].video",
+      "src": "/ai-video-generation/pink-mini-printer-desk-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pink-mini-printer-desk-demo-p10.mp4",
+      "poster": {
+        "alt": "A creator prints photo stickers from a pink mini printer at her desk and peels the first print off the roll.",
+        "src": "/ai-image-generation/pink-mini-printer-desk-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[14].video",
+      "src": "/ai-video-generation/silver-magnetic-ring-snap-on-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/silver-magnetic-ring-snap-on-demo-p10.mp4",
+      "poster": {
+        "alt": "The same silver magnetic ring grip in a second desk take: the snap-on moment, the stand angle and a one-handed scroll, closer to the lens.",
+        "src": "/ai-image-generation/silver-magnetic-ring-snap-on-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[15].video",
+      "src": "/ai-video-generation/open-ear-earbuds-run-and-call.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/open-ear-earbuds-run-and-call-p10.mp4",
+      "poster": {
+        "alt": "A second park-path take for the open-ear sports earbuds: steps, a mid-run call and a sip of water, with the earbuds staying put the whole time.",
+        "src": "/ai-image-generation/open-ear-earbuds-run-and-call-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[16].video",
+      "src": "/ai-video-generation/vegetable-chopper-kitchen-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/vegetable-chopper-kitchen-demo-p10.mp4",
+      "poster": {
+        "alt": "In her kitchen she locks a vegetable chopper over a bowl and turns a pile of vegetables into even cubes in seconds.",
+        "src": "/ai-image-generation/vegetable-chopper-kitchen-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[17].video",
+      "src": "/ai-video-generation/black-milk-frother-morning-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/black-milk-frother-morning-demo-p10.mp4",
+      "poster": {
+        "alt": "She froths milk in a black handheld frother and pours a cafe-style foam over her morning coffee at the kitchen counter.",
+        "src": "/ai-image-generation/black-milk-frother-morning-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[18].video",
+      "src": "/ai-video-generation/magnetic-power-bank-snap-on-unboxing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/magnetic-power-bank-snap-on-unboxing-p10.mp4",
+      "poster": {
+        "alt": "A second desk unboxing for the slim lavender magnetic power bank, with a tighter shot of it snapping onto the back of the phone.",
+        "src": "/ai-image-generation/magnetic-power-bank-snap-on-unboxing-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[19].video",
+      "src": "/ai-video-generation/black-espresso-machine-counter-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/black-espresso-machine-counter-demo-p10.mp4",
+      "poster": {
+        "alt": "A white mug waits beside a black espresso machine as she pulls one shot, steams and pours at her kitchen counter.",
+        "src": "/ai-image-generation/black-espresso-machine-counter-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[20].video",
+      "src": "/ai-video-generation/phone-ring-grip-one-hand-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/phone-ring-grip-one-hand-demo-p10.mp4",
+      "poster": {
+        "alt": "At his desk he flips out a small ring grip, spins his phone one-handed and shows the kickstand angle.",
+        "src": "/ai-image-generation/phone-ring-grip-one-hand-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[21].video",
+      "src": "/ai-video-generation/sage-earbuds-pocket-fit.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sage-earbuds-pocket-fit-p10.mp4",
+      "poster": {
+        "alt": "She cradles two sage-green earbuds in her palm, seats them, and shows how the case disappears into a pocket.",
+        "src": "/ai-image-generation/sage-earbuds-pocket-fit-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[22].video",
+      "src": "/ai-video-generation/four-side-box-grater-demo.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/four-side-box-grater-demo-p10.mp4",
+      "poster": {
+        "alt": "She presses a cucumber against the stainless four-side grater and shows each side: slice, shred, zest, ribbon.",
+        "src": "/ai-image-generation/four-side-box-grater-demo-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.examples.groups[0].items[0].video",
+      "src": "/assets/sites/site_aidreamcapes/examples/orange-glass-ring-lamp-glow.mp4",
+      "previewSrc": "/assets/sites/site_aidreamcapes/examples/orange-glass-ring-lamp-glow-p10.mp4",
+      "poster": {
+        "alt": "Warm orange glass ring lamp glowing on a dark wood sideboard in a softly lit room.",
+        "src": "/assets/sites/site_aidreamcapes/examples/orange-glass-ring-lamp-glow-poster.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[0].video",
+      "src": "/ai-video-generation/umbrella-opens-for-coverage.mp4",
+      "previewSrc": "/ai-video-generation/umbrella-opens-for-coverage-p10.mp4",
+      "poster": "/ai-image-generation/k1-product-videos-picker-umbrella-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[1].video",
+      "src": "/ai-video-generation/folding-bike-hinge-opens.mp4",
+      "previewSrc": "/ai-video-generation/folding-bike-hinge-opens-p10.mp4",
+      "poster": "/ai-image-generation/k1-product-videos-picker-folding-bike-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[2].video",
+      "src": "/ai-video-generation/desk-lamp-switches-on.mp4",
+      "previewSrc": "/ai-video-generation/desk-lamp-switches-on-p10.mp4",
+      "poster": "/ai-image-generation/k1-product-videos-picker-lamp-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/product-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[3].video",
+      "src": "/ai-video-generation/drawer-trays-slide-into-place.mp4",
+      "previewSrc": "/ai-video-generation/drawer-trays-slide-into-place-p10.mp4",
+      "poster": "/ai-image-generation/k1-product-videos-picker-drawer-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[0].video",
+      "src": "/ai-video-generation/sunset-lamp-room-glow-before-after.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sunset-lamp-room-glow-before-after-p10.mp4",
+      "poster": {
+        "alt": "A dim bedroom desk transforms with one sunset lamp: the before shot, the switch, and the warm glow that changes the whole room.",
+        "src": "/ai-image-generation/sunset-lamp-room-glow-before-after-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[1].video",
+      "src": "/ai-video-generation/cable-organizer-desk-before-after.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cable-organizer-desk-before-after-p10.mp4",
+      "poster": {
+        "alt": "A tangle of charging cables behind the desk becomes one clipped, labeled setup with a cable organizer kit.",
+        "src": "/ai-image-generation/cable-organizer-desk-before-after-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[2].video",
+      "src": "/ai-video-generation/notes-app-chaos-to-calm.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/notes-app-chaos-to-calm-p10.mp4",
+      "poster": {
+        "alt": "He turns the phone to the camera: sticky notes and three apps collapse into one tidy screen as he scrolls his new setup.",
+        "src": "/ai-image-generation/notes-app-chaos-to-calm-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[3].video",
+      "src": "/ai-video-generation/cable-organizer-white-setup.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cable-organizer-white-setup-p10.mp4",
+      "poster": {
+        "alt": "A second desk rescue: black and white cables give way to a clipped white cable setup, step by step.",
+        "src": "/ai-image-generation/cable-organizer-white-setup-640.webp"
+      }
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[0].video",
+      "src": "/ai-video-generation/sunset-lamp-room-glow-before-after.mp4",
+      "previewSrc": "/ai-video-generation/sunset-lamp-room-glow-before-after-p10.mp4",
+      "poster": "/ai-image-generation/sunset-lamp-room-glow-before-after-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[1].video",
+      "src": "/ai-video-generation/cable-organizer-desk-before-after.mp4",
+      "previewSrc": "/ai-video-generation/cable-organizer-desk-before-after-p10.mp4",
+      "poster": "/ai-image-generation/cable-organizer-desk-before-after-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[2].video",
+      "src": "/ai-video-generation/notes-app-chaos-to-calm.mp4",
+      "previewSrc": "/ai-video-generation/notes-app-chaos-to-calm-p10.mp4",
+      "poster": "/ai-image-generation/notes-app-chaos-to-calm-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/before-after-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[3].video",
+      "src": "/ai-video-generation/cable-organizer-white-setup.mp4",
+      "previewSrc": "/ai-video-generation/cable-organizer-white-setup-p10.mp4",
+      "poster": "/ai-image-generation/cable-organizer-white-setup-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[0].video",
+      "src": "/ai-video-generation/indoor-entryway-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/indoor-entryway-greeting-p10.mp4",
+      "poster": {
+        "alt": "an adult East Asian woman in her twenties in an indoor setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/ari-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[1].video",
+      "src": "/ai-video-generation/indoor-home-corner-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/indoor-home-corner-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her thirties in an indoor setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/mila-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[2].video",
+      "src": "/ai-video-generation/home-sofa-welcome.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/home-sofa-welcome-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian man in his thirties in a home setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/dev-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[3].video",
+      "src": "/ai-video-generation/home-table-explanation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/home-table-explanation-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her forties in a home setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/elena-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[4].video",
+      "src": "/ai-video-generation/outdoor-park-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/outdoor-park-greeting-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in an outdoor setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/priyanka-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[5].video",
+      "src": "/ai-video-generation/outdoor-walkway-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/outdoor-walkway-update-p10.mp4",
+      "poster": {
+        "alt": "an adult Latino man in his thirties in an outdoor setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/jon-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[6].video",
+      "src": "/ai-video-generation/living-room-sofa-check-in.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/living-room-sofa-check-in-p10.mp4",
+      "poster": {
+        "alt": "an adult East Asian woman in her thirties in a living room setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/celine-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[7].video",
+      "src": "/ai-video-generation/living-room-lounge-introduction.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/living-room-lounge-introduction-p10.mp4",
+      "poster": {
+        "alt": "an adult white man in his sixties in a living room setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/gordon-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[8].video",
+      "src": "/ai-video-generation/studio-creator-intro.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/studio-creator-intro-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian man in his thirties in a studio setting speaks to camera with plain black broadcast microphone.",
+        "src": "/ai-image-generation/actors/ravi-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[9].video",
+      "src": "/ai-video-generation/studio-speaking-to-camera.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/studio-speaking-to-camera-p10.mp4",
+      "poster": {
+        "alt": "an adult Black man in his twenties in a studio setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/evan-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[10].video",
+      "src": "/ai-video-generation/office-desk-explanation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/office-desk-explanation-p10.mp4",
+      "poster": {
+        "alt": "an adult Arab man in his forties in an office setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/omar-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[11].video",
+      "src": "/ai-video-generation/office-workday-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/office-workday-update-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in an office setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/nisha-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[12].video",
+      "src": "/ai-video-generation/garden-garden-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/garden-garden-update-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her thirties in a garden setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/claire-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[13].video",
+      "src": "/ai-video-generation/garden-greenhouse-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/garden-greenhouse-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman in her thirties in a garden setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/amara-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[14].video",
+      "src": "/ai-video-generation/gym-pre-workout-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/gym-pre-workout-greeting-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her thirties in a gym setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/sofia-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[15].video",
+      "src": "/ai-video-generation/gym-bench-check-in.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/gym-bench-check-in-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in a gym setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/lana-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[16].video",
+      "src": "/ai-video-generation/cafe-window-seat-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cafe-window-seat-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her twenties in a cafe setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/tess-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[17].video",
+      "src": "/ai-video-generation/cafe-counter-introduction.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/cafe-counter-introduction-p10.mp4",
+      "poster": {
+        "alt": "an adult Middle Eastern woman with a light-brown chin-length bob in a cafe speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/yara-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[18].video",
+      "src": "/ai-video-generation/kitchen-island-explanation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/kitchen-island-explanation-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties with a short dark bob speaks to camera with empty hands in a bright kitchen.",
+        "src": "/ai-image-generation/actors/asha-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[19].video",
+      "src": "/ai-video-generation/kitchen-counter-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/kitchen-counter-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Latina woman in her thirties in a kitchen setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/mara-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[20].video",
+      "src": "/ai-video-generation/podcast-microphone-opener.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/podcast-microphone-opener-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in a podcast setting speaks to camera with plain black podcast microphone.",
+        "src": "/ai-image-generation/actors/leonie-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[21].video",
+      "src": "/ai-video-generation/podcast-podcast-intro.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/podcast-podcast-intro-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman in her twenties in a podcast setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/bria-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[22].video",
+      "src": "/ai-video-generation/fitness-routine-explanation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/fitness-routine-explanation-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in a fitness setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/rina-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[23].video",
+      "src": "/ai-video-generation/beach-shoreline-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/beach-shoreline-greeting-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman in her thirties in a beach setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/nia-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[24].video",
+      "src": "/ai-video-generation/beach-boardwalk-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/beach-boardwalk-update-p10.mp4",
+      "poster": {
+        "alt": "Adult white woman with a short sandy-blonde bob speaks to camera on open beach sand with the sea behind her.",
+        "src": "/ai-image-generation/actors/lola-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[25].video",
+      "src": "/ai-video-generation/car-driver-seat-selfie.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/car-driver-seat-selfie-p10.mp4",
+      "poster": {
+        "alt": "an adult Latino man in his thirties in a car setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/mateo-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[26].video",
+      "src": "/ai-video-generation/car-passenger-seat-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/car-passenger-seat-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman with a tight short natural haircut in a car speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/jade-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[27].video",
+      "src": "/ai-video-generation/hospital-staff-room-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/hospital-staff-room-update-p10.mp4",
+      "poster": {
+        "alt": "an adult white man in his thirties in a hospital setting speaks to camera with plain blank clipboard.",
+        "src": "/ai-image-generation/actors/adrian-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[28].video",
+      "src": "/ai-video-generation/hospital-corridor-briefing.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/hospital-corridor-briefing-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in a hospital setting speaks to camera with plain stethoscope.",
+        "src": "/ai-image-generation/actors/sana-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[29].video",
+      "src": "/ai-video-generation/balcony-railing-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/balcony-railing-greeting-p10.mp4",
+      "poster": {
+        "alt": "an adult Latina woman in her thirties in a balcony setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/tessa-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[30].video",
+      "src": "/ai-video-generation/balcony-plant-side-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/balcony-plant-side-update-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her forties in a balcony setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/iris-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[31].video",
+      "src": "/ai-video-generation/pet-dog-cuddle-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pet-dog-cuddle-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman in her thirties in a pet setting speaks to camera with calm golden retriever.",
+        "src": "/ai-image-generation/actors/rhea-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[32].video",
+      "src": "/ai-video-generation/pet-cat-cuddle-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pet-cat-cuddle-chat-p10.mp4",
+      "poster": {
+        "alt": "An adult South Asian woman with dark hair in a tidy low bun cuddles a calm gray cat on a sofa.",
+        "src": "/ai-image-generation/actors/anika-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[33].video",
+      "src": "/ai-video-generation/shopping-shop-aisle-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/shopping-shop-aisle-update-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her thirties in a shopping setting speaks to camera with two plain shopping bags.",
+        "src": "/ai-image-generation/actors/lena-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[34].video",
+      "src": "/ai-video-generation/shopping-clothing-rack-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/shopping-clothing-rack-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult East Asian woman with a short black bob and round glasses speaks in a beauty and personal-care store aisle.",
+        "src": "/ai-image-generation/actors/casey-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[35].video",
+      "src": "/ai-video-generation/sports-ball-court-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/sports-ball-court-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Latina woman in her twenties in a sports setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/mireya-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[36].video",
+      "src": "/ai-video-generation/study-room-desk-study-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/study-room-desk-study-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult white man in his thirties in a study room setting speaks to camera with open laptop with abstract screen.",
+        "src": "/ai-image-generation/actors/maxwell-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[37].video",
+      "src": "/ai-video-generation/study-room-notebook-routine.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/study-room-notebook-routine-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman in her thirties in a study room setting speaks to camera with open laptop with abstract screen.",
+        "src": "/ai-image-generation/actors/sora-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[38].video",
+      "src": "/ai-video-generation/classroom-lesson-introduction.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/classroom-lesson-introduction-p10.mp4",
+      "poster": {
+        "alt": "an adult white man in his twenties in a classroom setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/noah-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[39].video",
+      "src": "/ai-video-generation/terrace-rooftop-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/terrace-rooftop-greeting-p10.mp4",
+      "poster": {
+        "alt": "An adult Latina woman with a straight copper-red bob speaks among planters on a sunny rooftop terrace.",
+        "src": "/ai-image-generation/actors/elise-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[40].video",
+      "src": "/ai-video-generation/terrace-patio-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/terrace-patio-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult Black woman with short natural curls in a planted rooftop terrace gives two thumbs-up gestures.",
+        "src": "/ai-image-generation/actors/ken-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[41].video",
+      "src": "/ai-video-generation/bathroom-robe-mirror-selfie.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/bathroom-robe-mirror-selfie-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in a dusty-rose bathrobe takes a bathroom mirror selfie with a plain dark phone with one circular lens.",
+        "src": "/ai-image-generation/actors/lila-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[42].video",
+      "src": "/ai-video-generation/exercise-warm-up-explanation.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/exercise-warm-up-explanation-p10.mp4",
+      "poster": {
+        "alt": "A middle-aged Black woman in a white sun visor and blue athletic tank speaks on a sunny waterfront trail while holding a plain clear water bottle.",
+        "src": "/ai-image-generation/actors/vera-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[43].video",
+      "src": "/ai-video-generation/exercise-mat-recovery-chat.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/exercise-mat-recovery-chat-p10.mp4",
+      "poster": {
+        "alt": "an adult East Asian woman with a straight black bob sits cross-legged on a park exercise mat with open hands.",
+        "src": "/ai-image-generation/actors/akio-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[44].video",
+      "src": "/ai-video-generation/bedroom-mirror-check-with-the-product.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/bedroom-mirror-check-with-the-product-p10.mp4",
+      "poster": {
+        "alt": "an adult white woman in her thirties in a bedroom setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/nora-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[45].video",
+      "src": "/ai-video-generation/garage-storage-shelf-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/garage-storage-shelf-update-p10.mp4",
+      "poster": {
+        "alt": "an adult Black man in his fifties in a garage setting speaks to camera with empty hands.",
+        "src": "/ai-image-generation/actors/luis-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[46].video",
+      "src": "/ai-video-generation/interview-street-interview-answer.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/interview-street-interview-answer-p10.mp4",
+      "poster": {
+        "alt": "An adult Latina woman with a straight pale-blonde bob speaks to camera on a pedestrian street.",
+        "src": "/ai-image-generation/actors/gianna-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[47].video",
+      "src": "/ai-video-generation/pool-poolside-greeting.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/pool-poolside-greeting-p10.mp4",
+      "poster": {
+        "alt": "a young white woman with a blonde high ponytail in a pink athletic tank top speaks beside a palm-lined pool.",
+        "src": "/ai-image-generation/actors/tara-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[48].video",
+      "src": "/ai-video-generation/reporting-sidewalk-report.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/reporting-sidewalk-report-p10.mp4",
+      "poster": {
+        "alt": "an adult Latina woman in her thirties in a reporting setting speaks to camera with plain black handheld microphone.",
+        "src": "/ai-image-generation/actors/dalia-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[49].video",
+      "src": "/ai-video-generation/travel-airport-lounge-update.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/travel-airport-lounge-update-p10.mp4",
+      "poster": {
+        "alt": "a young white man in a navy flight jacket speaks from an airplane seat with both hands gesturing.",
+        "src": "/ai-image-generation/actors/avery-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.visual.picker.cards[50].video",
+      "src": "/ai-video-generation/yoga-breathing-introduction.mp4",
+      "previewSrc": "https://www.aivideosugc.com/ai-video-generation/yoga-breathing-introduction-p10.mp4",
+      "poster": {
+        "alt": "an adult South Asian woman in her thirties in a yoga setting speaks to camera with plain yoga mat.",
+        "src": "/ai-image-generation/actors/anjali-640.webp",
+        "kind": "video"
+      }
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[0].video",
+      "src": "/ai-video-generation/indoor-entryway-greeting.mp4",
+      "previewSrc": "/ai-video-generation/indoor-entryway-greeting-p10.mp4",
+      "poster": "/ai-image-generation/actors/ari-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[1].video",
+      "src": "/ai-video-generation/home-table-explanation.mp4",
+      "previewSrc": "/ai-video-generation/home-table-explanation-p10.mp4",
+      "poster": "/ai-image-generation/actors/elena-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[2].video",
+      "src": "/ai-video-generation/outdoor-walkway-update.mp4",
+      "previewSrc": "/ai-video-generation/outdoor-walkway-update-p10.mp4",
+      "poster": "/ai-image-generation/actors/jon-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/spokesperson-video",
+      "path": "sections.v2_main.settings.data.demoGallery.items[3].video",
+      "src": "/ai-video-generation/studio-creator-intro.mp4",
+      "previewSrc": "/ai-video-generation/studio-creator-intro-p10.mp4",
+      "poster": "/ai-image-generation/actors/ravi-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/text-to-video",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[0].video",
+      "src": "/ai-video-generation/get-ready-unboxing-knitwear.mp4",
+      "previewSrc": "/ai-video-generation/get-ready-unboxing-knitwear-p10.mp4",
+      "poster": "/ai-image-generation/get-ready-unboxing-knitwear-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/text-to-video",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[1].video",
+      "src": "/ai-video-generation/cinematic-watch-detail.mp4",
+      "previewSrc": "/ai-video-generation/cinematic-watch-detail-p10.mp4",
+      "poster": "/ai-image-generation/cinematic-watch-detail-ref.jpg"
+    },
+    {
+      "page": "/ai-video-generation/text-to-video",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[2].video",
+      "src": "/ai-video-generation/canvas-tote-everyday-carry.mp4",
+      "previewSrc": "/ai-video-generation/canvas-tote-everyday-carry-p10.mp4",
+      "poster": "/ai-image-generation/canvas-tote-everyday-carry-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/text-to-video",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[3].video",
+      "src": "/ai-video-generation/sunset-lamp-room-glow-before-after.mp4",
+      "previewSrc": "/ai-video-generation/sunset-lamp-room-glow-before-after-p10.mp4",
+      "poster": "/ai-image-generation/sunset-lamp-room-glow-before-after-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/ai-twin",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[0].video",
+      "src": "/ai-video-generation/home-sofa-welcome.mp4",
+      "previewSrc": "/ai-video-generation/home-sofa-welcome-p10.mp4",
+      "poster": "/ai-image-generation/actors/dev-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/ai-twin",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[1].video",
+      "src": "/ai-video-generation/office-desk-explanation.mp4",
+      "previewSrc": "/ai-video-generation/office-desk-explanation-p10.mp4",
+      "poster": "/ai-image-generation/actors/omar-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/ai-twin",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[2].video",
+      "src": "/ai-video-generation/outdoor-park-greeting.mp4",
+      "previewSrc": "/ai-video-generation/outdoor-park-greeting-p10.mp4",
+      "poster": "/ai-image-generation/actors/priyanka-640.webp"
+    },
+    {
+      "page": "/ai-video-generation/ai-twin",
+      "path": "sections.v2_main.settings.data.directoryRedesign.sections[0].items[3].video",
+      "src": "/ai-video-generation/office-workday-update.mp4",
+      "previewSrc": "/ai-video-generation/office-workday-update-p10.mp4",
+      "poster": "/ai-image-generation/actors/nisha-640.webp"
+    }
+  ]
+}
