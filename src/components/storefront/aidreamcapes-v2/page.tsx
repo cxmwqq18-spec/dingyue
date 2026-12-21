@@ -39,6 +39,9 @@ import { HomeWorkspaceFlowBehavior } from "./home-workspace-flow-behavior";
 import { HOME_EXPERIENCE_KINDS, type HomeCampaignSections, type HomeExperienceData } from "./home-experience-types";
 import { copyLabel } from "./types";
 import "./home-experience.css";
+import "./home-redesign.css";
+import { HomeRedesign } from "./home-redesign";
+import type { HomeRedesignData } from "./home-redesign-types";
 import { HomeComposer, type HomeComposerData } from "./home-composer";
 import { HomeComposerBehavior } from "./home-composer-behavior";
 import { HomeBrandTools } from "./home-brand-tools";
@@ -219,6 +222,8 @@ function homeExampleFlows(examples: unknown): V2Flow[] {
 }
 
 function HomePage({ data, r }: Props) {
+  const redesign = (data as unknown as { homeRedesign?: HomeRedesignData }).homeRedesign;
+  if (redesign?.version === 1) return <HomeRedesign data={data} redesign={redesign} r={r} />;
   const experience = data.homeExperience as HomeExperienceData | undefined;
   if (experience) r = { ...r, copy: experience.labels };
   // Optional presentation schema activates after the separately deployed LivePage fields arrive.

@@ -1,0 +1,1186 @@
+{
+  "siteId": "site_aidreamcapes",
+  "createdAt": "2026-12-21T17:32:57.276Z",
+  "baseHash": "2103deb7240418be5d8524547682218e8564d2317326c4fa00b828c5bbb22439",
+  "expectedHash": "c216c5cbd5908359edb4949c4d6df7b4d6f681d3b6ae291773890382bc3940e9",
+  "homeRedesign": {
+    "version": 1,
+    "hero": {
+      "eyebrow": "AI UGC Video Studio",
+      "title": "Create AI UGC Videos from Your Product Photos",
+      "lead": "Turn one photo, store link, or short idea into scroll-stopping creator ads and product shots—without shoots, casting, or editing queues.",
+      "tabs": [
+        {
+          "id": "photo",
+          "label": "From Photo",
+          "kicker": "Photo → Video",
+          "prompt": "Upload one clear product photo. Add a short brief for the scene and camera motion you want.",
+          "ratio": "9:16, 1:1, or 16:9",
+          "clip": "4–15s clips",
+          "ctaLabel": "Start from a photo",
+          "ctaHref": "/app/create/tool/video-ads/creator#step-video"
+        },
+        {
+          "id": "url",
+          "label": "From Product URL",
+          "kicker": "URL → Video",
+          "prompt": "Paste a public product page link. We import its photos and details so you can review them first.",
+          "ratio": "9:16, 1:1, or 16:9",
+          "clip": "10–15s ads",
+          "ctaLabel": "Start from a product URL",
+          "ctaHref": "/app/create/url-to-video"
+        },
+        {
+          "id": "text",
+          "label": "From Text Idea",
+          "kicker": "Text → Video",
+          "prompt": "Describe the product, buyer, and offer in one sentence to draft a storyboarded video.",
+          "ratio": "9:16, 1:1, or 16:9",
+          "clip": "4–15s clips",
+          "ctaLabel": "Start from a text idea",
+          "ctaHref": "/app/create/text-to-video"
+        }
+      ],
+      "preview": {
+        "beforeLabel": "Before · Product photo",
+        "beforeImage": {
+          "src": "/ai-image-generation/teams1-home-r1-src-640.webp",
+          "alt": "A plain phone photo of an amber serum dropper bottle on a counter.",
+          "width": 640,
+          "height": 640
+        },
+        "afterLabel": "After · UGC Ad",
+        "afterBadge": "9:16 · 15s",
+        "afterVideo": {
+          "src": "/ai-video-generation/serum-nightly-glow-p10.mp4",
+          "width": 540,
+          "height": 960,
+          "name": "Serum ad: my new nightly glow step",
+          "poster": {
+            "src": "/ai-image-generation/teams1-home-r1-ad-640.webp",
+            "alt": "A presenter in a bathrobe holds the serum bottle and talks to the camera",
+            "width": 640,
+            "height": 960
+          },
+          "duration": 10
+        }
+      },
+      "trust": [
+        "Exact credit cost shown before generating",
+        "One-time credit plans",
+        "No auto-renewal"
+      ]
+    },
+    "coreTools": {
+      "eyebrow": "Core Video Tools",
+      "title": "Start From a Photo, Link, Brief, or Presenter",
+      "lead": "Four focused ways to launch your next ad—start from a photo, product link, written brief, or AI presenter.",
+      "items": [
+        {
+          "id": "image-to-video",
+          "title": "Image to Video",
+          "io": "1 Photo → Clip",
+          "duration": "4–15s",
+          "description": "Animate a single product photo into a moving, ad-ready clip with natural camera motion.",
+          "href": "/ai-video-generation/image-to-video",
+          "ctaLabel": "Open Image to Video",
+          "image": {
+            "src": "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp",
+            "alt": "Mint shower speaker product example for Image to Video"
+          },
+          "video": {
+            "src": "/ai-video-generation/mint-shower-speaker-bathroom-concert.mp4",
+            "previewSrc": "/ai-video-generation/mint-shower-speaker-bathroom-concert-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Mint Shower Speaker Bathroom Concert",
+            "poster": {
+              "src": "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp",
+              "alt": "Mint shower speaker playing in a bathroom"
+            }
+          }
+        },
+        {
+          "id": "url-to-video",
+          "title": "URL to Video",
+          "io": "1 Link → Script + Ad",
+          "duration": "10–15s",
+          "description": "Paste a public product link to draft a script, review pulled product details, and build your ad.",
+          "href": "/ai-video-generation/url-to-video",
+          "ctaLabel": "Open URL to Video",
+          "image": {
+            "src": "/assets/sites/site_aidreamcapes/examples/hub-playback/sealed-box-order-unboxing.webp",
+            "alt": "Sealed box order unboxing product video example"
+          },
+          "video": {
+            "src": "/ai-video-generation/sealed-box-order-unboxing.mp4",
+            "previewSrc": "/ai-video-generation/sealed-box-order-unboxing-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Sealed Box Order Unboxing",
+            "poster": {
+              "src": "/assets/sites/site_aidreamcapes/examples/hub-playback/sealed-box-order-unboxing.webp",
+              "alt": "Sealed box order unboxing video example"
+            }
+          }
+        },
+        {
+          "id": "text-to-video",
+          "title": "Text to Video",
+          "io": "Brief → Video",
+          "duration": "4–15s",
+          "description": "Turn a short product brief into a storyboarded clip—ideal for rapid concept testing.",
+          "href": "/ai-video-generation/text-to-video",
+          "ctaLabel": "Open Text to Video",
+          "image": {
+            "src": "/ai-image-generation/k1-product-videos-picker-lamp-640.webp",
+            "alt": "Desk lamp product demo example for Text to Video"
+          },
+          "video": {
+            "src": "/ai-video-generation/desk-lamp-switches-on.mp4",
+            "previewSrc": "/ai-video-generation/desk-lamp-switches-on-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Desk Lamp Switches On",
+            "poster": {
+              "src": "/ai-image-generation/k1-product-videos-picker-lamp-640.webp",
+              "alt": "Desk lamp switches on in a product demo"
+            }
+          }
+        },
+        {
+          "id": "spokesperson-video",
+          "title": "Spokesperson / AI Video",
+          "io": "Script → Actor Ad",
+          "duration": "15s",
+          "description": "Cast an AI presenter with lip-synced voiceover to present your product naturally on camera.",
+          "href": "/ai-video-generation/spokesperson-video",
+          "ctaLabel": "Open Spokesperson Video",
+          "image": {
+            "src": "/ai-image-generation/actors/ari-640.webp",
+            "alt": "AI presenter Ari speaking to camera in an indoor doorway"
+          },
+          "video": {
+            "src": "/ai-video-generation/indoor-entryway-greeting.mp4",
+            "previewSrc": "/ai-video-generation/indoor-entryway-greeting-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Canvas Tote Entryway Style",
+            "poster": {
+              "src": "/ai-image-generation/actors/ari-640.webp",
+              "alt": "AI presenter Ari speaking to camera in an indoor doorway"
+            }
+          }
+        }
+      ],
+      "moreText": "Need more formats like Before & After, AI Twin, Lifestyle Photos, or White Background Packshots?",
+      "moreLinks": [
+        {
+          "label": "All 8 Video Tools",
+          "href": "/ai-video-generation"
+        },
+        {
+          "label": "All 8 Image Tools",
+          "href": "/ai-image-generation"
+        }
+      ]
+    },
+    "scenes": {
+      "eyebrow": "AI Actors & Product Scenes",
+      "title": "Pick a Real-Life Scene Before You Create",
+      "lead": "Preview featured AI actors and their real-life scenes by setting and room before you generate. Explore all 53 built-in actors, including 12 with two verified live scenes.",
+      "zones": [
+        {
+          "id": "all",
+          "label": "All"
+        },
+        {
+          "id": "indoor",
+          "label": "Indoor"
+        },
+        {
+          "id": "outdoor",
+          "label": "Outdoor"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "all",
+          "label": "All rooms"
+        },
+        {
+          "id": "living-room",
+          "label": "Living Room"
+        },
+        {
+          "id": "kitchen",
+          "label": "Kitchen"
+        },
+        {
+          "id": "cafe",
+          "label": "Cafe"
+        },
+        {
+          "id": "office",
+          "label": "Office & Desk"
+        },
+        {
+          "id": "outdoor",
+          "label": "Outdoor & Garden"
+        },
+        {
+          "id": "pet",
+          "label": "Pet"
+        }
+      ],
+      "actors": [
+        {
+          "id": "indoor-1",
+          "name": "Ari",
+          "gender": "Women",
+          "age": "20s",
+          "style": "Indoor doorway & living-room sofa videos",
+          "use": "Shows a product by the door or from a living-room sofa",
+          "zone": "indoor",
+          "rooms": [
+            "indoor",
+            "living-room"
+          ],
+          "primaryImage": {
+            "src": "/ai-image-generation/actors/ari-640.webp",
+            "alt": "an adult East Asian woman in her twenties in an indoor setting speaks to camera with empty hands.",
+            "width": 640,
+            "height": 1138
+          },
+          "scenes": [
+            {
+              "id": "indoor-1",
+              "label": "Indoor",
+              "scene": "Indoor",
+              "image": {
+                "src": "/ai-image-generation/actors/ari-640.webp",
+                "alt": "an adult East Asian woman in her twenties in an indoor setting speaks to camera with empty hands.",
+                "width": 640,
+                "height": 1138
+              }
+            },
+            {
+              "id": "indoor-1-living-room-sofa",
+              "label": "Living Room Sofa",
+              "scene": "Living Room",
+              "image": {
+                "src": "/ai-image-generation/actors/ari-living-room-sofa-640.webp",
+                "alt": "Ari smiling on a beige sofa in a bright modern living room, wearing a sage-green cardigan over a white top.",
+                "width": 640,
+                "height": 1138
+              }
+            }
+          ],
+          "detailHref": "/ai-actors/ari",
+          "createHref": "/app/create/tool/spokesperson-video#step-video"
+        },
+        {
+          "id": "indoor-2",
+          "name": "Mila",
+          "gender": "Women",
+          "age": "30s",
+          "style": "Indoor close-up & cafe table videos",
+          "use": "Shows a product up close by the door or at a cafe table",
+          "zone": "indoor",
+          "rooms": [
+            "indoor",
+            "cafe"
+          ],
+          "primaryImage": {
+            "src": "/ai-image-generation/actors/mila-640.webp",
+            "alt": "an adult white woman in her thirties in an indoor setting speaks to camera with empty hands.",
+            "width": 640,
+            "height": 1138
+          },
+          "scenes": [
+            {
+              "id": "indoor-2",
+              "label": "Indoor",
+              "scene": "Indoor",
+              "image": {
+                "src": "/ai-image-generation/actors/mila-640.webp",
+                "alt": "an adult white woman in her thirties in an indoor setting speaks to camera with empty hands.",
+                "width": 640,
+                "height": 1138
+              }
+            },
+            {
+              "id": "indoor-2-cafe-table",
+              "label": "Cafe Table",
+              "scene": "Cafe",
+              "image": {
+                "src": "/ai-image-generation/actors/mila-cafe-table-640.webp",
+                "alt": "Mila smiling at a bright cafe table wearing a terracotta linen shirt, with a cup and greenery behind her.",
+                "width": 640,
+                "height": 1138
+              }
+            }
+          ],
+          "detailHref": "/ai-actors/mila",
+          "createHref": "/app/create/tool/spokesperson-video#step-video"
+        },
+        {
+          "id": "office-1",
+          "name": "Omar",
+          "gender": "Men",
+          "age": "40s",
+          "style": "Office & home desk videos",
+          "use": "Explains a workday product choice at an office desk or home desk",
+          "zone": "indoor",
+          "rooms": [
+            "office"
+          ],
+          "primaryImage": {
+            "src": "/ai-image-generation/actors/omar-640.webp",
+            "alt": "an adult Arab man in his forties in an office setting speaks to camera with empty hands.",
+            "width": 640,
+            "height": 1138
+          },
+          "scenes": [
+            {
+              "id": "office-1",
+              "label": "Office",
+              "scene": "Office",
+              "image": {
+                "src": "/ai-image-generation/actors/omar-640.webp",
+                "alt": "an adult Arab man in his forties in an office setting speaks to camera with empty hands.",
+                "width": 640,
+                "height": 1138
+              }
+            },
+            {
+              "id": "office-1-home-desk",
+              "label": "Home Desk",
+              "scene": "Study Room",
+              "image": {
+                "src": "/ai-image-generation/actors/omar-home-desk-640.webp",
+                "alt": "Omar smiling at a cozy home desk wearing a charcoal sweater, with a notebook, mug and laptop.",
+                "width": 640,
+                "height": 1138
+              }
+            }
+          ],
+          "detailHref": "/ai-actors/omar",
+          "createHref": "/app/create/tool/spokesperson-video#step-video"
+        },
+        {
+          "id": "cafe-1",
+          "name": "Tess",
+          "gender": "Women",
+          "age": "20s",
+          "style": "Cafe & home coffee bar videos",
+          "use": "Recommends a product during a cafe break or home coffee routine",
+          "zone": "indoor",
+          "rooms": [
+            "cafe",
+            "kitchen"
+          ],
+          "primaryImage": {
+            "src": "/ai-image-generation/actors/tess-640.webp",
+            "alt": "an adult white woman in her twenties in a cafe setting speaks to camera with empty hands.",
+            "width": 640,
+            "height": 1138
+          },
+          "scenes": [
+            {
+              "id": "cafe-1",
+              "label": "Cafe",
+              "scene": "Cafe",
+              "image": {
+                "src": "/ai-image-generation/actors/tess-640.webp",
+                "alt": "an adult white woman in her twenties in a cafe setting speaks to camera with empty hands.",
+                "width": 640,
+                "height": 1138
+              }
+            },
+            {
+              "id": "cafe-1-home-coffee-bar",
+              "label": "Home Coffee Bar",
+              "scene": "Kitchen",
+              "image": {
+                "src": "/ai-image-generation/actors/tess-home-coffee-bar-640.webp",
+                "alt": "Tess smiling at a bright home kitchen coffee bar wearing a denim-blue shirt, with a ceramic mug and pour-over dripper.",
+                "width": 640,
+                "height": 1138
+              }
+            }
+          ],
+          "detailHref": "/ai-actors/tess",
+          "createHref": "/app/create/tool/spokesperson-video#step-video"
+        },
+        {
+          "id": "pet-2",
+          "name": "Anika",
+          "gender": "Women",
+          "age": "30s",
+          "style": "Pet & backyard pet videos",
+          "use": "Shows a pet product during a home or backyard routine",
+          "zone": "indoor|outdoor",
+          "rooms": [
+            "pet",
+            "outdoor"
+          ],
+          "primaryImage": {
+            "src": "/ai-image-generation/actors/anika-640.webp",
+            "alt": "An adult South Asian woman with dark hair in a tidy low bun cuddles a calm gray cat on a sofa.",
+            "width": 640,
+            "height": 1138
+          },
+          "scenes": [
+            {
+              "id": "pet-2",
+              "label": "Pet",
+              "scene": "Pet",
+              "image": {
+                "src": "/ai-image-generation/actors/anika-640.webp",
+                "alt": "An adult South Asian woman with dark hair in a tidy low bun cuddles a calm gray cat on a sofa.",
+                "width": 640,
+                "height": 1138
+              }
+            },
+            {
+              "id": "pet-2-backyard-pet",
+              "label": "Backyard Pet",
+              "scene": "Garden",
+              "image": {
+                "src": "/ai-image-generation/actors/anika-backyard-pet-640.webp",
+                "alt": "Anika smiling on a backyard patio wearing a cream cardigan and holding the same calm gray cat.",
+                "width": 640,
+                "height": 1138
+              }
+            }
+          ],
+          "detailHref": "/ai-actors/anika",
+          "createHref": "/app/create/tool/spokesperson-video#step-video"
+        }
+      ],
+      "emptyText": "No featured actors match these filters yet. Explore all 53 actors in the library.",
+      "libraryLabel": "View all 53 actors & scenes",
+      "libraryHref": "/ai-actors",
+      "libraryNote": "5 featured presenters from a library of 53 built-in AI actors · 12 actors include two verified live scenes."
+    },
+    "steps": {
+      "eyebrow": "How it works",
+      "title": "Create AI UGC Videos in 3 Simple Steps",
+      "lead": "Start with your photo, URL, or brief, dial in template and actor, then preview exact credit cost before downloading.",
+      "items": [
+        {
+          "number": "01",
+          "title": "Add Photo, URL, or Brief",
+          "description": "Upload one clear product photo, paste a public store link, or enter a one-sentence brief.",
+          "image": {
+            "src": "/ai-image-generation/img1-home-steps-source-r1-640.webp",
+            "alt": "Plain matte navy insulated travel mug with a simple black lid, fully visible on a clean white background.",
+            "width": 640,
+            "height": 640
+          }
+        },
+        {
+          "number": "02",
+          "title": "Pick Template, Style & Actor",
+          "description": "Choose a video template, AI presenter, and voice, or refine the suggested script before you run.",
+          "image": {
+            "src": "/ai-image-generation/teams1-home-r1-ad-640.webp",
+            "alt": "Example of an AI presenter holding a serum bottle",
+            "width": 640,
+            "height": 960
+          }
+        },
+        {
+          "number": "03",
+          "title": "Preview Cost & Download",
+          "description": "Review the credit quote before generating, check your finished clip in Library, and download it without a watermark.",
+          "image": {
+            "src": "/ai-image-generation/img1-home-steps-result-r1-640.webp",
+            "alt": "Adult man with short gray hair holds the same plain matte navy insulated travel mug beside his face in a parked car.",
+            "width": 640,
+            "height": 640
+          }
+        }
+      ],
+      "flow": [
+        "Photo / URL / Brief",
+        "Template & style",
+        "Actor & voice",
+        "Credit quote first",
+        "Review & download"
+      ]
+    },
+    "platforms": {
+      "eyebrow": "Platform-Native Formats",
+      "title": "One Product Photo, Ready for Every Feed",
+      "lead": "Export natively framed ads tuned for hook speed, safe caption zones, and feed placement.",
+      "items": [
+        {
+          "id": "tiktok",
+          "platform": "TikTok",
+          "ratio": "9:16",
+          "title": "Hook First, Captions Selling",
+          "description": "Creator unboxing opening with punchy on-screen captions inside TikTok safe zones.",
+          "href": "/platforms/tiktok-ads",
+          "ctaLabel": "Explore TikTok ads",
+          "image": {
+            "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/skincare-gift-set-unbox-routine-640--640.webp",
+            "alt": "Skincare gift set with cleanser, serum and cream unboxed on marble",
+            "width": 640,
+            "height": 640
+          },
+          "video": {
+            "src": "/ai-video-generation/skincare-gift-set-unbox-routine-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "AI TikTok-style unboxing of a skincare gift set",
+            "poster": {
+              "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/skincare-gift-set-unbox-routine-640--640.webp",
+              "alt": "Skincare gift set with cleanser, serum and cream unboxed on marble",
+              "width": 640,
+              "height": 640
+            },
+            "duration": 10
+          }
+        },
+        {
+          "id": "instagram",
+          "platform": "Instagram Reels",
+          "ratio": "9:16",
+          "title": "Soft-Light Aesthetic Reels",
+          "description": "Editorial get-ready pacing with minimal captions built to earn saves and shares.",
+          "href": "/platforms/instagram-ads",
+          "ctaLabel": "Explore Instagram ads",
+          "image": {
+            "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/everyday-lipstick-vanity-check-640--640.webp",
+            "alt": "Black lipstick tube on a marble vanity in soft light",
+            "width": 640,
+            "height": 640
+          },
+          "video": {
+            "src": "/ai-video-generation/everyday-lipstick-vanity-check-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "AI Instagram Reels get-ready moment with a lipstick at a marble vanity",
+            "poster": {
+              "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/everyday-lipstick-vanity-check-640--640.webp",
+              "alt": "Black lipstick tube on a marble vanity in soft light",
+              "width": 640,
+              "height": 640
+            },
+            "duration": 10
+          }
+        },
+        {
+          "id": "facebook",
+          "platform": "Facebook Feed",
+          "ratio": "1:1",
+          "title": "Offer-First Feed Ads",
+          "description": "Square feed framing that opens with the deal, product proof, and a clear value close.",
+          "href": "/platforms/facebook-ads",
+          "ctaLabel": "Explore Facebook ads",
+          "image": {
+            "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/green-cleanser-black-friday-deal-640--640.webp",
+            "alt": "Green body wash bottle held by a presenter in a bathroom",
+            "width": 640,
+            "height": 640
+          },
+          "video": {
+            "src": "/ai-video-generation/green-cleanser-black-friday-deal-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "AI Facebook feed ad testimonial for a body wash deal",
+            "poster": {
+              "src": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/green-cleanser-black-friday-deal-640--640.webp",
+              "alt": "Green body wash bottle held by a presenter in a bathroom",
+              "width": 640,
+              "height": 640
+            },
+            "duration": 10
+          }
+        }
+      ],
+      "industriesLabel": "By industry:",
+      "industries": [
+        {
+          "label": "Beauty & Skincare",
+          "href": "/industries/beauty-skincare"
+        },
+        {
+          "label": "Fashion & Clothing",
+          "href": "/industries/fashion-clothing"
+        },
+        {
+          "label": "Electronics",
+          "href": "/industries/electronics"
+        },
+        {
+          "label": "Home & Living",
+          "href": "/industries/home-living"
+        },
+        {
+          "label": "Food & Drinks",
+          "href": "/industries/food-drinks"
+        },
+        {
+          "label": "Jewelry & Accessories",
+          "href": "/industries/jewelry-accessories"
+        },
+        {
+          "label": "Footwear",
+          "href": "/industries/shoes"
+        },
+        {
+          "label": "Health & Fitness",
+          "href": "/industries/health-wellness"
+        }
+      ]
+    },
+    "cases": {
+      "eyebrow": "Seller Examples",
+      "title": "From One Product Photo to a Scroll-Stopping Ad",
+      "lead": "Every card starts with a plain seller photo and shows a finished AI video concept. Review product details and claims before publishing.",
+      "items": [
+        {
+          "id": "seller-case-1",
+          "title": "A Serum Ad That Sells the Glow",
+          "tool": "Image to Video",
+          "shop": "Skincare founder",
+          "description": "A serum product photo can guide a presenter-style introduction focused on the bottle and visible details. Review the generated product details and spoken claims before posting.",
+          "beforeLabel": "BEFORE",
+          "beforeImage": {
+            "src": "/ai-image-generation/teams1-home-r1-src-640.webp",
+            "alt": "A plain phone photo of an amber serum dropper bottle on a counter.",
+            "width": 640,
+            "height": 640
+          },
+          "image": {
+            "src": "/ai-image-generation/teams1-home-r1-ad-640.webp",
+            "alt": "A person in a bathrobe holds the same serum bottle and talks to the camera.",
+            "width": 640,
+            "height": 960
+          },
+          "video": {
+            "src": "/ai-video-generation/serum-nightly-glow-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Serum ad: my new nightly glow step",
+            "poster": {
+              "src": "/ai-image-generation/teams1-home-r1-ad-640.webp",
+              "alt": "A presenter in a bathrobe holds the serum bottle and talks to the camera",
+              "width": 640,
+              "height": 960
+            },
+            "duration": 10
+          }
+        },
+        {
+          "id": "seller-case-2",
+          "title": "A Cozy Gift Ad Concept",
+          "tool": "Video Ads",
+          "shop": "Candle maker",
+          "description": "A countertop candle shot turned into a warm, scroll-stopping gift ad. No lights to set up, no studio day, just post and sell.",
+          "beforeLabel": "BEFORE",
+          "beforeImage": {
+            "src": "/ai-image-generation/teams1-home-r2-src-640.webp",
+            "alt": "A plain phone photo of a ribbed glass candle with a wooden lid.",
+            "width": 640,
+            "height": 640
+          },
+          "image": {
+            "src": "/ai-image-generation/teams1-home-r2-ad-640.webp",
+            "alt": "A person in a cozy living room holds the same lit candle toward the camera.",
+            "width": 640,
+            "height": 960
+          },
+          "video": {
+            "src": "/ai-video-generation/candle-cozy-gift-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Candle ad: the candle everyone asks about",
+            "poster": {
+              "src": "/ai-image-generation/teams1-home-r2-ad-640.webp",
+              "alt": "A presenter in a cozy living room holds the same lit candle toward the camera",
+              "width": 640,
+              "height": 960
+            },
+            "duration": 10
+          }
+        },
+        {
+          "id": "seller-case-3",
+          "title": "A Bottle Pitch That Builds Trust",
+          "tool": "Spokesperson Video",
+          "shop": "Supplement shop",
+          "description": "A simple bottle photo became a friendly on-camera pitch shoppers trust. Skip the talking-head shoot and test new hooks today.",
+          "beforeLabel": "BEFORE",
+          "beforeImage": {
+            "src": "/ai-image-generation/teams1-home-r3-src-640.webp",
+            "alt": "A plain phone photo of a white supplement bottle with a green label.",
+            "width": 640,
+            "height": 640
+          },
+          "image": {
+            "src": "/ai-image-generation/teams1-home-r3-ad-640.webp",
+            "alt": "A person in a kitchen holds the same supplement bottle beside a glass of water.",
+            "width": 640,
+            "height": 960
+          },
+          "video": {
+            "src": "/ai-video-generation/supplement-morning-routine-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Supplement ad: my morning routine, simplified",
+            "poster": {
+              "src": "/ai-image-generation/teams1-home-r3-ad-640.webp",
+              "alt": "A presenter in a kitchen holds the supplement bottle beside a glass of water",
+              "width": 640,
+              "height": 960
+            },
+            "duration": 10
+          }
+        },
+        {
+          "id": "seller-case-4",
+          "title": "A Sneaker Ad Without a Crew",
+          "tool": "Image to Video",
+          "shop": "Footwear brand",
+          "description": "A sneaker product photo can guide a lifestyle ad concept with a presenter or product scene. Review the fit, shape and other generated details before using it in a campaign.",
+          "beforeLabel": "BEFORE",
+          "beforeImage": {
+            "src": "/ai-image-generation/teams1-home-r4-src-640.webp",
+            "alt": "A plain phone photo of a pair of white leather sneakers.",
+            "width": 640,
+            "height": 640
+          },
+          "image": {
+            "src": "/ai-image-generation/teams1-home-r4-ad-640.webp",
+            "alt": "A person on front steps holds up one of the same white sneakers to the camera.",
+            "width": 640,
+            "height": 960
+          },
+          "video": {
+            "src": "/ai-video-generation/sneakers-every-day-p10.mp4",
+            "width": 540,
+            "height": 960,
+            "name": "Sneaker ad: clean white sneakers, every day",
+            "poster": {
+              "src": "/ai-image-generation/teams1-home-r4-ad-640.webp",
+              "alt": "A presenter on front steps holds up one of the same white sneakers",
+              "width": 640,
+              "height": 960
+            },
+            "duration": 10
+          }
+        }
+      ],
+      "moreHref": "/inspiration",
+      "moreLabel": "Explore more inspiration"
+    },
+    "pricing": {
+      "eyebrow": "Plans & Credits",
+      "title": "Pay Once, Create All Month",
+      "lead": "One-time credit packages for one, six, or twelve months—credits delivered monthly, no auto-renewal. Exact cost is always shown before generating."
+    },
+    "whatIs": {
+      "eyebrow": "AI UGC Explained",
+      "title": "What Is AI UGC?",
+      "paragraphs": [
+        "UGC stands for user-generated content. AI UGC adapts familiar creator formats, such as product introductions, demonstrations and unboxing videos, using AI presenters, generated visuals and scripted dialogue. For a business, it is a way to explain what a product does, who it is for and how it can be used through a short video."
+      ],
+      "tableTitle": "Traditional Creator Shoot vs. AIVideosUGC",
+      "columns": [
+        "Factor",
+        "Traditional Creator Shoot",
+        "AIVideosUGC"
+      ],
+      "rows": [
+        [
+          "Starting point",
+          "Creator brief, shoot plan, and shipped samples",
+          "1 product photo, public store link, or short brief"
+        ],
+        [
+          "Turnaround",
+          "Days to weeks scheduling talent and edits",
+          "First cut generated in minutes"
+        ],
+        [
+          "Cost per variation",
+          "Separate creator, filming, and revision fees",
+          "Predictable credit quote shown before each run"
+        ],
+        [
+          "Reshoots & localization",
+          "Rebook talent to swap hooks or languages",
+          "Swap hooks, actors, and languages in the browser"
+        ]
+      ]
+    },
+    "faq": {
+      "title": "Questions About AI UGC Ads",
+      "lead": "Quick answers on formats, credits, commercial rights, and turnaround."
+    },
+    "cta": {
+      "title": "Build Your Next AI UGC Ad",
+      "lead": "No creator, no studio, and no long wait. You leave with a scroll-stopping ad built to convert. The credit cost shows before you generate.",
+      "label": "Start creating",
+      "href": "/app/create",
+      "note": "Exact credit cost is shown before you generate."
+    },
+    "related": {
+      "eyebrow": "Explore more",
+      "title": "Related Tools for the Next Ad",
+      "lead": "More ways to prepare product photos, pick presenters, and launch the next creative test.",
+      "links": [
+        {
+          "label": "AI Image Generator",
+          "description": "Studio and lifestyle product photos from one image.",
+          "href": "/ai-image-generation"
+        },
+        {
+          "label": "AI Actors Library",
+          "description": "53 built-in AI actors across real-life scenes.",
+          "href": "/ai-actors"
+        },
+        {
+          "label": "Video Templates",
+          "description": "Ready-made ad hooks and video structures.",
+          "href": "/templates/video"
+        },
+        {
+          "label": "Pricing & Credits",
+          "description": "Compare one-time credit plans and real checkout prices.",
+          "href": "/pricing"
+        },
+        {
+          "label": "How-to Guides",
+          "description": "Tutorials for product photos, presenters, and video prompts.",
+          "href": "/guides"
+        },
+        {
+          "label": "White Background Photos",
+          "description": "Amazon and Shopify ready product packshots.",
+          "href": "/ai-image-generation/white-background-photos"
+        }
+      ]
+    }
+  },
+  "preview": {
+    "assets": [
+      "/ai-image-generation/actors/anika-640.webp",
+      "/ai-image-generation/actors/anika-backyard-pet-640.webp",
+      "/ai-image-generation/actors/ari-640.webp",
+      "/ai-image-generation/actors/ari-living-room-sofa-640.webp",
+      "/ai-image-generation/actors/mila-640.webp",
+      "/ai-image-generation/actors/mila-cafe-table-640.webp",
+      "/ai-image-generation/actors/omar-640.webp",
+      "/ai-image-generation/actors/omar-home-desk-640.webp",
+      "/ai-image-generation/actors/tess-640.webp",
+      "/ai-image-generation/actors/tess-home-coffee-bar-640.webp",
+      "/ai-image-generation/img1-home-steps-result-r1-640.webp",
+      "/ai-image-generation/img1-home-steps-source-r1-640.webp",
+      "/ai-image-generation/k1-product-videos-picker-lamp-640.webp",
+      "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp",
+      "/ai-image-generation/teams1-home-r1-ad-640.webp",
+      "/ai-image-generation/teams1-home-r1-src-640.webp",
+      "/ai-image-generation/teams1-home-r2-ad-640.webp",
+      "/ai-image-generation/teams1-home-r2-src-640.webp",
+      "/ai-image-generation/teams1-home-r3-ad-640.webp",
+      "/ai-image-generation/teams1-home-r3-src-640.webp",
+      "/ai-image-generation/teams1-home-r4-ad-640.webp",
+      "/ai-image-generation/teams1-home-r4-src-640.webp",
+      "/ai-video-generation/candle-cozy-gift-p10.mp4",
+      "/ai-video-generation/desk-lamp-switches-on-p10.mp4",
+      "/ai-video-generation/desk-lamp-switches-on.mp4",
+      "/ai-video-generation/everyday-lipstick-vanity-check-p10.mp4",
+      "/ai-video-generation/green-cleanser-black-friday-deal-p10.mp4",
+      "/ai-video-generation/indoor-entryway-greeting-p10.mp4",
+      "/ai-video-generation/indoor-entryway-greeting.mp4",
+      "/ai-video-generation/mint-shower-speaker-bathroom-concert-p10.mp4",
+      "/ai-video-generation/mint-shower-speaker-bathroom-concert.mp4",
+      "/ai-video-generation/sealed-box-order-unboxing-p10.mp4",
+      "/ai-video-generation/sealed-box-order-unboxing.mp4",
+      "/ai-video-generation/serum-nightly-glow-p10.mp4",
+      "/ai-video-generation/skincare-gift-set-unbox-routine-p10.mp4",
+      "/ai-video-generation/sneakers-every-day-p10.mp4",
+      "/ai-video-generation/supplement-morning-routine-p10.mp4",
+      "/assets/sites/site_aidreamcapes/examples/hub-playback/sealed-box-order-unboxing.webp",
+      "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/everyday-lipstick-vanity-check-640--640.webp",
+      "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/green-cleanser-black-friday-deal-640--640.webp",
+      "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/skincare-gift-set-unbox-routine-640--640.webp"
+    ],
+    "videos": [
+      {
+        "path": "hero.preview.afterVideo.src",
+        "src": "/ai-video-generation/serum-nightly-glow-p10.mp4",
+        "previewSrc": null,
+        "poster": "/ai-image-generation/teams1-home-r1-ad-640.webp"
+      },
+      {
+        "path": "coreTools.items[0].video.src",
+        "src": "/ai-video-generation/mint-shower-speaker-bathroom-concert.mp4",
+        "previewSrc": "/ai-video-generation/mint-shower-speaker-bathroom-concert-p10.mp4",
+        "poster": "/ai-image-generation/mint-shower-speaker-bathroom-concert-640.webp"
+      },
+      {
+        "path": "coreTools.items[1].video.src",
+        "src": "/ai-video-generation/sealed-box-order-unboxing.mp4",
+        "previewSrc": "/ai-video-generation/sealed-box-order-unboxing-p10.mp4",
+        "poster": "/assets/sites/site_aidreamcapes/examples/hub-playback/sealed-box-order-unboxing.webp"
+      },
+      {
+        "path": "coreTools.items[2].video.src",
+        "src": "/ai-video-generation/desk-lamp-switches-on.mp4",
+        "previewSrc": "/ai-video-generation/desk-lamp-switches-on-p10.mp4",
+        "poster": "/ai-image-generation/k1-product-videos-picker-lamp-640.webp"
+      },
+      {
+        "path": "coreTools.items[3].video.src",
+        "src": "/ai-video-generation/indoor-entryway-greeting.mp4",
+        "previewSrc": "/ai-video-generation/indoor-entryway-greeting-p10.mp4",
+        "poster": "/ai-image-generation/actors/ari-640.webp"
+      },
+      {
+        "path": "platforms.items[0].video.src",
+        "src": "/ai-video-generation/skincare-gift-set-unbox-routine-p10.mp4",
+        "previewSrc": null,
+        "poster": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/skincare-gift-set-unbox-routine-640--640.webp"
+      },
+      {
+        "path": "platforms.items[1].video.src",
+        "src": "/ai-video-generation/everyday-lipstick-vanity-check-p10.mp4",
+        "previewSrc": null,
+        "poster": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/everyday-lipstick-vanity-check-640--640.webp"
+      },
+      {
+        "path": "platforms.items[2].video.src",
+        "src": "/ai-video-generation/green-cleanser-black-friday-deal-p10.mp4",
+        "previewSrc": null,
+        "poster": "/assets/sites/site_aidreamcapes/v2-responsive/ai-image-generation/green-cleanser-black-friday-deal-640--640.webp"
+      },
+      {
+        "path": "cases.items[0].video.src",
+        "src": "/ai-video-generation/serum-nightly-glow-p10.mp4",
+        "previewSrc": null,
+        "poster": "/ai-image-generation/teams1-home-r1-ad-640.webp"
+      },
+      {
+        "path": "cases.items[1].video.src",
+        "src": "/ai-video-generation/candle-cozy-gift-p10.mp4",
+        "previewSrc": null,
+        "poster": "/ai-image-generation/teams1-home-r2-ad-640.webp"
+      },
+      {
+        "path": "cases.items[2].video.src",
+        "src": "/ai-video-generation/supplement-morning-routine-p10.mp4",
+        "previewSrc": null,
+        "poster": "/ai-image-generation/teams1-home-r3-ad-640.webp"
+      },
+      {
+        "path": "cases.items[3].video.src",
+        "src": "/ai-video-generation/sneakers-every-day-p10.mp4",
+        "previewSrc": null,
+        "poster": "/ai-image-generation/teams1-home-r4-ad-640.webp"
+      }
+    ],
+    "links": [
+      {
+        "label": "From Photo",
+        "href": "/app/create/tool/video-ads/creator#step-video",
+        "path": "hero.tabs[0].ctaHref"
+      },
+      {
+        "label": "From Product URL",
+        "href": "/app/create/url-to-video",
+        "path": "hero.tabs[1].ctaHref"
+      },
+      {
+        "label": "From Text Idea",
+        "href": "/app/create/text-to-video",
+        "path": "hero.tabs[2].ctaHref"
+      },
+      {
+        "label": "Image to Video",
+        "href": "/ai-video-generation/image-to-video",
+        "path": "coreTools.items[0].href"
+      },
+      {
+        "label": "URL to Video",
+        "href": "/ai-video-generation/url-to-video",
+        "path": "coreTools.items[1].href"
+      },
+      {
+        "label": "Text to Video",
+        "href": "/ai-video-generation/text-to-video",
+        "path": "coreTools.items[2].href"
+      },
+      {
+        "label": "Spokesperson / AI Video",
+        "href": "/ai-video-generation/spokesperson-video",
+        "path": "coreTools.items[3].href"
+      },
+      {
+        "label": "All 8 Video Tools",
+        "href": "/ai-video-generation",
+        "path": "coreTools.moreLinks[0].href"
+      },
+      {
+        "label": "All 8 Image Tools",
+        "href": "/ai-image-generation",
+        "path": "coreTools.moreLinks[1].href"
+      },
+      {
+        "label": "Pick a Real-Life Scene Before You Create",
+        "href": "/ai-actors",
+        "path": "scenes.libraryHref"
+      },
+      {
+        "label": "scenes.actors[0]",
+        "href": "/ai-actors/ari",
+        "path": "scenes.actors[0].detailHref"
+      },
+      {
+        "label": "scenes.actors[0]",
+        "href": "/app/create/tool/spokesperson-video#step-video",
+        "path": "scenes.actors[0].createHref"
+      },
+      {
+        "label": "scenes.actors[1]",
+        "href": "/ai-actors/mila",
+        "path": "scenes.actors[1].detailHref"
+      },
+      {
+        "label": "scenes.actors[1]",
+        "href": "/app/create/tool/spokesperson-video#step-video",
+        "path": "scenes.actors[1].createHref"
+      },
+      {
+        "label": "scenes.actors[2]",
+        "href": "/ai-actors/omar",
+        "path": "scenes.actors[2].detailHref"
+      },
+      {
+        "label": "scenes.actors[2]",
+        "href": "/app/create/tool/spokesperson-video#step-video",
+        "path": "scenes.actors[2].createHref"
+      },
+      {
+        "label": "scenes.actors[3]",
+        "href": "/ai-actors/tess",
+        "path": "scenes.actors[3].detailHref"
+      },
+      {
+        "label": "scenes.actors[3]",
+        "href": "/app/create/tool/spokesperson-video#step-video",
+        "path": "scenes.actors[3].createHref"
+      },
+      {
+        "label": "scenes.actors[4]",
+        "href": "/ai-actors/anika",
+        "path": "scenes.actors[4].detailHref"
+      },
+      {
+        "label": "scenes.actors[4]",
+        "href": "/app/create/tool/spokesperson-video#step-video",
+        "path": "scenes.actors[4].createHref"
+      },
+      {
+        "label": "Hook First, Captions Selling",
+        "href": "/platforms/tiktok-ads",
+        "path": "platforms.items[0].href"
+      },
+      {
+        "label": "Soft-Light Aesthetic Reels",
+        "href": "/platforms/instagram-ads",
+        "path": "platforms.items[1].href"
+      },
+      {
+        "label": "Offer-First Feed Ads",
+        "href": "/platforms/facebook-ads",
+        "path": "platforms.items[2].href"
+      },
+      {
+        "label": "Beauty & Skincare",
+        "href": "/industries/beauty-skincare",
+        "path": "platforms.industries[0].href"
+      },
+      {
+        "label": "Fashion & Clothing",
+        "href": "/industries/fashion-clothing",
+        "path": "platforms.industries[1].href"
+      },
+      {
+        "label": "Electronics",
+        "href": "/industries/electronics",
+        "path": "platforms.industries[2].href"
+      },
+      {
+        "label": "Home & Living",
+        "href": "/industries/home-living",
+        "path": "platforms.industries[3].href"
+      },
+      {
+        "label": "Food & Drinks",
+        "href": "/industries/food-drinks",
+        "path": "platforms.industries[4].href"
+      },
+      {
+        "label": "Jewelry & Accessories",
+        "href": "/industries/jewelry-accessories",
+        "path": "platforms.industries[5].href"
+      },
+      {
+        "label": "Footwear",
+        "href": "/industries/shoes",
+        "path": "platforms.industries[6].href"
+      },
+      {
+        "label": "Health & Fitness",
+        "href": "/industries/health-wellness",
+        "path": "platforms.industries[7].href"
+      },
+      {
+        "label": "From One Product Photo to a Scroll-Stopping Ad",
+        "href": "/inspiration",
+        "path": "cases.moreHref"
+      },
+      {
+        "label": "Start creating",
+        "href": "/app/create",
+        "path": "cta.href"
+      },
+      {
+        "label": "AI Image Generator",
+        "href": "/ai-image-generation",
+        "path": "related.links[0].href"
+      },
+      {
+        "label": "AI Actors Library",
+        "href": "/ai-actors",
+        "path": "related.links[1].href"
+      },
+      {
+        "label": "Video Templates",
+        "href": "/templates/video",
+        "path": "related.links[2].href"
+      },
+      {
+        "label": "Pricing & Credits",
+        "href": "/pricing",
+        "path": "related.links[3].href"
+      },
+      {
+        "label": "How-to Guides",
+        "href": "/guides",
+        "path": "related.links[4].href"
+      },
+      {
+        "label": "White Background Photos",
+        "href": "/ai-image-generation/white-background-photos",
+        "path": "related.links[5].href"
+      }
+    ]
+  }
+}
