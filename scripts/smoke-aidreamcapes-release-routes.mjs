@@ -433,54 +433,56 @@ if (legacyQueryLinks || nextHashLinks) {
   checks.push("home: no legacy query workspace links");
 }
 
-// ---- Homepage modules open their own public pages (2026-11-05) -------------
+// ---- Homepage actor, platform and related modules open public pages ----
 //
-// Scene cards, platform cards and seller example copy blocks are plain SSR
-// links: no query string, no fragment, no workspace payload on the card itself.
+// The redesigned homepage uses featured actor cards, platform cards and a
+// related-tools strip. Every public card/link carries a plain SSR path: no
+// query string, no fragment and no inert workspace payload.
 {
-  const sceneAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*hx-scene-card[^"']*["'][^>]*>/gi)].map((match) => match[0]);
-  assert.equal(sceneAnchors.length, 6, `home: expected 6 scene card links, found ${sceneAnchors.length}`);
-  const scenePages = new Map();
-  for (const anchor of sceneAnchors) {
-    const pathname = assertCardOpensDetailPage("home scene card", anchor);
-    const slug = pathname.match(MEDIA_DETAIL_RE)?.[2] ?? pathname.match(INDUSTRY_DETAIL_RE)?.[2];
-    assert.ok(slug, `home scene card: unexpected detail path (${pathname})`);
-    scenePages.set(slug, pathname);
+  const actorAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*\bhr-actor-link\b[^"']*["'][^>]*>/gi)].map((match) => match[0]);
+  assert.equal(actorAnchors.length, 5, `home: expected 5 featured actor links, found ${actorAnchors.length}`);
+  const actorPages = new Map();
+  for (const anchor of actorAnchors) {
+    const pathname = assertCardOpensDetailPage("home featured actor", anchor);
+    assert.match(pathname, FLAT_ACTOR_RE, `home featured actor: unexpected detail path (${pathname})`);
+    actorPages.set(pathname, true);
   }
-  assert.equal(scenePages.size, 6, "home: scene cards must open six distinct detail pages");
-  for (const [slug, pathname] of scenePages) await expectDetailPage(pathname, { kind: "video", slug });
-  checks.push(`home: ${scenePages.size} scene cards open their own detail pages`);
+  assert.equal(actorPages.size, 5, "home: featured actor cards must open five distinct actor pages");
+  for (const pathname of actorPages.keys()) await expectPage(pathname, ["AIVideosUGC"]);
+  assert.match(homeHtml, /href="\/ai-actors"/, "home: missing full actor library link");
+  checks.push(`home: ${actorPages.size} featured actor cards open their actor pages`);
 
-  const sellerAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["']v-show-body["'][^>]*>/gi)].map((match) => match[0]);
-  assert.equal(sellerAnchors.length, 4, `home: expected 4 seller example links, found ${sellerAnchors.length}`);
-  const sellerPages = new Map();
-  for (const anchor of sellerAnchors) {
-    const pathname = assertCardOpensDetailPage("home seller example", anchor);
-    const slug = pathname.match(MEDIA_DETAIL_RE)?.[2] ?? pathname.match(INDUSTRY_DETAIL_RE)?.[2];
-    assert.ok(slug, `home seller example: unexpected detail path (${pathname})`);
-    sellerPages.set(slug, pathname);
-  }
-  assert.equal(sellerPages.size, 4, "home: seller examples must open four distinct detail pages");
-  for (const [slug, pathname] of sellerPages) await expectDetailPage(pathname, { kind: "video", slug });
-  checks.push(`home: ${sellerPages.size} seller examples open their own detail pages`);
+  const caseCards = [...homeHtml.matchAll(/<article\b[^>]*\bclass=["'][^"']*\bhr-case-card\b[^"']*["'][^>]*>/gi)].map((match) => match[0]);
+  assert.equal(caseCards.length, 4, `home: expected 4 seller example cards, found ${caseCards.length}`);
+  assert.match(homeHtml, /href="\/inspiration"/, "home: seller examples must link to /inspiration");
+  checks.push(`home: ${caseCards.length} seller example cards and inspiration link`);
 
-  const platformAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*hx-pf-selected[^"']*["'][^>]*>/gi)].map((match) => match[0]);
-  assert.equal(platformAnchors.length, 3, `home: expected 3 selected-platform label links, found ${platformAnchors.length}`);
+  const platformCards = [...homeHtml.matchAll(/<article\b[^>]*\bclass=["'][^"']*\bhr-platform-card\b[^"']*["'][^>]*>[\s\S]*?<\/article>/gi)].map((match) => match[0]);
+  assert.equal(platformCards.length, 3, `home: expected 3 platform cards, found ${platformCards.length}`);
   const platformPaths = new Set();
-  for (const anchor of platformAnchors) {
+  for (const card of platformCards) {
+    const anchor = card.match(/<a\b[^>]*\bhref=["'][^"']+["'][^>]*>/i)?.[0] ?? "";
     const href = anchorHref(anchor);
     const parsed = sitePath(href);
-    assert.ok(parsed, `home selected-platform label: href is not a path (${href})`);
-    assert.equal(parsed.query, "", `home selected-platform label: href carries a query string (${href})`);
-    assert.equal(parsed.hash, "", `home selected-platform label: href carries a fragment (${href})`);
-    assert.doesNotMatch(anchor, /\bdata-workspace-entry=/i, `home selected-platform label: href carries a workspace payload (${href})`);
-    assert.match(parsed.pathname, /^\/platforms\/[a-z0-9-]+$/, `home selected-platform label: not a platform directory page (${href})`);
+    assert.ok(parsed, `home platform card: href is not a path (${href})`);
+    assert.equal(parsed.query, "", `home platform card: href carries a query string (${href})`);
+    assert.equal(parsed.hash, "", `home platform card: href carries a fragment (${href})`);
+    assert.doesNotMatch(anchor, /\bdata-workspace-entry=/i, `home platform card: href carries a workspace payload (${href})`);
+    assert.match(parsed.pathname, /^\/platforms\/[a-z0-9-]+$/, `home platform card: not a platform directory page (${href})`);
     platformPaths.add(parsed.pathname);
   }
-  assert.equal(platformPaths.size, 3, "home: selected-platform labels must open three distinct platform pages");
-  assert.equal([...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*hx-pf-card[^"']*["'][^>]*>/gi)].length, 0, "home: platform cards must stay select buttons, not links");
-  for (const path of platformPaths) await expectPage(path, ["AIVideosUGC"]);
-  checks.push(`home: ${platformPaths.size} selected-platform labels open their platform directory pages`);
+  assert.equal(platformPaths.size, 3, "home: platform cards must open three distinct platform pages");
+  for (const pathname of platformPaths) await expectPage(pathname, ["AIVideosUGC"]);
+  checks.push(`home: ${platformPaths.size} platform cards open their platform directory pages`);
+
+  const relatedAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*\bhr-related-card\b[^"']*["'][^>]*>/gi)].map((match) => match[0]);
+  assert.equal(relatedAnchors.length, 6, `home: expected 6 related-tool links, found ${relatedAnchors.length}`);
+  for (const anchor of relatedAnchors) {
+    const href = anchorHref(anchor);
+    const parsed = sitePath(href);
+    assert.ok(parsed && !parsed.query && !parsed.hash, `home related-tool link: unexpected href (${href})`);
+  }
+  checks.push(`home: ${relatedAnchors.length} related-tool links carry plain paths`);
 }
 
 const { response: sitemapIndexResponse, html: sitemapIndexXml } = await getText("/sitemap.xml");
