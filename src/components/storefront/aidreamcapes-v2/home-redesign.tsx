@@ -61,6 +61,7 @@ function RelatedIcon({ index }: { index: number }) {
 
 export function HomeRedesign({ data, redesign, r }: Props) {
   const hero = redesign.hero;
+  const heroTrust = hero.trust.filter((item) => !item.toLowerCase().includes("exact credit cost"));
   const core = redesign.coreTools;
   const scenes = redesign.scenes;
   const steps = redesign.steps;
@@ -120,7 +121,7 @@ export function HomeRedesign({ data, redesign, r }: Props) {
               </div>
             </div>
             <p className="hr-hero-note">Exact credit cost shown before generating.</p>
-            <ul className="hr-hero-trust">{hero.trust.map((item) => <li key={item}>{item}</li>)}</ul>
+            <ul className="hr-hero-trust">{heroTrust.map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
           <div className="hr-hero-art">
             <div className="hr-hero-pair">
