@@ -1,4 +1,4 @@
-import { AIDREAMCAPES_V2_CARD_CSS, AIDREAMCAPES_V2_CSS, AIDREAMCAPES_V2_FRESH_CSS, AIDREAMCAPES_V2_HOME_CSS, AIDREAMCAPES_V2_VIDEO_HUB_CSS, AIDREAMCAPES_V2_VISUAL_CSS, AIDREAMCAPES_V2_VISUAL_CSS_POLISH, aidreamcapesV2ThemeCssEtag } from "@/components/storefront/aidreamcapes-v2/styles";
+import { AIDREAMCAPES_V2_CARD_CSS, AIDREAMCAPES_V2_CATEGORY_CSS, AIDREAMCAPES_V2_CSS, AIDREAMCAPES_V2_FRESH_CSS, AIDREAMCAPES_V2_HOME_CSS, AIDREAMCAPES_V2_VIDEO_HUB_CSS, AIDREAMCAPES_V2_VISUAL_CSS, AIDREAMCAPES_V2_VISUAL_CSS_POLISH, aidreamcapesV2ThemeCssEtag } from "@/components/storefront/aidreamcapes-v2/styles";
 
 export const dynamic = "force-static";
 
@@ -8,7 +8,8 @@ const css = AIDREAMCAPES_V2_CSS
   + AIDREAMCAPES_V2_VISUAL_CSS
   + AIDREAMCAPES_V2_VISUAL_CSS_POLISH
   + AIDREAMCAPES_V2_FRESH_CSS
-  + AIDREAMCAPES_V2_VIDEO_HUB_CSS;
+  + AIDREAMCAPES_V2_VIDEO_HUB_CSS
+  + AIDREAMCAPES_V2_CATEGORY_CSS;
 
 /** The Aidreamcapes v2 theme ships as one static stylesheet instead of inline
  * <style> payloads: server-rendered inline styles inside client boundaries get

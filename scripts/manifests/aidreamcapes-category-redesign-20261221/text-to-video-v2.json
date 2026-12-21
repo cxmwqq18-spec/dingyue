@@ -1,0 +1,330 @@
+{
+  "eyebrow": "TEXT TO VIDEO · 7 UNIFIED STYLES",
+  "h1": "Text to Video AI Generator for Product Stories",
+  "lead": "Start from a single sentence—no studio shoot required. Pick one of 7 workspace video styles, preview your exact credit cost, and generate polished clips ready for ads or launches.",
+  "breadcrumbs": [
+    {
+      "label": "Home",
+      "href": "/"
+    },
+    {
+      "label": "AI Video Generation",
+      "href": "/ai-video-generation"
+    },
+    {
+      "label": "Text to Video",
+      "href": "/ai-video-generation/text-to-video"
+    }
+  ],
+  "heroImages": {
+    "main": {
+      "src": "/ai-image-generation/img1-video-hub-hero-beauty-r1-640.webp",
+      "alt": "Woman in a white bathrobe holding coral lipstick in soft morning light"
+    },
+    "inset": {
+      "src": "/ai-image-generation/k1-product-videos-template-table-lamp-640.webp",
+      "alt": "Table lamp on a desk by a window in warm evening light"
+    },
+    "badge": "7 unified styles",
+    "caption": "Daily Routine · Beauty / Moody Launch · Home & Gift"
+  },
+  "promptBox": {
+    "label": "Describe your video idea",
+    "placeholder": "Describe your product, setting, and mood in one clear sentence…",
+    "styles": [
+      {
+        "id": "higgsfield-ugc-product-local",
+        "label": "Product Showcase Video",
+        "prompt": "Warm sunlit vanity: a creator picks up a coral lipstick, shows the shade on the back of her hand, and ends on a clean close-up of the tube."
+      },
+      {
+        "id": "higgsfield-ugc-review-local",
+        "label": "Product Review Video",
+        "prompt": "Natural daylight review: a creator ties gray knit sneakers on a wooden bench and shares one honest line about all-day comfort."
+      },
+      {
+        "id": "higgsfield-ugc-tutorial-local",
+        "label": "How-To Demo Video",
+        "prompt": "Step-by-step desk demo: lift black wireless earbuds from their case, pair them beside a laptop, and show each step clearly."
+      },
+      {
+        "id": "higgsfield-ugc-unboxing-local",
+        "label": "Unboxing Video",
+        "prompt": "Hands open a kraft gift box by a sunlit window and lift out a ceramic candle, holding on the warm first impression."
+      },
+      {
+        "id": "higgsfield-ugc-try-on-local",
+        "label": "Clothing Try-On",
+        "prompt": "Mirror-side try-on in soft window light: show a canvas tote and layered outfit from three angles with natural movement."
+      },
+      {
+        "id": "higgsfield-brand-film-local",
+        "label": "Brand Story Video",
+        "prompt": "Slow dolly-in by a sunlit window as hands lift a ceramic candle from kraft paper, warm golden light and a calm launch mood."
+      },
+      {
+        "id": "higgsfield-ugc-website-local",
+        "label": "Website Demo Video",
+        "prompt": "Screen-led website demo: open on the product landing page, highlight the core offer, and finish on a clear call to action."
+      }
+    ],
+    "submitLabel": "Generate video",
+    "href": "/app/create/text-to-video",
+    "note": "Exact credit cost shown before you generate · 9:16, 1:1, or 16:9"
+  },
+  "sections": [
+    {
+      "kind": "cards",
+      "id": "text-to-video-creative-directions",
+      "eyebrow": "Creative Directions",
+      "title": "A Few Words. Four Distinct Video Outputs.",
+      "lead": "Start with accurate product facts, a mood, or one sentence about the customer moment you want to show. Each direction pairs a clear input prompt with a paced shot plan—zero duplicated stock photos.",
+      "items": [
+        {
+          "title": "Daily Routine",
+          "body": "\"Morning bathroom light, woman holds coral lipstick for a natural 1-line routine hook.\" Built for paid beauty reels and first-impression testimonials that open on an authentic morning moment.",
+          "badge": "9:16 · 15s",
+          "ratio": "portrait",
+          "image": {
+            "src": "/ai-image-generation/im03-home-picker-lipstick-r1-640.webp",
+            "alt": "Coral lipstick product close-up for a morning beauty routine video"
+          }
+        },
+        {
+          "title": "Product Detail",
+          "body": "\"Close-up of hands tying gray knit sneakers on a wood bench in crisp daylight.\" Spotlights knit texture, fit, and everyday motion so shoppers notice quality in the first few seconds.",
+          "badge": "1:1 · 10s",
+          "image": {
+            "src": "/ai-image-generation/q12-guide-product-photo-tips-shoe-640.webp",
+            "alt": "Gray knit sneaker shown in a detail-focused scene"
+          }
+        },
+        {
+          "title": "Everyday Essentials",
+          "body": "\"Minimal oak desk beside laptop, fingers lifting black earbuds into sharp focus.\" Places compact tech inside a familiar workday setting for clean carousel ads and storefront embeds.",
+          "badge": "1:1 · 12s",
+          "image": {
+            "src": "/ai-image-generation/im03-home-picker-earbuds-r1-640.webp",
+            "alt": "Black wireless earbuds on an oak desk beside a laptop"
+          }
+        },
+        {
+          "title": "Moody Launch",
+          "body": "\"Hands unbox a ceramic candle from kraft paper by a sunlit winter window.\" Sets warm seasonal atmosphere for holiday gift drops, launch announcements, and wide hero banners.",
+          "badge": "16:9 · 15s",
+          "image": {
+            "src": "/ai-image-generation/f13-r10-occ-holidays-unboxing-candle-640.webp",
+            "alt": "Hands unboxing a ceramic candle from a kraft gift box by a sunlit window"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "cards",
+      "id": "text-to-video-why-text",
+      "eyebrow": "Built Around Creative Control",
+      "title": "Why Sellers Build Stories From Text",
+      "lead": "Move from raw product facts to a polished product story while keeping every scene beat, creative angle, and pacing decision editable before you render.",
+      "items": [
+        {
+          "title": "Editable Storyboard Beats",
+          "body": "Plan the opening hook, product proof scene, and closing call to action before committing credits to a full render. Rewrite any beat description, swap the setting, or reorder shots to match the message your buyers expect to see first."
+        },
+        {
+          "title": "Choose Takes & Shape the Sequence",
+          "body": "Test more than one creative opening from the same product brief instead of guessing which angle holds attention. Compare generated takes side by side, keep the strongest visual moments, and assemble a sequence that reads clearly on every placement."
+        },
+        {
+          "title": "Brief Stays in the Conversation",
+          "body": "Keep accurate product facts, target audience context, tone, and offer details anchored inside one brief as you iterate. Adjust pacing, wording, or camera framing without restarting from a blank page whenever a launch priority changes."
+        }
+      ]
+    },
+    {
+      "kind": "steps",
+      "id": "text-to-video-how-it-works",
+      "eyebrow": "How it works",
+      "title": "From Idea to Finished Video in 3 Simple Steps",
+      "lead": "No storyboard clutter—just write one clear prompt, choose your style, and check credits before rendering.",
+      "items": [
+        {
+          "title": "Write Idea or Pick Template",
+          "body": "Describe your product, setting, and mood in plain English—or start from a ready-made creative template.",
+          "image": {
+            "src": "/ai-image-generation/im03-home-picker-bottle-r1-640.webp",
+            "alt": "Product photo used to start a written video brief"
+          }
+        },
+        {
+          "title": "Pick Style & Optimize",
+          "body": "Select from the 7 unified styles, run 1-click prompt polish, and pick 9:16, 1:1, or 16:9 ratio.",
+          "image": {
+            "src": "/ai-image-generation/example-07-640.webp",
+            "alt": "White travel mug on a kitchen counter used as a template preview"
+          }
+        },
+        {
+          "title": "Review Cost & Generate",
+          "body": "Confirm your credit cost upfront, review the finished clip in Library, and download watermark-free.",
+          "image": {
+            "src": "/ai-image-generation/actors/ravi-640.webp",
+            "alt": "Studio presenter clip ready for review"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "cards",
+      "id": "text-to-video-aspect-ratios",
+      "eyebrow": "Every Placement Frame",
+      "title": "Preview the Story in Three Aspect Ratios",
+      "lead": "Write one brief and output cleanly framed cuts for vertical feeds, square carousels, or wide hero banners.",
+      "items": [
+        {
+          "title": "9:16 Vertical",
+          "body": "TikTok, Instagram Reels, YouTube Shorts — full-screen mobile framing.",
+          "badge": "9:16",
+          "ratio": "portrait",
+          "image": {
+            "src": "/ai-image-generation/actors/jon-640.webp",
+            "alt": "Presenter on an outdoor walkway framed for 9:16 vertical video"
+          }
+        },
+        {
+          "title": "1:1 Square",
+          "body": "Meta feed carousels & product detail embeds — balanced centered product.",
+          "badge": "1:1",
+          "image": {
+            "src": "/ai-image-generation/q1-home-picker-mask-640.webp",
+            "alt": "Green face cream in an open jar centered for a 1:1 square product frame"
+          }
+        },
+        {
+          "title": "16:9 Landscape",
+          "body": "Homepage hero loops, YouTube pre-roll & launch decks with wide room.",
+          "badge": "16:9",
+          "image": {
+            "src": "/ai-image-generation/k1-product-videos-template-coffee-maker-640.webp",
+            "alt": "Hands demonstrate a compact coffee maker in a bright kitchen for a 16:9 landscape frame"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "cards",
+      "id": "text-to-video-audiences",
+      "eyebrow": "Built for Your Workflow",
+      "title": "Made for the Way You Create",
+      "items": [
+        {
+          "title": "DTC Brands",
+          "body": "Build product-led launch stories and outdoor lifestyle concepts from real product details—ship fresh ad hooks for every drop without booking a new shoot.",
+          "badge": "BRAND TEAMS",
+          "image": {
+            "src": "/ai-image-generation/p-pack-r1.webp",
+            "alt": "Hot sauce bottles in a wooden gift crate prepared for a product launch video"
+          }
+        },
+        {
+          "title": "Online Shops",
+          "body": "Turn clean catalog items like canvas totes or home goods into scroll-stopping story videos straight from a clear brief written for Shopify and Amazon shoppers.",
+          "badge": "SHOPIFY & AMAZON",
+          "image": {
+            "src": "/ai-image-generation/gen2guide-white-background-canvas-tote-640.webp",
+            "alt": "Canvas tote bag on a white background for an online shop story video"
+          }
+        },
+        {
+          "title": "Agencies",
+          "body": "Develop multiple creative directions, visual moods, and presenter openings around client briefs so teams can review takes before committing production budget.",
+          "badge": "CLIENT BRIEFS",
+          "image": {
+            "src": "/ai-image-generation/actors/dev-640.webp",
+            "alt": "AI presenter in a home setting for an agency campaign idea"
+          }
+        },
+        {
+          "title": "Creators",
+          "body": "Shape one written hook into testable video scenes, compare alternate versions side by side, and export the cut that matches your channel voice and pacing.",
+          "badge": "SOLO CREATORS",
+          "image": {
+            "src": "/ai-image-generation/actors/omar-640.webp",
+            "alt": "AI presenter in a workplace setting for a creator-led product story"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "faq",
+      "id": "text-to-video-faq",
+      "eyebrow": "Your questions, answered",
+      "title": "Text to video, explained.",
+      "lead": "A little clarity before your next creative brief.",
+      "items": [
+        {
+          "q": "How do I turn text into a product video?",
+          "a": "Start with product facts, photos and a written brief. Edit the storyboard, generate selected shots, compare versions and assemble your video. Review the result before downloading."
+        },
+        {
+          "q": "Can I edit the storyboard?",
+          "a": "Yes. Review scene descriptions and refine the order and creative direction before generating selected shots."
+        },
+        {
+          "q": "Can I compare different versions?",
+          "a": "Yes. Compare generated versions for selected shots and choose the takes that fit your brief."
+        },
+        {
+          "q": "What should I include in my brief?",
+          "a": "Include accurate product facts, the intended audience, the main message and a description of the setting or visual direction."
+        },
+        {
+          "q": "When can I review the video?",
+          "a": "After choosing your shots and assembling the sequence, review the complete video before downloading it."
+        }
+      ]
+    }
+  ],
+  "cta": {
+    "title": "Your next video starts with a brief.",
+    "lead": "Bring one idea, pick one of 7 video styles, and generate a clip you can review before download.",
+    "href": "/app/create/text-to-video",
+    "label": "Start with a prompt"
+  },
+  "related": {
+    "eyebrow": "Related Tools",
+    "title": "Keep building your creative toolkit.",
+    "lead": "Start from a photo, store link, or built-in presenter whenever you need another video format.",
+    "links": [
+      {
+        "label": "Image to Video",
+        "href": "/ai-video-generation/image-to-video",
+        "description": "Animate an existing product photo"
+      },
+      {
+        "label": "URL to Video",
+        "href": "/ai-video-generation/url-to-video",
+        "description": "Build a video brief from a store link"
+      },
+      {
+        "label": "Video Ads (UGC)",
+        "href": "/ai-video-generation/video-ads",
+        "description": "Creator-style hooks for TikTok & Meta"
+      },
+      {
+        "label": "Spokesperson Video",
+        "href": "/ai-video-generation/spokesperson-video",
+        "description": "Put an AI actor on camera with your script"
+      },
+      {
+        "label": "AI Actors Library",
+        "href": "/ai-actors",
+        "description": "53 built-in presenters in real rooms"
+      },
+      {
+        "label": "AI Twin Preview",
+        "href": "/ai-video-generation/ai-twin",
+        "description": "Consistent authorized brand presenter"
+      }
+    ]
+  }
+}

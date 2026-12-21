@@ -1,0 +1,17 @@
+{
+  "siteId": "site_aidreamcapes",
+  "codeCommit": "5bae584b3c3f83ca7558127ac878b158a9878b95",
+  "backup": "aivideosugc-category-pages-20261221-191416",
+  "pages": {
+    "/ai-video-generation": "871481c4b5038f6e2d89aeb529c3882b7ba6dbbecce4d498a7a765637e1c748a",
+    "/ai-video-generation/image-to-video": "eb603c4ee56f652eb8c6d207b07b382a832325466ba8e734cb7ceac2103a8b04",
+    "/ai-video-generation/url-to-video": "7d08b984caf42e5648d49af4aa61919023b4aba97946458bf03d42fe4b609181",
+    "/ai-video-generation/video-ads": "a2718bbcec09acc45acd75a54a013ec083cb6aa0ca18d2bb8e225d7082c48bbd",
+    "/ai-video-generation/product-video": "f82cbc35567f144811399c2239b8c9266ce769a22eb0362e9ffb3308ee5a57d5",
+    "/ai-video-generation/before-after-video": "f7951baf9b7e4bc3c3dc0c4481c11a04c226b4b59f4f161903f722329a474413",
+    "/ai-video-generation/spokesperson-video": "2f6048b2e3bb0ae982d19d08e807970c39cccfc3151731cc73f063f5517ff973",
+    "/ai-video-generation/text-to-video": "0dbca660d6e3f3ef35a7f95eceb6dec17a75b2c96a54c7863e772326875645e8",
+    "/ai-video-generation/ai-twin": "117c8f6392a84b1f05c33724c85fd7ce1f1c01af461189c880f031cf8d34cd62",
+    "/ai-actors": "82fc88519d17160673f1a741019bea4fe97d5dafe52278e129ba7748aa4bb030"
+  }
+}

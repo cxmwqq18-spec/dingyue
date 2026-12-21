@@ -46,6 +46,7 @@ import type { HomeBrandTool, HomeBrandToolsDemo } from "./home-brand-tools-types
 import { AIDREAMCAPES_V2_ACTOR_CARD_SIZES } from "./image-sizes";
 import { AidreamcapesDirectoryLanding } from "./directory-landings";
 import { AboutCompanyPage, type AboutCompanyData } from "./about-company";
+import { CatalogCardsSection, DirectoryLandingV2, HeroModes, type V2CategoryCardsBlock, type V2DirectoryRedesignData, type V2HeroMode } from "./category-redesign";
 
 export const AIDREAMCAPES_V2_SECTION_TYPE = "aidreamcapes_v2_page";
 
@@ -443,6 +444,7 @@ function ToolPage({ data, r }: Props) {
   const pairs = list<{ before: V2Image; after: V2Image }>(data.pairs);
   const maker = data.maker as V2Maker;
   const visual = data.visual as V2Visual | undefined;
+  const heroModes = data.heroModes as V2HeroMode[] | undefined;
   const relatedGroups = list<{ title: string; links: { label: string; href: string }[] }>(data.relatedGroups);
   const relatedLinks = list<{ label: string; href: string }>(data.relatedLinks);
   const video = data.group === "video";
@@ -454,7 +456,7 @@ function ToolPage({ data, r }: Props) {
   if (visual) {
     const heroBlock = <>
       <Crumbs items={data.breadcrumbs} r={r} />
-      <PageHero eyebrow={data.eyebrow} lead={data.lead} quick={<QuickStart href={maker.href} label={maker.cta} r={r} />} right={photoHub ? <Collage cards={hero.cards ?? []} r={r} /> : heroMedia ? <HeroMedia fallbackAlt={String(data.h1 ?? "")} media={heroMedia} r={r} /> : hero.single ? <Single fallbackAlt={String(data.h1 ?? "")} image={hero.single} r={r} /> : <Collage cards={hero.cards ?? []} r={r} />} title={data.h1}>
+      <PageHero eyebrow={data.eyebrow} lead={data.lead} quick={<QuickStart href={maker.href} label={maker.cta} r={r} />} right={heroModes?.length ? <HeroModes modes={heroModes} r={r} /> : photoHub ? <Collage cards={hero.cards ?? []} r={r} /> : heroMedia ? <HeroMedia fallbackAlt={String(data.h1 ?? "")} media={heroMedia} r={r} /> : hero.single ? <Single fallbackAlt={String(data.h1 ?? "")} image={hero.single} r={r} /> : <Collage cards={hero.cards ?? []} r={r} />} title={data.h1}>
         <Maker note={text(data.startNote)} maker={maker} r={r} />
         {actorScenePicker ? <ActorScenePanel pageId={data.id} picker={actorScenePicker} r={r} /> : null}
       </PageHero>
@@ -463,7 +465,7 @@ function ToolPage({ data, r }: Props) {
     const actorScript: PageBlock = ["always", actorScenePicker ? <AidreamcapesV2ActorScenePicker /> : null];
     const siblings: PageBlock = ["related", list<V2Tool>(data.siblings).length ? <Section eyebrow="Explore related tools" title="Explore related tools"><ToolRow r={r} tools={list<V2Tool>(data.siblings)} /></Section> : null];
     const scenarios: PageBlock = ["seller_scenarios", sellerScenarios ? <SellerScenarioSection scenarios={sellerScenarios} r={r} /> : null];
-    const faq: PageBlock = ["faq", <Faq guideLink={faqGuideLink(data.guideLink)} items={data.faq} title={visual.titles?.faq?.h2 ?? `Questions about ${data.label}`} r={r} />];
+    const faq: PageBlock = ["faq", <Faq collapsible={data.faqCollapsible === true} guideLink={faqGuideLink(data.guideLink)} initialVisible={numberField(data.faqInitialVisible, 8)} items={data.faq} title={visual.titles?.faq?.h2 ?? `Questions about ${data.label}`} r={r} />];
     const tail: PageBlock[] = [
       ["related", <RelatedLinksSection lead={text(data.relatedLead) || undefined} links={relatedLinks} r={r} title={text(data.relatedH2) || "Related Pages"} />],
       ["cta", <CtaBand href={maker.href} lead={ctaLead(data, "Upload a product photo and see the cost before you start.")} r={r} title={ctaTitle(data, `Make your first ${video ? "video" : "photo"} today`)} />]
@@ -492,6 +494,8 @@ function ToolPage({ data, r }: Props) {
       ["input", <VisualInput visual={visual} r={r} />],
       ["outputs", <VisualOutputs visual={visual} r={r} />],
       ["uses", <VisualUses visual={visual} r={r} />],
+      ["ad_formats", data.adFormats ? <CatalogCardsSection block={data.adFormats as V2CategoryCardsBlock} r={r} /> : null],
+      ["demo_gallery", data.demoGallery ? <CatalogCardsSection block={data.demoGallery as V2CategoryCardsBlock} r={r} /> : null],
       ["after", <VisualAfter visual={visual} r={r} />],
       ["limitations", <VisualLimitations visual={visual} />],
       ["examples", hideToolVideos ? null : <ExampleGallery examples={data.examples as V2Examples | undefined} lead={visual.titles?.examples?.lead} r={r} title={visual.titles?.examples?.h2} />],
@@ -501,7 +505,7 @@ function ToolPage({ data, r }: Props) {
   return (
     <>
       <Crumbs items={data.breadcrumbs} r={r} />
-      <PageHero eyebrow={data.eyebrow} lead={data.lead} quick={<QuickStart href={maker.href} label={maker.cta} r={r} />} right={heroMedia ? <HeroMedia fallbackAlt={String(data.h1 ?? "")} media={heroMedia} r={r} /> : hero.single ? <Single fallbackAlt={String(data.h1 ?? "")} image={hero.single} r={r} /> : <Collage cards={hero.cards ?? []} r={r} />} title={data.h1}>
+      <PageHero eyebrow={data.eyebrow} lead={data.lead} quick={<QuickStart href={maker.href} label={maker.cta} r={r} />} right={heroModes?.length ? <HeroModes modes={heroModes} r={r} /> : heroMedia ? <HeroMedia fallbackAlt={String(data.h1 ?? "")} media={heroMedia} r={r} /> : hero.single ? <Single fallbackAlt={String(data.h1 ?? "")} image={hero.single} r={r} /> : <Collage cards={hero.cards ?? []} r={r} />} title={data.h1}>
         <Maker note={text(data.startNote)} maker={maker} r={r} />
         {actorScenePicker ? <ActorScenePanel pageId={data.id} picker={actorScenePicker} r={r} /> : null}
       </PageHero>
@@ -955,88 +959,141 @@ const actorDirectoryCss = `
 
 function ActorDirectoryPage({ data, r }: Props) {
   const actors = list<V2ActorCard>(data.actors);
-  const scenes = list<string>(data.actorScenes);
   const genders = Array.from(new Set(actors.map((actor) => actor.gender))).sort();
   const ages = Array.from(new Set(actors.map((actor) => actor.age))).sort();
-  const uses = Array.from(new Set(actors.map((actor) => actor.use))).sort();
-  const categories = Array.from(new Set(actors.flatMap((actor) => Array.isArray(actor.goodAt) ? actor.goodAt.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : []))).sort();
   const howTo = list<V2Item>(data.howTo);
   const honesty = data.honesty as { h2: string; items: V2Item[] } | undefined;
   const cta = data.cta as { title: string; lead: string; href: string } | undefined;
   const relatedGroups = list<{ title: string; links: { label: string; href: string }[] }>(data.relatedGroups);
   const actorRelatedLinks = list<{ label: string; href: string }>(data.relatedLinks);
   const actorVisual = data.visual as V2Visual | undefined;
-  const filterOptions = [
-    { key: "scene", label: "Scene", values: scenes },
-    ...(categories.length ? [{ key: "category", label: "Product category", values: categories }] : []),
-    { key: "gender", label: "Gender", values: genders },
-    { key: "age", label: "Age range", values: ages },
-    { key: "use", label: "Best for", values: uses }
+  const hubs = [
+    { id: "all", label: "All Scenes" },
+    { id: "living", label: "Living Room & Home" },
+    { id: "kitchen", label: "Kitchen" },
+    { id: "office", label: "Office & Podcast" },
+    { id: "cafe", label: "Cafe" },
+    { id: "outdoor", label: "Outdoor & Park" },
+    { id: "gym", label: "Gym & Fitness" },
+    { id: "car", label: "Car & Travel" }
   ];
+  const hubForScene = (scene: string) => {
+    const value = scene.toLowerCase();
+    if (/kitchen/.test(value)) return "kitchen";
+    if (/office|podcast|interview|reporting|classroom|studio/.test(value)) return "office";
+    if (/cafe/.test(value)) return "cafe";
+    if (/gym|fitness|exercise|yoga/.test(value)) return "gym";
+    if (/car/.test(value)) return "car";
+    if (/outdoor|garden|beach|pool|shopping|sports|travel/.test(value)) return "outdoor";
+    return "living";
+  };
+  const actorHubIds = (actor: V2ActorCard) => {
+    const names = actorSceneNames(actor);
+    if (!names.length) names.push(actorDefaultScene(actor).scene);
+    return Array.from(new Set(names.map(hubForScene))).join("|");
+  };
+  const legacyScenes = list<{ label: string; href: string }>(data.legacySceneLinks);
+  const legacyAges = list<{ label: string; href: string }>(data.legacyAgeLinks);
+  const generatedSceneLinks = (legacyScenes.length ? legacyScenes : list<string>(data.actorScenes).map((scene) => ({ label: scene, href: `/ai-actors/scene/${scene.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` })));
+  const generatedAgeLinks = legacyAges.length ? legacyAges : ["20s", "30s", "40s", "50s", "60s+"].map((label) => ({ label, href: `/ai-actors/age-range/${label === "60s+" ? "60s-plus" : label}` }));
+  const directoryHeading = text(data.directoryH2) || "Cast by Scene, Gender, and Age";
   return <>
     <Crumbs items={data.breadcrumbs} r={r} />
-    <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1} />
-    <section className="actor-directory-section" aria-label="AI actor directory">
+    <PageHero eyebrow={data.eyebrow} lead={data.lead} title={data.h1}>
+      <div className="actor-hero-pills" aria-label="Jump to an actor scene">
+        {hubs.filter((hub) => hub.id !== "all").map((hub) => <a data-actor-hub-jump={hub.id} href="#actor-directory" key={hub.id}>{hub.label}</a>)}
+      </div>
+    </PageHero>
+    <section className="actor-directory-section" id="actor-directory" aria-label="AI actor directory">
       <div className="wrap">
-        <style>{actorDirectoryCss}</style>
+        <div className="sec-head actor-directory-head">
+          <div className="eyebrow">AI Actors Library</div>
+          <h2>{directoryHeading}</h2>
+          <p>Browse {actors.length} built-in AI actors by real-life scene, gender, and age. Preview each face before choosing a presenter.</p>
+        </div>
+        <style dangerouslySetInnerHTML={{ __html: `
+          .adc2 .actor-hero-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+          .adc2 .actor-hero-pills a{display:inline-flex;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--ink-2);font-size:12.5px;font-weight:600;text-decoration:none}
+          .adc2 .actor-hero-pills a:hover{border-color:rgba(139,92,246,.6);background:rgba(139,92,246,.16);color:#fff}
+          .adc2 .actor-directory-head{margin-bottom:22px}
+          .adc2 .actor-directory-bar{display:flex;flex-direction:column;gap:14px;margin-bottom:22px}
+          .adc2 .actor-hub-tabs{display:flex;flex-wrap:wrap;gap:7px}
+          .adc2 .actor-hub-tabs button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+          .adc2 .actor-hub-tabs button[aria-pressed="true"]{border-color:rgba(139,92,246,.65);background:rgba(139,92,246,.2);color:#fff}
+          .adc2 .actor-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(12,12,14,.65)}
+          .adc2 .actor-toolbar label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--ink-3)}
+          .adc2 .actor-toolbar input,.adc2 .actor-toolbar select{padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;background:#0c0c0f;color:var(--ink);font:inherit;font-size:13px}
+          .adc2 .actor-toolbar input{min-width:190px}
+          .adc2 .actor-directory-count{margin-left:auto;color:var(--ink-3);font-size:12.5px;font-weight:600}
+          .adc2 .actor-directory-section .actor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+          .adc2 .actor-card[hidden]{display:none!important}
+          .adc2 .actor-card-image{width:100%;height:auto;aspect-ratio:4/4.7;object-fit:cover;object-position:center top}
+          .adc2 .actor-scene-count{position:absolute;left:10px;top:10px;z-index:2;padding:3px 8px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(6,6,10,.78);color:#fff;font-size:10.5px;font-weight:700}
+          .adc2 .actor-grid .actor-card{position:relative}
+          .adc2 .actor-legacy-links{margin:20px 0 56px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+          .adc2 .actor-legacy-links>summary{cursor:pointer;color:#c4b5fd;font-weight:600}
+          .adc2 .actor-legacy-links h3{margin:18px 0 10px;font-size:14px}
+          .adc2 .actor-legacy-links ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+          .adc2 .actor-legacy-links a{display:inline-flex;padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);font-size:12px;text-decoration:none}
+          .adc2 .actor-legacy-links a:hover{color:#fff;border-color:var(--line-2)}
+          @media(max-width:1040px){.adc2 .actor-directory-section .actor-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+          @media(max-width:760px){.adc2 .actor-directory-section .actor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.adc2 .actor-toolbar{align-items:stretch}.adc2 .actor-toolbar label{flex:1 1 140px}.adc2 .actor-directory-count{margin-left:0;width:100%}}
+          @media(max-width:480px){.adc2 .actor-directory-section .actor-grid{grid-template-columns:minmax(0,1fr)}}
+        ` }} />
         <div className="actor-directory-shell">
-          <div className="actor-layout">
-            <main className="actor-main">
-              {scenes.map((scene, index) => {
-                const group = actors.filter((actor) => actorDefaultScene(actor).scene === scene);
-                if (!group.length) return null;
-                return <section className="actor-scene-group" data-scene-index={index} key={scene}>
-                  <h2>{scene}</h2>
-                  <div className="actor-grid">
-                    {group.map((actor, actorIndex) => {
-                      const defaultScene = actorDefaultScene(actor);
-                      const sceneCount = actorSceneViews(actor).length;
-                      return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} data-categories={(actor.goodAt ?? []).join("|")} key={actor.id}>
-                        {/* Only the first card of the first scene group is the page's LCP candidate, so it is the one image that asks for priority. */}
-                        <Img className="actor-card-image" eager={index === 0 && actorIndex === 0} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(defaultScene.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
-                        <div className="actor-card-copy">
-                          <h3>{actor.name}</h3>
-                          <p className="actor-style">{actor.style}</p>
-                          <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}{sceneCount > 1 ? ` · ${sceneCount} scenes` : ""}</p>
-                          <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
-                        </div>
-                      </article>;
-                    })}
-                  </div>
-                </section>;
-              })}
-            </main>
-            <aside aria-label="Filter actors" className="actor-filters">
-              <h2>Filter actors</h2>
-              {filterOptions.map((filter) => <div className="actor-filter-row" key={filter.key}>
-                <label htmlFor={`actor-filter-${filter.key}`}>{filter.label}</label>
-                <select className="actor-filter-control" data-actor-filter={filter.key} defaultValue="" id={`actor-filter-${filter.key}`}>
-                  <option value="">All {filter.label.toLowerCase()}</option>
-                  {filter.values.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </div>)}
-              <span aria-live="polite" className="actor-filter-count">{actors.length} actors</span>
-            </aside>
+          <div className="actor-directory-bar">
+            <div className="actor-hub-tabs" role="group" aria-label="Filter actors by scene">
+              {hubs.map((hub, index) => <button aria-pressed={index === 0 ? "true" : "false"} data-actor-hub={hub.id} key={hub.id} type="button">{hub.label}</button>)}
+            </div>
+            <div className="actor-toolbar">
+              <label htmlFor="actor-search">Search actor<input data-actor-search id="actor-search" placeholder="Name, scene, or style" type="search" /></label>
+              <label htmlFor="actor-filter-gender">Gender<select className="actor-filter-control" data-actor-filter="gender" defaultValue="" id="actor-filter-gender"><option value="">All genders</option>{genders.map((gender) => <option key={gender} value={gender}>{gender}</option>)}</select></label>
+              <label htmlFor="actor-filter-age">Age<select className="actor-filter-control" data-actor-filter="age" defaultValue="" id="actor-filter-age"><option value="">All ages</option>{ages.map((age) => <option key={age} value={age}>{age}</option>)}</select></label>
+              <span aria-live="polite" className="actor-directory-count actor-filter-count">{actors.length} actors</span>
+            </div>
+          </div>
+          <div className="actor-grid actor-directory-grid">
+            {actors.map((actor, index) => {
+              const defaultScene = actorDefaultScene(actor);
+              const sceneCount = actorSceneViews(actor).length;
+              return <article className="actor-card" data-age={actor.age} data-gender={actor.gender} data-hubs={actorHubIds(actor)} data-name={`${actor.name} ${actor.style || ""} ${actor.use || ""}`} data-scene={defaultScene.scene} data-scenes={actorSceneNames(actor).join("|")} data-use={actor.use} data-categories={(actor.goodAt ?? []).join("|")} key={actor.id}>
+                <Img className="actor-card-image" eager={index < 2} fallbackAlt={actorImageAlt(actor)} image={{ ...defaultScene.image, src: aidreamcapesV2ResponsivePosterSrc(defaultScene.image.src) }} r={r} {...aidreamcapesV2ResponsiveImageProps(defaultScene.image.src, AIDREAMCAPES_V2_ACTOR_CARD_SIZES)} />
+                {sceneCount > 1 ? <span className="actor-scene-count">{sceneCount} scenes</span> : null}
+                <div className="actor-card-copy">
+                  <h3>{actor.name}</h3>
+                  <p className="actor-style">{actor.style}</p>
+                  <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}</p>
+                  <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
+                </div>
+              </article>;
+            })}
           </div>
         </div>
       </div>
     </section>
     <AidreamcapesV2ActorFilters />
-    <section className="actor-support-copy"><div className="wrap"><Intro paras={list<string>(data.intro)} r={r} /></div></section>
+    <section className="actor-support-copy"><div className="wrap"><Intro paras={list<string>(data.intro)} /></div></section>
     <BenefitsSection data={data} fallbackTitle="Why sellers cast an AI actor" r={r} />
-    {/* Same order as the competitor: the actor wall sits right under the hero, the steps come after the reasons. */}
-    {actorVisual ? <VisualSteps buttonLabel="Make my video" visual={actorVisual} r={r} /> : null}
+    {actorVisual ? <VisualSteps buttonLabel="Make my video" stepsH2={text(data.stepsH2)} stepsLead={text(data.stepsLead)} visual={actorVisual} r={r} /> : null}
     {howTo.length ? <Section eyebrow="How it works" lead={text(data.stepsLead)} title={text(data.stepsH2) || "Make a spoken product ad"}><Steps items={howTo} /></Section> : null}
     <MoreSections r={r} sections={data.more_sections as never} />
     {honesty ? <Section eyebrow="Responsible use" title={honesty.h2}><Boxes className="ben" items={honesty.items} /></Section> : null}
-    {/* The library's own directory links and the hand-written related pages show together. */}
-    {relatedGroups.length ? <Section eyebrow="Related tools and guides" title={text(data.relatedH2) || "Plan where the actor ad runs"}>
-      <RelatedLinkGroups groups={relatedGroups.map((group) => ({ ...group, links: actorFlatLinks(group.links) }))} r={r} />
-    </Section> : null}
-    {actorRelatedLinks.length ? <RelatedLinksSection lead={text(data.relatedLead) || undefined} links={actorRelatedLinks} r={r} title={text(data.relatedH2) || "Related Pages"} /> : null}
     <ReviewWall block={data.reviews as V2ReviewBlock | undefined} r={r} />
-    <Faq items={data.faq} title="Questions" r={r} />
+    <Faq items={data.faq} title={text(data.faqH2) || "Questions About AI Actors for Video Ads"} r={r} />
     {cta?.href ? <CtaBand href={r.href(cta.href)} lead={cta.lead} r={r} title={cta.title} /> : null}
+    {(relatedGroups.length || actorRelatedLinks.length) ? <Section eyebrow="Explore more" lead={text(data.relatedLead) || undefined} title={text(data.relatedH2) || "Related Tools"}>
+      {actorRelatedLinks.length ? <ThematicLinkChips links={actorRelatedLinks} r={r} /> : null}
+      {relatedGroups.length ? <div style={{ marginTop: 22 }}><RelatedLinkGroups groups={relatedGroups.map((group) => ({ ...group, links: actorFlatLinks(group.links) }))} r={r} /></div> : null}
+    </Section> : null}
+    <div className="wrap">
+      <details className="actor-legacy-links">
+        <summary>Browse all 31 scene tags &amp; 5 age ranges</summary>
+        <h3>Scene tags</h3>
+        <ul>{generatedSceneLinks.map((link) => <li key={link.href}><WorkspaceEntryLink href={link.href}>{link.label}</WorkspaceEntryLink></li>)}</ul>
+        <h3>Age ranges</h3>
+        <ul>{generatedAgeLinks.map((link) => <li key={link.href}><WorkspaceEntryLink href={link.href}>{link.label}</WorkspaceEntryLink></li>)}</ul>
+      </details>
+    </div>
   </>;
 }
 
@@ -1547,6 +1604,10 @@ function AidreamcapesV2PageContent({ section, r: baseResolvers, company, homeKey
   if (layout === "blog-engineering") return <BlogEngineeringPage data={data as never} r={r} />;
   if (layout === "ai-twin-landing" || layout === "text-to-video-landing") {
     return <AidreamcapesDirectoryLanding data={data} layout={layout} r={r} />;
+  }
+  if (layout === "ai-twin-v2" || layout === "text-to-video-v2") {
+    const landing = data.directoryRedesign as V2DirectoryRedesignData | undefined;
+    return landing ? <DirectoryLandingV2 data={landing} r={r} /> : null;
   }
   if (layout === "about-company") return <AboutCompanyPage company={company} data={data as unknown as AboutCompanyData} r={r} />;
   return <SimplePage company={company} data={data} layout={layout} r={r} />;

@@ -571,8 +571,14 @@ export function Reading({ items, r }: { items: V2Article[]; r: V2Resolvers }) {
 
 export function Faq({ items, title = "Questions", r, guideLink, lead, collapsible = false, initialVisible = 6 }: { items: V2Faq[]; title?: string; r: V2Resolvers; guideLink?: { label: string; href: string }; lead?: string; collapsible?: boolean; initialVisible?: number }) {
   if (!items?.length) return null;
-  const visibleCount = collapsible ? Math.max(0, initialVisible) : items.length;
+  const visibleCount = collapsible ? Math.min(items.length, Math.max(0, initialVisible)) : items.length;
   const hiddenCount = Math.max(0, items.length - visibleCount);
+  const faqDetails = (item: V2Faq, index: number, nested = false) => (
+    <details key={item.q} name={nested ? undefined : "adc2-faq"} open={!nested && index === 0}>
+      <summary>{item.q}</summary>
+      <p><RichText r={r} text={item.a} /></p>
+    </details>
+  );
   return (
     <section className="sec" id="faq">
       <div className="wrap">
@@ -583,16 +589,12 @@ export function Faq({ items, title = "Questions", r, guideLink, lead, collapsibl
             {lead ? <p className="vh-faq-lead">{lead}</p> : null}
           </div>
           <div className="qa">
-            {items.map((item, index) => (
-              <details key={item.q} name="adc2-faq" open={index === 0} className={collapsible && index >= visibleCount ? "rd-faq-hidden" : undefined} data-vh-faq-extra={collapsible && index >= visibleCount ? "true" : undefined}>
-                <summary>{item.q}</summary>
-                <p><RichText r={r} text={item.a} /></p>
-              </details>
-            ))}
+            {items.slice(0, visibleCount).map((item, index) => faqDetails(item, index))}
             {collapsible && hiddenCount > 0 ? (
-              <button aria-expanded="false" className="rd-faq-toggle-btn" data-vh-faq-hidden={hiddenCount} data-vh-faq-total={items.length} data-vh-faq-toggle type="button">
-                Show all {items.length} questions ({hiddenCount} more) ▾
-              </button>
+              <details className="rd-faq-more" data-vh-faq-group>
+                <summary>Show all {items.length} questions ({hiddenCount} more) ▾</summary>
+                <div className="rd-faq-more-list">{items.slice(visibleCount).map((item, index) => faqDetails(item, visibleCount + index, true))}</div>
+              </details>
             ) : null}
             {guideLink?.label && guideLink.href ? (
               <p className="mt-5 text-sm">
@@ -1265,7 +1267,7 @@ function BlockCard({ item, r, children, before, mark }: { item: V2CardBlockItem;
   return (
     <article className="v1-card">
       {before}
-      {item.img?.src ? <figure><Img fallbackAlt={item.t} image={item.img} r={r} /></figure> : null}
+      {item.img?.src ? <figure><Img fallbackAlt={item.t} image={item.img} r={r} style={item.objectPosition ? { objectPosition: item.objectPosition } : undefined} /></figure> : null}
       <div className="v1-card-copy">
         {item.img?.src ? null : mark ?? <span aria-hidden="true" className="v1-mark" />}
         <h3>{item.t}<SoonLabel soon={item.soon} /></h3>
@@ -1394,9 +1396,9 @@ export function ReviewWall({ block, r, id, videos, videoHub = false }: { block?:
   return (
     <Section id={id} eyebrow={items.every((item) => item.example) ? "Seller examples" : "Reviews"} lead={block.lead} title={block.h2}>
       <CardBlockCss />
-      <div className="v1-cards v1-reviews">
+      <div className={`v1-cards v1-reviews${items.length === 4 ? " v1-cols-4" : ""}`}>
         {items.map((item) => (
-          <BlockCard before={item.example ? <span className="v1-badge">Example</span> : null} item={item} key={`${item.who}-${item.t}`} r={r}>
+          <BlockCard before={(item.tool || item.example) ? <span className="v1-badge">{item.tool || "Example"}</span> : null} item={item} key={`${item.who}-${item.t}`} r={r}>
             <span className="v1-who">{item.who}</span>
             {item.example ? null : <span className="v1-source">{item.source}</span>}
           </BlockCard>

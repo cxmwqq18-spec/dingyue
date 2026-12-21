@@ -115,33 +115,56 @@ export function AidreamcapesV2ActorFilters() {
     if (!root) return;
     const controls = Array.from(root.querySelectorAll<HTMLSelectElement>(".actor-filter-control"));
     const cards = Array.from(root.querySelectorAll<HTMLElement>(".actor-card"));
-    const groups = Array.from(root.querySelectorAll<HTMLElement>(".actor-scene-group"));
+    const hubButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-actor-hub]"));
+    const hubJumps = Array.from(document.querySelectorAll<HTMLElement>("[data-actor-hub-jump]"));
+    const search = root.querySelector<HTMLInputElement>("[data-actor-search]");
     const count = root.querySelector<HTMLElement>(".actor-filter-count");
+    let activeHub = "all";
     const apply = () => {
       const state = Object.fromEntries(controls.map((control) => [control.dataset.actorFilter ?? "", control.value]));
+      const needle = (search?.value ?? "").trim().toLowerCase();
       let shown = 0;
       cards.forEach((card) => {
-        const matches = Object.entries(state).every(([key, value]) => {
+        const hubOk = activeHub === "all" || `|${card.dataset.hubs ?? ""}|`.includes(`|${activeHub}|`);
+        const searchOk = !needle || (card.dataset.name ?? "").toLowerCase().includes(needle);
+        const selectOk = Object.entries(state).every(([key, value]) => {
           if (!value) return true;
-          if (key === "scene") {
-            const scenes = (card.dataset.scenes ?? "").split("|").filter(Boolean);
-            return card.dataset.scene === value || scenes.includes(value);
-          }
-          if (key === "category") {
-            const categories = (card.dataset.categories ?? "").split("|").filter(Boolean);
-            return categories.includes(value);
-          }
+          if (key === "category") return ` ${card.dataset.categories ?? ""} `.includes(` ${value} `);
           return card.dataset[key] === value;
         });
+        const matches = hubOk && searchOk && selectOk;
         card.hidden = !matches;
         if (matches) shown += 1;
       });
-      groups.forEach((group) => { group.hidden = !group.querySelector(".actor-card:not([hidden])"); });
+      hubButtons.forEach((button) => {
+        const on = (button.dataset.actorHub ?? "all") === activeHub;
+        button.classList.toggle("is-active", on);
+        button.setAttribute("aria-pressed", String(on));
+      });
       if (count) count.textContent = `${shown} actor${shown === 1 ? "" : "s"}`;
     };
     controls.forEach((control) => control.addEventListener("change", apply));
+    const onSearch = () => apply();
+    search?.addEventListener("input", onSearch);
+    const onHubClick = (event: Event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      activeHub = button.dataset.actorHub ?? "all";
+      apply();
+    };
+    const onJumpClick = (event: Event) => {
+      const jump = event.currentTarget as HTMLElement;
+      activeHub = jump.dataset.actorHubJump ?? "all";
+      apply();
+    };
+    hubButtons.forEach((button) => button.addEventListener("click", onHubClick));
+    hubJumps.forEach((jump) => jump.addEventListener("click", onJumpClick));
     apply();
-    return () => controls.forEach((control) => control.removeEventListener("change", apply));
+    return () => {
+      controls.forEach((control) => control.removeEventListener("change", apply));
+      search?.removeEventListener("input", onSearch);
+      hubButtons.forEach((button) => button.removeEventListener("click", onHubClick));
+      hubJumps.forEach((jump) => jump.removeEventListener("click", onJumpClick));
+    };
   }, []);
   return null;
 }

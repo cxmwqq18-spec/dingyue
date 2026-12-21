@@ -167,7 +167,7 @@ export const V2_BLOCK_IDS = [
   "hero", "definition", "strip", "picker", "reasons", "steps", "benefits", "features", "audience", "uses", "examples",
   "seller_scenarios", "compare", "related", "trust", "reviews", "faq", "closing", "pricing", "templates", "platforms", "directory", "cta",
   // Layout blocks that have no counterpart in the shared list above.
-  "plan", "sizes", "input", "outputs", "after", "limitations", "tools"
+  "plan", "sizes", "input", "outputs", "after", "limitations", "tools", "ad_formats", "demo_gallery"
 ] as const;
 
 /** Cards a picker grid renders per server page; the grid paginates discretely
@@ -178,7 +178,7 @@ export const MEDIA_PAGE_SIZE = 20;
  * than MEDIA_PAGE_SIZE cards. */
 export type V2PickerPagination = { page: number; totalPages: number; total: number; basePath: string };
 export type V2BlockId = (typeof V2_BLOCK_IDS)[number];
-export type V2CardBlockItem = { t: string; d: string; soon?: boolean; img?: V2Image; alt?: string; icon?: string };
+export type V2CardBlockItem = { t: string; d: string; soon?: boolean; img?: V2Image; alt?: string; icon?: string; objectPosition?: string };
 export type V2CardBlock = { h2: string; lead?: string; items: V2CardBlockItem[] };
 export type V2ReviewItem = V2CardBlockItem & { example: boolean; who: string; source?: string; srcImg?: V2Image; caption?: string; length?: number; /** Label shown on the seller example card ("Made with [tool]"). */ tool?: string; /** Tool sample-plan id opened by the example card's play button. */ specTool?: string; /** Key into the page's homeExperience.videos; when present the ad phone loops that clip instead of the still. */ video?: string; /** Public media detail page the seller example's copy block opens. */ detailHref?: string };
 export type V2ReviewBlock = { h2: string; lead?: string; items: V2ReviewItem[]; cta?: { label: string; href: string } };

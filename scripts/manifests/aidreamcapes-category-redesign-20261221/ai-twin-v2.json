@@ -1,0 +1,266 @@
+{
+  "eyebrow": "AI TWIN · AUTHORIZED BRAND PRESENTER · PREVIEW",
+  "h1": "Your AI Twin for Brand Videos — Preview",
+  "lead": "Keep the person your audience recognizes on camera as products, offers, and scripts change—built around explicit consent, human review, and repeatable scenes.",
+  "notice": "Preview status: Face and voice cloning are not live yet. Explore the concept below, or launch campaigns today with our 53 built-in AI actors.",
+  "breadcrumbs": [
+    {
+      "label": "Home",
+      "href": "/"
+    },
+    {
+      "label": "AI Video Generation",
+      "href": "/ai-video-generation"
+    },
+    {
+      "label": "AI Twin",
+      "href": "/ai-video-generation/ai-twin"
+    }
+  ],
+  "primaryCta": {
+    "label": "Explore AI presenters today",
+    "href": "/ai-actors"
+  },
+  "secondaryCta": {
+    "label": "Compare options",
+    "href": "#ai-twin-or-built-in-ai-actors"
+  },
+  "chips": [
+    "1 Authorized Person + Explicit Consent",
+    "Consistent Scenes, Scripts & Campaigns",
+    "Human Review Before Publishing"
+  ],
+  "heroImages": {
+    "main": {
+      "src": "/ai-image-generation/teams1-home-r2-ad-640.webp",
+      "alt": "Same authorized presenter in a warm evening living room holding a candle"
+    },
+    "inset": {
+      "src": "/ai-image-generation/teams1-home-r3-ad-640.webp",
+      "alt": "Same authorized presenter in a bright morning kitchen holding a supplement bottle"
+    },
+    "badge": "Same Face · 3 Rooms · Preview",
+    "caption": "Scene A · Living Room / Scene B · Kitchen / Scene C · Outdoor Porch (Preview concept)"
+  },
+  "sections": [
+    {
+      "kind": "cards",
+      "id": "ai-twin-content-jobs",
+      "eyebrow": "Where an AI Twin Fits",
+      "title": "One Brand Presence. Four Content Jobs.",
+      "lead": "Use one authorized identity across the recurring campaigns that normally require another filming day.",
+      "items": [
+        {
+          "title": "Product Launches",
+          "body": "Introduce a new drop with the same trusted face and a fresh launch script—no repeat studio booking.",
+          "badge": "1 Identity → Series",
+          "image": {
+            "src": "/ai-image-generation/im03-home-picker-bottle-r1-640.webp",
+            "alt": "Product bottle prepared for a presenter-led launch video"
+          }
+        },
+        {
+          "title": "Founder-Led Ads",
+          "body": "Keep the founder’s point of view in paid campaigns while rotating hooks and product close-ups.",
+          "badge": "1 Identity → Series",
+          "image": {
+            "src": "/ai-image-generation/q12-guide-product-photo-tips-shoe-640.webp",
+            "alt": "Detail-focused sneaker scene for a founder-led product ad"
+          }
+        },
+        {
+          "title": "Always-On Social",
+          "body": "Maintain steady weekly presence across short-form channels while only the product and message shift.",
+          "badge": "1 Identity → Series",
+          "image": {
+            "src": "/ai-image-generation/gen2guide-white-background-canvas-tote-640.webp",
+            "alt": "Canvas tote product prepared for a weekly social video"
+          }
+        },
+        {
+          "title": "Market Variations",
+          "body": "Adapt one approved brand offer for seasonal gift angles, new languages, and regional audiences.",
+          "badge": "1 Identity → Series",
+          "image": {
+            "src": "/ai-image-generation/f13-r10-occ-holidays-unboxing-candle-640.webp",
+            "alt": "Candle gift scene prepared for a seasonal market variation"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "steps",
+      "id": "ai-twin-intended-workflow",
+      "eyebrow": "The Intended Workflow",
+      "title": "From an Authorized Identity to a New Video",
+      "lead": "AI Twin is being designed around consent, private reuse, and human review at every step.",
+      "items": [
+        {
+          "title": "Confirm Identity & Rights",
+          "body": "Record explicit permission for the likeness, voice, and intended commercial use. The person represented stays in control.",
+          "image": {
+            "src": "/ai-image-generation/actors/ari-640.webp",
+            "alt": "Authorized presenter Ari reference portrait"
+          }
+        },
+        {
+          "title": "Build Private Reusable Twin",
+          "body": "Create a private presenter profile from approved reference material and keep its permission status visible at all times."
+        },
+        {
+          "title": "Generate Any Scene & Script",
+          "body": "Pair your approved identity with a product, scene, and new script—then review every claim before publishing.",
+          "image": {
+            "src": "/ai-image-generation/actors/ari-living-room-sofa-640.webp",
+            "alt": "Presenter Ari in a bright living room sofa scene for a product video"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "cards",
+      "id": "ai-twin-trust-pillars",
+      "eyebrow": "Four Trust Pillars",
+      "title": "What Makes a Digital Double Credible",
+      "lead": "A credible digital double depends on four standards the AI Twin preview is designed around.",
+      "items": [
+        {
+          "title": "Likeness",
+          "body": "An authorized brand identity your audience recognizes across campaigns, built strictly from approved reference images and video—never scraped from public profiles or third parties."
+        },
+        {
+          "title": "Voice",
+          "body": "Authorized voice rights tailored to the represented person’s natural cadence and brand tone, with documented permission covering languages, ad channels, and duration of use."
+        },
+        {
+          "title": "Consent",
+          "body": "Explicit written likeness consent, narrow campaign scope, auditable usage records, and instant revocation control so the individual always decides where their twin appears."
+        },
+        {
+          "title": "Review",
+          "body": "Mandatory human script approval and campaign governance review on every product claim, offer, and AI disclosure label before any generated video goes live."
+        }
+      ]
+    },
+    {
+      "kind": "comparison",
+      "id": "ai-twin-or-built-in-ai-actors",
+      "eyebrow": "Choose the Right Starting Point",
+      "title": "AI Twin or Built-in AI Actors?",
+      "lead": "Both can carry a product story. Pick based on whether your own face & voice must be the message—and whether you need to ship today. AI Twin is a preview; face and voice cloning are not live yet.",
+      "columns": [
+        "Factor",
+        "AI Twin (Preview)",
+        "Built-in AI Actors (Available Now)"
+      ],
+      "rows": [
+        [
+          "Identity",
+          "One specific authorized real person representing your brand across recurring campaigns",
+          "53 realistic performers from the built-in actor library, ready for instant casting"
+        ],
+        [
+          "Voice Rights",
+          "Designed around the authorized person’s own voice under explicit written usage rights",
+          "Preset natural voices across multiple languages with no personal voice cloning required"
+        ],
+        [
+          "Consent & Governance",
+          "Documented likeness consent, defined channel scope, script approval, and revocation built in",
+          "Commercial library license included; review script claims and platform AI disclosures"
+        ],
+        [
+          "Best For",
+          "Founder-led brands, executive updates, and long-term signature product series",
+          "Fast paid product ads, rapid hook A/B tests, launches, and product page explainers today"
+        ],
+        [
+          "Availability",
+          "Preview and concept only — face and voice cloning are not live yet",
+          "Yes — generate and download watermark-free videos in the workspace today"
+        ]
+      ]
+    },
+    {
+      "kind": "faq",
+      "id": "ai-twin-faq",
+      "eyebrow": "Questions, answered",
+      "title": "AI Twin questions, answered.",
+      "lead": "Understand what AI Twin is, what is available today, and how consent works.",
+      "items": [
+        {
+          "q": "What is an AI Twin?",
+          "a": "An AI Twin is a digital version of a real person, designed to carry their likeness and voice into new videos. Unlike a generic AI presenter, the identity belongs to a specific authorized person."
+        },
+        {
+          "q": "Is AI Twin available now?",
+          "a": "Not yet. This page previews the concept. Face cloning, voice cloning and a production-ready digital twin are not available here. You can create product videos today with the available AI presenters and video workflow."
+        },
+        {
+          "q": "How is an AI Twin different from an AI presenter?",
+          "a": "An AI presenter is a library performer you choose for a video. An AI Twin is designed to represent one real person, with explicit consent and a consistent identity across videos."
+        },
+        {
+          "q": "What will I need to create one?",
+          "a": "The intended workflow uses approved reference images and audio, explicit permission from the person represented, and a clear scope for how the twin can be used."
+        },
+        {
+          "q": "Can I use my own face and voice?",
+          "a": "That is the goal of AI Twin, but the capability is not live on this page yet. Do not upload or use another person's likeness or voice without their permission."
+        },
+        {
+          "q": "What can I create today?",
+          "a": "You can choose an AI presenter, write a product brief, edit a storyboard, generate selected shots and assemble a video in the workspace."
+        },
+        {
+          "q": "How will consent work?",
+          "a": "The concept requires explicit authorization, a defined scope and the ability to revoke future use. A twin should never be created from someone else's likeness without their permission."
+        }
+      ]
+    }
+  ],
+  "cta": {
+    "title": "Create your next product video with an AI presenter.",
+    "lead": "AI Twin is in preview. Choose one of 53 available presenters today, add your product photo, and preview exact credit costs before generating.",
+    "href": "/ai-actors",
+    "label": "Explore AI presenters",
+    "note": "Face and voice cloning are not available yet. Built-in AI actors are ready to use today."
+  },
+  "related": {
+    "eyebrow": "Related Tools",
+    "title": "Find the right tool for your next step.",
+    "lead": "Start producing product videos today with built-in AI actors, text briefs, or still product photos.",
+    "links": [
+      {
+        "label": "AI Actors Library",
+        "href": "/ai-actors",
+        "description": "53 built-in actors ready today"
+      },
+      {
+        "label": "Spokesperson Video",
+        "href": "/ai-video-generation/spokesperson-video",
+        "description": "Cast an available presenter on camera"
+      },
+      {
+        "label": "Text to Video",
+        "href": "/ai-video-generation/text-to-video",
+        "description": "Turn a written brief into a video plan"
+      },
+      {
+        "label": "Image to Video",
+        "href": "/ai-video-generation/image-to-video",
+        "description": "Animate a single product photo"
+      },
+      {
+        "label": "Video Ads (UGC)",
+        "href": "/ai-video-generation/video-ads",
+        "description": "Creator-style hooks for paid social"
+      },
+      {
+        "label": "Product Video",
+        "href": "/ai-video-generation/product-video",
+        "description": "Feature demos, one action per clip"
+      }
+    ]
+  }
+}
