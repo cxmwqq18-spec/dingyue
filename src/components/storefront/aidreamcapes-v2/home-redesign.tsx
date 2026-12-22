@@ -210,9 +210,13 @@ export function HomeRedesign({ data, redesign, r }: Props) {
                     {actor.scenes.length > 1 ? <span className="hr-actor-scene-count">{actor.scenes.length} live scenes</span> : null}
                   </figure>
                   <div className="hr-actor-copy">
-                    <div className="hr-actor-meta">{actor.gender} · {actor.age} · {actor.style}</div>
+                    <div className="hr-actor-tags">
+                      <span className="hr-actor-tag">{actor.gender}</span>
+                      <span className="hr-actor-tag">{actor.age}</span>
+                    </div>
                     <h3>{actor.name}</h3>
-                    <p>{actor.use}</p>
+                    <p className="hr-actor-style">{actor.style}</p>
+                    <p className="hr-actor-use">{actor.use}</p>
                     <div className="hr-actor-actions">
                       <button className="hr-scene-btn" data-actor-scene-open={actor.id} type="button">Preview scenes{actor.scenes.length > 1 ? ` (${actor.scenes.length})` : ""}</button>
                       <WorkspaceEntryLink className="hr-actor-link" href={r.href(actor.detailHref)}>Meet {actor.name} →</WorkspaceEntryLink>
