@@ -8,6 +8,7 @@ import { StoreError } from "@/lib/server-store";
 import { mapProduct } from "@/lib/stores/prisma-mappers";
 import { createStripeCheckoutSession, stripeCheckoutReadiness } from "@/lib/stripe-checkout";
 import { isPublicPriceFact } from "@/lib/storefront-context";
+import { safeReturnPath, withQuery } from "@/lib/checkout-return-url";
 import type { NextRequest } from "next/server";
 
 const CHECKOUT_RETRY_RATE_LIMIT = { windowMs: 60000, maxRequests: 12, keyPrefix: "checkout" };
@@ -34,7 +35,7 @@ export async function OPTIONS() {
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
-  const body = (await request.json().catch(() => ({}))) as { customerId?: string; priceId?: string; intentId?: string };
+  const body = (await request.json().catch(() => ({}))) as { customerId?: string; priceId?: string; intentId?: string; accountPath?: string; cancelPath?: string };
   const site = await prisma.site.findUnique({
     where: { id: siteId },
     include: {
@@ -153,6 +154,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   try {
     const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+    const accountPath = safeReturnPath(body.accountPath);
+    const cancelPath = safeReturnPath(body.cancelPath);
+    const successUrl = firstVideoTrial
+      ? `${origin}/site/${site.slug}/app/create/starter-offer?checkout=success&order=${encodeURIComponent(checkout.order.id)}`
+      : `${origin}${accountPath
+        ? withQuery(accountPath, { checkout: "success", order: checkout.order.id })
+        : `/site/${site.slug}/account?checkout=success&order=${encodeURIComponent(checkout.order.id)}`}`;
+    const cancelUrl = firstVideoTrial
+      ? `${origin}/site/${site.slug}/app/create/starter-offer?checkout=cancelled`
+      : `${origin}${cancelPath
+        ? withQuery(cancelPath, { checkout: "cancelled" })
+        : `/site/${site.slug}/cart?checkout=cancelled&order=${encodeURIComponent(checkout.order.id)}`}`;
     const session = await createStripeCheckoutSession({
       siteId,
       siteSlug: site.slug,
@@ -162,15 +175,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       stripeAccountId: site.connect.stripeAccountId,
       origin,
       mode: checkoutMode,
+      successUrl,
+      cancelUrl,
       metadata: {
         ...checkout.metadata,
         ...(firstVideoTrial ? { kind: "first_video_trial" } : {}),
         stripePriceId: checkout.price.stripePriceId ?? price.stripePriceId ?? ""
-      },
-      ...(firstVideoTrial ? {
-        successUrl: `${origin}/site/${site.slug}/app/create/starter-offer?checkout=success&order=${checkout.order.id}`,
-        cancelUrl: `${origin}/site/${site.slug}/app/create/starter-offer?checkout=cancelled`
-      } : {})
+      }
     });
     return NextResponse.json({
       ok: true,

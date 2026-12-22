@@ -131,6 +131,20 @@ function majorAmountValue(amountCents: number) {
   return Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace(/\.?0+$/, "");
 }
 
+function priceErrorLabel(code?: string) {
+  if (!code) return "操作失败，请稍后重试。";
+  if (code === "stripe_secret_key_missing") return "服务器未配置 STRIPE_SECRET_KEY，暂时无法连接 Stripe 校验价格。";
+  if (code === "stripe_price_not_found") return "Stripe 中找不到这个 Price ID，请检查是否填错或账户不一致。";
+  if (code === "stripe_price_mismatch") return "Stripe 价格的金额、币种或周期与当前价格配置不一致，请先修正后再激活。";
+  if (code === "stripe_price_inactive") return "这个 Stripe Price 已停用，请先在 Stripe 中启用或换一个 Price ID。";
+  if (code === "manual_price_not_publishable") return "请填写真实 Stripe Price ID（price_ 开头），不能使用 manual_ 占位值。";
+  if (code === "connect_not_ready") return "站点还没有可用的 Stripe 连接账户。";
+  if (code === "active_price_immutable") return "这个价格已有订单或订阅引用，不能修改金额、周期或到账积分。";
+  if (code === "price_not_activatable") return "这个价格当前状态不能激活。";
+  if (code === "stripe_price_interval_unsupported") return "Stripe 价格周期不受支持。";
+  return code;
+}
+
 function productSummary(product: Product) {
   const featured = product.prices.find((price) => price.metadata?.featured) ?? product.prices[0];
   const cheapest = [...product.prices].sort((left, right) => left.amountCents - right.amountCents)[0];
@@ -402,7 +416,7 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
     });
     const result = (await response.json().catch(() => ({}))) as { price?: Price; archivedPriceIds?: string[]; error?: string };
     if (!response.ok || !result.price) {
-      setMessage(result.error ? `${product.name} 激活失败：${result.error}` : `${product.name} 激活失败。`);
+      setMessage(`${product.name} 激活失败：${priceErrorLabel(result.error)}`);
       return;
     }
     const archived = new Set(result.archivedPriceIds ?? []);
@@ -410,7 +424,7 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
       ...item,
       prices: item.prices.map((candidate) => candidate.id === result.price?.id ? normalizePrice(result.price) : archived.has(candidate.id) ? { ...candidate, status: "archived" as const } : candidate)
     } : item));
-    setMessage(`${product.name} / ${result.price.label} 已通过 fake read-only adapter 校验并激活；旧同周期价格已归档。`);
+    setMessage(`${product.name} / ${result.price.label} 已通过 Stripe 校验并激活；旧同周期价格已归档。`);
     router.refresh();
   }
 
@@ -701,13 +715,17 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
           </div>
 
           <div className="mt-4 grid gap-3">
-              {activeProduct.prices.map((price) => (
+              {activeProduct.prices.map((price) => {
+                const unverifiedActive = price.status === "active" && (!price.providerVerifiedAt || !price.providerFingerprint);
+                const editable = price.status === "draft" || unverifiedActive;
+                return (
                 <div className="rounded-[14px] border border-[#e4e9f0] bg-white p-4 shadow-[0_10px_24px_-26px_rgba(15,23,42,0.3)]" key={price.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-semibold text-[#111827]">{price.label}</p>
                       <p className="mt-1 truncate text-[12px] text-[#98a2b3]">
                         {formatAmount(price.amountCents, price.currency)} / {intervalLabel(price.interval)} / 到账 {price.creditsGranted} Credits / {price.status}
+                        {unverifiedActive ? " · 待 Stripe 验证" : price.providerVerifiedAt ? " · 已验证" : ""}
                       </p>
                     </div>
                     {price.metadata?.featured ? (
@@ -724,7 +742,7 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
                     </label>
                     <label className="block">
                       {fieldLabel("周期")}
-                      <select className="selectmini w-full" disabled={price.status !== "draft"} onChange={(event) => updatePrice(activeProduct.id, price.id, "interval", event.target.value)} value={price.interval}>
+                      <select className="selectmini w-full" disabled={!editable} onChange={(event) => updatePrice(activeProduct.id, price.id, "interval", event.target.value)} value={price.interval}>
                         <option value="month">月度订阅</option>
                         <option value="quarter">季度订阅</option>
                         <option value="half_year">半年订阅</option>
@@ -734,15 +752,15 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
                     </label>
                     <label className="block">
                       {fieldLabel("金额（美元）")}
-                      <input className="inputtext w-full" disabled={price.status !== "draft"} inputMode="decimal" onChange={(event) => updatePriceAmount(activeProduct.id, price.id, event.target.value)} value={majorAmountValue(price.amountCents)} />
+                      <input className="inputtext w-full" disabled={!editable} inputMode="decimal" onChange={(event) => updatePriceAmount(activeProduct.id, price.id, event.target.value)} value={majorAmountValue(price.amountCents)} />
                     </label>
                     <label className="block">
                       {fieldLabel("到账 Credits")}
-                      <input className="inputtext w-full" disabled={price.status !== "draft"} onChange={(event) => updatePrice(activeProduct.id, price.id, "creditsGranted", event.target.value)} value={price.creditsGranted} />
+                      <input className="inputtext w-full" disabled={!editable} onChange={(event) => updatePrice(activeProduct.id, price.id, "creditsGranted", event.target.value)} value={price.creditsGranted} />
                     </label>
                     <label className="block md:col-span-2">
                       {fieldLabel("Stripe Price ID")}
-                      <input className="inputtext w-full font-mono" disabled={price.status !== "draft"} onChange={(event) => updatePrice(activeProduct.id, price.id, "stripePriceId", event.target.value)} value={price.stripePriceId} />
+                      <input className="inputtext w-full font-mono" disabled={!editable} onChange={(event) => updatePrice(activeProduct.id, price.id, "stripePriceId", event.target.value)} value={price.stripePriceId} />
                     </label>
                   </div>
 
@@ -756,9 +774,9 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
                       设为主推套餐
                     </label>
                     <div className="flex shrink-0 items-center gap-2">
-                      {price.status === "draft" ? (
+                      {price.status === "draft" || unverifiedActive ? (
                         <button className="admin_btn inline-flex h-[34px] min-w-[76px] items-center justify-center gap-1.5 whitespace-nowrap px-3" onClick={() => void activatePrice(activeProduct, price)} type="button">
-                          <Star className="h-3.5 w-3.5" strokeWidth={1.8} />激活
+                          <Star className="h-3.5 w-3.5" strokeWidth={1.8} />{unverifiedActive ? "验证并激活" : "激活"}
                         </button>
                       ) : null}
                       <button className="input_btn inline-flex h-[34px] min-w-[76px] items-center justify-center gap-1.5 whitespace-nowrap px-3" onClick={() => save(activeProduct, price.id)} type="button">
@@ -772,7 +790,8 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
 
               <details className="rounded-[14px] border border-dashed border-[#d8dee8] bg-white/80 p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3">

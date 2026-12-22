@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CreditCard, Lock } from "lucide-react";
 import { AidreamcapesCheckoutPayButton } from "./checkout-pay-button";
 
@@ -97,7 +97,11 @@ export function AidreamcapesCheckoutSelector({
   videoCredits: number;
 }) {
   const [selection, setSelection] = useState<CheckoutSelection>(initial);
+  const [cancelled, setCancelled] = useState(false);
   const [channelId, setChannelId] = useState(() => channels.find((channel) => channel.live)?.id ?? channels[0]?.id ?? "stripe");
+  useEffect(() => {
+    setCancelled(new URLSearchParams(window.location.search).get("checkout") === "cancelled");
+  }, []);
   const selectedChannel = channels.find((channel) => channel.id === channelId) ?? channels[0];
 
   const tier = selection.kind === "tier" ? tiers.find((item) => item.id === selection.tierId) : undefined;
@@ -128,6 +132,7 @@ export function AidreamcapesCheckoutSelector({
   }
 
   function choose(next: CheckoutSelection) {
+    setCancelled(false);
     setSelection(next);
     syncAddress(next);
   }
@@ -256,6 +261,7 @@ export function AidreamcapesCheckoutSelector({
             <span>{selection.kind === "pack" ? pack?.name : `AIVideosUGC ${tier?.name ?? ""} · ${tierTerm?.label ?? ""}`}</span>
             <strong>{amountLabel}</strong>
           </div>
+          {cancelled ? <p className="aco-cancel-notice" role="status">Payment was cancelled. No charge was made — review your selection and try again when ready.</p> : null}
           <div className="aco-methods">
             <label className="aco-channel">
               <span className="aco-methods-title">Pay with</span>
@@ -287,11 +293,11 @@ export function AidreamcapesCheckoutSelector({
                 <div><span>Current balance</span><b>{customer.availableCredits.toLocaleString("en-US")} credits</b></div>
               </div>
               {priceId ? (
-                <AidreamcapesCheckoutPayButton customerId={customer.id} key={priceId} priceId={priceId} siteId={siteId} />
+                <AidreamcapesCheckoutPayButton accountPath={`${basePath}/account`} cancelPath={checkoutPath} customerId={customer.id} key={priceId} priceId={priceId} siteId={siteId} />
               ) : (
                 <div className="aco-pending" role="status">
-                  <h3>Payments for this {selection.kind === "pack" ? "credit pack" : "term"} are not live yet</h3>
-                  <p>Email <b>support@aivideosugc.com</b> and we will complete the setup with you, usually the same day.</p>
+                  <h3>This {selection.kind === "pack" ? "credit pack" : "term"} isn’t available yet</h3>
+                  <p>Choose another option here, or contact <b>support@aivideosugc.com</b> if you need help with this option.</p>
                   {selection.kind === "tier" && purchasableTerm && purchasableTerm.key !== tierTerm?.key ? (
                     <>
                       <p>The {purchasableTerm.label} term at {purchasableTerm.price} is ready to buy today.</p>

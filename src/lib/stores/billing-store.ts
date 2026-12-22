@@ -149,7 +149,12 @@ export async function upsertProductPriceRelational(params: {
           tx.order.count({ where: { priceId: existing.id } })
         ])).some((count) => count > 0)
       : false;
-    const immutableEconomics = Boolean(existing && (existing.status !== "draft" || isReferenced));
+    // Active prices that never completed provider verification (legacy seed
+    // rows with no verified fields) may be corrected once, as long as no order
+    // or subscription references them. Saving moves them back to draft so the
+    // real Stripe activation flow can verify and publish them.
+    const canEditUnverifiedActive = Boolean(existing && existing.status === "active" && !existing.providerVerifiedAt && !existing.providerFingerprint && !isReferenced);
+    const immutableEconomics = Boolean(existing && (isReferenced || (existing.status !== "draft" && !canEditUnverifiedActive)));
     if (immutableEconomics && existing && (existing.amountCents !== params.amountCents || existing.currency !== currency || existing.interval !== params.interval || existing.creditsGranted !== params.creditsGranted || (existing.stripePriceId ?? `manual_${existing.id}`) !== stripePriceId)) {
       throw new StoreError("active_price_immutable", 409);
     }
@@ -202,8 +207,9 @@ export async function activateProductPriceRelational(params: {
   if (!site) throw new StoreError("site_not_found", 404);
   if (!source) throw new StoreError("price_not_found", 404);
   if (source.currency.trim().toLowerCase() !== site.currency.trim().toLowerCase()) throw new StoreError("price_currency_mismatch", 409);
-  if (source.status === "active") return { price: mapPrice(source), archivedPriceIds: [] };
-  if (source.status !== "draft") throw new StoreError("price_not_activatable", 409);
+  const sourceVerified = source.status === "active" && Boolean(source.providerVerifiedAt && source.providerFingerprint);
+  if (sourceVerified) return { price: mapPrice(source), archivedPriceIds: [] };
+  if (source.status !== "draft" && source.status !== "active") throw new StoreError("price_not_activatable", 409);
   let verification: Awaited<ReturnType<typeof verifyPriceReadOnly>>;
   try {
     verification = await verifyPriceReadOnly({ price: { ...mapPrice(source), stripePriceId: source.stripePriceId ?? `manual_${source.id}` }, adapter: params.adapter ?? fakeStripePriceAdapter });
@@ -217,9 +223,10 @@ export async function activateProductPriceRelational(params: {
     if (!current) throw new StoreError("price_not_found", 404);
     const currentSite = await tx.site.findUnique({ where: { id: params.siteId }, select: { currency: true } });
     if (!currentSite || current.currency.trim().toLowerCase() !== currentSite.currency.trim().toLowerCase()) throw new StoreError("price_currency_mismatch", 409);
-    if (current.status === "active") return { price: mapPrice(current), archivedPriceIds: [] };
+    const currentVerified = current.status === "active" && Boolean(current.providerVerifiedAt && current.providerFingerprint);
+    if (currentVerified) return { price: mapPrice(current), archivedPriceIds: [] };
     if (
-      current.status !== "draft" ||
+      (current.status !== "draft" && current.status !== "active") ||
       current.amountCents !== source.amountCents ||
       current.currency !== source.currency ||
       current.interval !== source.interval ||

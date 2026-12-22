@@ -357,6 +357,7 @@ const ACO_CSS = `
 @keyframes aco-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .aco .aco-pay-failure { margin: 12px 0 0; border: 1px solid rgba(251,191,36,.25); border-radius: 12px;
   background: rgba(251,191,36,.08); padding: 12px 14px; font-size: 13px; line-height: 1.55; color: #fde68a; }
+.aco .aco-cancel-notice { margin: 14px 0 0; border: 1px solid rgba(251,191,36,.28); border-radius: 12px; padding: 10px 12px; color: #fde68a; background: rgba(251,191,36,.08); font-size: 12.5px; line-height: 1.55; }
 .aco .aco-login, .aco .aco-pending { margin-top: 18px; border: 1px solid var(--aco-line-2); border-radius: 16px;
   background: rgba(0,0,0,.28); padding: 22px; }
 .aco .aco-login h3, .aco .aco-pending h3 { margin: 0 0 10px; font-size: 17px; font-weight: 650; }

@@ -19,7 +19,7 @@ const PAYMENT_READINESS_ERRORS = new Set(["price_not_public", "connect_not_ready
  * existing checkout API and hands the browser to the provider's hosted payment
  * page. Readiness errors stay inline so the shopper never loses the summary.
  */
-export function AidreamcapesCheckoutPayButton({ siteId, customerId, priceId }: { siteId: string; customerId: string; priceId: string }) {
+export function AidreamcapesCheckoutPayButton({ siteId, customerId, priceId, accountPath = "/account", cancelPath = "/checkout" }: { siteId: string; customerId: string; priceId: string; accountPath?: string; cancelPath?: string }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | undefined>();
   const [intentId] = useState(() => `pkg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`);
@@ -31,7 +31,7 @@ export function AidreamcapesCheckoutPayButton({ siteId, customerId, priceId }: {
       const response = await fetch(`/api/sites/${siteId}/checkout/subscription`, {
         method: "POST",
         headers: customerJsonHeaders(siteId),
-        body: JSON.stringify({ customerId, priceId, intentId })
+        body: JSON.stringify({ customerId, priceId, intentId, accountPath, cancelPath })
       });
       const payload = (await response.json().catch(() => ({}))) as CheckoutResponse;
       if (response.ok && payload.ok && payload.checkoutUrl) {
@@ -63,7 +63,7 @@ export function AidreamcapesCheckoutPayButton({ siteId, customerId, priceId }: {
       {failure ? (
         <p className="aco-pay-failure" role="alert">
           {PAYMENT_READINESS_ERRORS.has(failure)
-            ? "Payments for this plan are still being activated. Email support@aivideosugc.com and we will complete the setup, or pick another plan today."
+            ? "This payment option isn\u2019t ready yet. Choose another option or contact support@aivideosugc.com."
             : failure === "customer_login_required"
               ? "Your session ended. Log in again to finish the purchase."
               : "We could not open the payment page. Nothing was charged — try again in a moment."}
