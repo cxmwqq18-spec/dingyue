@@ -15,6 +15,7 @@ import { getCurrentCustomerForSite } from "@/lib/api-auth";
 import { isPublicPriceFact } from "@/lib/storefront-context/facts";
 import { prisma } from "@/lib/prisma";
 import { AIVIDEOSUGC_SITE_ID } from "@/lib/aidreamcapes-workspace/types";
+import { AIDREAMCAPES_VISIBLE_PRICING_TERMS, aidreamcapesPricingTermEnabled } from "@/lib/aidreamcapes-pricing-terms";
 
 /** The private plan-confirmation and checkout page. Pricing buttons land here
  * with the chosen plan in the address, the shopper confirms the term, and a
@@ -164,7 +165,7 @@ export async function AidreamcapesCheckoutPage({
 
   const termKeysOf = (item: CheckoutTier): string[] =>
     Object.keys(item.terms ?? {})
-      .filter((key) => TERM_LABELS[key])
+      .filter((key) => TERM_LABELS[key] && aidreamcapesPricingTermEnabled(key))
       .sort((a, b) => Number(a) - Number(b));
 
   const tierViews: CheckoutTierView[] = tiers.map((item) => ({
@@ -211,9 +212,9 @@ export async function AidreamcapesCheckoutPage({
     : ({
         kind: "tier",
         tierId: tierView!.id,
-        termKey: term && ["1", "6", "12"].includes(term) && tierView!.terms.some((item) => item.key === term)
+        termKey: term && aidreamcapesPricingTermEnabled(term) && tierView!.terms.some((item) => item.key === term)
           ? term
-          : tierView!.terms[0]?.key ?? "1"
+          : tierView!.terms[0]?.key ?? AIDREAMCAPES_VISIBLE_PRICING_TERMS[0]
       } as const);
 
   const company = aidreamcapesV2Company(chrome.identity);

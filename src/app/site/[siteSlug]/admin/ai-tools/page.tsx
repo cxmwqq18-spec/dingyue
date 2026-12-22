@@ -18,10 +18,10 @@ export default async function AiToolsPage({ params }: { params: Promise<{ siteSl
     <AdminShell
       activeModuleCode="ai"
       account={siteAdminAccount(data.site, data.current)}
-      action={{ label: "打开生成页", href: `/site/${data.site.slug}/tools` }}
+      action={{ label: "打开 AI 创作页", href: `/site/${data.site.slug}/app/create/home` }}
       breadcrumbs={[
         { label: "店铺管理", href: modulePath(data.site, "/admin") },
-        { label: "AI 工具" }
+        { label: "AI 生成与任务" }
       ]}
       brand={data.site.branding.logoText}
       eyebrow="AI 工厂运营"
@@ -29,8 +29,8 @@ export default async function AiToolsPage({ params }: { params: Promise<{ siteSl
       nav={siteAdminNav(data.site, data)}
       siteSlug={data.site.slug}
       stats={siteAdminStats(data)}
-      subtitle="AI 工具启用、扣费规则、worker 路由、任务队列和失败重跑都在本站后台处理；N8N 只作为执行器，不决定点数。"
-      title="AI 工具"
+      subtitle="维护当前工作台使用的 SiteAiApp 启用状态、Credit 扣费和 worker routeKey，并查看生成任务队列与失败重跑。"
+      title="AI 生成与任务"
       titleBadge={`${data.activeAiApps}/${data.appCount}`}
       workspace={siteAdminWorkspace(data, "AI 工作台")}
     >

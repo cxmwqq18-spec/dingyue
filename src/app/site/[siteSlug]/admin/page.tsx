@@ -144,8 +144,8 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       href: modulePath(data.site, "/admin/products"),
       icon: ShoppingBag,
       metric: `${data.activeProducts}/${data.productCount}`,
-      detail: "订阅套餐、credit pack 和 DreamShoot 风格拍摄包统一管理。",
-      items: "订阅产品 / Credit packs / 拍摄包",
+      detail: "当前收款套餐、积分包、Stripe 价格激活和历史资产隔离。",
+      items: "套餐 / 积分包 / Stripe 状态",
       tone: data.activeProducts ? "good" : "warn"
     },
     {
@@ -154,8 +154,8 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       href: modulePath(data.site, "/admin/orders"),
       icon: ReceiptText,
       metric: money(data.revenue, data.site.currency),
-      detail: "Checkout、支付事件、订阅状态、credits 账本和退款记录。",
-      items: "订单 / 订阅 / 账本",
+      detail: "Checkout、支付事件、一次性订单、Credits 账本和退款记录。",
+      items: "订单 / 额度 / 事件",
       tone: data.paidOrders || data.orderCount ? "good" : "neutral"
     },
     {
@@ -169,13 +169,13 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       tone: data.customerCount ? "good" : "warn"
     },
     {
-      label: "AI 工具",
-      english: "AI 工厂",
+      label: "AI 工厂",
+      english: "AI 生成与任务",
       href: modulePath(data.site, "/admin/ai-tools"),
       icon: Bot,
       metric: `${data.activeAiApps}/${data.appCount}`,
-      detail: "AI 工具启用、扣费规则、worker 队列、失败重跑和成本。",
-      items: "工具启用 / 队列 / 重跑",
+      detail: "SiteAiApp 启用、扣费、worker 队列、失败重跑和成本。",
+      items: "启用扣费 / 任务队列 / 重跑",
       tone: data.failedJobs ? "bad" : data.activeAiApps ? "good" : "warn"
     },
     {
@@ -225,7 +225,7 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       detail: abandonedCheckouts
         ? `Checkout 已创建但 webhook 尚未确认付款；另有 ${abandonedCheckouts} 单停留在收银台，尚未完成付款。`
         : "Checkout 已创建但 webhook 尚未确认付款。",
-      owner: "订单订阅",
+      owner: "订单与支付",
       tone: pendingOrders || abandonedCheckouts ? "warn" : "good"
     },
     {
@@ -284,10 +284,10 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       icon: Bot
     },
     {
-      label: "客户交付",
-      detail: `${data.readyAlbums}/${data.albumCount} 个相册已交付，${data.generatedAssetCount} 个输出素材。`,
-      ok: data.readyAlbums > 0,
-      href: modulePath(data.site, "/admin/customers"),
+      label: "生成任务",
+      detail: `${data.completedJobs} 个任务成功，${data.failedJobs} 个失败/退款任务需要处理。`,
+      ok: data.completedJobs > 0 && data.failedJobs === 0,
+      href: modulePath(data.site, "/admin/ai-tools"),
       icon: GalleryVerticalEnd
     }
   ] as const;

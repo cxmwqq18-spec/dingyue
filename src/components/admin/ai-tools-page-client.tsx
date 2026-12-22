@@ -303,25 +303,25 @@ export function AiToolsPageClient({
   const actionCards = useMemo(
     () => [
       {
-        title: "前台生成页",
-        detail: "顾客在这里上传参考图、选择 AI 工具并提交生成请求。",
-        href: modulePath(siteSlug, "/tools"),
+        title: "AI 创作页",
+        detail: "顾客从 AI Video / AI Image / AI Actors 创作页提交生成请求。",
+        href: modulePath(siteSlug, "/app/create/home"),
         icon: FileImage,
-        label: "打开生成页",
+        label: "打开 AI 创作页",
       },
       {
-        title: "顾客进度页",
-        detail: "顾客提交后，在这里查看排队、生成中、完成和失败状态。",
-        href: modulePath(siteSlug, "/app/jobs/progress"),
+        title: "Library",
+        detail: "查看已完成的视频、图片和下载结果。",
+        href: modulePath(siteSlug, "/library"),
         icon: Activity,
-        label: "查看进度页",
+        label: "打开 Library",
       },
       {
-        title: "表单绑定",
-        detail: "把装修器里的生成表单绑定到已启用工具，前台才会出现入口。",
+        title: "页面装修",
+        detail: "维护前台展示模块；当前生成链路不依赖旧 Tools 表单绑定。",
         href: modulePath(siteSlug, "/admin/design"),
         icon: Settings2,
-        label: "去绑定表单",
+        label: "打开装修器",
       },
     ],
     [siteSlug],
@@ -365,11 +365,11 @@ export function AiToolsPageClient({
               </span>
             </div>
             <h2 className="mt-3 text-[20px] font-semibold leading-7 text-[var(--admin-text)]">
-              AI 工厂负责前台生成链路
+              AI 生成配置与任务
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-[#667085]">
-              这里维护顾客能用哪个 AI 工具、每次扣多少积分、请求发往哪条 worker
-              路由，以及失败任务是否需要重跑。前台生成页、进度页和相册交付都读取这些配置。
+              这里维护当前生成链路使用的 SiteAiApp 启用状态、单次扣费和
+              worker routeKey，并查看生成任务队列与失败任务重跑。
             </p>
           </div>
           <div className="grid min-w-[280px] gap-2 text-[12px] text-[#667085] sm:grid-cols-2 xl:grid-cols-1">
@@ -488,17 +488,17 @@ export function AiToolsPageClient({
               {
                 label: "值从哪里来",
                 detail:
-                  "Image Studio 的名称、说明和 slug 来自平台 AiApp 工具目录；表格里的启用、扣费和 routeKey 来自本站 SiteAiApp 配置。",
+                  "AI App 名称、说明和类型来自平台目录；启用、扣费和 routeKey 来自本站 SiteAiApp 配置。",
               },
               {
                 label: "这些值做什么",
                 detail:
-                  "顾客提交生成任务时，系统按扣费值预留积分，并把 routeKey 写入任务请求，交给 worker 或 n8n 执行。",
+                  "顾客提交 AI Image / AI Video 任务时，系统按扣费值预留积分，并把 routeKey 交给 worker 执行。",
               },
               {
                 label: "在哪里维护",
                 detail:
-                  "本站配置就在下方表格维护；AI 中转链路来自平台后台 AI 网关，本站可选择默认、优先或固定使用某条链路。",
+                  "本站配置在下方表格维护；平台级模型和供应商通道在平台后台 AI 网关维护，旧工作流配置仅作历史保留。",
               },
             ].map((item) => (
               <div
@@ -582,7 +582,7 @@ export function AiToolsPageClient({
               {[
                 {
                   label: "1. 提交",
-                  detail: "前台生成页读取已启用工具和扣费点数。",
+                  detail: "前台 AI 创作页读取已启用工具和扣费点数。",
                 },
                 {
                   label: "2. 扣费",
@@ -594,7 +594,7 @@ export function AiToolsPageClient({
                 },
                 {
                   label: "4. 交付",
-                  detail: "成功结果进入顾客相册；失败任务可在后台重跑。",
+                  detail: "成功结果进入顾客 Library；失败任务可在后台重跑。",
                 },
               ].map((item) => (
                 <div
@@ -662,9 +662,9 @@ export function AiToolsPageClient({
       </div>
 
       <ErpSection
-        description="这里是只读预览，用来确认装修器生成表单能绑定哪些工具。实际维护请回到上方“本站 AI 工具维护”。"
-        eyebrow="前后端对应"
-        title="前台可绑定工具"
+        description="只读预览当前本站的 SiteAiApp 启用状态、扣费和 routeKey；实际维护请回到上方“本站 AI 工具维护”。"
+        eyebrow="工具清单"
+        title="当前 AI 工具"
       >
         <AiBindableToolsList apps={payload.apps} />
       </ErpSection>

@@ -74,7 +74,7 @@ export function AidreamcapesV2PricingSection({ r }: { r: V2Resolvers }) {
       <Section
         eyebrow={copyLabel(r, "Plans & Credits")}
         id="pricing"
-        lead={copyLabel(r, "One-time credit packages for one, six, or twelve months — credits delivered monthly, no auto-renewal. Credit packs are open to everyone when a month runs short.")}
+        lead={copyLabel(r, "One-month credit packages with no auto-renewal. Credit packs are open to everyone when you need extra credits.")}
         title={copyLabel(r, "Pay Once, Create All Month")}
       >
         <AidreamcapesV2PricingPromoRibbon cards={(r.promoStripCards ?? []).filter((card): card is typeof card & { href: string } => typeof card.href === "string").map((card) => ({ ...card, href: r.href(card.href) }))} />

@@ -11,8 +11,9 @@ import { useState } from "react";
 import { AidreamcapesV2PricingPromoRibbon } from "./promo";
 import { AidreamcapesPackageCards, EntryCta, PRICING_TERM_LABEL, pricingPageCss } from "./package-cards";
 import type { V2CreditPack, V2CreditSchedule, V2PackDiscounts, V2PricingStep, V2PricingTerm, V2PricingTier } from "./types";
+import { AIDREAMCAPES_VISIBLE_PRICING_TERMS } from "@/lib/aidreamcapes-pricing-terms";
 
-const TERMS: V2PricingTerm[] = ["1", "6", "12"];
+const TERMS: V2PricingTerm[] = [...AIDREAMCAPES_VISIBLE_PRICING_TERMS];
 
 function money(value: number): string {
   // Prices are shown with at most one decimal ("$2.8", not "$2.80").
@@ -81,7 +82,7 @@ export function AidreamcapesPricingPage({
             ))}
           </tbody>
         </table>
-        <p className="note">Every term is a single payment. Longer terms cost less per month.</p>
+        <p className="note">Every option is a single payment with no auto-renewal.</p>
       </div>
 
       <div className="v2-pp-packs-h">
@@ -95,12 +96,14 @@ export function AidreamcapesPricingPage({
               <button aria-pressed={memberTier === tier.id} className={memberTier === tier.id ? "is-on" : ""} key={tier.id} onClick={() => setMemberTier(tier.id)} type="button">{tier.name}</button>
             ))}
           </span>
-          term:
-          <span className="opts" role="group">
-            {TERMS.map((value) => (
-              <button aria-pressed={memberTerm === value} className={memberTerm === value ? "is-on" : ""} key={value} onClick={() => setMemberTerm(value)} type="button">{PRICING_TERM_LABEL[value]}</button>
-            ))}
-          </span>
+          {TERMS.length > 1 ? <>
+            term:
+            <span className="opts" role="group">
+              {TERMS.map((value) => (
+                <button aria-pressed={memberTerm === value} className={memberTerm === value ? "is-on" : ""} key={value} onClick={() => setMemberTerm(value)} type="button">{PRICING_TERM_LABEL[value]}</button>
+              ))}
+            </span>
+          </> : null}
         </div>
         <div aria-label="Credit-pack discounts" className="v2-pp-matrix">
           <p className="t">Credit-pack discounts by package</p>
@@ -121,7 +124,7 @@ export function AidreamcapesPricingPage({
               ))}
             </tbody>
           </table>
-          <p className="note">Longer terms and bigger packages unlock deeper pack discounts.</p>
+          <p className="note">Credit-pack discounts are based on your active package.</p>
         </div>
       </div>
 

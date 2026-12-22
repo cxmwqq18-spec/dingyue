@@ -97,3 +97,11 @@ export class StripeApiPriceReadAdapter implements StripePriceReadAdapter {
     };
   }
 }
+
+/** Read the configured Stripe key mode without exposing the secret. */
+export function stripeSecretKeyMode(): "test" | "live" | "unconfigured" {
+  const key = process.env.STRIPE_SECRET_KEY?.trim() ?? "";
+  if (key.startsWith("sk_live_")) return "live";
+  if (key.startsWith("sk_test_")) return "test";
+  return "unconfigured";
+}

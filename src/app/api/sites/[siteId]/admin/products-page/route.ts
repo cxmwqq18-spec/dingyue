@@ -5,6 +5,8 @@ import { runDbTasks } from "@/lib/db-concurrency";
 import { prisma } from "@/lib/prisma";
 import { createServerTtlCache } from "@/lib/server-ttl-cache";
 import type { AiApp, Price, Product, SiteAiApp } from "@/lib/types";
+import { checkCheckoutCatalogConsistency, isVerifiedStripePrice } from "@/lib/checkout-catalog-consistency";
+import { stripeSecretKeyMode } from "@/lib/stripe-price-read-adapter";
 
 const productsPageCache = createServerTtlCache("site-admin-products-page", Number(process.env.SITE_ADMIN_PRODUCTS_PAGE_CACHE_TTL_MS ?? 15_000));
 
@@ -42,7 +44,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sit
   }
 
   const payload = await perf.measure("cache", () => productsPageCache.get(siteId, async () => {
-    const [site, products, packCounts, siteAiApps] = await perf.measure("db", () => runDbTasks([
+    const [site, products, packCounts, siteAiApps, pricingPage] = await perf.measure("db", () => runDbTasks([
       () => prisma.site.findUnique({
         where: { id: siteId },
         select: {
@@ -111,6 +113,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sit
         },
         orderBy: [{ enabled: "desc" }, { routeKey: "asc" }],
         take: adminAiAppListTake
+      }),
+      () => prisma.livePage.findUnique({
+        where: { siteId_slug: { siteId, slug: "/pricing" } },
+        select: { contentJson: true }
       })
     ], siteAdminReadConcurrency));
 
@@ -164,9 +170,27 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sit
       },
       { all: 0, active: 0, draft: 0, paused: 0 }
     );
+    const catalogSummary = siteId === "site_aidreamcapes"
+      ? checkCheckoutCatalogConsistency({
+          products: mappedProducts,
+          pricingContent: pricingPage?.contentJson ?? null
+        })
+      : (() => {
+          const activePrices = mappedProducts.flatMap((product) => product.prices.filter((price) => price.status === "active"));
+          const verifiedPrices = activePrices.filter(isVerifiedStripePrice).length;
+          return {
+            sellableProducts: mappedProducts.length,
+            activePrices: activePrices.length,
+            verifiedPrices,
+            pendingPrices: activePrices.length - verifiedPrices,
+            issues: []
+          };
+        })();
     return {
       ok: true,
       currency: site.currency,
+      stripeMode: stripeSecretKeyMode(),
+      catalogSummary,
       products: mappedProducts,
       packCounts: packStatusCounts,
       packTotal: packStatusCounts.all,

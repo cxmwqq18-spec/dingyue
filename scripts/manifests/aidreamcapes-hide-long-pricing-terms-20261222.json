@@ -1,0 +1,47 @@
+{
+  "siteId": "site_aidreamcapes",
+  "confirmation": "aivideosugc-hide-long-pricing-terms-2026-12-22",
+  "description": "Hide six- and twelve-month pricing copy in published live pages while long-term checkout is disabled; all data values and term configs remain for future re-enable.",
+  "pages": [
+    {
+      "slug": "/pricing",
+      "fields": [
+        {
+          "path": "seo.description",
+          "before": "AI UGC video pricing: one-time packages from $24 a month for 200 credits, six- and twelve-month terms cost less, packs from $14. No subscription.",
+          "after": "AI UGC video pricing: one-time one-month packages from $24 for 200 credits, plus one-time credit packs from $14. No subscription."
+        },
+        {
+          "path": "seo.twitterDescription",
+          "before": "AI UGC video pricing: one-time packages from $24 a month for 200 credits, six- and twelve-month terms cost less, packs from $14. No subscription.",
+          "after": "AI UGC video pricing: one-time one-month packages from $24 for 200 credits, plus one-time credit packs from $14. No subscription."
+        },
+        {
+          "path": "seo.jsonLd.@graph[2].description",
+          "before": "AI UGC video pricing: one-time credit packages from $24 for 200 credits a month — six- and twelve-month terms cost less per month, and one-time credit packs from $14 cover a short month. No subscription.",
+          "after": "AI UGC video pricing: one-time one-month credit packages from $24 for 200 credits a month, plus one-time credit packs from $14. No subscription."
+        },
+        {
+          "path": "sections.v2_main.settings.data.pricingSectionHead.lead",
+          "before": "No subscription. Buy a credit package for one, six, or twelve months — one payment, credits delivered monthly. Credit packs are open to everyone, and package members unlock deeper discounts.",
+          "after": "No subscription. Buy a one-month credit package — one payment, no auto-renewal. Credit packs are open to everyone, and package members unlock deeper discounts."
+        },
+        {
+          "path": "sections.v2_main.settings.data.credits[2]",
+          "before": "Every package is a one-time purchase, and its credits arrive at the start of each month of the term. Starter is $24 for one month with 200 credits — 200 product photos, about 10 fifteen-second videos, or 5 thirty-second videos. Pro is $59 with 500 credits — 500 product photos, about 25 fifteen-second videos, or 12 thirty-second videos. Studio is $129 with 1,200 credits — 1,200 product photos, about 60 fifteen-second videos, or 30 thirty-second videos. Six- and twelve-month terms cost less per month, and one-time credit packs from $14 cover a month that runs short.",
+          "after": "Every package is a one-time purchase for one month. Starter is $24 for one month with 200 credits — 200 product photos, about 10 fifteen-second videos, or 5 thirty-second videos. Pro is $59 with 500 credits — 500 product photos, about 25 fifteen-second videos, or 12 thirty-second videos. Studio is $129 with 1,200 credits — 1,200 product photos, about 60 fifteen-second videos, or 30 thirty-second videos. One-time credit packs from $14 cover a month that runs short."
+        }
+      ]
+    },
+    {
+      "slug": "/",
+      "fields": [
+        {
+          "path": "sections.v2_main.settings.data.homeRedesign.pricing.lead",
+          "before": "One-time credit packages for one, six, or twelve months—credits delivered monthly, no auto-renewal. Exact cost is always shown before generating.",
+          "after": "One-time one-month credit packages with no auto-renewal. Exact cost is always shown before generating."
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ export default async function ProcessesPage({ params }: { params: Promise<{ site
     <AdminShell
       activeModuleCode="processes"
       account={siteAdminAccount(data.site, data.current)}
-      action={{ label: "打开生成页", href: `/site/${data.site.slug}/tools` }}
+      action={{ label: "打开 AI 创作页", href: `/site/${data.site.slug}/app/create/home` }}
       breadcrumbs={[
         { label: "店铺管理", href: modulePath(data.site, "/admin") },
         { label: "进程管理" }

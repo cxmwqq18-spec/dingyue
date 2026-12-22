@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { workspaceEntryTarget } from "@/lib/aidreamcapes-workspace/entry-transfer";
 import type { V2CreditSchedule, V2PricingTerm, V2PricingTier } from "./types";
+import { AIDREAMCAPES_VISIBLE_PRICING_TERMS } from "@/lib/aidreamcapes-pricing-terms";
 
 // Full stylesheet for the package pricing presentation (cards, term switch,
 // lookup tables, credit packs and the centered prose sections). Rendered once
@@ -90,7 +91,7 @@ export const pricingPageCss = `
 @media(max-width:420px){.adc2 .v2-pp-periods{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-radius:16px}.adc2 .v2-pp-periods button{width:100%;justify-content:space-between}}
 `;
 
-const TERMS: V2PricingTerm[] = ["1", "6", "12"];
+const TERMS: V2PricingTerm[] = [...AIDREAMCAPES_VISIBLE_PRICING_TERMS];
 export const PRICING_TERM_LABEL: Record<V2PricingTerm, string> = { "1": "1 month", "6": "6 months", "12": "12 months" };
 const TERM_SAVE_TAG: Record<V2PricingTerm, string> = { "1": "", "6": "save up to 10%", "12": "save up to 26%" };
 
@@ -121,7 +122,7 @@ export function AidreamcapesPackageCards({
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: pricingPageCss }} />
-      {tiers.some((tier) => Object.keys(tier.terms).length > 1) ? (
+      {TERMS.length > 1 && tiers.some((tier) => TERMS.some((value) => Boolean(tier.terms[value]))) ? (
         <div aria-label="Package term" className="v2-pp-periods" role="group">
           {TERMS.map((value) => (
             <button aria-pressed={term === value} className={term === value ? "is-active" : ""} key={value} onClick={() => setTerm(value)} type="button">

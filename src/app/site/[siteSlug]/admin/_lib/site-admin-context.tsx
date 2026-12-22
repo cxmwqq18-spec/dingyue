@@ -268,12 +268,12 @@ export function siteAdminNav(site: Site, data: SiteAdminData) {
     { label: "素材库", href: modulePath(site, "/admin/media"), icon: ImageIcon, group: "前台与主题", badge: String(data.mediaCount) },
     { label: "发布历史", href: modulePath(site, "/admin/design/publications"), icon: FileClock, group: "前台与主题", badge: String(data.publicationCount) },
     { label: "商品与套餐", href: modulePath(site, "/admin/products"), icon: ShoppingBag, group: "交易与客户", badge: `${data.activeProducts}/${data.productCount}` },
-    { label: "订单与订阅", href: modulePath(site, "/admin/orders"), icon: ReceiptText, group: "交易与客户", badge: String(data.orderCount) },
+    { label: "订单与支付", href: modulePath(site, "/admin/orders"), icon: ReceiptText, group: "交易与客户", badge: String(data.orderCount) },
     { label: "顾客管理", href: modulePath(site, "/admin/customers"), icon: Users, group: "交易与客户", badge: String(data.customerCount) },
     { label: "推广合作者", href: modulePath(site, "/admin/partners"), icon: Handshake, group: "交易与客户", badge: "申请" },
     { label: "免费积分", href: modulePath(site, "/admin/credit-applications"), icon: Gift, group: "交易与客户", badge: "积分" },
-    { label: "AI 工具", href: modulePath(site, "/admin/ai-tools"), icon: Bot, group: "AI 订阅", badge: `${data.activeAiApps}/${data.appCount}` },
-    { label: "进程管理", href: modulePath(site, "/admin/processes"), icon: CircleStop, group: "AI 订阅", badge: String(data.openJobs) },
+    { label: "AI 工厂", href: modulePath(site, "/admin/ai-tools"), icon: Bot, group: "AI 生成", badge: `${data.activeAiApps}/${data.appCount}` },
+    { label: "进程管理", href: modulePath(site, "/admin/processes"), icon: CircleStop, group: "AI 生成", badge: String(data.openJobs) },
     { label: "内容运营", href: modulePath(site, "/admin/content"), icon: FileText, group: "运营内容", badge: String(data.contentPageCount) },
     { label: "邮件管理", href: modulePath(site, "/admin/email"), icon: MailCheck, group: "设置与安全", badge: data.emailReady ? "ready" : "setup" },
     { label: "站点设置", href: modulePath(site, "/admin/settings"), icon: Settings2, group: "设置与安全", badge: data.site.connect.chargesEnabled ? "ready" : "setup" }
@@ -294,9 +294,9 @@ export function siteAdminCommandActions(site: Site, data: SiteAdminData) {
 export function siteAdminQuickActions(site: Site, data: SiteAdminData) {
   return [
     { label: "打开装修器", href: modulePath(site, "/admin/design/workbench"), icon: Palette, detail: "页面树、区块树、全局页眉页脚、预览、保存和发布。", tone: data.publicationCount ? "good" as const : "warn" as const },
-    { label: "商品套餐", href: modulePath(site, "/admin/products"), icon: ShoppingBag, detail: "订阅套餐、credit pack 和 DreamShoot 风格拍摄包。", tone: data.activeProducts ? "good" as const : "warn" as const },
+    { label: "商品套餐", href: modulePath(site, "/admin/products"), icon: ShoppingBag, detail: "当前收款套餐、积分包、Stripe 价格状态和历史资产隔离。", tone: data.activeProducts ? "good" as const : "warn" as const },
     { label: "顾客会员", href: modulePath(site, "/admin/customers"), icon: Users, detail: "客户状态、余额、模型、私有相册和素材边界。", tone: data.customerCount ? "good" as const : "neutral" as const },
-    { label: "AI 工具", href: modulePath(site, "/admin/ai-tools"), icon: Bot, detail: "工具启用、扣费、worker 路由、任务队列和重跑。", tone: data.activeAiApps ? "good" as const : "warn" as const },
+    { label: "AI 工厂", href: modulePath(site, "/admin/ai-tools"), icon: Bot, detail: "SiteAiApp 启用、扣费、worker 路由、任务队列和失败重跑。", tone: data.activeAiApps ? "good" as const : "warn" as const },
     { label: "进程管理", href: modulePath(site, "/admin/processes"), icon: CircleStop, detail: "查看排队和运行中的生成任务，必要时人工终止并释放预扣积分。", tone: data.openJobs ? "warn" as const : "good" as const }
   ];
 }

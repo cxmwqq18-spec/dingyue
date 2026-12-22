@@ -6,6 +6,7 @@ import { Download, Plus, Save, Star, Trash2 } from "lucide-react";
 import type { Price, Product } from "@/lib/types";
 import { downloadCsv } from "@/components/admin/export-utils";
 import { siteAdminJsonHeaders } from "@/lib/client-csrf";
+import { isCurrentAidreamcapesCheckoutProduct } from "@/lib/checkout-catalog-consistency";
 
 type PriceDraft = {
   label: string;
@@ -49,13 +50,14 @@ function defaultMetadata(): Record<string, string | number | boolean> {
 
 function normalizeProductMetadata(metadata?: Product["metadata"]): NonNullable<Product["metadata"]> {
   return {
+    ...(metadata ?? {}),
     summary: metadata?.summary ?? "",
     features: metadata?.features ?? [],
     capabilities: metadata?.capabilities ?? {},
     badgeLabel: metadata?.badgeLabel ?? "",
     buttonLabel: metadata?.buttonLabel ?? "",
     sortOrder: metadata?.sortOrder ?? 0
-  };
+  } as NonNullable<Product["metadata"]>;
 }
 
 function createDraftPrice(product: Product): PriceDraft {
@@ -181,8 +183,9 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
   const [drafts, setDrafts] = useState<Record<string, PriceDraft>>({});
   const [productDraft, setProductDraft] = useState<ProductDraft>(() => createDraftProduct());
   const [creatingProduct, setCreatingProduct] = useState(false);
-  const [message, setMessage] = useState("选择一个商品后维护价格。保存后会影响前台定价页、结账页和充值到账积分。");
+  const [message, setMessage] = useState("选择商品后维护结账金额、到账积分和 Stripe Price；前台展示文案请在内容/定价页面维护。");
   const [activeProductId, setActiveProductId] = useState(products[0]?.id ?? "");
+  const [showLegacyProducts, setShowLegacyProducts] = useState(false);
 
   useEffect(() => {
     const normalizedProducts = products.map(normalizeProduct);
@@ -524,7 +527,11 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
     return <span className="mb-1 block text-[12px] font-medium text-[#667085]">{label}</span>;
   }
 
-  const activeProduct = items.find((product) => product.id === activeProductId) ?? items[0];
+  const filterByCurrentCatalog = siteId === "site_aidreamcapes";
+  const currentCatalogItems = filterByCurrentCatalog ? items.filter((product) => isCurrentAidreamcapesCheckoutProduct(product)) : items;
+  const legacyCatalogItems = filterByCurrentCatalog ? items.filter((product) => !isCurrentAidreamcapesCheckoutProduct(product)) : [];
+  const visibleItems = showLegacyProducts ? items : currentCatalogItems;
+  const activeProduct = visibleItems.find((product) => product.id === activeProductId) ?? visibleItems[0];
   const activeDraft = activeProduct ? drafts[activeProduct.id] : undefined;
 
   return (
@@ -534,21 +541,32 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
           <h2 className="text-[16px] font-semibold text-[#333]">价格套餐维护</h2>
           <p className="mt-1 max-w-[720px] text-[12px] leading-5 text-[#667085]">{message}</p>
         </div>
-        <button className="admin_btn inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap px-3" onClick={exportPrices} type="button">
-          <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-          导出 CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {legacyCatalogItems.length > 0 ? (
+            <button
+              className={`admin_btn inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap px-3 ${showLegacyProducts ? "border-[#bfd5fb] text-[#1d4ed8]" : ""}`}
+              onClick={() => setShowLegacyProducts((current) => !current)}
+              type="button"
+            >
+              {showLegacyProducts ? "只看当前收款 SKU" : `显示历史商品（${legacyCatalogItems.length}）`}
+            </button>
+          ) : null}
+          <button className="admin_btn inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap px-3" onClick={exportPrices} type="button">
+            <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+            导出 CSV
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 rounded-[12px] border border-[#dbeafe] bg-[#eff6ff] p-4">
         <div className="grid gap-3 text-[12px] leading-5 text-[#35507a] md:grid-cols-3">
           <div>
             <p className="font-semibold text-[#1d4ed8]">这个模块维护什么</p>
-            <p className="mt-1">前台价格卡、套餐文案、结账金额、购买后到账积分。</p>
+            <p className="mt-1">结账金额、套餐周期、到账积分和 Stripe Price 绑定。</p>
           </div>
           <div>
             <p className="font-semibold text-[#1d4ed8]">推荐操作顺序</p>
-            <p className="mt-1">先选商品，再改价格字段，保存后打开定价页核对。</p>
+            <p className="mt-1">先确认当前售卖商品，再保存价格并点击验证并激活。</p>
           </div>
           <div>
             <p className="font-semibold text-[#1d4ed8]">注意</p>
@@ -601,7 +619,7 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
             <input className="inputtext w-full" onChange={(event) => updateProductDraftPrice("creditsGranted", event.target.value)} value={productDraft.price.creditsGranted} />
           </label>
           <label className="block md:col-span-2">
-            {fieldLabel("Stripe Price ID（本地/测试使用 fake read-only 校验）")}
+            {fieldLabel("Stripe Price ID（生产环境使用真实 Stripe 校验）")}
             <input className="inputtext w-full font-mono" onChange={(event) => updateProductDraftPrice("stripePriceId", event.target.value)} value={productDraft.price.stripePriceId} />
           </label>
           <label className="block">
@@ -630,7 +648,7 @@ export function PricingEditor({ siteId, products }: { siteId: string; products: 
       </details>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
-        {items.map((product) => {
+        {visibleItems.map((product) => {
           const summary = productSummary(product);
           const selected = product.id === activeProduct?.id;
           return (

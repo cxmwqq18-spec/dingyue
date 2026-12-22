@@ -325,29 +325,6 @@ export function AiToolsEditor({
           顾客提交任务时预留积分，并把 routeKey 发给 worker。
         </p>
       </div>
-      <div className="mt-3 grid gap-2 rounded-[8px] border border-[var(--admin-border-soft)] bg-white px-3 py-3 text-[12px] leading-5 text-[#667085] md:grid-cols-3">
-        <p>
-          <span className="font-semibold text-[var(--admin-text)]">
-            工具分类
-          </span>
-          <br />
-          已维护 {toolCategories.length} 个分类，前台 Tools 下拉按这些分类分组。
-        </p>
-        <p>
-          <span className="font-semibold text-[var(--admin-text)]">
-            工具菜单
-          </span>
-          <br />
-          已维护 {toolMenuItems.length} 个工具入口，详情页读取菜单文案和配置。
-        </p>
-        <p>
-          <span className="font-semibold text-[var(--admin-text)]">
-            数据来源
-          </span>
-          <br />
-          当前数据来自本站后端接口，不再依赖前台写死列表。
-        </p>
-      </div>
       <div className="mt-4 overflow-x-auto">
         <table className="list min-w-[1080px]">
           <thead>
@@ -429,7 +406,14 @@ export function AiToolsEditor({
           </tbody>
         </table>
       </div>
-      <div className="mt-5 grid gap-4">
+      <details className="mt-5 rounded-[8px] border border-dashed border-[var(--admin-border-soft)] bg-white p-4">
+        <summary className="cursor-pointer text-[13px] font-semibold text-[var(--admin-text)]">
+          历史 DreamShoot 工具工作流与通道覆盖（当前工作台不使用，点击展开）
+        </summary>
+        <p className="mt-2 text-[12px] leading-5 text-[#667085]">
+          这里保留旧 /tools 表单链路的 workflow/providerConfig 字段，避免历史配置丢失；当前工作台只读取上方 SiteAiApp 的启用、creditCost 和 routeKey。
+        </p>
+        <div className="mt-4 grid gap-4">
         {items.map((app) => {
           const workflow = workflowFor(app);
           const provider = providerFor(app);
@@ -772,7 +756,8 @@ export function AiToolsEditor({
             </div>
           );
         })}
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

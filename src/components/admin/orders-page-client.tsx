@@ -42,6 +42,7 @@ type OrdersPageClientProps = {
   initialCounts: {
     activeSubscriptions: number;
     availableCredits: number;
+    checkoutStartedOrders?: number;
     ledgerCount: number;
     orderCount: number;
     paidOrders: number;
@@ -52,6 +53,7 @@ type OrdersPageClientProps = {
   };
   pricingHref: string;
   siteId: string;
+  subscriptionEnabled?: boolean;
   tabItems: Array<{ key: OrdersTab; label: string; badge: string; hint: string }>;
 };
 
@@ -136,6 +138,7 @@ export function OrdersPageClient({
   initialCounts,
   pricingHref,
   siteId,
+  subscriptionEnabled = true,
   tabItems
 }: OrdersPageClientProps) {
   const [selectedTab, setSelectedTab] = useState<OrdersTab>(activeTab);
@@ -287,8 +290,10 @@ export function OrdersPageClient({
           <ErpStatGrid
             items={[
               { label: "收入", value: money(initialCounts.revenue, currency), detail: `${initialCounts.paidOrders}/${initialCounts.orderCount} 已支付或已发放`, icon: ReceiptText, tone: initialCounts.paidOrders ? "good" : "neutral" },
-              { label: "订单", value: String(initialCounts.orderCount), detail: "进入订单记录查看待完成收银台", icon: CreditCard, tone: initialCounts.orderCount ? "good" : "neutral" },
-              { label: "订阅", value: String(initialCounts.activeSubscriptions), detail: "生效中或试用中", icon: WalletCards, tone: initialCounts.activeSubscriptions ? "good" : "neutral" },
+              { label: "已付款/已发放", value: `${initialCounts.paidOrders}/${initialCounts.orderCount}`, detail: "已支付或已发放订单", icon: CreditCard, tone: initialCounts.paidOrders ? "good" : "neutral" },
+              subscriptionEnabled
+                ? { label: "订阅", value: String(initialCounts.activeSubscriptions), detail: "生效中或试用中", icon: WalletCards, tone: initialCounts.activeSubscriptions ? "good" : "neutral" }
+                : { label: "打开收银台未付款", value: String(initialCounts.checkoutStartedOrders ?? 0), detail: "已进入 Stripe 收银台但尚未支付，不计收入", icon: CreditCard, tone: (initialCounts.checkoutStartedOrders ?? 0) ? "warn" : "neutral" },
               { label: "额度", value: String(initialCounts.ledgerCount), detail: `${initialCounts.availableCredits} 可用 / ${initialCounts.reservedCredits} 预扣`, icon: Database, tone: initialCounts.reservedCredits ? "warn" : "good" },
               { label: "事件", value: String(initialCounts.paymentEventCount), detail: "支付确认幂等记录", icon: Activity, tone: initialCounts.paymentEventCount ? "good" : "warn" }
             ]}
@@ -296,14 +301,18 @@ export function OrdersPageClient({
           />
 
           <ErpSection
-            description="订单域不要把所有数据混成一张表。先用总览判断是否异常，再分别进入订单、订阅、额度账本、支付事件四个明细栏目。"
+            description={subscriptionEnabled
+              ? "先用总览判断是否异常，再分别进入订单、订阅、额度账本、支付事件明细栏目。"
+              : "先用总览判断是否异常，再分别进入订单、额度账本、支付事件明细栏目。"}
             eyebrow="总览说明"
             title="订单工作台结构"
           >
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               {[
-                { label: "订单记录", value: `${derived.unsettledOrders.length} 待完成`, detail: "查看 Checkout、一次性额度包、退款和发放状态。" },
-                { label: "订阅记录", value: `${initialCounts.activeSubscriptions} 生效`, detail: "查看顾客持续套餐、周期结束时间和订阅状态。" },
+                { label: "订单记录", value: `${initialCounts.paidOrders}/${initialCounts.orderCount} 已付款`, detail: "查看 Checkout、一次性额度包、退款和发放状态。" },
+                subscriptionEnabled
+                  ? { label: "订阅记录", value: `${initialCounts.activeSubscriptions} 生效`, detail: "查看顾客持续套餐、周期结束时间和订阅状态。" }
+                  : { label: "打开收银台未付款", value: `${initialCounts.checkoutStartedOrders ?? 0} 条`, detail: "仅代表已进入 Stripe 收银台但尚未付款，不计入收入。" },
                 { label: "额度账本", value: `${initialCounts.availableCredits} 可用`, detail: "查看积分增加、预扣、扣减、释放和人工调整来源。" },
                 { label: "支付事件", value: `${initialCounts.paymentEventCount} 事件`, detail: "查看 webhook 是否到达、是否幂等处理、是否关联到账本。" }
               ].map((item) => (
@@ -321,14 +330,14 @@ export function OrdersPageClient({
       {payload && selectedTab === "orders" ? (
         <ErpSection
           action={<ErpToolbarAction href={pricingHref} label="查看前台定价" />}
-          description="Checkout 订单、一次性额度包和支付状态统一在这里查看。"
+          description="Checkout 订单、一次性额度包和支付状态统一在这里查看；checkout_started 表示已打开收银台但未付款。"
           eyebrow="订单列表"
           title="订单记录"
         >
           <ErpToolbar>
             <div className="flex flex-wrap gap-3">
               <ErpToolbarField label="订单数" value={String(derived.orderCount)} />
-              <ErpToolbarField label="待付款" value={String(derived.unsettledOrders.length)} />
+              <ErpToolbarField label="打开收银台未付款" value={String(derived.unsettledOrders.length)} />
               <ErpToolbarField label="退款订单" value={String(derived.refundedOrders)} />
             </div>
           </ErpToolbar>
@@ -348,7 +357,7 @@ export function OrdersPageClient({
         </ErpSection>
       ) : null}
 
-      {payload && selectedTab === "subscriptions" ? (
+      {subscriptionEnabled && payload && selectedTab === "subscriptions" ? (
         <ErpSection
           action={<ErpToolbarAction href={pricingHref} label="查看套餐定价" />}
           description="订阅是顾客持续套餐权益，和单次支付事件不是同一种记录。这里重点看套餐、Stripe 订阅号、周期结束和生效状态。"

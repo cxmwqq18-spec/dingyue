@@ -111,19 +111,19 @@ export const siteAdminModules: AdminModuleDefinition[] = [
     description: "订阅产品、credit pack、AI 拍摄包和真实价格绑定。",
     aiExtension: "pricing_table 只能读取这里的真实套餐，避免前台价格乱写。",
     keywords: ["products", "product", "pack", "pricing", "商品", "套餐", "prices"],
-    items: ["订阅套餐", "Credit 包", "AI 拍摄包", "价格状态"]
+    items: ["当前收款套餐", "Credit 包", "Stripe 价格状态", "历史资产"]
   },
   {
-    label: "订单订阅",
+    label: "订单与支付",
     code: "orders",
     icon: ReceiptText,
     href: "/admin/orders",
     metric: "账本",
     tone: "warn",
-    description: "Checkout、订阅、订单、退款、Stripe 事件和 credits 入账。",
+    description: "Checkout 订单、一次性购买、支付事件、退款和 credits 入账。",
     aiExtension: "Webhook 到账后才发放 credits，重放必须幂等。",
     keywords: ["orders", "order", "checkout", "billing", "payment", "交易", "订单", "订阅"],
-    items: ["订单管理", "订阅状态", "支付事件", "退款记录"]
+    items: ["订单管理", "支付事件", "额度账本", "退款记录"]
   },
   {
     label: "顾客资产",
@@ -171,7 +171,7 @@ export const siteAdminModules: AdminModuleDefinition[] = [
     description: "AI 工具启用、扣费规则、worker 队列、失败补偿和人工重跑。",
     aiExtension: "N8N 只作为 worker，不接支付、不决定额度、不写账本。",
     keywords: ["ai", "worker", "model", "album", "AI", "工厂", "相册"],
-    items: ["AI 工具", "扣费规则", "任务队列", "失败重跑"]
+    items: ["SiteAiApp 配置", "扣费规则", "任务队列", "失败重跑"]
   },
   {
     label: "进程管理",
