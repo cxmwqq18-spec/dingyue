@@ -17,6 +17,7 @@ import {
 import { isWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { resolvePromptSkill } from "@/lib/prompt-skills";
 import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { promptOptimizerJobView, runPromptOptimizerJob } from "@/lib/prompt-optimizer-job";
 
 const JOB_KIND = "wan30_video_prompt_optimization";
 const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -251,6 +252,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           requestFingerprint,
           sourceHash: promptHash,
           sourceLength: prompt.length,
+          phase: "queued",
+          heartbeatEnabled: true,
+          heartbeatAt: new Date().toISOString(),
           videoTypeId,
           durationSeconds,
           aspectRatio,
@@ -265,7 +269,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             operationVersion: operationSkill.version
           } : {})
         },
-        run: () => optimizeWan30VideoPrompt({
+        run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeWan30VideoPrompt({
           sourcePrompt: prompt,
           videoTypeId,
           durationSeconds,
@@ -275,7 +279,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           productBrief,
           skill,
           operationSkill
-        })
+        }, hooks))
       });
       if (job.metadata.requestFingerprint !== requestFingerprint) {
         return NextResponse.json({ ok: false, error: "idempotency_key_conflict" }, { status: 409 });
@@ -294,14 +298,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 }
 
 function jobView(job: AsyncJobSnapshot<Wan30PromptOptimizationResult>) {
-  return {
-    id: job.id,
-    status: job.status,
-    result: job.result,
-    error: job.error,
-    createdAt: job.createdAt,
-    updatedAt: job.updatedAt
-  };
+  return promptOptimizerJobView(job);
 }
 
 export const dynamic = "force-dynamic";

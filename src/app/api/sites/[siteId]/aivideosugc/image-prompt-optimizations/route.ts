@@ -14,6 +14,7 @@ import {
   type StaticAdPromptOptimizationInput,
   type StaticAdPromptOptimizationResult
 } from "@/lib/static-ad-image-prompt-optimizer";
+import { promptOptimizerJobView, runPromptOptimizerJob } from "@/lib/prompt-optimizer-job";
 import { findStaticAdPromptSkill } from "@/lib/static-ad-prompt-skills";
 
 const JOB_KIND = "static_ad_image_prompt_optimization";
@@ -203,6 +204,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           requestFingerprint,
           sourceHash: promptHash,
           sourceLength: prompt.length,
+          phase: "queued",
+          heartbeatEnabled: true,
+          heartbeatAt: new Date().toISOString(),
           workflowSlug: skill.slug,
           workflowTitle: skill.title,
           workflowVersion: skill.version,
@@ -210,14 +214,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           resolution,
           referenceCount: referenceImages.length
         },
-        run: () => optimizeStaticAdImagePrompt({
+        run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeStaticAdImagePrompt({
           sourcePrompt: prompt,
           workflowSlug: skill.slug,
           aspectRatio,
           resolution,
           referenceImages,
           productBrief
-        })
+        }, hooks))
       });
       return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<StaticAdPromptOptimizationResult>) }, { status: 202 });
     } catch (error) {
@@ -233,14 +237,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 }
 
 function jobView(job: AsyncJobSnapshot<StaticAdPromptOptimizationResult>) {
-  return {
-    id: job.id,
-    status: job.status,
-    result: job.result,
-    error: job.error,
-    createdAt: job.createdAt,
-    updatedAt: job.updatedAt
-  };
+  return promptOptimizerJobView(job);
 }
 
 export const dynamic = "force-dynamic";

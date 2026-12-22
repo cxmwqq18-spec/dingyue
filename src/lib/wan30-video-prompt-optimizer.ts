@@ -5,6 +5,7 @@ import { generatePlatformText, type PlatformTextContentPart, type PlatformTextMe
 import { WAN30_OPTIMIZER_SYSTEM_PREFIX, WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
+import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
@@ -328,8 +329,9 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
   ];
 }
 
-async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string): Promise<string> {
+async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<string> {
   let first: Awaited<ReturnType<typeof generatePlatformText>>;
+  await hooks?.onPhase?.("calling_model");
   try {
     first = await generatePlatformText({
       messages: generationMessages(input),
@@ -343,10 +345,12 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     if (!(error instanceof Error) || error.message !== "text_provider_empty_response") throw error;
     first = { text: "", providerId: "unknown", providerLabel: "Unknown text provider" };
   }
+  await hooks?.onPhase?.("checking_result");
   try {
     return normalizeReferenceTokens(validatePayload(parsePayload(first.text), input), input.referenceImages.length);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "wan30_prompt_optimization_invalid_response";
+    await hooks?.onPhase?.("repairing");
     const repaired = await generatePlatformText({
       messages: repairMessages(input, first.text, reason),
       temperature: 0.2,
@@ -355,19 +359,22 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS,
       retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
+    await hooks?.onPhase?.("checking_result");
     return normalizeReferenceTokens(validatePayload(parsePayload(repaired.text), input), input.referenceImages.length);
   }
 }
 
-export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInput): Promise<Wan30PromptOptimizationResult> {
+export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInput, hooks?: PromptOptimizerHooks): Promise<Wan30PromptOptimizationResult> {
   const normalized = validateWan30OptimizationInput(input);
   const hash = sourceHash(normalized.sourcePrompt);
   const invocationId = crypto.randomUUID();
   const optimizerVersion = `wan30-video-prompt-optimizer-v1:${normalized.skill?.version ?? WAN30_PROMPT_SKILL_VERSION}${normalized.operationSkill ? `+${normalized.operationSkill.version}` : ""}`;
   const optimizedPrompt = await generateAndValidate(
     normalized,
-    `${optimizerVersion}:${hash}:${normalized.videoTypeId}:${invocationId}`
+    `${optimizerVersion}:${hash}:${normalized.videoTypeId}:${invocationId}`,
+    hooks
   );
+  await hooks?.onPhase?.("finalizing");
   return {
     optimizedPrompt,
     videoTypeId: normalized.videoTypeId,

@@ -309,12 +309,15 @@ async function runAsyncJob<Result>(jobId: string, runner: AsyncJobRunner<Result>
   const controller = currentStore.controllers.get(jobId);
   if (!controller) return;
   try {
+    if (controller.signal.aborted) return;
     await patchAsyncJob(jobId, { status: "running", startedAt: nowIso() }, runnerDbTimeoutMs);
+    if (controller.signal.aborted) throw new Error("async_job_cancelled");
     const result = await runner({
       jobId,
       signal: controller.signal,
       update: (patch) => patchAsyncJob<Result>(jobId, patch, runnerDbTimeoutMs)
     });
+    if (controller.signal.aborted) throw new Error("async_job_cancelled");
     await patchAsyncJob(jobId, { status: "succeeded", result, finishedAt: nowIso() }, runnerDbTimeoutMs);
   } catch (error) {
     try {
@@ -391,6 +394,8 @@ export async function createAsyncJob<Result = unknown>(params: CreateAsyncJobPar
 
 /** A queued/running job with no updates for this long means its runner died (e.g. a service restart mid-run). */
 const STALLED_RUNNING_MS = 15 * 60 * 1000;
+/** Optimizer jobs write a heartbeat every 10s; 60s without one means the runner is gone. */
+const HEARTBEAT_STALE_MS = 60 * 1000;
 
 export async function getAsyncJob(jobId: string): Promise<AsyncJobSnapshot | undefined> {
   pruneExpiredJobs();
@@ -400,13 +405,19 @@ export async function getAsyncJob(jobId: string): Promise<AsyncJobSnapshot | und
       .then((row) => (row ? rowToJob(row) : undefined)),
   );
   if (!dbJob) return undefined;
-  if ((dbJob.status === "queued" || dbJob.status === "running") && Date.now() - Date.parse(dbJob.updatedAt) > STALLED_RUNNING_MS) {
-    // The runner process is gone (service restart killed it mid-run): heal the
-    // read path so clients stop polling and the actor's quota frees up.
-    try {
-      return await patchAsyncJob(dbJob.id, { status: "failed", error: { message: "async_job_stalled" }, finishedAt: nowIso() });
-    } catch {
-      return dbJob;
+  if (dbJob.status === "queued" || dbJob.status === "running") {
+    const heartbeatAt = typeof dbJob.metadata.heartbeatAt === "string" ? Date.parse(dbJob.metadata.heartbeatAt) : NaN;
+    const updatedAt = Date.parse(dbJob.updatedAt);
+    const lastSeenMs = Number.isFinite(heartbeatAt) ? Math.max(heartbeatAt, updatedAt) : updatedAt;
+    const staleLimitMs = dbJob.metadata.heartbeatEnabled === true ? HEARTBEAT_STALE_MS : STALLED_RUNNING_MS;
+    if (Date.now() - lastSeenMs > staleLimitMs) {
+      // The runner process is gone (service restart killed it mid-run): heal the
+      // read path so clients stop polling and the actor's quota frees up.
+      try {
+        return await patchAsyncJob(dbJob.id, { status: "failed", error: { message: "async_job_stalled" }, finishedAt: nowIso() });
+      } catch {
+        return dbJob;
+      }
     }
   }
   rememberJob(dbJob as AsyncJobRecord);

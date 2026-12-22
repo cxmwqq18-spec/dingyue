@@ -3,6 +3,7 @@ import "server-only";
 import crypto from "crypto";
 import { generatePlatformText, type PlatformTextContentPart, type PlatformTextMessage } from "@/lib/platform-text-provider";
 import { findStaticAdPromptSkill, STATIC_AD_PROMPT_SKILL_VERSION } from "@/lib/static-ad-prompt-skills";
+import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
@@ -237,8 +238,9 @@ function repairMessages(input: StaticAdPromptOptimizationInput, invalidText: str
   ];
 }
 
-async function generateAndValidate(input: StaticAdPromptOptimizationInput, idempotencyKey: string): Promise<string> {
+async function generateAndValidate(input: StaticAdPromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<string> {
   let first: Awaited<ReturnType<typeof generatePlatformText>>;
+  await hooks?.onPhase?.("calling_model");
   try {
     first = await generatePlatformText({
       messages: generationMessages(input),
@@ -252,10 +254,12 @@ async function generateAndValidate(input: StaticAdPromptOptimizationInput, idemp
     if (!(error instanceof Error) || error.message !== "text_provider_empty_response") throw error;
     first = { text: "", providerId: "unknown", providerLabel: "Unknown text provider" };
   }
+  await hooks?.onPhase?.("checking_result");
   try {
     return normalizeReferenceTokens(validatePayload(parsePayload(first.text), input), input.referenceImages.length);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "wan30_prompt_optimization_invalid_response";
+    await hooks?.onPhase?.("repairing");
     const repaired = await generatePlatformText({
       messages: repairMessages(input, first.text, reason),
       temperature: 0.2,
@@ -264,19 +268,22 @@ async function generateAndValidate(input: StaticAdPromptOptimizationInput, idemp
       timeoutMs: OPTIMIZER_TIMEOUT_MS,
       retryDelaysMs: OPTIMIZER_RETRY_DELAYS_MS
     });
+    await hooks?.onPhase?.("checking_result");
     return normalizeReferenceTokens(validatePayload(parsePayload(repaired.text), input), input.referenceImages.length);
   }
 }
 
-export async function optimizeStaticAdImagePrompt(input: StaticAdPromptOptimizationInput): Promise<StaticAdPromptOptimizationResult> {
+export async function optimizeStaticAdImagePrompt(input: StaticAdPromptOptimizationInput, hooks?: PromptOptimizerHooks): Promise<StaticAdPromptOptimizationResult> {
   const normalized = validateStaticAdOptimizationInput(input);
   const hash = sourceHash(normalized.sourcePrompt);
   const invocationId = crypto.randomUUID();
   const optimizerVersion = `static-ad-image-prompt-optimizer-v1:${STATIC_AD_PROMPT_SKILL_VERSION}`;
   const optimizedPrompt = await generateAndValidate(
     normalized,
-    `${optimizerVersion}:${normalized.workflowSlug}:${hash}:${invocationId}`
+    `${optimizerVersion}:${normalized.workflowSlug}:${hash}:${invocationId}`,
+    hooks
   );
+  await hooks?.onPhase?.("finalizing");
   return {
     optimizedPrompt,
     workflowSlug: normalized.workflowSlug,

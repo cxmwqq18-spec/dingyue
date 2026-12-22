@@ -572,6 +572,8 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerBody { padding: 18px 25px 20px; display: grid; gap: 13px; }
 .optimizerProgress { border: 1px solid #e5dcff; background: #f8f5ff; border-radius: 12px; padding: 13px 16px 15px; }
 .optimizerProgressCopy { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: #5b4a86; }
+.optimizerElapsed { margin-left: auto; flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.optimizerSlowHint { margin: 9px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .optimizerProgressTrack { margin-top: 10px; height: 4px; border-radius: 99px; background: #e9e2fb; overflow: hidden; }
 .optimizerProgressBar { display: block; height: 100%; width: 42%; border-radius: 99px; background: linear-gradient(90deg, var(--purple, #6035ff), color-mix(in srgb, var(--purple, #6035ff) 70%, #0b1220)); animation: optimizerSweep 1.6s ease-in-out infinite; }
 @keyframes optimizerSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
@@ -854,6 +856,7 @@ textarea.input { resize: vertical; min-height: 100px; }
   background: color-mix(in srgb, var(--accent, #a394ff) 12%, transparent);
 }
 :global([class*="workspace_dark"]) .optimizerProgressCopy { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .optimizerSlowHint { color: #b7bcc8; }
 :global([class*="workspace_dark"]) .optimizerProgressTrack { background: color-mix(in srgb, var(--ink, #e9ecf2) 12%, transparent); }
 :global([class*="workspace_dark"]) .optimizerResult {
   border-color: color-mix(in srgb, var(--accent, #a394ff) 42%, transparent);
