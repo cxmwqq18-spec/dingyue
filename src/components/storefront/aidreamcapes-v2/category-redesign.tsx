@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Crumbs, Faq, Img, RichText, Section } from "./parts";
 import type { V2Crumb, V2Faq, V2Image, V2Resolvers } from "./types";
 import { Adc2VideoPreview } from "./video-preview-card";
+import { PromptBoxSync } from "./prompt-box-sync";
 
 export type V2CategoryVideo = {
   src: string;
@@ -182,7 +183,7 @@ function PromptBox({ box, r }: { box: NonNullable<V2DirectoryRedesignData["promp
         <legend>Video style</legend>
         {box.styles.map((style, index) => (
           <label className="v-prompt-style" key={style.id}>
-            <input defaultChecked={index === 0} name="style" type="radio" value={style.id} />
+            <input data-prompt={style.prompt} defaultChecked={index === 0} name="style" type="radio" value={style.id} />
             <span>{style.label}</span>
           </label>
         ))}
@@ -191,6 +192,7 @@ function PromptBox({ box, r }: { box: NonNullable<V2DirectoryRedesignData["promp
         <button className="btn btn-grad" type="submit">{box.submitLabel} →</button>
         {box.note ? <small>{box.note}</small> : null}
       </div>
+      <PromptBoxSync />
     </form>
   );
 }
