@@ -55,6 +55,45 @@ export function serializeMentionPrompt(root: HTMLElement): string {
   return out;
 }
 
+/** Visible clipboard text: keep chips as their human-readable `@Label` so
+ * select-all + copy never drops the asset/actor references. */
+function serializeMentionFragment(root: Node): string {
+  let out = "";
+  root.childNodes.forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE) { out += node.textContent ?? ""; return; }
+    if (node.nodeName === "BR") { out += "\n"; return; }
+    if (node instanceof HTMLElement && (chipMeta(node) || node.dataset.mentionIndex)) { out += node.textContent ?? ""; return; }
+    if (node instanceof HTMLElement && (node.nodeName === "DIV" || node.nodeName === "P")) {
+      if (out && !out.endsWith("\n")) out += "\n";
+      out += serializeMentionFragment(node);
+      return;
+    }
+    out += serializeMentionFragment(node);
+  });
+  return out;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Pasted text may come from our own copy handler as `@Entry 54 ref v2-0`;
+ * map known visible labels back to canonical tokens so paste restores chips. */
+function normalizePastedMentions(text: string, references: MentionReference[]): string {
+  let out = text;
+  const sorted = references
+    .filter((reference) => Boolean(reference.label))
+    .slice()
+    .sort((left, right) => right.label.length - left.label.length);
+  for (const reference of sorted) {
+    const alias = `@${reference.label}`;
+    if (!out.includes(alias)) continue;
+    const token = `@${kindToken(reference.kind)}${reference.index}`;
+    out = out.replace(new RegExp(`${escapeRegExp(alias)}(?![\\w-])`, "g"), token);
+  }
+  return out;
+}
+
 function createChip(reference: MentionReference): HTMLElement {
   const chip = document.createElement("span");
   chip.className = styles.chip;
@@ -62,6 +101,7 @@ function createChip(reference: MentionReference): HTMLElement {
   chip.dataset.mentionIndex = String(reference.index);
   chip.dataset.mentionKind = reference.kind ?? "image";
   chip.title = reference.label;
+  chip.setAttribute("translate", "no");
   const image = document.createElement("img");
   image.src = reference.url;
   image.alt = "";
@@ -276,24 +316,61 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     }
   }, [activeIndex, closeMenu, filtered, insertReference, query, syncFromDom]);
 
-  const handlePaste = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
-    onPasteFiles?.(event);
-    if (event.defaultPrevented) return;
+  const selectedMentionText = useCallback((): string | null => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection?.rangeCount || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    const common = range.commonAncestorContainer;
+    if (common !== editor && !editor.contains(common)) return null;
+    return serializeMentionFragment(range.cloneContents());
+  }, []);
+
+  const handleCopy = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
+    const text = selectedMentionText();
+    if (text === null) return;
     event.preventDefault();
-    const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
-    if (!text) return;
+    event.clipboardData.setData("text/plain", text);
+  }, [selectedMentionText]);
+
+  const handleCut = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
+    const text = selectedMentionText();
+    if (text === null) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
     const selection = window.getSelection();
     if (!selection?.rangeCount) return;
     const range = selection.getRangeAt(0);
     range.deleteContents();
-    const node = document.createTextNode(text);
-    range.insertNode(node);
-    range.setStartAfter(node);
     range.collapse(true);
     selection.removeAllRanges();
     selection.addRange(range);
     syncFromDom();
-  }, [onPasteFiles, syncFromDom]);
+  }, [selectedMentionText, syncFromDom]);
+
+  const handlePaste = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
+    onPasteFiles?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    const raw = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    if (!raw) return;
+    const text = normalizePastedMentions(raw, references);
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const fragment = buildNodes(text, references);
+    const last = fragment.lastChild;
+    range.insertNode(fragment);
+    if (last) {
+      const after = document.createRange();
+      after.setStartAfter(last);
+      after.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(after);
+    }
+    syncFromDom();
+  }, [onPasteFiles, references, syncFromDom]);
 
   const isEmpty = value.length === 0;
 
@@ -314,8 +391,11 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
         aria-disabled={disabled}
         data-empty={isEmpty ? "true" : "false"}
         spellCheck
+        translate="no"
         onInput={handleInput}
         onKeyDown={handleKeyDown}
+        onCopy={handleCopy}
+        onCut={handleCut}
         onPaste={handlePaste}
         onCompositionStart={() => { composingRef.current = true; }}
         onCompositionEnd={() => { composingRef.current = false; handleInput(); }}
