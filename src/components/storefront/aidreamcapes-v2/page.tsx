@@ -1230,14 +1230,14 @@ const actorDetailCss = `
 .adc2 .actor-detail-media{position:relative;min-width:0}
 .adc2 .actor-detail-stage{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:#15151a}
 .adc2 .actor-detail-look[hidden]{display:none}
-.adc2 .actor-detail-media img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:18px;border:1px solid var(--line);background:#15151a}
+.adc2 .actor-detail-media img{width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:18px;border:1px solid var(--line);background:#0b0b0f}
 .adc2 .actor-detail-stage img{border:0;border-radius:0;display:block}
 .adc2 .actor-detail-default{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;background:rgba(12,14,20,.78);color:#fff;font-size:11px;font-weight:700}
 .adc2 .actor-detail-default[hidden]{display:none}
 .adc2 .actor-detail-counter{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(12,14,20,.82);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
 .adc2 .actor-detail-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}
 .adc2 .actor-detail-scene{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
-.adc2 .actor-detail-scene img{aspect-ratio:4/5;border-radius:10px;border:2px solid transparent;object-fit:cover}
+.adc2 .actor-detail-scene img{aspect-ratio:9/16;border-radius:10px;border:2px solid transparent;object-fit:contain;background:#0b0b0f}
 .adc2 .actor-detail-scene[aria-pressed="true"] img{border-color:var(--purple)}
 .adc2 .actor-detail-scene span{overflow:hidden;font-size:11.5px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:480px){.adc2 .actor-detail-scenes{grid-template-columns:repeat(4,minmax(0,1fr))}}

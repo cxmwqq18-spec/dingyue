@@ -416,15 +416,15 @@ export const AIDREAMCAPES_V2_CATEGORY_CSS = `
 .adc2 .actor-card .btn{margin-top:0}
 .adc2 .actor-card-copy{gap:6px}
 .adc2 .v-actor-modal-backdrop{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.76);backdrop-filter:blur(5px)}
-.adc2 .v-actor-modal{width:min(960px,100%);max-height:92vh;overflow:auto;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:#121217;color:#f5f5f7;box-shadow:0 28px 70px rgba(0,0,0,.65)}
+.adc2 .v-actor-modal{width:min(880px,100%);max-height:92vh;overflow:auto;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:#121217;color:#f5f5f7;box-shadow:0 28px 70px rgba(0,0,0,.65)}
 .adc2 .v-actor-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.1)}
 .adc2 .v-actor-modal-eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a78bfa}
 .adc2 .v-actor-modal-head h2{margin:2px 0 0;font-size:22px}
 .adc2 .v-actor-modal-close{width:34px;height:34px;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer}
 .adc2 .v-actor-modal-close:hover{background:rgba(255,255,255,.1)}
 .adc2 .v-actor-modal-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;padding:20px 22px}
-.adc2 .v-actor-modal-stage{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:#0a0a0f;aspect-ratio:4/4.6;min-height:280px}
-.adc2 .v-actor-modal-stage>img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top}
+.adc2 .v-actor-modal-stage{position:relative;width:100%;max-width:360px;margin:0 auto;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:#0a0a0f;aspect-ratio:9/16}
+.adc2 .v-actor-modal-stage>img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
 .adc2 .v-actor-modal-stage-top{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:8px;z-index:2}
 .adc2 .v-actor-modal-pill{padding:3px 9px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(12,12,18,.82);color:#fff;font-size:11px;font-weight:700}
 .adc2 .v-actor-modal-pill.is-live{border-color:rgba(167,243,208,.45);background:rgba(5,150,105,.92)}
@@ -437,14 +437,14 @@ export const AIDREAMCAPES_V2_CATEGORY_CSS = `
 .adc2 .v-actor-modal-scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .adc2 .v-actor-modal-scene{display:flex;flex-direction:column;gap:4px;overflow:hidden;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#1b1b23;color:#f5f5f7;font:inherit;text-align:left;cursor:pointer}
 .adc2 .v-actor-modal-scene.is-selected{border-color:#8b5cf6;box-shadow:0 0 0 1px rgba(139,92,246,.45);background:rgba(139,92,246,.18)}
-.adc2 .v-actor-modal-scene img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center top}
+.adc2 .v-actor-modal-scene img{display:block;width:100%;aspect-ratio:9/16;object-fit:contain;object-position:center;background:#0a0a0f}
 .adc2 .v-actor-modal-scene span{padding:5px 8px;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adc2 .v-actor-modal-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:4px}
 .adc2 .v-actor-modal-note{margin:0;color:#8a8a96;font-size:11px;line-height:1.4}
 .adc2 .v1-reviews.actors-cases .v1-card figure{aspect-ratio:4/4.7}
 .adc2 .v1-reviews.actors-cases .v1-card figure img{object-position:center top}
 @media(max-width:760px){.adc2 .v-actor-modal-backdrop{padding:12px}.adc2 .v-actor-modal-body{grid-template-columns:minmax(0,1fr);padding:16px}.adc2 .v-actor-modal-head{padding:15px 16px}}
-@media(max-width:480px){.adc2 .actor-hero-collage{grid-template-columns:minmax(0,1fr)}.adc2 .v-actor-modal-scenes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.adc2 .actor-hero-collage{grid-template-columns:minmax(0,1fr)}.adc2 .v-actor-modal-stage{max-width:300px}.adc2 .v-actor-modal-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
 
 /** Content-hashed href for the shared v2 theme stylesheet (/themes route).
