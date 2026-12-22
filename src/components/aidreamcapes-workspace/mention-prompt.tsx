@@ -5,7 +5,7 @@ import { ImageIcon, Music, UserRound, Video } from "lucide-react";
 import styles from "./mention-prompt.module.css";
 
 export type MentionKind = "image" | "video" | "audio" | "actor";
-export type MentionReference = { index: number; label: string; url: string; kind?: MentionKind; status?: "uploading" };
+export type MentionReference = { index: number; label: string; url: string; fallbackUrl?: string; kind?: MentionKind; status?: "uploading" };
 
 type MentionPromptProps = {
   /** Serialized prompt. Chips round-trip as `@img1`, `@img2`, … so drafts and the API keep a plain string. */
@@ -94,6 +94,30 @@ function normalizePastedMentions(text: string, references: MentionReference[]): 
   return out;
 }
 
+function createPersonFallbackIcon(className: string): HTMLElement {
+  const wrapper = document.createElement("span");
+  wrapper.className = className;
+  wrapper.setAttribute("aria-hidden", "true");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const head = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  head.setAttribute("cx", "12");
+  head.setAttribute("cy", "7");
+  head.setAttribute("r", "4");
+  const body = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  body.setAttribute("d", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2");
+  svg.append(head, body);
+  wrapper.append(svg);
+  return wrapper;
+}
+
 function createChip(reference: MentionReference): HTMLElement {
   const chip = document.createElement("span");
   chip.className = styles.chip;
@@ -102,13 +126,57 @@ function createChip(reference: MentionReference): HTMLElement {
   chip.dataset.mentionKind = reference.kind ?? "image";
   chip.title = reference.label;
   chip.setAttribute("translate", "no");
-  const image = document.createElement("img");
-  image.src = reference.url;
-  image.alt = "";
+  const sources = [reference.url, reference.fallbackUrl].filter((url): url is string => Boolean(url));
+  if (sources.length) {
+    const image = document.createElement("img");
+    image.alt = "";
+    let attempt = 0;
+    image.src = sources[0];
+    image.addEventListener("error", () => {
+      attempt += 1;
+      if (attempt < sources.length) {
+        image.src = sources[attempt];
+      } else if (reference.kind === "actor") {
+        image.replaceWith(createPersonFallbackIcon(styles.chipFallbackIcon));
+      } else {
+        image.remove();
+      }
+    });
+    chip.append(image);
+  } else if (reference.kind === "actor") {
+    chip.append(createPersonFallbackIcon(styles.chipFallbackIcon));
+  }
   const label = document.createElement("span");
   label.textContent = `@${reference.label || `${kindToken(reference.kind)}${reference.index}`}`;
-  chip.append(image, label);
+  chip.append(label);
   return chip;
+}
+
+function ReferenceOptionThumb({ reference }: { reference: MentionReference }) {
+  const [attempt, setAttempt] = useState(0);
+  const sources = [reference.url, reference.fallbackUrl].filter((url): url is string => Boolean(url));
+  if (reference.kind === "audio") {
+    return <span className={styles.optionIcon}><Music size={14} aria-hidden="true" /></span>;
+  }
+  if (reference.kind === "video") {
+    return <span className={styles.optionIcon}><Video size={14} aria-hidden="true" /></span>;
+  }
+  if (reference.kind === "actor" && attempt >= sources.length) {
+    return <span className={styles.optionIcon}><UserRound size={14} aria-hidden="true" /></span>;
+  }
+  if (!sources.length) {
+    return <span className={styles.optionIcon}><ImageIcon size={14} aria-hidden="true" /></span>;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={sources[Math.min(attempt, sources.length - 1)]}
+      alt=""
+      width={24}
+      height={24}
+      onError={() => setAttempt((value) => value + 1)}
+    />
+  );
 }
 
 /**
@@ -407,16 +475,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
             const used = value.split(`@img${reference.index}`).length - 1;
             return (
               <button key={`${reference.kind ?? "image"}:${reference.index}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }}>
-                {reference.kind === "audio"
-                  ? <span className={styles.optionIcon}><Music size={14} aria-hidden="true" /></span>
-                  : reference.kind === "video"
-                    ? <span className={styles.optionIcon}><Video size={14} aria-hidden="true" /></span>
-                    : reference.kind === "actor"
-                      ? <span className={styles.optionIcon}><UserRound size={14} aria-hidden="true" /></span>
-                      : <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={reference.url} alt="" width={24} height={24} />
-                      </>}
+                <ReferenceOptionThumb reference={reference} />
                 <span className={styles.optionCopy}><span>@{reference.label || `${kindToken(reference.kind)}${reference.index}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );

@@ -483,10 +483,13 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     // chips and stay plain tokens in the prompt. AI Multi passes its whole cast.
     const actors = actorList.map((actor, index) => {
       const requestedLookId = mentionActors?.length ? mentionActorLookIds?.[actor.actorId] : presenterLookId;
+      const imageUrl = resolveActorLookFallbackImage(actor, requestedLookId);
+      const fallbackUrl = resolveActorLookImage(actor, requestedLookId);
       return {
         index: index + 1,
         label: named(actor.name || `actor${index + 1}`, `actor${index + 1}`),
-        url: resolveActorLookImage(actor, requestedLookId),
+        url: imageUrl,
+        ...(fallbackUrl && fallbackUrl !== imageUrl ? { fallbackUrl } : {}),
         kind: "actor" as const
       };
     });
