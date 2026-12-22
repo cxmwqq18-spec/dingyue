@@ -51,19 +51,17 @@ export type AidreamcapesHeaderCustomer = {
 };
 
 /**
- * Header workspace CTA + account menu share one fixed workspace entry point.
- * Published homepage `actions.getStarted` is editable content (and may point to
- * `/` or another marketing destination), so only reuse it when it already
- * targets the workspace; otherwise fall back to `/app/create`.
+ * Header "Workspace" CTA + account menu always open the workspace home.
+ * Published homepage `actions.getStarted` is editable marketing content and
+ * may point to `/` or a specific create sub-route, so it must not steer the
+ * workspace entry point. `/app/create/home` is the canonical workspace home.
  */
-function workspaceHrefFor(navigation: AidreamcapesV2Navigation, r: V2Resolvers): string {
-  const configured = navigation.actions?.getStarted?.href?.trim() ?? "";
-  const href = /(?:^|\/)app\/create(?:\/|\?|#|$)/.test(configured) ? configured : "/app/create";
-  return withStartLinks(r).href(href);
+function workspaceHrefFor(r: V2Resolvers): string {
+  return withStartLinks(r).href("/app/create/home");
 }
 
 export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCustomer, siteId }: { navigation: AidreamcapesV2Navigation; r: V2Resolvers; headerAccount?: { href: string; label: string }; headerCustomer?: AidreamcapesHeaderCustomer; siteId?: string }) {
-  const workspaceHref = workspaceHrefFor(navigation, r);
+  const workspaceHref = workspaceHrefFor(r);
   const workspaceLabel = copyLabel(r, "Workspace");
   return (
     <header className="site">
