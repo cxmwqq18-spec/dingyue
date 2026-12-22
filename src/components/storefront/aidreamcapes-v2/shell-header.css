@@ -1,0 +1,15 @@
+/* Compact V2 header so the signed-in Workspace button, avatar menu and mobile
+   menu toggle fit together on phone widths without horizontal overflow. */
+@media (max-width: 600px) {
+  .adc2 header.site .wrap { padding-inline: 10px; }
+  .adc2 header.site .hbar { gap: 8px; }
+  .adc2 header.site .hright { gap: 6px; }
+  .adc2 header.site .hright > .btn-primary { padding: 9px 12px; font-size: 13px; line-height: 1.2; }
+}
+
+@media (max-width: 380px) {
+  .adc2 header.site .logo { font-size: 16px; gap: 6px; }
+  .adc2 header.site .logo-mark { width: 24px; height: 24px; }
+  .adc2 header.site .hright { gap: 4px; }
+  .adc2 header.site .hright > .btn-primary { padding: 8px 10px; font-size: 12px; }
+}

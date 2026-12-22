@@ -1,4 +1,5 @@
 import { WorkspaceEntryLink } from "@/components/aidreamcapes-workspace/entry-link";
+import "./shell-header.css";
 import { CustomerAccountMenu } from "@/components/storefront/customer-account-menu";
 import { StorefrontSpeculationRules } from "@/components/storefront/speculation-rules";
 import { CreditCard } from "lucide-react";
@@ -50,7 +51,7 @@ export type AidreamcapesHeaderCustomer = {
 };
 
 /**
- * The account menu's "Open workspace" entry is a fixed workspace entry point.
+ * Header workspace CTA + account menu share one fixed workspace entry point.
  * Published homepage `actions.getStarted` is editable content (and may point to
  * `/` or another marketing destination), so only reuse it when it already
  * targets the workspace; otherwise fall back to `/app/create`.
@@ -63,6 +64,7 @@ function workspaceHrefFor(navigation: AidreamcapesV2Navigation, r: V2Resolvers):
 
 export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCustomer, siteId }: { navigation: AidreamcapesV2Navigation; r: V2Resolvers; headerAccount?: { href: string; label: string }; headerCustomer?: AidreamcapesHeaderCustomer; siteId?: string }) {
   const workspaceHref = workspaceHrefFor(navigation, r);
+  const workspaceLabel = copyLabel(r, "Workspace");
   return (
     <header className="site">
       <div className="wrap hbar">
@@ -146,26 +148,28 @@ export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCusto
         </nav>
         <div className="hright">
           {headerCustomer && siteId ? (
-            // One signed-in entry point: avatar + name open the account menu and
-            // the remaining header actions live inside it, so the public header
-            // never duplicates "My account" and "Get started" as rivals.
-            <CustomerAccountMenu
-              accountHref={headerAccount ? headerAccount.href : r.href("/account")}
-              creditsHref={`${headerAccount ? headerAccount.href : r.href("/account")}#account-credits`}
-              customer={headerCustomer}
-              logoutHref={`/api/sites/${siteId}/auth/logout`}
-              receiptsHref={`${headerAccount ? headerAccount.href : r.href("/account")}#account-purchases`}
-              redirectHref={r.href("/login")}
-              showName
-              siteId={siteId}
-              surface="storefront"
-              tone="dark"
-              workspaceHref={workspaceHref}
-            />
+            <>
+              {/* Signed-in visitors keep the primary Workspace button beside the
+                  avatar menu; both route to the workspace backend. */}
+              <WorkspaceEntryLink className="btn btn-primary" href={workspaceHref} data-workspace-cta="header">{workspaceLabel}</WorkspaceEntryLink>
+              <CustomerAccountMenu
+                accountHref={headerAccount ? headerAccount.href : r.href("/account")}
+                creditsHref={`${headerAccount ? headerAccount.href : r.href("/account")}#account-credits`}
+                customer={headerCustomer}
+                logoutHref={`/api/sites/${siteId}/auth/logout`}
+                receiptsHref={`${headerAccount ? headerAccount.href : r.href("/account")}#account-purchases`}
+                redirectHref={r.href("/login")}
+                showName
+                siteId={siteId}
+                surface="storefront"
+                tone="dark"
+                workspaceHref={workspaceHref}
+              />
+            </>
           ) : (
             <>
               <WorkspaceEntryLink className="login" href={headerAccount ? headerAccount.href : r.href(navigation.actions.login.href)}>{headerAccount ? headerAccount.label : navigation.actions.login.label}</WorkspaceEntryLink>
-              <WorkspaceEntryLink className="btn btn-primary" href={withStartLinks(r).href(navigation.actions.getStarted.href)}>{navigation.actions.getStarted.label}</WorkspaceEntryLink>
+              <WorkspaceEntryLink className="btn btn-primary" href={workspaceHref} data-workspace-cta="header">{workspaceLabel}</WorkspaceEntryLink>
             </>
           )}
           <button aria-controls="adc2-main-nav" aria-expanded="false" aria-label={copyLabel(r, "Open menu")} className="menu-toggle" id="adc2-menu-toggle" type="button">
