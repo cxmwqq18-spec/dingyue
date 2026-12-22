@@ -71,7 +71,8 @@ type AsyncJobStore = {
 const globalKey = "__dingyue_async_jobs__";
 const defaultTtlMs = 1000 * 60 * 60;
 const maxJobs = Math.max(20, Number(process.env.ASYNC_JOBS_MAX_RECORDS ?? "500") || 500);
-const dbTimeoutMs = Math.max(250, Number(process.env.ASYNC_JOBS_DB_TIMEOUT_MS ?? "1200") || 1200);
+const dbTimeoutMs = Math.max(250, Number(process.env.ASYNC_JOBS_DB_TIMEOUT_MS ?? "5000") || 5000);
+const runnerDbTimeoutMs = Math.max(dbTimeoutMs, 30_000);
 
 function store(): AsyncJobStore {
   const globalWithStore = globalThis as typeof globalThis & { [globalKey]?: AsyncJobStore };
@@ -129,18 +130,22 @@ function rememberJob(job: AsyncJobRecord, target = store()): AsyncJobSnapshot {
   return cloneJob(job);
 }
 
-async function withDbTimeout<T>(operation: Promise<T>): Promise<T> {
+async function withDbTimeout<T>(operation: Promise<T>, timeoutMs = dbTimeoutMs): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       operation,
       new Promise<T>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("postgres_async_job_timeout")), dbTimeoutMs);
+        timer = setTimeout(() => reject(new Error("postgres_async_job_timeout")), timeoutMs);
       })
     ]);
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+function isPrismaNotFound(error: unknown): boolean {
+  return Boolean(typeof error === "object" && error && "code" in error && error.code === "P2025");
 }
 
 async function createJobInDatabase(job: AsyncJobRecord): Promise<AsyncJobSnapshot | undefined> {
@@ -218,29 +223,42 @@ async function createRateLimitedJobInDatabase(
 
 async function patchJobInDatabase<Result>(
   jobId: string,
-  patch: Partial<AsyncJobRecord<Result>>
+  patch: Partial<AsyncJobRecord<Result>>,
+  timeoutMs = dbTimeoutMs
 ): Promise<AsyncJobSnapshot<Result> | undefined> {
   return withDbTimeout(
     (async () => {
+      const scalarData = {
+        status: patch.status,
+        actorId: patch.actorId,
+        result: patch.result === undefined ? undefined : toPrismaJson(patch.result),
+        error: patch.error === undefined ? undefined : toPrismaJson(patch.error),
+        startedAt: patch.startedAt ? new Date(patch.startedAt) : undefined,
+        finishedAt: patch.finishedAt ? new Date(patch.finishedAt) : undefined,
+        expiresAt: patch.expiresAt ? new Date(patch.expiresAt) : undefined
+      };
+      // Status transitions are hot-path writes: update in one statement so a
+      // slow read+write round trip cannot time out after the runner has begun.
+      if (!patch.metadata) {
+        try {
+          const updated = await prisma.platformAsyncJob.update({ where: { id: jobId }, data: scalarData });
+          return rowToJob(updated) as AsyncJobSnapshot<Result>;
+        } catch (error) {
+          if (isPrismaNotFound(error)) return undefined;
+          throw error;
+        }
+      }
       const current = await prisma.platformAsyncJob.findUnique({ where: { id: jobId } });
       if (!current) return undefined;
       const currentJob = rowToJob(current);
-      const metadata = { ...currentJob.metadata, ...(patch.metadata ?? {}) };
+      const metadata = { ...currentJob.metadata, ...patch.metadata };
       const updated = await prisma.platformAsyncJob.update({
         where: { id: jobId },
-        data: {
-          status: patch.status,
-          actorId: patch.actorId,
-          metadata: patch.metadata ? toPrismaJson(metadata) : undefined,
-          result: patch.result === undefined ? undefined : toPrismaJson(patch.result),
-          error: patch.error === undefined ? undefined : toPrismaJson(patch.error),
-          startedAt: patch.startedAt ? new Date(patch.startedAt) : undefined,
-          finishedAt: patch.finishedAt ? new Date(patch.finishedAt) : undefined,
-          expiresAt: patch.expiresAt ? new Date(patch.expiresAt) : undefined
-        }
+        data: { ...scalarData, metadata: toPrismaJson(metadata) }
       });
       return rowToJob(updated) as AsyncJobSnapshot<Result>;
     })(),
+    timeoutMs,
   );
 }
 
@@ -277,8 +295,8 @@ function createJobId(kind: AsyncJobKind): string {
   return `aj_${safeKind}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
 }
 
-async function patchAsyncJob<Result>(jobId: string, patch: Partial<AsyncJobRecord<Result>>): Promise<AsyncJobSnapshot<Result>> {
-  const dbJob = await patchJobInDatabase<Result>(jobId, patch);
+async function patchAsyncJob<Result>(jobId: string, patch: Partial<AsyncJobRecord<Result>>, timeoutMs = dbTimeoutMs): Promise<AsyncJobSnapshot<Result>> {
+  const dbJob = await patchJobInDatabase<Result>(jobId, patch, timeoutMs);
   if (dbJob) {
     rememberJob(dbJob as AsyncJobRecord);
     return dbJob;
@@ -290,16 +308,20 @@ async function runAsyncJob<Result>(jobId: string, runner: AsyncJobRunner<Result>
   const currentStore = store();
   const controller = currentStore.controllers.get(jobId);
   if (!controller) return;
-  await patchAsyncJob(jobId, { status: "running", startedAt: nowIso() });
   try {
+    await patchAsyncJob(jobId, { status: "running", startedAt: nowIso() }, runnerDbTimeoutMs);
     const result = await runner({
       jobId,
       signal: controller.signal,
-      update: (patch) => patchAsyncJob<Result>(jobId, patch)
+      update: (patch) => patchAsyncJob<Result>(jobId, patch, runnerDbTimeoutMs)
     });
-    await patchAsyncJob(jobId, { status: "succeeded", result, finishedAt: nowIso() });
+    await patchAsyncJob(jobId, { status: "succeeded", result, finishedAt: nowIso() }, runnerDbTimeoutMs);
   } catch (error) {
-    await patchAsyncJob(jobId, { status: "failed", error: normalizeError(error), finishedAt: nowIso() });
+    try {
+      await patchAsyncJob(jobId, { status: "failed", error: normalizeError(error), finishedAt: nowIso() }, runnerDbTimeoutMs);
+    } catch (patchError) {
+      console.error(`[async-job] could not persist failure for ${jobId}`, patchError);
+    }
   } finally {
     currentStore.controllers.delete(jobId);
   }
