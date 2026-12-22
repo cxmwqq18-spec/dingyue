@@ -1091,6 +1091,12 @@ function ActorDirectoryPage({ data, r }: Props) {
           .adc2 .actor-card-image{width:100%;height:auto;aspect-ratio:4/4.7;object-fit:cover;object-position:center top}
           .adc2 .actor-scene-count{position:absolute;left:10px;top:10px;z-index:2;padding:3px 8px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(6,6,10,.78);color:#fff;font-size:10.5px;font-weight:700}
           .adc2 .actor-grid .actor-card{position:relative}
+          .adc2 .actor-card-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;margin-top:auto;padding-top:8px}
+          .adc2 .actor-card-actions .actor-card-scene-btn,.adc2 .actor-card-actions .btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:38px;margin:0;padding:8px 7px;border-radius:10px;font-size:11.5px;font-weight:700;line-height:1.15;text-align:center;white-space:nowrap}
+          .adc2 .actor-card-actions .actor-card-scene-btn{border:1px solid var(--line-2);background:rgba(255,255,255,.04);color:#c4b5fd}
+          .adc2 .actor-card-actions .actor-card-scene-btn:hover{border-color:rgba(139,92,246,.6);background:rgba(139,92,246,.16);color:#fff}
+          .adc2 .actor-card-actions .btn{border:1px solid transparent;background:var(--grad);color:#fff;box-shadow:0 6px 18px rgba(139,92,246,.2)}
+          .adc2 .actor-card-actions .btn:hover{filter:brightness(1.07)}
           .adc2 .actor-legacy-links{margin:20px 0 56px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
           .adc2 .actor-legacy-links>summary{cursor:pointer;color:#c4b5fd;font-weight:600}
           .adc2 .actor-legacy-links h3{margin:18px 0 10px;font-size:14px}
@@ -1124,8 +1130,10 @@ function ActorDirectoryPage({ data, r }: Props) {
                   <h3>{actor.name}</h3>
                   <p className="actor-style">{actor.style}</p>
                   <p className="actor-tags">{actor.gender} · {actor.age} · {actor.use}</p>
-                  <button className="actor-card-scene-btn" data-actor-scene-open={actor.id} type="button">Preview Scenes{sceneCount > 1 ? ` (${sceneCount})` : ""}</button>
-                  <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
+                  <div className="actor-card-actions">
+                    <button className="actor-card-scene-btn" data-actor-scene-open={actor.id} type="button">Preview Scenes{sceneCount > 1 ? ` (${sceneCount})` : ""}</button>
+                    <a className="btn btn-grad" href={r.href(actorCardHref(actor))}>Meet {actor.name} →</a>
+                  </div>
                 </div>
               </article>;
             })}
