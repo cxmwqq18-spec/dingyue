@@ -297,9 +297,9 @@ try {
     }
 
     const { product, created: productCreated } = await findOrCreateStripeProduct(entry, accountForCalls, products);
-    if (productCreated) createdProducts += 1;
+    if (productCreated && apply) createdProducts += 1;
     const { price: stripePrice, created: priceCreated } = await findOrCreateStripePrice(entry, accountForCalls, product);
-    if (priceCreated) createdPrices += 1;
+    if (priceCreated && apply) createdPrices += 1;
 
     if (!stripePrice) {
       console.log(`[checkout-prices] PLAN create Stripe product + price ${entry.priceId} (${entry.amountCents} ${entry.currency}, ${entry.creditsGranted} credits)`);
