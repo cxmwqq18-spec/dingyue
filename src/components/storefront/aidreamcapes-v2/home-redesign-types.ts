@@ -48,6 +48,7 @@ export type HomeRedesignActor = {
   zone: string;
   rooms: string[];
   primaryImage: V2Image;
+  video?: V2Video;
   scenes: HomeRedesignScene[];
   detailHref: string;
   createHref: string;

@@ -1071,6 +1071,7 @@ function ActorDirectoryPage({ data, r }: Props) {
           <h2>{directoryHeading}</h2>
           <p>Browse {actors.length} built-in AI actors by real-life scene, gender, and age. Preview each face before choosing a presenter.</p>
         </div>
+        <style>{actorDirectoryCss}</style>
         <style dangerouslySetInnerHTML={{ __html: `
           .adc2 .actor-hero-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
           .adc2 .actor-hero-pills a{display:inline-flex;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--ink-2);font-size:12.5px;font-weight:600;text-decoration:none}

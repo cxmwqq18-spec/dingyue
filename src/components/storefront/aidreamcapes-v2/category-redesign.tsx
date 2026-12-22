@@ -83,11 +83,11 @@ function CardGrid({ block, r, steps = false, id }: { block: Omit<V2CategoryCards
         {block.items.map((item, index) => (
           <article className="v-cat-card" key={`${item.title}-${index}`}>
             {item.image ? (
-              <figure className={`v-cat-media${item.ratio ? ` v-cat-ratio-${item.ratio}` : ""}`}>
+              <figure className={`v-cat-media${item.video?.src ? " v-cat-media-video" : ""}${item.ratio ? ` v-cat-ratio-${item.ratio}` : ""}`}>
                 {item.video?.src ? (
                   <Adc2VideoPreview
                     ariaLabel={item.title}
-                    forceAspectRatio={item.ratio === "portrait" ? "9 / 16" : "16 / 10"}
+                    forceAspectRatio="9 / 16"
                     media={{
                       src: r.asset(item.video.src),
                       previewSrc: item.video.previewSrc ? r.asset(item.video.previewSrc) : undefined,

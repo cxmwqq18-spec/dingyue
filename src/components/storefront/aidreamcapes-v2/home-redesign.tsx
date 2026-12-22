@@ -19,12 +19,13 @@ function videoPoster(video: V2Video | undefined): V2Image | undefined {
   return video?.poster?.src ? video.poster : undefined;
 }
 
-function HomeVideo({ video, image, label, aspect, eager = false, r }: {
+function HomeVideo({ video, image, label, aspect, eager = false, autoplayOnView = false, r }: {
   video?: V2Video;
   image: V2Image;
   label: string;
   aspect: string;
   eager?: boolean;
+  autoplayOnView?: boolean;
   r: V2Resolvers;
 }) {
   if (!video?.src) return <Img fallbackAlt={label} image={image} r={r} />;
@@ -32,6 +33,7 @@ function HomeVideo({ video, image, label, aspect, eager = false, r }: {
   return (
     <Adc2VideoPreview
       ariaLabel={video.name || label}
+      autoplayOnView={autoplayOnView}
       forceAspectRatio={aspect}
       media={{
         src: r.asset(video.src),
@@ -155,7 +157,7 @@ export function HomeRedesign({ data, redesign, r }: Props) {
             {core.items.map((item) => (
               <article className="hr-tool-card" key={item.id}>
                 <figure className="hr-tool-media">
-                  <HomeVideo aspect="16 / 10" image={item.image} label={item.title} r={r} video={item.video} />
+                  <HomeVideo aspect="9 / 16" image={item.image} label={item.title} r={r} video={item.video} />
                   <span className="hr-tool-io">{item.io}</span>
                   <span className="hr-tool-duration">{item.duration}</span>
                 </figure>
@@ -204,7 +206,7 @@ export function HomeRedesign({ data, redesign, r }: Props) {
               {scenes.actors.map((actor) => (
                 <article className="hr-actor-card" data-hr-actor-card data-hr-rooms-card={actor.rooms.join("|")} data-hr-zone-card={actor.zone} key={actor.id}>
                   <figure className="hr-actor-media">
-                    <Img fallbackAlt={actor.primaryImage.alt || actor.name} image={actor.primaryImage} r={r} />
+                    <HomeVideo aspect="9 / 16" autoplayOnView={r.homepage} image={actor.primaryImage} label={`${actor.name} actor video`} r={r} video={actor.video} />
                     {actor.scenes.length > 1 ? <span className="hr-actor-scene-count">{actor.scenes.length} live scenes</span> : null}
                   </figure>
                   <div className="hr-actor-copy">
@@ -270,7 +272,7 @@ export function HomeRedesign({ data, redesign, r }: Props) {
             {platforms.items.map((item) => (
               <article className="hr-platform-card" key={item.id}>
                 <figure className="hr-platform-media">
-                  <HomeVideo aspect="4 / 5" image={item.image} label={`${item.platform} ${item.title}`} r={r} video={item.video} />
+                  <HomeVideo aspect="9 / 16" image={item.image} label={`${item.platform} ${item.title}`} r={r} video={item.video} />
                   <span className="hr-platform-ratio">{item.ratio}</span>
                   <figcaption>{item.title}</figcaption>
                 </figure>
@@ -303,7 +305,7 @@ export function HomeRedesign({ data, redesign, r }: Props) {
             {cases.items.map((item) => (
               <article className="hr-case-card" key={item.id}>
                 <figure className="hr-case-media">
-                  <HomeVideo aspect="4 / 5" image={item.image} label={item.title} r={r} video={item.video} />
+                  <HomeVideo aspect="9 / 16" image={item.image} label={item.title} r={r} video={item.video} />
                   <span className="hr-case-tool">{item.tool}</span>
                   <figure className="hr-case-before">
                     <Img fallbackAlt={`${item.title} before`} image={item.beforeImage} r={r} />

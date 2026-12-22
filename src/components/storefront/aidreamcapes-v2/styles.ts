@@ -272,7 +272,7 @@ export const AIDREAMCAPES_V2_VIDEO_HUB_CSS = `
 .adc2 .rd-tool-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .adc2 .rd-tool-card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
 .adc2 .rd-tool-card:hover{transform:translateY(-2px);border-color:rgba(139,92,246,.55);box-shadow:0 12px 30px rgba(0,0,0,.45)}
-.adc2 .rd-tool-media{position:relative;aspect-ratio:16/10;background:#0d0d11;overflow:hidden}
+.adc2 .rd-tool-media{position:relative;aspect-ratio:9/16;background:#0d0d11;overflow:hidden}
 .adc2 .rd-tool-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s ease}
 .adc2 .rd-tool-card:hover .rd-tool-media img{transform:scale(1.03)}
 .adc2 .rd-tool-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,8,.22) 0%,rgba(5,5,8,.05) 45%,rgba(5,5,8,.68) 100%);pointer-events:none}
@@ -340,9 +340,12 @@ export const AIDREAMCAPES_V2_CATEGORY_CSS = `
 .adc2 .v-cat-cards.v-cat-where .v-cat-copy p{font-size:13.5px;line-height:1.5}
 .adc2 .v-cat-card{display:flex;flex-direction:column;overflow:hidden;min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .adc2 .v-cat-media{position:relative;aspect-ratio:16/10;margin:0;overflow:hidden;background:#0d0d10}
+.adc2 .v-cat-media.v-cat-media-video{aspect-ratio:9/16}
 .adc2 .v-cat-media.v-cat-ratio-portrait{aspect-ratio:9/16}
 .adc2 .v-cat-media img{display:block;width:100%;height:100%;object-fit:cover}
 .adc2 .v-cat-media .v-preview-box{width:100%;height:100%}
+.adc2 .v-cat-media.v-cat-media-video .v-preview-box{background:#0b0b0f}
+.adc2 .v-cat-media.v-cat-media-video .v-preview-box img{object-fit:contain!important;background:#0b0b0f}
 .adc2 .v-cat-badge{position:absolute;top:10px;right:10px;z-index:2;padding:3px 8px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(5,5,8,.78);color:#fff;font-size:10.5px;font-weight:700}
 .adc2 .v-cat-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(10,10,14,.65);color:#fff;font-size:12px;text-decoration:none}
 .adc2 .v-cat-copy{display:flex;flex:1;flex-direction:column;gap:7px;padding:17px 17px 18px}
