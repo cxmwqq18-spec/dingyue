@@ -49,7 +49,20 @@ export type AidreamcapesHeaderCustomer = {
   profile?: { avatarUrl?: string } | null;
 };
 
+/**
+ * The account menu's "Open workspace" entry is a fixed workspace entry point.
+ * Published homepage `actions.getStarted` is editable content (and may point to
+ * `/` or another marketing destination), so only reuse it when it already
+ * targets the workspace; otherwise fall back to `/app/create`.
+ */
+function workspaceHrefFor(navigation: AidreamcapesV2Navigation, r: V2Resolvers): string {
+  const configured = navigation.actions?.getStarted?.href?.trim() ?? "";
+  const href = /(?:^|\/)app\/create(?:\/|\?|#|$)/.test(configured) ? configured : "/app/create";
+  return withStartLinks(r).href(href);
+}
+
 export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCustomer, siteId }: { navigation: AidreamcapesV2Navigation; r: V2Resolvers; headerAccount?: { href: string; label: string }; headerCustomer?: AidreamcapesHeaderCustomer; siteId?: string }) {
+  const workspaceHref = workspaceHrefFor(navigation, r);
   return (
     <header className="site">
       <div className="wrap hbar">
@@ -147,7 +160,7 @@ export function AidreamcapesV2Header({ navigation, r, headerAccount, headerCusto
               siteId={siteId}
               surface="storefront"
               tone="dark"
-              workspaceHref={withStartLinks(r).href(navigation.actions.getStarted.href)}
+              workspaceHref={workspaceHref}
             />
           ) : (
             <>
