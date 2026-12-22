@@ -283,13 +283,21 @@ export default async function SiteAdminPage({ params }: { params: Promise<{ site
       href: modulePath(data.site, "/admin/ai-tools"),
       icon: Bot
     },
-    {
-      label: "生成任务",
-      detail: `${data.completedJobs} 个任务成功，${data.failedJobs} 个失败/退款任务需要处理。`,
-      ok: data.completedJobs > 0 && data.failedJobs === 0,
-      href: modulePath(data.site, "/admin/ai-tools"),
-      icon: GalleryVerticalEnd
-    }
+    data.site.id === "site_aidreamcapes"
+      ? {
+          label: "生成任务",
+          detail: `${data.completedJobs} 个任务成功，${data.failedJobs} 个失败/退款任务需要处理。`,
+          ok: data.completedJobs > 0 && data.failedJobs === 0,
+          href: modulePath(data.site, "/admin/ai-tools"),
+          icon: GalleryVerticalEnd
+        }
+      : {
+          label: "客户交付",
+          detail: `${data.readyAlbums}/${data.albumCount} 个相册已交付，${data.generatedAssetCount} 个输出素材。`,
+          ok: data.readyAlbums > 0,
+          href: modulePath(data.site, "/admin/customers"),
+          icon: GalleryVerticalEnd
+        }
   ] as const;
 
   const businessLanes = [

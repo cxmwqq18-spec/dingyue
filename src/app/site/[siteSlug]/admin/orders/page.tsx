@@ -38,6 +38,7 @@ export default async function OrdersPage({
   const { siteSlug } = await params;
   const data = await getSiteAdminData(siteSlug, { include: [], summary: false, take: 0 });
   const siteId = data.site.id;
+  const isAivideosSite = siteId === "site_aidreamcapes";
   const [verifiedPriceCount, activePriceCount, activeSubscriptionPriceCount, checkoutStartedOrders] = await Promise.all([
     prisma.price.count({
       where: {
@@ -60,7 +61,7 @@ export default async function OrdersPage({
     }).catch(() => 0),
     prisma.order.count({ where: { siteId, status: "checkout_started" } }).catch(() => 0)
   ]);
-  const subscriptionEnabled = activeSubscriptionPriceCount > 0;
+  const subscriptionEnabled = !isAivideosSite || activeSubscriptionPriceCount > 0;
   const requestedTab = normalizeOrdersTab((await searchParams)?.tab);
   const activeTab: OrdersTab = !subscriptionEnabled && requestedTab === "subscriptions" ? "overview" : requestedTab;
   const pricingHref = modulePath(data.site, "/pricing");
@@ -71,13 +72,13 @@ export default async function OrdersPage({
       key: "overview",
       label: "总览指标",
       badge: `${data.orderCount} 单`,
-      hint: "先看收入、订单、打开收银台未付款、额度和支付事件是否闭环，再进入具体列表排查。"
+      hint: isAivideosSite ? "先看收入、订单、打开收银台未付款、额度和支付事件是否闭环，再进入具体列表排查。" : "先看收入、订单、订阅、额度和支付事件是否闭环，再进入具体列表排查。"
     },
     {
       key: "orders",
       label: "订单记录",
       badge: String(data.orderCount),
-      hint: "查看 Checkout 订单、一次性积分包、支付状态和打开收银台但未付款的记录。"
+      hint: isAivideosSite ? "查看 Checkout 订单、一次性积分包、支付状态和打开收银台但未付款的记录。" : "订单记录表示一次 Checkout 或额度包购买请求，重点看金额、额度、状态和来源。"
     },
     ...(subscriptionEnabled ? [{
       key: "subscriptions" as const,
@@ -89,7 +90,7 @@ export default async function OrdersPage({
       key: "ledger",
       label: "额度账本",
       badge: String(data.ledgerCount),
-      hint: "额度账本是不可覆盖的积分流水，用来追踪购买入账、生成预扣、扣减、释放和人工调整。"
+      hint: isAivideosSite ? "额度账本是不可覆盖的积分流水，用来追踪购买入账、生成预扣、扣减、释放和人工调整。" : "额度账本是不可以随意覆盖的积分流水，用来追踪购买入账、生成预扣、扣减、释放和人工调整。"
     },
     {
       key: "events",
@@ -109,19 +110,21 @@ export default async function OrdersPage({
         { label: pageTitle }
       ]}
       brand={data.site.branding.logoText}
-      eyebrow="订单与支付"
+      eyebrow={pageTitle}
       moduleLinks={siteAdminModuleLinks}
       nav={siteAdminNav(data.site, data)}
       siteSlug={data.site.slug}
       stats={siteAdminStats(data)}
-      subtitle={subscriptionEnabled
+      subtitle={!isAivideosSite
         ? "订单、订阅、支付确认入账和额度记录按站点隔离查看。Checkout 跳回不提前发放额度，只以支付确认/记录为准。"
-        : "当前为一次性购买模式（无自动续费）：在这里查看订单、支付确认入账和额度流水。Checkout 跳回不提前发放额度，只以支付确认/记录为准。"}
+        : subscriptionEnabled
+          ? "订单、订阅、支付确认入账和额度记录按站点隔离查看。Checkout 跳回不提前发放额度，只以支付确认/记录为准。"
+          : "当前为一次性购买模式（无自动续费）：在这里查看订单、支付确认入账和额度流水。Checkout 跳回不提前发放额度，只以支付确认/记录为准。"}
       title={pageTitle}
       titleBadge={String(data.orderCount)}
-      workspace={siteAdminWorkspace(data, "订单与支付工作台")}
+      workspace={siteAdminWorkspace(data, isAivideosSite ? "订单与支付工作台" : "订单工作台")}
       rightRailMode="stacked"
-      rightRail={
+      rightRail={isAivideosSite ? (
         <>
           <OpsCard className="p-5">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">支付结算</p>
@@ -160,7 +163,33 @@ export default async function OrdersPage({
             </Link>
           </OpsCard>
         </>
-      }
+      ) : (
+        <>
+          <OpsCard className="p-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">支付结算</p>
+            <h2 className="mt-2 text-lg font-semibold">支付闭环</h2>
+            <div className="mt-4">
+              <ErpInfoList
+                items={[
+                  { label: "Stripe Connect", value: data.site.connect.chargesEnabled ? "已就绪" : "待设置", tone: data.site.connect.chargesEnabled ? "good" : "warn" },
+                  { label: "支付事件", value: String(data.paymentEventCount), tone: data.paymentEventCount ? "good" : "warn" },
+                  { label: "账本记录", value: String(data.ledgerCount), tone: data.ledgerCount ? "good" : "warn" },
+                  { label: "预扣额度", value: String(data.reservedCredits), tone: data.reservedCredits === 0 ? "good" : "warn" }
+                ]}
+              />
+            </div>
+          </OpsCard>
+
+          <OpsCard className="p-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">订阅入口</p>
+            <h2 className="mt-2 text-lg font-semibold">订阅管理入口</h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-600">真实上线时这里应接 Stripe Customer Portal，并继续把 portal 返回后的状态交给 webhook 幂等更新。</p>
+            <Link className="mt-5 inline-flex w-full justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700" href={modulePath(data.site, "/admin/settings")}>
+              检查收款设置
+            </Link>
+          </OpsCard>
+        </>
+      )}
     >
       <div className="grid gap-5">
         <OrdersPageClient

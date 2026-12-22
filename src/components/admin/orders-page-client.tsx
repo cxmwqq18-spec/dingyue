@@ -141,6 +141,7 @@ export function OrdersPageClient({
   subscriptionEnabled = true,
   tabItems
 }: OrdersPageClientProps) {
+  const isAivideosSite = siteId === "site_aidreamcapes";
   const [selectedTab, setSelectedTab] = useState<OrdersTab>(activeTab);
   const [tabCache, setTabCache] = useState<Record<OrdersTab, TabCache>>(() => createInitialTabCache());
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -290,7 +291,9 @@ export function OrdersPageClient({
           <ErpStatGrid
             items={[
               { label: "收入", value: money(initialCounts.revenue, currency), detail: `${initialCounts.paidOrders}/${initialCounts.orderCount} 已支付或已发放`, icon: ReceiptText, tone: initialCounts.paidOrders ? "good" : "neutral" },
-              { label: "已付款/已发放", value: `${initialCounts.paidOrders}/${initialCounts.orderCount}`, detail: "已支付或已发放订单", icon: CreditCard, tone: initialCounts.paidOrders ? "good" : "neutral" },
+              isAivideosSite
+                ? { label: "已付款/已发放", value: `${initialCounts.paidOrders}/${initialCounts.orderCount}`, detail: "已支付或已发放订单", icon: CreditCard, tone: initialCounts.paidOrders ? "good" : "neutral" }
+                : { label: "订单", value: String(initialCounts.orderCount), detail: "进入订单记录查看待完成收银台", icon: CreditCard, tone: initialCounts.orderCount ? "good" : "neutral" },
               subscriptionEnabled
                 ? { label: "订阅", value: String(initialCounts.activeSubscriptions), detail: "生效中或试用中", icon: WalletCards, tone: initialCounts.activeSubscriptions ? "good" : "neutral" }
                 : { label: "打开收银台未付款", value: String(initialCounts.checkoutStartedOrders ?? 0), detail: "已进入 Stripe 收银台但尚未支付，不计收入", icon: CreditCard, tone: (initialCounts.checkoutStartedOrders ?? 0) ? "warn" : "neutral" },
@@ -309,7 +312,9 @@ export function OrdersPageClient({
           >
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               {[
-                { label: "订单记录", value: `${initialCounts.paidOrders}/${initialCounts.orderCount} 已付款`, detail: "查看 Checkout、一次性额度包、退款和发放状态。" },
+                isAivideosSite
+                  ? { label: "订单记录", value: `${initialCounts.paidOrders}/${initialCounts.orderCount} 已付款`, detail: "查看 Checkout、一次性额度包、退款和发放状态。" }
+                  : { label: "订单记录", value: `${derived.unsettledOrders.length} 待完成`, detail: "查看 Checkout、一次性额度包、退款和发放状态。" },
                 subscriptionEnabled
                   ? { label: "订阅记录", value: `${initialCounts.activeSubscriptions} 生效`, detail: "查看顾客持续套餐、周期结束时间和订阅状态。" }
                   : { label: "打开收银台未付款", value: `${initialCounts.checkoutStartedOrders ?? 0} 条`, detail: "仅代表已进入 Stripe 收银台但尚未付款，不计入收入。" },
@@ -330,14 +335,14 @@ export function OrdersPageClient({
       {payload && selectedTab === "orders" ? (
         <ErpSection
           action={<ErpToolbarAction href={pricingHref} label="查看前台定价" />}
-          description="Checkout 订单、一次性额度包和支付状态统一在这里查看；checkout_started 表示已打开收银台但未付款。"
+          description={isAivideosSite ? "Checkout 订单、一次性额度包和支付状态统一在这里查看；checkout_started 表示已打开收银台但未付款。" : "Checkout 订单、一次性额度包和支付状态统一在这里查看。"}
           eyebrow="订单列表"
           title="订单记录"
         >
           <ErpToolbar>
             <div className="flex flex-wrap gap-3">
               <ErpToolbarField label="订单数" value={String(derived.orderCount)} />
-              <ErpToolbarField label="打开收银台未付款" value={String(derived.unsettledOrders.length)} />
+              <ErpToolbarField label={isAivideosSite ? "打开收银台未付款" : "待付款"} value={String(derived.unsettledOrders.length)} />
               <ErpToolbarField label="退款订单" value={String(derived.refundedOrders)} />
             </div>
           </ErpToolbar>

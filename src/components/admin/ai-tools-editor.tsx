@@ -176,12 +176,14 @@ export function AiToolsEditor({
   siteId,
   apps,
   platformAiProviders,
+  collapseLegacyWorkflow = false,
   toolCategories = [],
   toolMenuItems = [],
 }: {
   siteId: string;
   apps: SiteAiApp[];
   platformAiProviders: PlatformAiProviderOption[];
+  collapseLegacyWorkflow?: boolean;
   toolCategories?: ToolCategory[];
   toolMenuItems?: ToolMenuItem[];
 }) {
@@ -406,14 +408,21 @@ export function AiToolsEditor({
           </tbody>
         </table>
       </div>
-      <details className="mt-5 rounded-[8px] border border-dashed border-[var(--admin-border-soft)] bg-white p-4">
-        <summary className="cursor-pointer text-[13px] font-semibold text-[var(--admin-text)]">
-          历史 DreamShoot 工具工作流与通道覆盖（当前工作台不使用，点击展开）
-        </summary>
-        <p className="mt-2 text-[12px] leading-5 text-[#667085]">
-          这里保留旧 /tools 表单链路的 workflow/providerConfig 字段，避免历史配置丢失；当前工作台只读取上方 SiteAiApp 的启用、creditCost 和 routeKey。
-        </p>
-        <div className="mt-4 grid gap-4">
+      <details
+        className={collapseLegacyWorkflow ? "mt-5 rounded-[8px] border border-dashed border-[var(--admin-border-soft)] bg-white p-4" : "mt-5"}
+        open={collapseLegacyWorkflow ? undefined : true}
+      >
+        {collapseLegacyWorkflow ? (
+          <>
+            <summary className="cursor-pointer text-[13px] font-semibold text-[var(--admin-text)]">
+              历史 DreamShoot 工具工作流与通道覆盖（当前工作台不使用，点击展开）
+            </summary>
+            <p className="mt-2 text-[12px] leading-5 text-[#667085]">
+              这里保留旧 /tools 表单链路的 workflow/providerConfig 字段，避免历史配置丢失；当前工作台只读取上方 SiteAiApp 的启用、creditCost 和 routeKey。
+            </p>
+          </>
+        ) : null}
+        <div className={collapseLegacyWorkflow ? "mt-4 grid gap-4" : "grid gap-4"}>
         {items.map((app) => {
           const workflow = workflowFor(app);
           const provider = providerFor(app);

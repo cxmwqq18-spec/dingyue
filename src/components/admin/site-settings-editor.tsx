@@ -159,6 +159,7 @@ export function SiteSettingsEditor({
   domains: SiteDomain[];
 }) {
   const router = useRouter();
+  const isAivideosSite = site.id === "site_aidreamcapes";
   const [form, setForm] = useState<SiteSettingsForm>(() => createSiteSettingsForm(site));
   const [socialForm, setSocialForm] = useState<SocialLinksForm>(() => createSocialLinksForm(site));
   const [domainItems, setDomainItems] = useState(domains);
@@ -436,18 +437,18 @@ export function SiteSettingsEditor({
       </ErpSection>
 
       <ErpSection
-        description="站点收款账户和能力由 Stripe Connect 同步；当前页面只查看状态，不手工覆盖收款能力字段。"
+        description={isAivideosSite ? "站点收款账户和能力由 Stripe Connect 同步；当前页面只查看状态，不手工覆盖收款能力字段。" : "站点独立收款能力在这里维护。第一版仍为本地状态管理，但数据流已经按真实 Connect 字段组织。"}
         eyebrow="billing connection"
         title="设置收款"
       >
         <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
           <div>
             <ErpFormGrid>
-              <ErpField hint="来自 Stripe Connect 连接账户。" label="Stripe 收款账号" span="full">
-                <ErpInput className="font-mono" disabled onChange={(event) => updateConnect("stripeAccountId", event.target.value)} value={form.connect.stripeAccountId} />
+              <ErpField hint={isAivideosSite ? "来自 Stripe Connect 连接账户。" : "后续接真实 Stripe Connect 时直接复用。"} label="Stripe 收款账号" span="full">
+                <ErpInput className="font-mono" disabled={isAivideosSite} onChange={(event) => updateConnect("stripeAccountId", event.target.value)} value={form.connect.stripeAccountId} />
               </ErpField>
               <ErpField label="Connect 状态">
-                <ErpSelect disabled onChange={(event) => updateConnect("status", event.target.value as Site["connect"]["status"])} value={form.connect.status}>
+                <ErpSelect disabled={isAivideosSite} onChange={(event) => updateConnect("status", event.target.value as Site["connect"]["status"])} value={form.connect.status}>
                   <option value="not_started">未开始</option>
                   <option value="pending">待开通</option>
                   <option value="enabled">已开通</option>
@@ -455,13 +456,13 @@ export function SiteSettingsEditor({
                 </ErpSelect>
               </ErpField>
               <ErpField label="收款能力">
-                <ErpSelect disabled onChange={(event) => updateConnect("chargesEnabled", event.target.value === "true")} value={String(form.connect.chargesEnabled)}>
+                <ErpSelect disabled={isAivideosSite} onChange={(event) => updateConnect("chargesEnabled", event.target.value === "true")} value={String(form.connect.chargesEnabled)}>
                   <option value="true">已开启</option>
                   <option value="false">未开启</option>
                 </ErpSelect>
               </ErpField>
               <ErpField label="打款能力">
-                <ErpSelect disabled onChange={(event) => updateConnect("payoutsEnabled", event.target.value === "true")} value={String(form.connect.payoutsEnabled)}>
+                <ErpSelect disabled={isAivideosSite} onChange={(event) => updateConnect("payoutsEnabled", event.target.value === "true")} value={String(form.connect.payoutsEnabled)}>
                   <option value="true">已开启</option>
                   <option value="false">未开启</option>
                 </ErpSelect>
@@ -490,7 +491,7 @@ export function SiteSettingsEditor({
               ]}
             />
             <div className="rounded-[12px] border border-[var(--admin-border-soft)] bg-white px-4 py-4 text-[12px] leading-5 text-[#667085]">
-              这些字段仅用于展示当前站点连接状态；如需检查价格是否可购买，请进入“商品套餐”查看 Stripe 验证状态。
+              {isAivideosSite ? "这些字段仅用于展示当前站点连接状态；如需检查价格是否可购买，请进入“商品套餐”查看 Stripe 验证状态。" : "这里先不接真实 Stripe onboarding，但字段、状态和站点级收款边界已经按最终系统的数据结构布局。"}
             </div>
           </div>
         </div>

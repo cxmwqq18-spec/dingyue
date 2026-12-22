@@ -31,7 +31,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ siteS
       nav={siteAdminNav(data.site, data)}
       siteSlug={data.site.slug}
       stats={siteAdminStats(data)}
-      subtitle="维护当前收款商品、价格和 Stripe 激活状态；旧 DreamShoot 拍摄包与旧视频主题默认移入历史资产。"
+      subtitle={data.site.id === "site_aidreamcapes" ? "维护当前收款商品、价格和 Stripe 激活状态；旧 DreamShoot 拍摄包与旧视频主题默认移入历史资产。" : "统一维护付费价格、Credit 包和 AI 拍摄包。页面先打开，商品与拍摄包数据随后加载。"}
       title="商品中心"
       titleBadge={String(data.productCount)}
       workspace={siteAdminWorkspace(data, "product workspace")}
