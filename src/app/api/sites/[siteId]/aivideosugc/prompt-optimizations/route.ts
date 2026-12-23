@@ -127,7 +127,7 @@ function normalizeSiteReferencePathname(pathname: string): string {
   if (!decoded.includes("/") || !SITE_REFERENCE_EXTENSIONS.has(extension.slice(1))) {
     throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
   }
-  const segments = decoded.split("/");
+  const segments = decoded.replace(/^\/+/, "").split("/");
   if (segments.some((part) => part === "." || part === ".." || part === "")) {
     throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
   }
