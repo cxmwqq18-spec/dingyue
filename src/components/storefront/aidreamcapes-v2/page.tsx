@@ -1062,7 +1062,7 @@ function ActorDirectoryPage({ data, r }: Props) {
       <div className="actor-hero-pills" aria-label="Jump to an actor scene">
         {hubs.filter((hub) => hub.id !== "all").map((hub) => <a data-actor-hub-jump={hub.id} href="#actor-directory" key={hub.id}>{hub.label}</a>)}
       </div>
-      {multiSceneActors.length ? <p className="v-dir-notice" style={{ marginTop: 14 }}>Preview real multi-scene presenters in the library. {multiSceneActors.length} of {actors.length} actors include two verified live scenes.</p> : null}
+      {multiSceneActors.length ? <p className="v-dir-notice" style={{ marginTop: 14 }}>Preview real multi-scene presenters in the library. {multiSceneActors.length} of {actors.length} actors include three verified live scenes.</p> : null}
     </PageHero>
     <section className="actor-directory-section" id="actor-directory" aria-label="AI actor directory">
       <div className="wrap">
