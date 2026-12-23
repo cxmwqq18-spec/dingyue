@@ -201,5 +201,27 @@ captured.length = 0;
 }));
 await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, operationSkill }), /planning_metadata/u);
 
+// 8) Unified global @imgN references: actor portrait first (@img1), product photo second (@img2).
+captured.length = 0;
+const actorProductInput = {
+  ...baseInput,
+  sourcePrompt: '角色@act1 使用产品@img1，英文口播 "Make smooth, creamy foam for your morning latte."，厨房早晨场景，结尾展示产品',
+  referenceImages: [PNG_DATA_URI, PNG_DATA_URI],
+  referenceRoles: ["actor", "product"]
+};
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  optimizedPrompt: validPayloadFor(baseInput).optimizedPrompt.replace("商品沿用图1的参考", "角色@act1 手持@img1")
+}));
+const unifiedResult = await optimizeWan30VideoPrompt(actorProductInput);
+const unifiedUserPayload = JSON.parse(captured[0].messages[1].content[0].text);
+assert.equal(unifiedUserPayload.sourcePrompt, '角色@img1 使用产品@img2，英文口播 "Make smooth, creamy foam for your morning latte."，厨房早晨场景，结尾展示产品', "legacy source tokens must normalize to unified @imgN order");
+assert.deepEqual(unifiedUserPayload.references.map((item) => item.label), ["@img1", "@img2"]);
+assert.ok(unifiedUserPayload.references[0].role.includes("actor/presenter"));
+assert.match(unifiedUserPayload.references[1].role, /primary product/u);
+assert.ok(unifiedResult.optimizedPrompt.includes("角色@img1 手持@img2"), "legacy @actN/@imgN output must normalize to unified @imgN order");
+assert.ok(!unifiedResult.optimizedPrompt.includes("@act"), "output must never contain @actN tokens");
+assert.match(captured[0].messages[0].content, /Actor\/presenter portraits and product photos share this single sequence/);
+assert.match(captured[0].messages[0].content, /never output @actN/);
+
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");

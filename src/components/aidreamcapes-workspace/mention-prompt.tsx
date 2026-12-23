@@ -5,7 +5,18 @@ import { ImageIcon, Music, UserRound, Video } from "lucide-react";
 import styles from "./mention-prompt.module.css";
 
 export type MentionKind = "image" | "video" | "audio" | "actor";
-export type MentionReference = { index: number; label: string; url: string; fallbackUrl?: string; kind?: MentionKind; status?: "uploading" };
+export type MentionReference = {
+  index: number;
+  label: string;
+  url: string;
+  fallbackUrl?: string;
+  kind?: MentionKind;
+  status?: "uploading";
+  /** 1-based position in the unified @img sequence shared by actor portraits and uploaded images. */
+  tokenIndex?: number;
+  /** Stable identity used to remap prompt tokens when references are added, removed or reordered. */
+  key?: string;
+};
 
 type MentionPromptProps = {
   /** Serialized prompt. Chips round-trip as `@img1`, `@img2`, … so drafts and the API keep a plain string. */
@@ -25,30 +36,54 @@ type MentionPromptProps = {
 };
 
 const TOKEN_PATTERN = /@(img|vid|aud|act)(\d{1,3})/g;
+const LEGACY_ACTOR_PATTERN = /@act\d{1,3}\b/;
 
-function kindToken(kind: MentionKind | undefined): string {
-  return kind === "video" ? "vid" : kind === "audio" ? "aud" : kind === "actor" ? "act" : "img";
+type MentionToken = "img" | "vid" | "aud";
+type ChipMeta = { token: MentionToken; index: number; kind: MentionKind };
+
+function tokenFromKind(kind: MentionKind | undefined): MentionToken {
+  return kind === "video" ? "vid" : kind === "audio" ? "aud" : "img";
 }
 
-function kindFromToken(token: string): MentionKind {
-  return token === "vid" ? "video" : token === "aud" ? "audio" : token === "act" ? "actor" : "image";
+function referenceTokenIndex(reference: MentionReference): number {
+  const kind = reference.kind ?? "image";
+  return kind === "video" || kind === "audio" ? reference.index : (reference.tokenIndex ?? reference.index);
 }
 
-function chipMeta(node: Node): { index: number; kind: MentionKind } | null {
+function referenceToken(reference: MentionReference): string {
+  return `@${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`;
+}
+
+function referenceTokenKey(reference: MentionReference): string {
+  return `${tokenFromKind(reference.kind)}:${referenceTokenIndex(reference)}`;
+}
+
+function referenceIdentity(reference: MentionReference): string {
+  return `${reference.kind ?? "image"}:${reference.key ?? reference.url ?? reference.label}`;
+}
+
+function chipMeta(node: Node): ChipMeta | null {
   if (!(node instanceof HTMLElement)) return null;
   const raw = node.dataset.mentionIndex;
   if (!raw) return null;
   const index = Number(raw);
   if (!Number.isFinite(index) || index <= 0) return null;
-  return { index, kind: (node.dataset.mentionKind as MentionKind) || "image" };
+  const kind = (node.dataset.mentionKind as MentionKind) || "image";
+  const rawToken = node.dataset.mentionToken;
+  const token: MentionToken = rawToken === "vid" || rawToken === "aud" || rawToken === "img" ? rawToken : tokenFromKind(kind);
+  return { token, index, kind };
 }
 
-/** Read the editor back as plain text, turning chips into their `@imgN` token. */
+function cleanupMentionWhitespace(value: string): string {
+  return value.replace(/ {2,}/g, " ").replace(/(^|\n) +/g, "$1").replace(/[ \t]+$/g, "");
+}
+
+/** Read the editor back as plain text: all image-like chips become global `@imgN` tokens. */
 export function serializeMentionPrompt(root: HTMLElement): string {
   let out = "";
   root.childNodes.forEach((node) => {
     const meta = chipMeta(node);
-    if (meta) { out += `@${kindToken(meta.kind)}${meta.index}`; return; }
+    if (meta) { out += `@${meta.token}${meta.index}`; return; }
     if (node.nodeName === "BR") { out += "\n"; return; }
     out += node.textContent ?? "";
   });
@@ -88,7 +123,7 @@ function normalizePastedMentions(text: string, references: MentionReference[]): 
   for (const reference of sorted) {
     const alias = `@${reference.label}`;
     if (!out.includes(alias)) continue;
-    const token = `@${kindToken(reference.kind)}${reference.index}`;
+    const token = referenceToken(reference);
     out = out.replace(new RegExp(`${escapeRegExp(alias)}(?![\\w-])`, "g"), token);
   }
   return out;
@@ -122,7 +157,8 @@ function createChip(reference: MentionReference): HTMLElement {
   const chip = document.createElement("span");
   chip.className = styles.chip;
   chip.contentEditable = "false";
-  chip.dataset.mentionIndex = String(reference.index);
+  chip.dataset.mentionToken = tokenFromKind(reference.kind);
+  chip.dataset.mentionIndex = String(referenceTokenIndex(reference));
   chip.dataset.mentionKind = reference.kind ?? "image";
   chip.title = reference.label;
   chip.setAttribute("translate", "no");
@@ -147,7 +183,7 @@ function createChip(reference: MentionReference): HTMLElement {
     chip.append(createPersonFallbackIcon(styles.chipFallbackIcon));
   }
   const label = document.createElement("span");
-  label.textContent = `@${reference.label || `${kindToken(reference.kind)}${reference.index}`}`;
+  label.textContent = `@${reference.label || `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`}`;
   chip.append(label);
   return chip;
 }
@@ -180,17 +216,84 @@ function ReferenceOptionThumb({ reference }: { reference: MentionReference }) {
 }
 
 /**
- * Remove mention tokens that point at a reference which was detached (an actor
- * or photo removed from the draft), so the prompt never keeps a dead `@act1`.
+ * Remove mention tokens that point at a detached reference and normalize legacy
+ * `@actN` tokens to the unified `@imgN` sequence. Image-like references
+ * (actor portraits and uploaded photos) share one global token index.
  */
 export function pruneMissingMentions(value: string, references: MentionReference[]): string {
-  const valid = new Set(references.map((reference) => `${reference.kind ?? "image"}:${reference.index}`));
+  const imageIndexes = new Set<number>();
+  const videoIndexes = new Set<number>();
+  const audioIndexes = new Set<number>();
+  const actorByKindIndex = new Map<number, MentionReference>();
+  const imageByKindIndex = new Map<number, MentionReference>();
+  for (const reference of references) {
+    const kind = reference.kind ?? "image";
+    if (kind === "video") videoIndexes.add(reference.index);
+    else if (kind === "audio") audioIndexes.add(reference.index);
+    else {
+      imageIndexes.add(referenceTokenIndex(reference));
+      if (kind === "actor") actorByKindIndex.set(reference.index, reference);
+      else imageByKindIndex.set(reference.index, reference);
+    }
+  }
+  const legacyActorTokens = LEGACY_ACTOR_PATTERN.test(value);
   const pruned = value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string) => {
-    const kind = kindFromToken(token);
-    return valid.has(`${kind}:${Number(rawIndex)}`) ? match : "";
+    const index = Number(rawIndex);
+    if (token === "act") {
+      const actor = actorByKindIndex.get(index);
+      return actor ? `@img${referenceTokenIndex(actor)}` : "";
+    }
+    if (token === "img") {
+      if (legacyActorTokens) {
+        const image = imageByKindIndex.get(index);
+        return image ? `@img${referenceTokenIndex(image)}` : "";
+      }
+      return imageIndexes.has(index) ? match : "";
+    }
+    if (token === "vid") return videoIndexes.has(index) ? match : "";
+    if (token === "aud") return audioIndexes.has(index) ? match : "";
+    return match;
   });
   if (pruned === value) return value;
-  return pruned.replace(/ {2,}/g, " ").replace(/(^|\n) +/g, "$1").replace(/[ \t]+$/g, "");
+  return cleanupMentionWhitespace(pruned);
+}
+
+/**
+ * Keep prompt tokens bound to the same reference when the reference list
+ * changes (actor added/removed, photo removed/reordered). Tokens for removed
+ * references are dropped; surviving references get their new global index.
+ */
+export function reconcileMentionReferences(value: string, previousReferences: MentionReference[], nextReferences: MentionReference[]): string {
+  if (!value || previousReferences === nextReferences) return value;
+  const oldByToken = new Map<string, string>();
+  const oldActorByIndex = new Map<number, string>();
+  const oldImageByIndex = new Map<number, string>();
+  for (const reference of previousReferences) {
+    const identity = referenceIdentity(reference);
+    oldByToken.set(referenceTokenKey(reference), identity);
+    const kind = reference.kind ?? "image";
+    if (kind === "actor") oldActorByIndex.set(reference.index, identity);
+    else if (kind === "image") oldImageByIndex.set(reference.index, identity);
+  }
+  const nextKeyByIdentity = new Map<string, string>();
+  for (const reference of nextReferences) nextKeyByIdentity.set(referenceIdentity(reference), referenceTokenKey(reference));
+  const legacyActorTokens = LEGACY_ACTOR_PATTERN.test(value);
+  let changed = false;
+  const replaced = value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string) => {
+    const index = Number(rawIndex);
+    let identity: string | undefined;
+    if (token === "act") identity = oldActorByIndex.get(index);
+    else if (token === "img") identity = legacyActorTokens ? oldImageByIndex.get(index) : oldByToken.get(`img:${index}`);
+    else identity = oldByToken.get(`${token}:${index}`);
+    if (!identity) return match;
+    const nextKey = nextKeyByIdentity.get(identity);
+    if (!nextKey) { changed = true; return ""; }
+    const [nextToken, nextIndex] = nextKey.split(":");
+    const nextMatch = `@${nextToken}${nextIndex}`;
+    if (nextMatch !== match) changed = true;
+    return nextMatch;
+  });
+  return changed ? cleanupMentionWhitespace(replaced) : value;
 }
 
 /**
@@ -199,11 +302,23 @@ export function pruneMissingMentions(value: string, references: MentionReference
  */
 function buildNodes(value: string, references: MentionReference[]): DocumentFragment {
   const fragment = document.createDocumentFragment();
-  const byKey = new Map(references.map((reference) => [`${reference.kind ?? "image"}:${reference.index}`, reference]));
+  const byTokenKey = new Map(references.map((reference) => [referenceTokenKey(reference), reference]));
+  const actorByKindIndex = new Map<number, MentionReference>();
+  const imageByKindIndex = new Map<number, MentionReference>();
+  for (const reference of references) {
+    const kind = reference.kind ?? "image";
+    if (kind === "actor") actorByKindIndex.set(reference.index, reference);
+    else if (kind === "image") imageByKindIndex.set(reference.index, reference);
+  }
+  const legacyActorTokens = LEGACY_ACTOR_PATTERN.test(value);
   let cursor = 0;
   value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string, offset: number) => {
     if (offset > cursor) fragment.append(document.createTextNode(value.slice(cursor, offset)));
-    const reference = byKey.get(`${kindFromToken(token)}:${Number(rawIndex)}`);
+    const index = Number(rawIndex);
+    let reference: MentionReference | undefined;
+    if (token === "act") reference = actorByKindIndex.get(index);
+    else if (token === "img") reference = legacyActorTokens ? imageByKindIndex.get(index) : byTokenKey.get(`img:${index}`);
+    else reference = byTokenKey.get(`${token}:${index}`);
     fragment.append(reference ? createChip(reference) : document.createTextNode(match));
     cursor = offset + match.length;
     return match;
@@ -246,12 +361,13 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
   const [query, setQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
-  const referenceKey = useMemo(() => references.map((reference) => `${reference.index}:${reference.url}`).join("|"), [references]);
+  const previousReferencesRef = useRef<MentionReference[] | null>(null);
+  const referenceKey = useMemo(() => references.map((reference) => `${referenceTokenKey(reference)}:${reference.key ?? reference.url}`).join("|"), [references]);
 
   const filtered = useMemo(() => {
     if (query === null) return [];
     const needle = query.toLowerCase();
-    return references.filter((reference) => !needle || reference.label.toLowerCase().includes(needle) || `${kindToken(reference.kind)}${reference.index}`.includes(needle));
+    return references.filter((reference) => !needle || reference.label.toLowerCase().includes(needle) || `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`.includes(needle));
   }, [query, references]);
 
   const emit = useCallback((next: string) => {
@@ -334,20 +450,30 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     syncFromDom();
   }, [closeMenu, syncFromDom]);
 
-  // Keep the DOM in sync with externally changed values (draft restore, optimize, login handoff)
-  // and downgrade chips whose reference was removed.
+  // Keep the DOM and token indexes in sync with reference changes, legacy @actN
+  // prompts and externally changed values (draft restore, optimize, login handoff).
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
-    // A detached reference must not leave a dead token behind in the prompt.
-    const pruned = pruneMissingMentions(value, references);
-    if (pruned !== value) { emit(pruned); return; }
+    const previousReferences = previousReferencesRef.current;
+    previousReferencesRef.current = references;
+    let nextValue = value;
+    if (previousReferences && previousReferences !== references) {
+      const reconciled = reconcileMentionReferences(value, previousReferences, references);
+      if (reconciled !== value) { emit(reconciled); return; }
+      nextValue = reconciled;
+    }
+    const pruned = pruneMissingMentions(nextValue, references);
+    if (pruned !== nextValue) { emit(pruned); return; }
     const domValue = serializeMentionPrompt(editor);
     const dangling = [...editor.querySelectorAll<HTMLElement>(`.${styles.chip}`)]
-      .some((chip) => !references.some((reference) => (reference.kind ?? "image") === (chip.dataset.mentionKind || "image") && String(reference.index) === chip.dataset.mentionIndex));
-    if (domValue === value && !dangling) return;
+      .some((chip) => {
+        const meta = chipMeta(chip);
+        return !meta || !references.some((reference) => referenceTokenKey(reference) === `${meta.token}:${meta.index}`);
+      });
+    if (domValue === nextValue && !dangling) return;
     const active = document.activeElement === editor;
-    editor.replaceChildren(buildNodes(value, references));
+    editor.replaceChildren(buildNodes(nextValue, references));
     if (active) placeCaretAtEnd(editor);
   }, [value, references, referenceKey, emit]);
 
@@ -472,11 +598,11 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
       {query !== null && (
         <div className={styles.menu} style={anchor ? { left: anchor.left, top: anchor.top } : undefined} role="listbox" aria-label="Reference an image">
           {filtered.length ? filtered.map((reference, index) => {
-            const used = value.split(`@img${reference.index}`).length - 1;
+            const used = value.split(referenceToken(reference)).length - 1;
             return (
-              <button key={`${reference.kind ?? "image"}:${reference.index}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }}>
+              <button key={`${reference.kind ?? "image"}:${reference.index}:${referenceTokenIndex(reference)}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }}>
                 <ReferenceOptionThumb reference={reference} />
-                <span className={styles.optionCopy}><span>@{reference.label || `${kindToken(reference.kind)}${reference.index}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+                <span className={styles.optionCopy}><span>@{reference.label || `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );
           }) : <div className={styles.menuEmpty}>

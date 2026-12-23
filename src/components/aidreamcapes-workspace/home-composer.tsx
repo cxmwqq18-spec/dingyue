@@ -126,7 +126,7 @@ export interface HomeComposerProps {
   presenter?: ActorAsset | null;
   /** Selected actor scene look; absent selects the default look. */
   presenterLookId?: string;
-  /** Cast list for AI Multi: every cast actor is mentionable (@act1, @act2 …). */
+  /** Cast list for AI Multi: every cast actor is mentionable (unified @img1..@imgN tokens). */
   mentionActors?: ActorAsset[];
   /** Optional scene look per cast actor (keyed by actorId). */
   mentionActorLookIds?: Record<string, string>;
@@ -423,7 +423,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const canContinue = !disabled && !uploading && !(imageMode && onImageGenerate && imageGenerateDisabled) && (imageMode || draftMode || validVideo) && !tooManyReferences && !missingReference;
   const promptValue = imageMode ? imageInput.prompt : prompt;
   const hasReference = imageMode ? imageInput.assetUrls.length > 0 : videoReferenceUrls.length > 0;
-  const hasMention = /@img\d/.test(promptValue);
+  const hasMention = /@(?:img|act)\d/.test(promptValue);
   // Step 3 only completes after the user actually changes an option.
   const [optionsTouched, setOptionsTouched] = useState(false);
   // One clear "what to do next" line instead of several competing hints.
@@ -468,25 +468,39 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       actorList.flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl, ...actorLooks(actor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl])])
         .filter((url): url is string => Boolean(url))
     );
+    const actorCount = actorList.length;
     const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls)
       .filter((url) => imageMode || !actorPortraitUrls.has(url))
-      .map((url, index) => ({ index: index + 1, label: named(url, `img${index + 1}`), url, kind: "image" as const }));
+      .map((url, index) => ({
+        index: index + 1,
+        tokenIndex: actorCount + index + 1,
+        key: `image:${url}`,
+        label: named(url, `img${actorCount + index + 1}`),
+        url,
+        kind: "image" as const
+      }));
     if (!videoMode) return images;
-    const videos = videoReferenceFiles.map((url, index) => ({ index: index + 1, label: named(url, `vid${index + 1}`), url, kind: "video" as const }));
-    const audios = audioReferenceFiles.map((url, index) => ({ index: index + 1, label: named(url, `aud${index + 1}`), url, kind: "audio" as const }));
+    const videos = videoReferenceFiles.map((url, index) => ({ index: index + 1, tokenIndex: index + 1, key: `video:${url}`, label: named(url, `vid${index + 1}`), url, kind: "video" as const }));
+    const audios = audioReferenceFiles.map((url, index) => ({ index: index + 1, tokenIndex: index + 1, key: `audio:${url}`, label: named(url, `aud${index + 1}`), url, kind: "audio" as const }));
     // Uploading references appear immediately so the menu is never empty while
     // the file is still in flight; they become selectable when committed.
-    const pendingImages = pendingReferences.filter((item) => item.kind === "image").map((item, index) => ({ index: images.length + index + 1, label: named(item.localUrl, item.name || `img${images.length + index + 1}`), url: item.localUrl, kind: "image" as const, status: "uploading" as const }));
-    const pendingVideos = pendingReferences.filter((item) => item.kind === "video").map((item, index) => ({ index: videos.length + index + 1, label: named(item.localUrl, item.name || `vid${videos.length + index + 1}`), url: item.localUrl, kind: "video" as const, status: "uploading" as const }));
-    const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, label: named(item.localUrl, item.name || `aud${audios.length + index + 1}`), url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
-    // Actors on camera must be mentionable too: `@act1`, `@act2` … round-trip as
-    // chips and stay plain tokens in the prompt. AI Multi passes its whole cast.
+    const pendingImages = pendingReferences.filter((item) => item.kind === "image").map((item, index) => {
+      const imageIndex = images.length + index + 1;
+      const tokenIndex = actorCount + imageIndex;
+      return { index: imageIndex, tokenIndex, key: `image:${item.localUrl}`, label: named(item.localUrl, item.name || `img${tokenIndex}`), url: item.localUrl, kind: "image" as const, status: "uploading" as const };
+    });
+    const pendingVideos = pendingReferences.filter((item) => item.kind === "video").map((item, index) => ({ index: videos.length + index + 1, tokenIndex: videos.length + index + 1, key: `video:${item.localUrl}`, label: named(item.localUrl, item.name || `vid${videos.length + index + 1}`), url: item.localUrl, kind: "video" as const, status: "uploading" as const }));
+    const pendingAudios = pendingReferences.filter((item) => item.kind === "audio").map((item, index) => ({ index: audios.length + index + 1, tokenIndex: audios.length + index + 1, key: `audio:${item.localUrl}`, label: named(item.localUrl, item.name || `aud${audios.length + index + 1}`), url: item.localUrl, kind: "audio" as const, status: "uploading" as const }));
+    // Actor portraits and uploaded images share one unified @img1..@imgN order:
+    // actors first (same order as the upstream reference list), then photos.
     const actors = actorList.map((actor, index) => {
       const requestedLookId = mentionActors?.length ? mentionActorLookIds?.[actor.actorId] : presenterLookId;
       const imageUrl = resolveActorLookFallbackImage(actor, requestedLookId);
       const fallbackUrl = resolveActorLookImage(actor, requestedLookId);
       return {
         index: index + 1,
+        tokenIndex: index + 1,
+        key: `actor:${actor.actorId}`,
         label: named(actor.name || `actor${index + 1}`, `actor${index + 1}`),
         url: imageUrl,
         ...(fallbackUrl && fallbackUrl !== imageUrl ? { fallbackUrl } : {}),
@@ -495,27 +509,18 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     });
     return [...actors, ...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
   }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter, presenterLookId, mentionActors, mentionActorLookIds]);
+  const actorMentionCount = mentionActors?.length ? mentionActors.length : presenter ? 1 : 0;
   const citeCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
-      const index = Number(match[1]);
-      counts[index] = (counts[index] ?? 0) + 1;
+      const imageIndex = Number(match[1]) - actorMentionCount;
+      if (imageIndex >= 1) counts[imageIndex] = (counts[imageIndex] ?? 0) + 1;
     }
     return counts;
-  }, [promptValue]);
-  /** Removing a reference also drops its @ tokens and shifts the ones after it. */
-  const remapPromptAfterRemoval = useCallback((value: string, removedIndex: number) => {
-    const next = value.replace(/@img(\d{1,3})/g, (match, digits: string) => {
-      const index = Number(digits);
-      if (index === removedIndex) return "";
-      return index > removedIndex ? `@img${index - 1}` : match;
-    });
-    return next.replace(/[ \t]{2,}/g, " ").replace(/\s+$/, "");
-  }, []);
+  }, [promptValue, actorMentionCount]);
   const handleVideoReferenceRemove = useCallback((index: number) => {
     onVideoReferenceRemove(index);
-    onPromptChange(remapPromptAfterRemoval(prompt, index + 1));
-  }, [onPromptChange, onVideoReferenceRemove, prompt, remapPromptAfterRemoval]);
+  }, [onVideoReferenceRemove]);
   const referenceCount = imageMode ? imageInput.assetUrls.length : videoReferenceUrls.length;
   const referenceMax = imageMode ? (catalog?.imageReferenceMax ?? 4) : referenceLimit;
   const pendingImageCount = pendingReferences.filter((item) => item.kind === "image").length;
@@ -636,8 +641,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
 
   const handleImageReferenceRemove = useCallback((index: number) => {
     onImageReferenceRemove(index);
-    onImageInputChange({ ...imageInput, prompt: remapPromptAfterRemoval(imageInput.prompt, index + 1), assetUrls: imageInput.assetUrls.filter((_, position) => position !== index) });
-  }, [imageInput, onImageInputChange, onImageReferenceRemove, remapPromptAfterRemoval]);
+    onImageInputChange({ ...imageInput, assetUrls: imageInput.assetUrls.filter((_, position) => position !== index) });
+  }, [imageInput, onImageInputChange, onImageReferenceRemove]);
   const requestReferenceUpload = useCallback(() => {
     if (canUpload) setMediaPickerOpen(true);
   }, [canUpload]);

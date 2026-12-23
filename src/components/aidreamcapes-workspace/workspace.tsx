@@ -2285,6 +2285,36 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     } : undefined;
   }
 
+  /** The image references in the same global order as the unified @img1..@imgN tokens:
+   * actor portrait(s) first, then product photos in upload order. */
+  function optimizationReferences(): { url: string; role: "actor" | "product" }[] {
+    if (composerTab !== "AI Video") return [];
+    const actorList = view === "multi" && multiCastIds.length
+      ? multiCastIds
+          .map((actorId) => catalog?.actors.find((actor) => actor.actorId === actorId))
+          .filter((actor): actor is ActorAsset => Boolean(actor))
+      : (() => {
+          const actor = composerActorId ? catalog?.actors.find((item) => item.actorId === composerActorId) : undefined;
+          return actor ? [actor] : [];
+        })();
+    const actorUrls = actorList
+      .map((actor) => {
+        const lookId = view === "multi" ? multiCastLookIds[actor.actorId] : composerActorLookId;
+        return resolveActorLookImage(actor, lookId);
+      })
+      .filter((url): url is string => Boolean(url));
+    const actorPortraitUrls = new Set(
+      actorList.flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl, ...actorLooks(actor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl])])
+        .filter((url): url is string => Boolean(url))
+    );
+    const productUrls = videoReferenceUrls.filter((url) => !actorPortraitUrls.has(url));
+    const references: { url: string; role: "actor" | "product" }[] = [
+      ...actorUrls.map((url) => ({ url, role: "actor" as const })),
+      ...productUrls.map((url) => ({ url, role: "product" as const }))
+    ];
+    return references.slice(0, 4);
+  }
+
   async function optimizeCurrentPrompt(overrideSource?: string) {
     if (composerTab === "AI Image") {
       await optimizeCurrentImagePrompt(overrideSource);
@@ -2296,7 +2326,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (promptOptimizing) return;
     // Snapshot the references this run sees, so a later add/remove/reorder can be
     // detected instead of shipping a prompt that points at the wrong photo.
-    const refsForOptimization = composerTab === "AI Video" ? videoReferenceUrls : [];
+    const optimizationRefs = optimizationReferences();
+    const refsForOptimization = optimizationRefs.map((reference) => reference.url);
+    const referenceRoles = optimizationRefs.map((reference) => reference.role);
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
     setPromptBeforeOptimize(null);
@@ -2323,6 +2355,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               aspectRatio: composerAspect,
               resolution: composerResolution || (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions?.[0] || undefined,
               referenceUrls: refsForOptimization,
+              referenceRoles,
               productBrief
             }),
             headers: { "Idempotency-Key": idempotencyKey }
@@ -2544,8 +2577,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   /** True when the adopted prompt’s reference photos were added, removed or reordered. */
   function optimizedRefsStale(): boolean {
     if (!optimizedRefsSnapshot || composerTab !== "AI Video") return false;
-    if (optimizedRefsSnapshot.length !== videoReferenceUrls.length) return true;
-    return optimizedRefsSnapshot.some((url, index) => url !== videoReferenceUrls[index]);
+    const currentRefs = optimizationReferences().map((reference) => reference.url);
+    if (optimizedRefsSnapshot.length !== currentRefs.length) return true;
+    return optimizedRefsSnapshot.some((url, index) => url !== currentRefs[index]);
   }
 
   /** 优化弹层里的重试：用同一份原文重新发起（新幂等键）。 */
@@ -5010,6 +5044,8 @@ function humanError(code?: string) {
     wan30_prompt_optimization_reference_too_large: "A reference image is too large. Use a smaller file.",
     wan30_prompt_optimization_product_brief_invalid: "The imported product details are incomplete. Re-import the product page.",
     wan30_prompt_optimization_limit_reached: "You've reached today's optimization limit. Try again tomorrow.",
+    wan30_prompt_optimization_legacy_actor_token: "The optimized prompt used an outdated reference format. Please try again.",
+    wan30_prompt_optimization_reference_roles_invalid: "The reference order could not be read. Re-select your actor and photos and try again.",
     async_job_stalled: "The optimizer stopped responding before it finished. Your prompt wasn't changed. Please try again.",
     async_job_cancelled: "Prompt optimization was cancelled. Your prompt wasn't changed.",
     prompt_optimization_timeout: "Prompt optimization timed out. Your prompt wasn't changed. Please try again.",

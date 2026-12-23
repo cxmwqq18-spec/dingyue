@@ -32,6 +32,7 @@ type RequestBody = {
   aspectRatio?: unknown;
   resolution?: unknown;
   referenceUrls?: unknown;
+  referenceRoles?: unknown;
   productBrief?: unknown;
   skillSlug?: unknown;
   operationSlug?: unknown;
@@ -133,6 +134,16 @@ function normalizeSiteReferencePathname(pathname: string): string {
   return decoded;
 }
 
+function parseReferenceRoles(value: unknown, count: number): Array<"actor" | "product"> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length !== count) {
+    throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
+  }
+  const roles = value.map((item) => item === "actor" ? "actor" as const : item === "product" ? "product" as const : null);
+  if (roles.some((role) => !role)) throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
+  return roles as Array<"actor" | "product">;
+}
+
 async function loadReferenceDataUris(references: ReferenceDescriptor[], siteId: string, customerId: string): Promise<string[]> {
   const dataUris: string[] = [];
   const publicRoot = path.resolve(process.cwd(), "public");
@@ -193,6 +204,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const aspectRatio = typeof body.aspectRatio === "string" ? body.aspectRatio.trim() : "";
     const resolution = typeof body.resolution === "string" ? body.resolution.trim() : "";
     const references = parseReferences(body.referenceUrls, siteId, customerId);
+    const referenceRoles = parseReferenceRoles(body.referenceRoles, references.length);
     const productBrief = parseProductBrief(body.productBrief);
     // 可选 skill：管理员维护的提示词优化技能文件；缺省走站点默认（Wan3.0）。
     const requestedSkillSlug = typeof body.skillSlug === "string" ? body.skillSlug.trim().slice(0, 100) : "";
@@ -223,7 +235,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
-      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, productBrief,
+      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief,
       skillSlug: skill.slug, skillVersion: skill.version,
       operationSlug: operationSkill?.slug ?? "", operationVersion: operationSkill?.version ?? ""
     })).digest("hex");
@@ -276,6 +288,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceImages,
+          ...(referenceRoles ? { referenceRoles } : {}),
           productBrief,
           skill,
           operationSkill

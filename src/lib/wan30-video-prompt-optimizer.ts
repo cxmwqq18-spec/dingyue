@@ -30,8 +30,10 @@ export type Wan30PromptOptimizationInput = {
   durationSeconds: number;
   aspectRatio: string;
   resolution: string;
-  /** Reference images as data URIs (already ownership-checked by the route). */
+  /** Reference images as data URIs (already ownership-checked by the route), in unified @img1..@imgN order. */
   referenceImages: string[];
+  /** Role of each reference in the same order as referenceImages; all use the unified @imgN sequence. */
+  referenceRoles?: Array<"actor" | "product">;
   /** Admin-curated base video style skill row resolved by the route. Absent = built-in Wan3.0 skill. */
   skill?: Wan30PromptSkillRef;
   /** Optional enhancer skill (variations / new openings / reference remake) combined with the base style. */
@@ -71,6 +73,11 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
   const resolution = input.resolution.trim();
   if (!resolution || resolution.length > 12) throw new Error("wan30_prompt_optimization_resolution_invalid");
   if (input.referenceImages.length > WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES) throw new Error("wan30_prompt_optimization_reference_count_invalid");
+  if (input.referenceRoles !== undefined) {
+    if (!Array.isArray(input.referenceRoles) || input.referenceRoles.length !== input.referenceImages.length || input.referenceRoles.some((role) => role !== "actor" && role !== "product")) {
+      throw new Error("wan30_prompt_optimization_reference_roles_invalid");
+    }
+  }
   for (const dataUri of input.referenceImages) {
     if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(dataUri)) throw new Error("wan30_prompt_optimization_reference_image_invalid");
   }
@@ -223,9 +230,14 @@ function validateNoSectionLabels(prompt: string): void {
   }
 }
 
+function validateNoLegacyActorTokens(prompt: string): void {
+  if (/@act\d{1,3}\b/i.test(prompt)) throw new Error("wan30_prompt_optimization_legacy_actor_token");
+}
+
 function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): string {
   const prompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt.trim() : "";
   if (!prompt) throw new Error("wan30_prompt_optimization_empty_response");
+  validateNoLegacyActorTokens(prompt);
   if (prompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
   if (promptMentionsWrongSettings(prompt, input)) throw new Error("wan30_prompt_optimization_setting_conflict");
   validatePreservedDialogues(prompt, input);
@@ -242,7 +254,7 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "",
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
-  "- Reference tokens: refer to uploaded images with @img1, @img2, ... in upload order (never 图1, 图片1 or Image 1). Keep actor/presenter tokens such as @act1, @act2, ... exactly as provided; never replace them with names or translate them.",
+  "- Reference tokens: refer to uploaded images with @img1, @img2, ... in global upload order (never 图1, 图片1, Image 1, or @act1/@actN). Actor/presenter portraits and product photos share this single sequence: @img1 is the first reference, @img2 the second, and so on. Ignore any @actN examples in the skill text above, never output @actN, and never replace tokens with names or translate them.",
   "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). The entire optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Only when the user explicitly asks for multiple versions/openings should you output each complete prompt separated by a minimal label such as Version 1 / Version 2. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
 ].join("\n");
 
@@ -253,7 +265,7 @@ const WAN30_OPERATION_OUTPUT_RULES = [
   "- Two skills are active: one base video style and one enhancement. Apply the enhancement's creative intent INTERNALLY to the base video style; the final optimizedPrompt must be ONLY the finished, user-ready video prompt(s) written in the base video style's native template (Style & Mood / Narrative Summary / Dynamic Description / Cut 1... / Static Description / Audio for UGC styles, time blocks for Brand Film, single-shot fields for Website Demo).",
   "- If the user did NOT explicitly ask for multiple versions or openings, return exactly ONE complete clean prompt. If the user explicitly asked for N versions/openings, return N complete ready-to-use prompts, each written in the base style's native template, separated only by a minimal label such as Version 1 / Version 2 (or Opening 1 / Opening 2).",
   "- NEVER output workflow or planning fields in optimizedPrompt: no Version 01 metadata blocks, Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Concept, Opening Options, Selected Opening, CTA Options, Selected CTA, On-screen Text, Missing Assets, Post-test Variables, Final Original Prompt, Original Cut Point, First Frame, Spoken Opening, Evidence, Opening Duration, Join Point, Full Prompt, or Prompt: prefixes. Those are internal reasoning only.",
-  "- Every output prompt must be self-contained, preserve the base style's visual language, @imgN/@actN references, confirmed facts, output language rules and explicit avoidance/negative constraints. The enhancement must not invent facts or change the user's settings.",
+  "- Every output prompt must be self-contained, preserve the base style's visual language, unified @imgN references, confirmed facts, output language rules and explicit avoidance/negative constraints. The enhancement must not invent facts or change the user's settings.",
 ].join("\n");
 
 function normalizeReferenceTokens(prompt: string, imageCount: number): string {
@@ -280,7 +292,17 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
     aspectRatio: input.aspectRatio,
     resolution: input.resolution.toUpperCase(),
     referenceCount: input.referenceImages.length,
-    references: input.referenceImages.map((_, index) => ({ label: `图${index + 1}`, role: index === 0 ? "商品主图（外观/配色/标识基准）" : "补充参考（角度/场景/使用方式）" })),
+    references: input.referenceImages.map((_, index) => {
+      const role = input.referenceRoles?.[index] ?? "product";
+      return {
+        label: `@img${index + 1}`,
+        role: role === "actor"
+          ? "actor/presenter portrait reference (identity, face/hands, clothing; use only through its unified @imgN token)"
+          : index === input.referenceImages.findIndex((__, productIndex) => (input.referenceRoles?.[productIndex] ?? "product") !== "actor")
+            ? "primary product photo reference (appearance, colors, label, proportions)"
+            : "supplementary product/reference photo (angle, scene or usage)"
+      };
+    }),
     // 已确认的产品事实：优化后的提示词必须与这些事实一致，不得虚构参数。
     ...(input.productBrief ? {
       productBrief: {
@@ -324,7 +346,7 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to uploaded images only with @img1..@img${input.referenceImages.length} tokens (at most @img${input.referenceImages.length}).`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N).`
     }
   ];
 }
@@ -347,7 +369,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
   }
   await hooks?.onPhase?.("checking_result");
   try {
-    return normalizeReferenceTokens(validatePayload(parsePayload(first.text), input), input.referenceImages.length);
+    return validateNormalizedPayload(parsePayload(first.text), input);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "wan30_prompt_optimization_invalid_response";
     await hooks?.onPhase?.("repairing");
@@ -360,12 +382,48 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
     await hooks?.onPhase?.("checking_result");
-    return normalizeReferenceTokens(validatePayload(parsePayload(repaired.text), input), input.referenceImages.length);
+    return validateNormalizedPayload(parsePayload(repaired.text), input);
   }
 }
 
+/** Convert legacy kind-scoped tokens (@actN + product @imgN) to the unified
+ * global @imgN order using the reference roles accompanying the run. */
+function normalizeLegacyReferenceTokens(prompt: string, roles: Array<"actor" | "product"> | undefined): string {
+  if (!roles || !/@act\d{1,3}\b/.test(prompt)) return prompt;
+  const actorTokenByIdentity = new Map<number, number>();
+  const productTokenByIdentity = new Map<number, number>();
+  let actorIndex = 0;
+  let productIndex = 0;
+  roles.forEach((role, position) => {
+    if (role === "actor") actorTokenByIdentity.set(++actorIndex, position + 1);
+    else productTokenByIdentity.set(++productIndex, position + 1);
+  });
+  return prompt.replace(/@(img|act)(\d{1,3})/g, (match, token: string, rawIndex: string) => {
+    const index = Number(rawIndex);
+    if (token === "act") {
+      const tokenIndex = actorTokenByIdentity.get(index);
+      return tokenIndex ? `@img${tokenIndex}` : match;
+    }
+    const tokenIndex = productTokenByIdentity.get(index);
+    return tokenIndex ? `@img${tokenIndex}` : match;
+  });
+}
+
+function normalizeOutputTokens(rawPrompt: string, input: Wan30PromptOptimizationInput): string {
+  const legacyNormalized = normalizeLegacyReferenceTokens(rawPrompt, input.referenceRoles);
+  return normalizeReferenceTokens(legacyNormalized, input.referenceImages.length);
+}
+
+function validateNormalizedPayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): string {
+  const raw = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt : "";
+  return validatePayload({ optimizedPrompt: normalizeOutputTokens(raw, input) }, input);
+}
+
 export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInput, hooks?: PromptOptimizerHooks): Promise<Wan30PromptOptimizationResult> {
-  const normalized = validateWan30OptimizationInput(input);
+  const normalized = validateWan30OptimizationInput({
+    ...input,
+    sourcePrompt: normalizeLegacyReferenceTokens(input.sourcePrompt, input.referenceRoles)
+  });
   const hash = sourceHash(normalized.sourcePrompt);
   const invocationId = crypto.randomUUID();
   const optimizerVersion = `wan30-video-prompt-optimizer-v1:${normalized.skill?.version ?? WAN30_PROMPT_SKILL_VERSION}${normalized.operationSkill ? `+${normalized.operationSkill.version}` : ""}`;
