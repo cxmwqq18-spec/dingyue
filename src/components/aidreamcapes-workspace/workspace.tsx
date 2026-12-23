@@ -4376,7 +4376,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {promptOptimizer.status === "failed" && <button type="button" className={styles.linkButton} onClick={closeModal}>Close</button>}
             {promptOptimizer.status === "succeeded" && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>Optimize again</button>}
             {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
-            <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizer.status !== "succeeded"}
+            <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing}
               onClick={() => { if (promptOptimizer.status === "succeeded") adoptOptimizedPrompt(); else if (promptOptimizer.status === "failed") retryPromptOptimization(); }}>
               {promptOptimizer.status === "succeeded" ? <><Check size={16} /><span>{multipleVersions && selectedVariant ? `Use ${selectedVariant.label}` : "Use this prompt"}</span></>
                 : promptOptimizer.status === "failed" ? <><WandSparkles size={15} /><span>Try again</span></>
