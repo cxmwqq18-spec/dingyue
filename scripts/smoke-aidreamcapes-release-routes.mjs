@@ -440,14 +440,14 @@ if (legacyQueryLinks || nextHashLinks) {
 // query string, no fragment and no inert workspace payload.
 {
   const actorAnchors = [...homeHtml.matchAll(/<a\b[^>]*\bclass=["'][^"']*\bhr-actor-link\b[^"']*["'][^>]*>/gi)].map((match) => match[0]);
-  assert.equal(actorAnchors.length, 5, `home: expected 5 featured actor links, found ${actorAnchors.length}`);
+  assert.equal(actorAnchors.length, 10, `home: expected 10 featured actor links, found ${actorAnchors.length}`);
   const actorPages = new Map();
   for (const anchor of actorAnchors) {
     const pathname = assertCardOpensDetailPage("home featured actor", anchor);
     assert.match(pathname, FLAT_ACTOR_RE, `home featured actor: unexpected detail path (${pathname})`);
     actorPages.set(pathname, true);
   }
-  assert.equal(actorPages.size, 5, "home: featured actor cards must open five distinct actor pages");
+  assert.equal(actorPages.size, 10, "home: featured actor cards must open ten distinct actor pages");
   for (const pathname of actorPages.keys()) await expectPage(pathname, ["AIVideosUGC"]);
   assert.match(homeHtml, /href="\/ai-actors"/, "home: missing full actor library link");
   checks.push(`home: ${actorPages.size} featured actor cards open their actor pages`);
