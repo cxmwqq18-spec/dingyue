@@ -103,10 +103,18 @@ type PromptOptimizerState = {
   startedAt?: number;
   heartbeatAt?: string;
   updatedAt?: string;
+  connectionIssue?: boolean;
 };
 const OPTIMIZER_POLL_INTERVAL_MS = 3000;
 const OPTIMIZER_POLL_ATTEMPTS = 100;
+const OPTIMIZER_MAX_POLL_RETRIES = 8;
+const OPTIMIZER_POST_ATTEMPTS = 3;
 const OPTIMIZER_SLOW_HINT_SECONDS = 90;
+
+function isTransientOptimizerNetworkError(error: unknown): boolean {
+  const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed|connection reset|econnreset|etimedout/i.test(detail);
+}
 
 function formatOptimizerElapsed(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -115,8 +123,9 @@ function formatOptimizerElapsed(totalSeconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function optimizerStageLabel(state: Pick<PromptOptimizerState, "status" | "phase" | "jobStatus">): string {
+function optimizerStageLabel(state: Pick<PromptOptimizerState, "status" | "phase" | "jobStatus" | "connectionIssue">): string {
   if (state.status === "submitting") return "Submitting…";
+  if (state.connectionIssue) return "Connection interrupted — retrying…";
   if (state.phase === "queued" || state.jobStatus === "queued") return "Queued…";
   if (state.phase === "starting") return "Starting the optimizer…";
   if (state.phase === "checking_result") return "Checking result…";
@@ -142,6 +151,9 @@ function optimizerErrorMessage(code?: string): string {
   }
   if (raw === "TimeoutError" || raw === "AbortError" || /text_provider.*timeout|timed?\s*out/i.test(raw)) {
     return "The AI model took too long to respond. Your prompt wasn't changed. Please try again.";
+  }
+  if (isTransientOptimizerNetworkError(new Error(raw))) {
+    return "The connection was interrupted before the optimizer replied. Your prompt wasn't changed. Check your connection and try again.";
   }
   if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/i.test(raw)) {
     const mapped = humanError(raw);
@@ -2296,30 +2308,59 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     // real product facts (name, materials, sizes, price) instead of guesses.
     const productBrief = optimizationProductBrief();
     try {
-      const accepted = await request<{ jobId: string }>("/prompt-optimizations", {
-        method: "POST",
-        body: JSON.stringify({
-          prompt: source,
-          videoTypeId: normalizeWan30VideoTypeId(composerVideoType) ?? "general_product",
-          skillSlug: normalizePromptStyleSlug(composerSkillSlug) || undefined,
-          operationSlug: normalizePromptStyleSlug(composerOperationSlug) || undefined,
-          durationSeconds: composerDuration,
-          aspectRatio: composerAspect,
-          resolution: composerResolution || (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions?.[0] || undefined,
-          referenceUrls: refsForOptimization,
-          productBrief
-        }),
-        headers: { "Idempotency-Key": crypto.randomUUID() }
-      });
+      const idempotencyKey = crypto.randomUUID();
+      let accepted: { jobId: string } | undefined;
+      for (let attempt = 0; attempt < OPTIMIZER_POST_ATTEMPTS; attempt += 1) {
+        try {
+          accepted = await request<{ jobId: string }>("/prompt-optimizations", {
+            method: "POST",
+            body: JSON.stringify({
+              prompt: source,
+              videoTypeId: normalizeWan30VideoTypeId(composerVideoType) ?? "general_product",
+              skillSlug: normalizePromptStyleSlug(composerSkillSlug) || undefined,
+              operationSlug: normalizePromptStyleSlug(composerOperationSlug) || undefined,
+              durationSeconds: composerDuration,
+              aspectRatio: composerAspect,
+              resolution: composerResolution || (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions?.[0] || undefined,
+              referenceUrls: refsForOptimization,
+              productBrief
+            }),
+            headers: { "Idempotency-Key": idempotencyKey }
+          });
+          break;
+        } catch (error) {
+          if (runSerial !== optimizerRunSerial.current) return;
+          if (!isTransientOptimizerNetworkError(error) || attempt === OPTIMIZER_POST_ATTEMPTS - 1) throw error;
+          await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1000 : 2000));
+          if (runSerial !== optimizerRunSerial.current) return;
+        }
+      }
+      if (!accepted) {
+        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", startedAt, error: optimizerErrorMessage("Failed to fetch") });
+        return;
+      }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
       setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "video", startedAt, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
         if (runSerial !== optimizerRunSerial.current) return;
-        const { job } = await request<{ job: OptimizerJobView }>(`/prompt-optimizations/${accepted.jobId}`);
+        let job: OptimizerJobView;
+        try {
+          ({ job } = await request<{ job: OptimizerJobView }>(`/prompt-optimizations/${accepted.jobId}`));
+          transientPollFailures = 0;
+        } catch (error) {
+          if (runSerial !== optimizerRunSerial.current) return;
+          if (isTransientOptimizerNetworkError(error) && transientPollFailures < OPTIMIZER_MAX_POLL_RETRIES) {
+            transientPollFailures += 1;
+            setPromptOptimizer((current) => current && current.status === "polling" ? { ...current, connectionIssue: true } : current);
+            continue;
+          }
+          throw error;
+        }
         if (runSerial !== optimizerRunSerial.current) return;
         if (job.status === "succeeded" && job.result?.optimizedPrompt) {
           const parsed = parsePromptVersions(job.result.optimizedPrompt);
@@ -2349,7 +2390,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             jobStatus: job.status,
             ...(job.phase ? { phase: job.phase } : {}),
             ...(job.heartbeatAt ? { heartbeatAt: job.heartbeatAt } : {}),
-            ...(job.updatedAt ? { updatedAt: job.updatedAt } : {})
+            ...(job.updatedAt ? { updatedAt: job.updatedAt } : {}),
+            connectionIssue: false
           } : current);
         }
       }
@@ -2357,7 +2399,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer((current) => current ? { ...current, status: "failed", error: optimizerErrorMessage((error as Error).message) } : null);
+      setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
     }
   }
 
@@ -2377,27 +2419,56 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
     try {
-      const accepted = await request<{ jobId: string }>("/image-prompt-optimizations", {
-        method: "POST",
-        body: JSON.stringify({
-          prompt: source,
-          workflowSlug: workflow.slug,
-          aspectRatio: imageInput.aspect,
-          resolution: imageInput.resolution || "1K",
-          referenceUrls: refsForOptimization,
-          productBrief: optimizationProductBrief()
-        }),
-        headers: { "Idempotency-Key": crypto.randomUUID() }
-      });
+      const idempotencyKey = crypto.randomUUID();
+      let accepted: { jobId: string } | undefined;
+      for (let attempt = 0; attempt < OPTIMIZER_POST_ATTEMPTS; attempt += 1) {
+        try {
+          accepted = await request<{ jobId: string }>("/image-prompt-optimizations", {
+            method: "POST",
+            body: JSON.stringify({
+              prompt: source,
+              workflowSlug: workflow.slug,
+              aspectRatio: imageInput.aspect,
+              resolution: imageInput.resolution || "1K",
+              referenceUrls: refsForOptimization,
+              productBrief: optimizationProductBrief()
+            }),
+            headers: { "Idempotency-Key": idempotencyKey }
+          });
+          break;
+        } catch (error) {
+          if (runSerial !== optimizerRunSerial.current) return;
+          if (!isTransientOptimizerNetworkError(error) || attempt === OPTIMIZER_POST_ATTEMPTS - 1) throw error;
+          await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1000 : 2000));
+          if (runSerial !== optimizerRunSerial.current) return;
+        }
+      }
+      if (!accepted) {
+        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, error: optimizerErrorMessage("Failed to fetch") });
+        return;
+      }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/image-prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
       setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
         if (runSerial !== optimizerRunSerial.current) return;
-        const { job } = await request<{ job: OptimizerJobView }>(`/image-prompt-optimizations/${accepted.jobId}`);
+        let job: OptimizerJobView;
+        try {
+          ({ job } = await request<{ job: OptimizerJobView }>(`/image-prompt-optimizations/${accepted.jobId}`));
+          transientPollFailures = 0;
+        } catch (error) {
+          if (runSerial !== optimizerRunSerial.current) return;
+          if (isTransientOptimizerNetworkError(error) && transientPollFailures < OPTIMIZER_MAX_POLL_RETRIES) {
+            transientPollFailures += 1;
+            setPromptOptimizer((current) => current && current.status === "polling" ? { ...current, connectionIssue: true } : current);
+            continue;
+          }
+          throw error;
+        }
         if (runSerial !== optimizerRunSerial.current) return;
         if (job.status === "succeeded" && job.result?.optimizedPrompt) {
           const parsed = parsePromptVersions(job.result.optimizedPrompt);
@@ -2428,7 +2499,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             jobStatus: job.status,
             ...(job.phase ? { phase: job.phase } : {}),
             ...(job.heartbeatAt ? { heartbeatAt: job.heartbeatAt } : {}),
-            ...(job.updatedAt ? { updatedAt: job.updatedAt } : {})
+            ...(job.updatedAt ? { updatedAt: job.updatedAt } : {}),
+            connectionIssue: false
           } : current);
         }
       }
@@ -2436,7 +2508,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer((current) => current ? { ...current, status: "failed", error: optimizerErrorMessage((error as Error).message) } : null);
+      setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
     }
   }
 
