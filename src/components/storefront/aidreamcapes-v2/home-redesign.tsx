@@ -15,6 +15,27 @@ function numberField(value: unknown, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+function copyString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function HeroEntryGlyph({ kind }: { kind: "photo" | "url" | "text" }) {
+  const paths = {
+    photo: "M12 16V4m0 0L8 8m4-4 4 4M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2",
+    url: "M10 13a5 5 0 0 0 7.07 0l2-2a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-2 2a5 5 0 0 0 7.07 7.07l1.5-1.5",
+    text: "m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Zm6 10 .9 2.1 2.1.9-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13Z"
+  };
+  return <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24" width="16"><path d={paths[kind]} /></svg>;
+}
+
+function heroEntryKind(id: string, index: number): "photo" | "url" | "text" {
+  const value = id.toLowerCase();
+  if (value.includes("photo") || value.includes("image")) return "photo";
+  if (value.includes("url") || value.includes("link")) return "url";
+  if (value.includes("text") || value.includes("idea")) return "text";
+  return (["photo", "url", "text"] as const)[index % 3];
+}
+
 function videoPoster(video: V2Video | undefined): V2Image | undefined {
   return video?.poster?.src ? video.poster : undefined;
 }
@@ -63,7 +84,21 @@ function RelatedIcon({ index }: { index: number }) {
 
 export function HomeRedesign({ data, redesign, r }: Props) {
   const hero = redesign.hero;
-  const heroTrust = hero.trust.filter((item) => !item.toLowerCase().includes("exact credit cost"));
+  const exactCreditNote = hero.trust.find((item) => item.toLowerCase().includes("exact credit cost")) ?? "";
+  const heroTrust = hero.trust.filter((item) => item !== exactCreditNote);
+  const legacyHeroCopy = (data as unknown as {
+    homeExperience?: { blocks?: Array<{ after?: string; copy?: Record<string, unknown> }> };
+  }).homeExperience?.blocks?.find((block) => block.after === "hero")?.copy ?? {};
+  const heroCopy = {
+    source: copyString(legacyHeroCopy.t010) || hero.preview.beforeLabel,
+    preview: copyString(legacyHeroCopy.t011),
+    caption1: copyString(legacyHeroCopy.t012) || hero.preview.afterLabel,
+    caption2: copyString(legacyHeroCopy.t013) || hero.preview.afterBadge,
+    sticker: copyString(legacyHeroCopy.t014),
+    compareTitle: copyString(legacyHeroCopy.t015),
+    compareLine1: copyString(legacyHeroCopy.t016),
+    compareLine2: copyString(legacyHeroCopy.t017)
+  };
   const core = redesign.coreTools;
   const scenes = redesign.scenes;
   const steps = redesign.steps;
@@ -104,43 +139,60 @@ export function HomeRedesign({ data, redesign, r }: Props) {
               ))}
               <div aria-label="Choose how to start" className="hr-hero-tabbar" role="tablist">
                 {hero.tabs.map((tab, index) => (
-                  <label className="hr-hero-tab" htmlFor={`hr-hero-mode-${index}`} key={`label-${tab.id}`}>{tab.label}</label>
+                  <label className="hr-hero-tab" htmlFor={`hr-hero-mode-${index}`} key={`label-${tab.id}`}>
+                    <span className="hr-hero-tab-icon"><HeroEntryGlyph kind={heroEntryKind(tab.id, index)} /></span>
+                    <span>{tab.label}</span>
+                  </label>
                 ))}
               </div>
               <div className="hr-hero-panels">
-                {hero.tabs.map((tab, index) => (
-                  <div className="hr-hero-panel" data-hero-panel={String(index)} key={`panel-${tab.id}`}>
-                    <div className="hr-hero-input">
-                      <span className="hr-hero-input-kicker">{tab.kicker}</span>
-                      <p>{tab.prompt}</p>
+                {hero.tabs.map((tab, index) => {
+                  const kind = heroEntryKind(tab.id, index);
+                  return (
+                    <div className="hr-hero-panel" data-hero-panel={String(index)} key={`panel-${tab.id}`}>
+                      <div className="hr-hero-drop">
+                        <span className="hr-hero-drop-icon"><HeroEntryGlyph kind={kind} /></span>
+                        <div className="hr-hero-input">
+                          <span className="hr-hero-input-kicker">{tab.kicker}</span>
+                          <p>{tab.prompt}</p>
+                        </div>
+                      </div>
                       <div className="hr-hero-input-meta"><span>{tab.ratio}</span><span>{tab.clip}</span></div>
+                      <div className="hr-hero-cta-row">
+                        <WorkspaceEntryLink className="btn btn-grad" href={r.href(tab.ctaHref)}>{tab.ctaLabel} →</WorkspaceEntryLink>
+                        {exactCreditNote ? <p className="hr-hero-note">{exactCreditNote}</p> : null}
+                      </div>
                     </div>
-                    <div className="hr-hero-cta-row">
-                      <WorkspaceEntryLink className="btn btn-grad" href={r.href(tab.ctaHref)}>{tab.ctaLabel} →</WorkspaceEntryLink>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+              {heroTrust.length ? (
+                <ul className="hr-hero-trust">{heroTrust.map((item) => <li key={item}>{item}</li>)}</ul>
+              ) : null}
             </div>
-            <p className="hr-hero-note">Exact credit cost shown before generating.</p>
-            <ul className="hr-hero-trust">{heroTrust.map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
           <div className="hr-hero-art">
-            <div className="hr-hero-pair">
-              <figure className="hr-hero-before">
-                <Img eager fallbackAlt={hero.preview.beforeImage.alt || hero.preview.beforeLabel} image={hero.preview.beforeImage} r={r} />
-                <figcaption>{hero.preview.beforeLabel}</figcaption>
+            <div className="hr-hero-story">
+              <figure className="hr-hero-source">
+                <div className="hr-hero-source-photo">
+                  <Img eager fallbackAlt={hero.preview.beforeImage.alt || heroCopy.source} image={hero.preview.beforeImage} r={r} />
+                </div>
+                <figcaption>{heroCopy.source}</figcaption>
               </figure>
-              <span aria-hidden="true" className="hr-hero-arrow">→</span>
-              <figure className="hr-hero-after">
-                <HomeVideo aspect="9 / 16" eager image={hero.preview.afterVideo.poster ?? hero.preview.beforeImage} label={hero.preview.afterLabel} r={r} video={hero.preview.afterVideo} />
-                <figcaption>
-                  <span>{hero.preview.afterLabel}</span>
-                  <b>{hero.preview.afterBadge}</b>
-                </figcaption>
-              </figure>
+              <div className="hr-hero-phone">
+                <HomeVideo aspect="9 / 16" autoplayOnView={r.homepage} eager image={hero.preview.afterVideo.poster ?? hero.preview.beforeImage} label={hero.preview.afterLabel} r={r} video={hero.preview.afterVideo} />
+                {heroCopy.preview ? <span className="hr-hero-phone-play">{heroCopy.preview}</span> : null}
+                <span className="hr-hero-phone-caption">{heroCopy.caption1}<br />{heroCopy.caption2}</span>
+              </div>
+              {heroCopy.sticker ? <div className="hr-hero-sticker">{heroCopy.sticker}</div> : null}
+              {heroCopy.compareTitle ? (
+                <div className="hr-hero-compare">
+                  <strong>{heroCopy.compareTitle}</strong>
+                  <p>{heroCopy.compareLine1}<br />{heroCopy.compareLine2}</p>
+                  <span aria-hidden="true" className="hr-hero-bars"><i /><i /><i /></span>
+                </div>
+              ) : null}
             </div>
-            <div className="hr-hero-art-note"><span aria-hidden="true">▶</span> Click any preview to play a real site example.</div>
           </div>
         </div>
       </section>
