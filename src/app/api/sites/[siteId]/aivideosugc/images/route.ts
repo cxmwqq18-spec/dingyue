@@ -26,10 +26,15 @@ export async function GET(request: NextRequest, { params }: Context) {
     const twinJobs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "GenerationJob" WHERE "siteId" = ${siteId} AND "customerId" = ${customerId} AND "requestJson"->'workspace'->>'priceApp' = 'twin_generator'`;
     const twinJobIds = twinJobs.map(job => job.id);
     const twinJobIdSet = new Set(twinJobIds);
-    const [jobs, { assets }] = await Promise.all([
-      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" }, ...(twin ? { id: { in: twinJobIds } } : { id: { notIn: twinJobIds } }) }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true } }),
+    const [rawJobs, { assets }] = await Promise.all([
+      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" }, ...(twin ? { id: { in: twinJobIds } } : { id: { notIn: twinJobIds } }) }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true, resultJson: true } }),
       getCustomerAssetsRelational({ siteId, customerId, roles: ["output"], take: 100 })
     ]);
+    const jobs = rawJobs.map(({ resultJson, ...job }) => {
+      const result = resultJson && typeof resultJson === "object" && !Array.isArray(resultJson) ? resultJson as Record<string, unknown> : {};
+      const error = typeof result.error === "string" ? result.error.trim() : "";
+      return error ? { ...job, error: error.slice(0, 500) } : job;
+    });
     const scoped = assets.filter(asset => workspaceAssetHasMedia(asset, { siteId, customerId, kind: "image" })
       && (twin ? Boolean(asset.jobId && twinJobIdSet.has(asset.jobId)) : !(asset.jobId && twinJobIdSet.has(asset.jobId))));
     return workspaceResponse({ jobs, assets: scoped.map(toThemeRuntimeAssetRelational) });

@@ -187,9 +187,18 @@ type Action = "storyboard" | "reroll" | "rewrite" | "generate_shot" | "restore_v
 type ActionQuote = { available: boolean; credits: number | null; currency: "credits"; quoteToken?: string; expiresAt?: string; revision?: number; reason?: string };
 /** 生成确认载荷里的商品资料：确认简报去掉 candidateImages 后的形状（服务端会再规范化）。 */
 type PendingProductBrief = Omit<ConfirmedProductBrief, "candidateImages">;
-type ImageResult = { jobs: { id: string; status: string; creditsReserved: number; createdAt?: string }[]; assets: { id: string; jobId?: string; label: string; previewUrl: string; downloadUrl?: string; createdAt?: string }[] };
+type ImageResult = { jobs: { id: string; status: string; creditsReserved: number; createdAt?: string; error?: string }[]; assets: { id: string; jobId?: string; label: string; previewUrl: string; downloadUrl?: string; createdAt?: string }[] };
 const ACTIVE_IMAGE_JOB_STATUSES = ["queued", "running", "pending", "processing"];
+const FAILED_IMAGE_JOB_STATUSES = ["failed", "refunded", "cancelled", "canceled"];
 function isActiveImageJob(status: string): boolean { return ACTIVE_IMAGE_JOB_STATUSES.includes(status); }
+function isFailedImageJob(status: string): boolean { return FAILED_IMAGE_JOB_STATUSES.includes(status); }
+function imageJobFailureText(error?: string): string {
+  const code = error?.trim();
+  if (!code) return "The image could not be generated. Please try again.";
+  const friendly = humanError(code);
+  if (friendly && friendly !== code && !/[a-z]+_[a-z]+/.test(friendly) && !friendly.startsWith("This request couldn't be completed")) return friendly;
+  return "The image could not be generated. Please try again.";
+}
 /** Newest first, capped to the gallery preview size (9). */
 function recentImageAssets<T extends { createdAt?: string }>(assets: readonly T[]): T[] {
   return [...assets].sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))).slice(0, 9);
@@ -673,6 +682,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       ? humanError(imageQuote.reason)
       : undefined;
   const [imageResults, setImageResults] = useState<ImageResult>({ jobs: [], assets: [] });
+  const [imageGenerationError, setImageGenerationError] = useState<string | null>(null);
   const [balance, setBalance] = useState(customer?.balance);
   const [starterOffer, setStarterOffer] = useState<StarterOfferState | null>(null);
   const [starterOfferClaiming, setStarterOfferClaiming] = useState(false);
@@ -927,11 +937,27 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   // Merge a refreshed task into the library list without disturbing the agent view.
   const mergeTask = useCallback((next: WorkspaceTask) => {
-    setTasks((items) => items.some((item) => item.taskId === next.taskId)
-      ? items.map((item) => (item.taskId === next.taskId ? next : item))
-      : items);
+    setTasks((items) => {
+      if (items.some((item) => item.taskId === next.taskId)) return items.map((item) => (item.taskId === next.taskId ? next : item));
+      return [next, ...items];
+    });
     if (currentRef.current?.taskId === next.taskId) acceptTask(next, visibleView.current === "agent");
   }, [acceptTask]);
+
+  // Refresh a list page without replacing a locally newer task revision with a
+  // slower response, and keep locally created tasks that are not on page one.
+  const mergeTaskList = useCallback((incoming: WorkspaceTask[]) => {
+    setTasks((current) => {
+      const currentById = new Map(current.map((item) => [item.taskId, item]));
+      const seen = new Set<string>();
+      const next = incoming.map((item) => {
+        seen.add(item.taskId);
+        const local = currentById.get(item.taskId);
+        return local && local.revision > item.revision ? local : item;
+      });
+      return [...next, ...current.filter((item) => !seen.has(item.taskId))];
+    });
+  }, []);
 
   // Resume a burn-in started earlier in this tab (page refresh keeps the pill running).
   useEffect(() => {
@@ -1185,6 +1211,28 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   const taskRunning = Boolean(operationActive || task?.status === "rendering" || clipsProcessing);
   const taskId = task?.taskId;
+  const homeTasksInFlight = view === "home" && (inlineRun?.state === "running" || tasks.some((item) => taskStatusInFlight(deriveTaskStatus(item))));
+  useEffect(() => {
+    if (!customerId || view !== "home") return;
+    const controller = new AbortController();
+    void request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=0`, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
+      mergeTaskList(result.tasks);
+      if (typeof result.total === "number") setLibraryTotal(result.total);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [customerId, mergeTaskList, request, view]);
+  useEffect(() => {
+    if (!customerId || !homeTasksInFlight) return;
+    return startWorkspacePolling(async (signal) => {
+      try {
+        const result = await request<{ tasks: WorkspaceTask[]; total?: number }>(`/tasks?limit=${LIBRARY_PAGE_SIZE}&offset=0`, { signal });
+        if (signal.aborted) return;
+        mergeTaskList(result.tasks);
+        if (typeof result.total === "number") setLibraryTotal(result.total);
+      } catch { /* keep the last known cards until the next refresh */ }
+    }, 4000);
+  }, [customerId, homeTasksInFlight, mergeTaskList, request]);
   useEffect(() => {
     if (!taskId || !customerId || !taskRunning) return;
     return startWorkspacePolling(async (signal) => {
@@ -1223,14 +1271,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }, [customer, imageInput, request, view, composerTab]);
 
   useEffect(() => {
-    if (view !== "images" || !customerId) return;
+    const imageSurface = view === "images" || (view === "home" && composerTab === "AI Image");
+    if (!imageSurface || !customerId) return;
     return startWorkspacePolling(async (signal) => {
       try {
         const result = await request<ImageResult>("/images", { signal });
         if (!signal.aborted) setImageResults(result);
       } catch (error) { if (!signal.aborted) setMessage((error as Error).message); }
     }, 5000, true);
-  }, [customerId, request, view]);
+  }, [composerTab, customerId, request, view]);
 
   // Library → Images tab: the customer's generated (output) images, newest first.
   useEffect(() => {
@@ -2703,7 +2752,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function runConfirmedGeneration() {
     const pending = pendingGenerate;
     if (!pending || !customer) return;
-    setPendingGenerate(null); setBusy(true); setMessage("");
+    setPendingGenerate(null); setBusy(true); setMessage(""); setMessageAction(false); setInlineRun(null);
     try {
       const result = await request<{ task: WorkspaceTask }>("/tasks", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ sceneId: pending.scene.id, input: pending.input, title: pending.title, ...(pending.productBrief ? { productBrief: pending.productBrief } : {}), ...(pending.source ? { preset: pending.source } : {}) }) });
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
@@ -2716,16 +2765,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         const url = new URL(window.location.href);
         if (url.searchParams.has("scene")) { url.searchParams.delete("scene"); window.history.replaceState(window.history.state, "", url); }
       }
-      if (pending.surface === "composer") setInlineRun(null);
-      if (pending.surface !== "composer") setInlineRun({ taskId: result.task.taskId, title: result.task.title, status: "Starting…", state: "running" });
-      setMessage(`Draft saved. Generating “${result.task.title}” — you can keep working here; progress is in your Library.`);
+      setInlineRun({ taskId: result.task.taskId, title: result.task.title, status: pending.surface === "composer" ? "Preparing your video…" : "Starting…", state: "running" });
+      setMessage(`Draft saved. Generating “${result.task.title}” — progress and the finished video will appear on this page.`);
       setMessageKind("info");
       setMessageAction(true);
       await autoRunVideoTask(result.task.taskId);
     } catch (error) {
-      setMessage((error as Error).message);
+      const reason = (error as Error).message;
+      setMessage(reason);
       setMessageKind("error");
-      setInlineRun((current) => current ? { ...current, state: "failed", status: (error as Error).message } : current);
+      setMessageAction(false);
+      setInlineRun({ taskId: "", title: pending.title, status: reason, state: "failed", soft: false });
     } finally { setBusy(false); }
   }
 
@@ -2777,9 +2827,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const { task } = await request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`);
+      mergeTask(task);
       if (ready(task)) return task;
       if (task.error) throw new Error(humanError(task.error) || task.error);
-      if (Date.now() > deadline) throw new Error("Generation is taking longer than expected. Follow progress in your Library.");
+      if (Date.now() > deadline) throw new Error("Generation is taking longer than expected. Progress will keep updating here and in your Library.");
       await sleep(3000);
     }
   }
@@ -2801,6 +2852,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function autoRunVideoTask(taskId: string) {
     try {
       let current = (await request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`)).task;
+      mergeTask(current);
       if (!current.storyboard?.shots.length) {
         await request(`/tasks/${encodeURIComponent(taskId)}/actions`, { method: "POST", body: JSON.stringify({ revision: current.revision, action: "storyboard" }) });
         announceRun(current.input.direct ? "Preparing your video…" : "Planning your storyboard…");
@@ -2828,7 +2880,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       announceRun(fresh.task.input.direct ? "Finishing your video…" : "Stitching your final video…");
       const finalTask = await pollTaskUntil(taskId, (task) => Boolean(task.video?.finalUrl) || task.video?.status === "fail", 600000);
       void refreshBalanceSoon();
-      announceRun(`Your video “${finalTask.title}” is ready — find it in your Library.`);
+      announceRun(`Your video “${finalTask.title}” is ready — it's shown on this page.`);
       setInlineRun((current) => current && current.taskId === taskId ? { ...current, state: "ready", status: `Your video “${finalTask.title}” is ready.`, videoUrl: finalTask.video?.finalUrl } : current);
     } catch (error) {
       // A tracking hiccup after a successful submit (transient request failure
@@ -2837,6 +2889,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       let taskStillGenerating = false;
       try {
         const latest = await request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`);
+        mergeTask(latest.task);
         const t = latest.task;
         taskStillGenerating = t.operation?.state === "run" || t.operation?.state === "pending" ||
           Boolean(t.storyboard?.shots.some((shot) => shot.genStatus === "run")) ||
@@ -2862,6 +2915,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   async function recheckInlineRun(taskId: string) {
     try {
       const { task } = await request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`);
+      mergeTask(task);
       if (task.video?.finalUrl) {
         setInlineRun((current) => current && current.taskId === taskId ? { ...current, state: "ready", soft: false, status: `Your video “${task.title}” is ready.`, videoUrl: task.video?.finalUrl } : current);
         void refreshBalanceSoon();
@@ -2913,15 +2967,21 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   async function generateImage() {
     if (!customer) { window.location.assign(currentLoginHref()); return; }
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setMessageKind("info"); setImageGenerationError(null);
     try {
       const quoted = await request<{ quote: ActionQuote }>("/images/quote", { method: "POST", body: JSON.stringify(imageInput) });
       if (!quoted.quote.available) throw new Error(humanError(quoted.quote.reason));
-      if (!imageQuote?.available || imageQuote.credits !== quoted.quote.credits) { setImageQuote(quoted.quote); setMessage(`The current price is ${creditLabel(quoted.quote.credits)}. Review it and click Generate again.`); return; }
+      if (!imageQuote?.available || imageQuote.credits !== quoted.quote.credits) {
+        const note = `The current price is ${creditLabel(quoted.quote.credits)}. Review it and click Generate again.`;
+        setImageQuote(quoted.quote); setMessage(note); setImageGenerationError(note); return;
+      }
       const result = await request<{ job: ImageResult["jobs"][number]; customerBalance?: number }>("/images", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ ...imageInput, quoteToken: quoted.quote.quoteToken }) });
       setImageResults((current) => ({ ...current, jobs: [result.job, ...current.jobs.filter((job) => job.id !== result.job.id)] }));
       if (result.customerBalance != null) setBalance(result.customerBalance);
-    } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
+    } catch (error) {
+      const reason = (error as Error).message;
+      setMessage(reason); setMessageKind("error"); setImageGenerationError(reason);
+    } finally { setBusy(false); }
   }
 
   function importProducts(assets: ImportedProductAsset[], title?: string, brief?: ConfirmedProductBrief) {
@@ -3345,7 +3405,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           <p className={styles.help} style={{ margin: "4px 0 0" }}>{inlineRun.title} · {inlineRun.status}</p>
           <div className={styles.footerActions}>
             {inlineRun.state === "ready" && inlineRun.videoUrl && <a className={`${styles.button} ${styles.primary}`} href={inlineRun.videoUrl} download><Download size={16} /><span>Download video</span></a>}
-            {inlineRun.state === "failed" && <button className={`${styles.button} ${styles.primary}`} onClick={() => { setInlineRun((current) => current && current.taskId === inlineRun.taskId ? { ...current, state: "running", soft: false, status: "Retrying generation…" } : current); void autoRunVideoTask(inlineRun.taskId); }}><RotateCcw size={16} /><span>Try again</span></button>}
+            {inlineRun.state === "failed" && inlineRun.taskId && <button className={`${styles.button} ${styles.primary}`} onClick={() => { setInlineRun((current) => current && current.taskId === inlineRun.taskId ? { ...current, state: "running", soft: false, status: "Retrying generation…" } : current); void autoRunVideoTask(inlineRun.taskId); }}><RotateCcw size={16} /><span>Try again</span></button>}
             {inlineRun.state === "running" && inlineRun.soft && <button className={styles.button} onClick={() => void recheckInlineRun(inlineRun.taskId)}><RotateCcw size={16} /><span>Check progress</span></button>}
             <button className={styles.linkButton} onClick={() => { setInlineRun(null); void navigate("library"); }}><span>Open Library </span><ArrowRight size={15} /></button>
           </div>
@@ -3399,18 +3459,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           </section>}
           {customer && composerTab === "AI Image" && <section className={styles.section} aria-labelledby="home-image-results">
             <div className={styles.sectionHead}><h2 id="home-image-results">Your images</h2>{imageResults.assets.length > 0 && <button type="button" className={styles.linkButton} onClick={() => { setLibraryTab("images"); void navigate("library"); }}><span>View all images</span><ArrowRight size={14} /></button>}</div>
-            <div className={styles.taskGrid} style={{ marginTop: 16 }}>
-              {recentImageAssets(imageResults.assets).map((asset) => <article key={asset.id} className={styles.taskCard}>
-                <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
-                <div className={styles.taskContent}>
-                  <h3>{asset.label || "Generated image"}</h3>
-                  <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
-                </div>
-              </article>)}
-            </div>
-            {!imageResults.assets.length && !imageResults.jobs.some((job) => isActiveImageJob(job.status)) && <div className={styles.empty} style={{ marginTop: 16 }}>
-              <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product photo (and an AI actor if you like) and describe the image above.</p>
-            </div>}
+            {renderImageResultCards("Add a product photo (and an AI actor if you like) and describe the image above.")}
           </section>}
           {canBrowseTemplates && templatePickerCallout()}
           {customer && curatedVideos.length > 0 && <section className={styles.section} aria-label="Featured videos">
@@ -4182,25 +4231,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           </p>}
           {customer && <section className={styles.section}>
             <div className={styles.sectionHead}><h2>Your images</h2>{imageResults.assets.length > 0 && <button type="button" className={styles.linkButton} onClick={() => { setLibraryTab("images"); void navigate("library"); }}><span>View all images</span><ArrowRight size={14} /></button>}</div>
-            <div className={styles.taskGrid} style={{ marginTop: 16 }}>
-              {imageResults.jobs.filter((job) => isActiveImageJob(job.status) && !imageResults.assets.some((asset) => asset.jobId === job.id)).map((job) => <article key={job.id} className={styles.taskCard}>
-                <div className={styles.taskCover}><Loader2 size={28} className={styles.spin} /></div>
-                <div className={styles.taskContent}>
-                  <h3>Generating your image…</h3>
-                  <p><span>{job.creditsReserved}</span><span> credits reserved</span></p>
-                </div>
-              </article>)}
-              {recentImageAssets(imageResults.assets).map((asset) => <article key={asset.id} className={styles.taskCard}>
-                <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
-                <div className={styles.taskContent}>
-                  <h3>{asset.label || "Generated image"}</h3>
-                  <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
-                </div>
-              </article>)}
-            </div>
-            {!imageResults.assets.length && !imageResults.jobs.some((job) => isActiveImageJob(job.status)) && <div className={styles.empty} style={{ marginTop: 16 }}>
-              <ImageIcon size={32} /><h3>Your images will appear here</h3><p>Add a product reference and description above. Saved images will appear here.</p>
-            </div>}
+            {renderImageResultCards("Add a product reference and description above. Saved images will appear here.")}
           </section>}
         </>}
         {view === "twin" && <TwinWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("twin")} onUseActor={(actorId) => {
@@ -4347,7 +4378,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       <p className={styles.help}>{options || "\u00a0"}</p>
       <p className={styles.help} style={{ fontWeight: 600, color: "var(--ink)" }}>{totalCredits != null ? `Estimated cost: ${creditLabel(totalCredits)}` : "Credits will be confirmed at checkout."}{balance != null ? ` · Balance: ${creditLabel(balance)}` : ""}</p>
       {totalCredits != null && <p className={styles.help}>{direct ? `This ${pendingGenerate.input.options.duration}s video is generated as one clip. ` : ""}Credits are held when you confirm and returned automatically if generation fails.</p>}
-      <p className={styles.help}>After you confirm, the video is generated in the background — open your <strong>Library</strong> to follow progress and download it when it&rsquo;s ready.</p>
+      <p className={styles.help}>After you confirm, the video is generated in the background — progress and the finished video will appear on this page.</p>
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 16 }}>
         <button type="button" className={styles.button} onClick={() => setPendingGenerate(null)}>Cancel</button>
         <button type="button" className={styles.button} disabled={busy} onClick={() => void saveConfirmedDraft()}>Save as draft</button>
@@ -4646,6 +4677,57 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       : "New-opening brief loaded. Review the prompt and tap Optimize prompt to compare new openings before generating.");
     setMessageKind("info");
     void navigation;
+  }
+
+  function renderImageResultCards(emptyDescription: string) {
+    const recentAssets = recentImageAssets(imageResults.assets);
+    const activeJobs = imageResults.jobs.filter((job) => isActiveImageJob(job.status) && !imageResults.assets.some((asset) => asset.jobId === job.id)).slice(0, 3);
+    const failedJobs: ImageResult["jobs"] = [];
+    for (const job of imageResults.jobs) {
+      if (isActiveImageJob(job.status)) continue;
+      if (isFailedImageJob(job.status)) {
+        if (!imageResults.assets.some((asset) => asset.jobId === job.id)) failedJobs.push(job);
+        if (failedJobs.length >= 3) break;
+        continue;
+      }
+      if (job.status === "succeeded") break;
+    }
+    const hasResults = Boolean(imageGenerationError) || activeJobs.length > 0 || failedJobs.length > 0 || recentAssets.length > 0;
+    return <>
+      <div className={styles.taskGrid} style={{ marginTop: 16 }}>
+        {imageGenerationError && <article className={styles.taskCard}>
+          <div className={`${styles.taskCover} ${styles.taskCoverFailed}`}><ImageIcon size={28} /></div>
+          <div className={styles.taskContent}>
+            <h3>Image generation failed</h3>
+            <p>{imageGenerationError}</p>
+          </div>
+        </article>}
+        {activeJobs.map((job) => <article key={job.id} className={styles.taskCard}>
+          <div className={styles.taskCover}><Loader2 size={28} className={styles.spin} /></div>
+          <div className={styles.taskContent}>
+            <h3>Generating your image…</h3>
+            <p><span>{job.creditsReserved}</span><span> credits reserved</span></p>
+          </div>
+        </article>)}
+        {failedJobs.map((job) => <article key={job.id} className={styles.taskCard}>
+          <div className={`${styles.taskCover} ${styles.taskCoverFailed}`}><ImageIcon size={28} /></div>
+          <div className={styles.taskContent}>
+            <h3>Image generation failed</h3>
+            <p>{imageJobFailureText(job.error)}</p>
+          </div>
+        </article>)}
+        {recentAssets.map((asset) => <article key={asset.id} className={styles.taskCard}>
+          <div className={styles.taskCover}><img loading="lazy" decoding="async" src={asset.previewUrl} alt={asset.label || "Generated image"} /></div>
+          <div className={styles.taskContent}>
+            <h3>{asset.label || "Generated image"}</h3>
+            <a href={asset.downloadUrl || asset.previewUrl} download className={styles.linkButton}><Download size={15} /><span>Download</span></a>
+          </div>
+        </article>)}
+      </div>
+      {!hasResults && <div className={styles.empty} style={{ marginTop: 16 }}>
+        <ImageIcon size={32} /><h3>Your images will appear here</h3><p>{emptyDescription}</p>
+      </div>}
+    </>;
   }
 
   function renderTaskCards(items: WorkspaceTask[]) {
