@@ -26,18 +26,39 @@ export const DETAIL_PILOT_SLUGS: ReadonlySet<string> = new Set([
   "jewelry-try-on-layered-gold-necklaces",
   "crossbody-try-on-fabric-messenger-bag",
   "gift-reveal-product-bundle",
-  // video detail pilot
-  "home-app-tablet-walkthrough",
+  // video detail pilot (slugs are the rendered detail.slug values after rewrites)
+  "hook-home-app-walkthrough",
   "phone-grip-app-demo-ugc",
-  "smartphone-app-screen-walkthrough",
+  "app-screen-walkthrough-ugc",
   "clay-mask-texture-demo",
   "coral-lipstick-swatch",
   "fragrance-reveal-reaction",
   "green-clay-mask-sunday-reset",
-  "ivory-white-cleanser-for-beauty-routine",
+  "beauty-routine-video",
   "jelly-mask-sunday-reset",
-  "lip-balm-trio-shop-aisle-demo",
-  "pink-serum-dropper-routine"
+  "shopping-shop-aisle-update",
+  "pink-serum-dropper-routine",
+  // video detail expansion 2026-12-24
+  "berry-citrus-iced-drink",
+  "budget-tool-desk-explainer",
+  "cardigan-turn-reel",
+  "coffee-maker-how-to-demo",
+  "stemless-earbud-product-detail",
+  "hot-sauce-taco-drizzle",
+  "kitchen-tool-lesson-demo",
+  "orange-glass-ring-lamp-glow",
+  "mug-color-reveal-hook",
+  "color-block-unboxing-ugc",
+  "trail-bottle-detail",
+  "sealed-box-order-unboxing",
+  "wooden-stacker-play-demo",
+  "black-milk-frother-morning-demo",
+  "running-shoe-color-lineup",
+  "black-espresso-machine-counter-demo",
+  "night-serum-order-packing",
+  "silver-magnetic-ring-snap-on-demo",
+  "headphone-creator-review",
+  "folded-trousers-detail"
 ]);
 
 export const ACTOR_PILOT_NAMES: ReadonlySet<string> = new Set([
