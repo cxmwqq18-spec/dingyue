@@ -144,6 +144,28 @@ model PlatformAiChannelAlias {
 
 /// Append-only channel lifecycle log. The admin inbox reads this instead of
 /// diffing snapshots, so "what changed upstream" is always answerable.
+/// Hourly per-channel outcome stats for smart channel selection.
+model PlatformAiChannelStat {
+  id             String   @id
+  providerId     String
+  providerType   String   @default("video")
+  hourStart      DateTime @db.Timestamptz(6)
+  /// le6 | 7to15 | gt15 | all
+  durationBand   String   @default("all")
+  ok             Int      @default(0)
+  failed         Int      @default(0)
+  fallbackIn     Int      @default(0)
+  latencySamples Int      @default(0)
+  latencyMaxMs   Int      @default(0)
+  latencyBucket  Json?
+  lastErrorCode  String?
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@unique([providerId, hourStart, durationBand])
+  @@index([providerId, hourStart])
+  @@index([providerType, hourStart])
+}
+
 model PlatformAiChannelEvent {
   id         String   @id
   providerId String?

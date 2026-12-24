@@ -16,9 +16,12 @@
  * customer sees is the channel that is quoted and dispatched.
  */
 
-export type ProviderSelectionStrategy = "priority" | "price" | "stability";
+export type ProviderSelectionStrategy = "priority" | "price" | "stability" | "smart";
+
+import { DEFAULT_SMART_POLICY, normalizeSmartPolicy, resolveBandPoint, sortProvidersSmart, type ChannelSmartStats, type SmartPolicy } from "@/lib/ai-channel-smart-core";
 
 export type RankableProvider = {
+  id?: string;
   label?: string | null;
   priority?: number | null;
   preferred?: boolean | null;
@@ -32,7 +35,7 @@ export type RankableProvider = {
 /** Key of the PlatformSetting row that stores the admin-selected strategy. */
 export const PROVIDER_SELECTION_SETTING_KEY = "ai_provider_selection_strategy";
 
-const STRATEGIES: readonly ProviderSelectionStrategy[] = ["priority", "price", "stability"];
+const STRATEGIES: readonly ProviderSelectionStrategy[] = ["priority", "price", "stability", "smart"];
 
 export function isProviderSelectionStrategy(value: unknown): value is ProviderSelectionStrategy {
   return typeof value === "string" && (STRATEGIES as readonly string[]).includes(value);
@@ -135,9 +138,72 @@ export function compareProvidersForSelection(
   return labelOf(left).localeCompare(labelOf(right));
 }
 
+/** Cached per-channel outcome stats (loaded from PlatformAiChannelStat by ai-channel-stats). */
+let cachedChannelStats: Record<string, ChannelSmartStats> = {};
+let cachedStatsAt = 0;
+
+export function setCachedChannelStats(stats: Record<string, ChannelSmartStats>): void {
+  cachedChannelStats = stats;
+  cachedStatsAt = Date.now();
+}
+
+export function getCachedChannelStats(): Record<string, ChannelSmartStats> {
+  return cachedChannelStats;
+}
+
+export function channelStatsCacheStale(now = Date.now()): boolean {
+  return now - cachedStatsAt > PROVIDER_SELECTION_CACHE_TTL_MS;
+}
+
+let cachedSmartPolicy: SmartPolicy = DEFAULT_SMART_POLICY;
+
+export function setCachedSmartPolicy(policy: unknown): void {
+  cachedSmartPolicy = normalizeSmartPolicy(policy);
+}
+
+export function getCachedSmartPolicy(): SmartPolicy {
+  return cachedSmartPolicy;
+}
+
+export type ProviderSortContext = {
+  durationSeconds?: number | null;
+  /** Success-rate prior for the family; defaults to the family's measured rate or 0.8. */
+  priorRate?: number;
+  /** Exact price for this request; falls back to priceCredits when omitted. */
+  creditsOf?: (provider: RankableProvider) => number | null | undefined;
+  stats?: Record<string, ChannelSmartStats>;
+  policy?: SmartPolicy;
+};
+
+function familyPriorRate(providers: ReadonlyArray<RankableProvider>, stats: Record<string, ChannelSmartStats>, policy: SmartPolicy): number {
+  let ok = 0;
+  let failed = 0;
+  for (const provider of providers) {
+    const point = resolveBandPoint(stats[provider.id ?? ""], "all", policy);
+    if (!point) continue;
+    ok += point.ok;
+    failed += point.failed;
+  }
+  const samples = ok + failed;
+  return samples >= policy.minSamples ? ok / samples : 0.8;
+}
+
 export function sortProvidersForSelection<T extends RankableProvider>(
   providers: ReadonlyArray<T>,
-  strategy: ProviderSelectionStrategy = getCachedProviderSelectionStrategy()
+  strategy: ProviderSelectionStrategy = getCachedProviderSelectionStrategy(),
+  context?: ProviderSortContext
 ): T[] {
+  if (strategy === "smart") {
+    const stats = context?.stats ?? cachedChannelStats;
+    const policy = context?.policy ?? cachedSmartPolicy;
+    const priorRate = context?.priorRate ?? familyPriorRate(providers, stats, policy);
+    return sortProvidersSmart(providers, {
+      stats,
+      policy,
+      durationSeconds: context?.durationSeconds,
+      priorRate,
+      creditsOf: context?.creditsOf
+    });
+  }
   return [...providers].sort((left, right) => compareProvidersForSelection(left, right, strategy));
 }

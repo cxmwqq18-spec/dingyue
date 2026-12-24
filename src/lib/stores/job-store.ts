@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma, runPrismaWriteWithReconnect } from "@/lib/prisma";
+import { recordChannelOutcomeFromJob } from "@/lib/ai-channel-stats";
 import { normalizePlatformAiProviderType, platformProviderTypeForAppType, type PlatformAiProviderType } from "@/lib/ai-provider-type";
 import { customerAssetFileExists, hasRemoteCustomerAssetReadSource } from "@/lib/customer-asset-storage";
 import type { AiProviderConfig, AiWorkflowConfig, AiWorkflowField, CreditLedgerEntry, Customer, GenerationEntryPoint, GenerationJob, SiteAiApp } from "@/lib/types";
@@ -1237,6 +1238,13 @@ export async function releaseStaleActiveGenerationJobRelational(params: { siteId
   const releasedJobIds = await withJobStoreTimeout(prisma.$transaction(async (tx) => {
     return releaseStaleActiveJobs(tx, params);
   }, jobStoreTransactionOptions), "stale_job_release_timeout");
+  if (releasedJobIds.length) {
+    const releasedJobs = await prisma.generationJob.findMany({
+      where: { id: { in: releasedJobIds } },
+      select: { status: true, requestJson: true, resultJson: true, createdAt: true, updatedAt: true }
+    }).catch(() => []);
+    for (const job of releasedJobs) void recordChannelOutcomeFromJob(job).catch(() => undefined);
+  }
   return releasedJobIds.includes(params.jobId);
 }
 
@@ -1978,7 +1986,7 @@ export async function settleGenerationJobRelational(params: {
   timing?: Record<string, string>;
   recovery?: { source?: string; providerTaskId?: string; resultUrl?: string; recoveredAt?: string };
 }): Promise<{ job: GenerationJob; ledger?: CreditLedgerEntry; alreadyProcessed: boolean; customer: Customer }> {
-  return runPrismaWriteWithReconnect(() => withJobStoreTimeout(prisma.$transaction(async (tx) => {
+  const settled = await runPrismaWriteWithReconnect(() => withJobStoreTimeout(prisma.$transaction(async (tx) => {
     await lockGenerationJobForUpdate(tx, { jobId: params.jobId, siteId: params.siteId });
     const job = await tx.generationJob.findFirst({ where: { id: params.jobId, siteId: params.siteId } });
     if (!job) throw new StoreError("job_not_found", 404);
@@ -2120,6 +2128,10 @@ export async function settleGenerationJobRelational(params: {
   }, jobStoreTransactionOptions), "job_result_update_timeout"), {
     label: "generation job result update"
   });
+  if (!settled.alreadyProcessed && (settled.job.status === "succeeded" || settled.job.status === "failed" || settled.job.status === "refunded")) {
+    void recordChannelOutcomeFromJob(settled.job).catch(() => undefined);
+  }
+  return settled;
 }
 
 export async function replaceSettledGenerationOutputStorageKeyRelational(params: {

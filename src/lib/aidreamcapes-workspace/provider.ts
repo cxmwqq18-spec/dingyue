@@ -15,8 +15,9 @@ import type { PlatformAiProvider } from "@/lib/types";
 import { videoResolutionCreditCost, normalizeVideoDurationSecondsForFrameCount, normalizeVideoResolution } from "@/lib/video-frame-config";
 import { videoProviderModelFamilyForProvider } from "@/lib/video-provider-family";
 import { isRelayMisclassifiedVideoModel } from "@/lib/ai-model-capability-defaults";
-import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
-import { refreshAiProviderSelectionStrategyCache } from "@/lib/stores/ai-selection-settings";
+import { getCachedChannelStats, getCachedProviderSelectionStrategy, getCachedSmartPolicy, sortProvidersForSelection } from "@/lib/provider-selection-strategy";
+import { refreshAiProviderSelectionStrategyCache, refreshAiProviderSmartPolicyCache } from "@/lib/stores/ai-selection-settings";
+import { refreshChannelStatsCache } from "@/lib/ai-channel-stats";
 import { providerCreditsForRequest, selectBillingProvider } from "@/lib/ai-provider-billing";
 import { purchasedFirstVideoOfferExists } from "@/lib/stores/first-video-offer-store";
 import type { VideoModelFamily } from "@/lib/video-frame-config";
@@ -219,10 +220,24 @@ export function resolveWorkspaceChannel(args: {
     return { reason: runnable.length ? "workspace_model_duration_unsupported" : "workspace_video_provider_unavailable" };
   }
   const candidateIds = new Set(candidates.map((model) => model.id));
-  const ordered = orderChannelsByBillingPreference(
-    sortProvidersForSelection(providers.filter((provider) => candidateIds.has(provider.id))),
-    duration
+  const strategy = getCachedProviderSelectionStrategy();
+  const capabilityById = new Map(candidates.map((model) => [model.id, model] as const));
+  const sorted = sortProvidersForSelection(
+    providers.filter((provider) => candidateIds.has(provider.id)),
+    strategy,
+    {
+      durationSeconds: duration,
+      policy: getCachedSmartPolicy(),
+      creditsOf: (provider) => {
+        const model = provider.id ? capabilityById.get(provider.id) : undefined;
+        const tier = model?.durationCredits?.[String(duration)];
+        return typeof tier === "number" ? tier : provider.priceCredits;
+      }
+    }
   );
+  // Smart ranks by duration-aware success/speed/price already; billing-mode
+  // preference is only a price-shaping rule for the older strategies.
+  const ordered = strategy === "smart" ? sorted : orderChannelsByBillingPreference(sorted, duration);
   const provider = ordered[0];
   if (!provider) return { reason: "workspace_video_provider_unavailable" };
   const capability = candidates.find((model) => model.id === provider.id);
@@ -315,10 +330,19 @@ async function aidreamcapesModelFamilies(
     .findMany({ where: { providerType: "video", enabled: true }, orderBy: [{ sortOrder: "asc" }, { displayName: "asc" }] })
     .catch(() => []);
   const families: WorkspaceModelFamily[] = [];
+  const strategy = getCachedProviderSelectionStrategy();
+  const smartPolicy = getCachedSmartPolicy();
   for (const group of groups) {
-    // One comparator for every surface: priority (default), cheapest, or
+    // One comparator for every surface: priority (default), cheapest, smart, or
     // stability-first, switched by AI_PROVIDER_SELECTION_STRATEGY.
-    const channels = sortProvidersForSelection(providers.filter((provider) => provider.groupId === group.id));
+    const channels = sortProvidersForSelection(providers.filter((provider) => provider.groupId === group.id), strategy, {
+      policy: smartPolicy,
+      creditsOf: (provider) => {
+        const model = models.find((candidate) => candidate.id === provider.id);
+        const tiers = model?.durationCredits ? Object.values(model.durationCredits) : [];
+        return tiers.length ? Math.min(...tiers) : provider.priceCredits;
+      }
+    });
     const capabilities = channels
       .map((provider) => models.find((model) => model.id === provider.id))
       .filter((model): model is ModelCapability => Boolean(model));
@@ -361,7 +385,9 @@ async function aidreamcapesModelFamilies(
       videoReferenceMax: Math.max(0, ...pool.map((model) => model.videoReferenceMax)),
       audioReferenceMax: Math.max(0, ...pool.map((model) => model.audioReferenceMax)),
       ...(priced.length ? { fromCredits: Math.min(...priced) } : {}),
-      channels: capabilities.map((model) => model.id)
+      channels: capabilities.map((model) => model.id),
+      selectionStrategy: strategy,
+      ...(strategy === "smart" ? { smartPolicy } : {})
     });
   }
   const defaultFamily = families.find((family) => {
@@ -469,10 +495,16 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
       && Boolean(provider.cooldownUntil && new Date(provider.cooldownUntil).getTime() > Date.now());
     return cooling ? { ...capability, available: false, reason: "workspace_provider_cooling_down" } : capability;
   });
-  const outputOptions = workspaceOutputOptions(models);
-  // The admin-selected channel strategy is cached for sync callers; refresh it
-  // while we are already waiting on the database.
-  await refreshAiProviderSelectionStrategyCache().catch(() => undefined);
+  // The admin-selected channel strategy, smart policy and channel stats are
+  // cached for sync callers; refresh them while we are already waiting on the DB.
+  await Promise.all([
+    refreshAiProviderSelectionStrategyCache().catch(() => undefined),
+    refreshAiProviderSmartPolicyCache().catch(() => undefined),
+    refreshChannelStatsCache().catch(() => undefined)
+  ]);
+  const channelStats = getCachedChannelStats();
+  const modelsWithStats = models.map((model) => channelStats[model.id] ? { ...model, channelStats: channelStats[model.id] } : model);
+  const outputOptions = workspaceOutputOptions(modelsWithStats);
   // 族是展示层：只有后台已经归组（groupId）且启用的族才会出现在前端。
   // 未归组通道保持原样，客户看不到；这也是"不出现脏模型名"的兜底。
   const familyPickerEnabled = process.env.AI_MODEL_FAMILY_PICKER === "1";
@@ -484,7 +516,7 @@ export async function getWorkspaceCatalog(siteId: string): Promise<WorkspaceCata
   const imageModels = await imageModelFamilies({ providers: imageProviders, appCredits: imageApp?.creditCost ?? null, appEnabled: Boolean(imageApp) });
   // 时长展示价：优先取模型通道价格（模型页维护），无模型价时回落到既有主题价口径。
   const durationCredits = workspaceDurationCredits(providers, outputOptions.durations);
-  return { scenes: structuredClone(SCENES), actors: actors.map((actor) => normalizeActor({ ...actor, portraitFallbackUrl: actor.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models,
+  return { scenes: structuredClone(SCENES), actors: actors.map((actor) => normalizeActor({ ...actor, portraitFallbackUrl: actor.portraitFallbackUrl ?? aidreamcapesV2ResponsivePosterSrc(actor.imageUrl) })), models: modelsWithStats,
     ...(familyPickerEnabled ? { families, familyPickerEnabled, defaultFamilyKey } : {}),
     imageModels,
     languages: structuredClone(WORKSPACE_LANGUAGES), aspects: outputOptions.aspects,
@@ -723,13 +755,24 @@ export async function submitShotGeneration(args: {
   // 报价时选中的通道如果在冷却中（或刚被禁用），在同族、同规格、同价的兄弟通道上派发，
   // 而不是让客户直接失败；不同价绝不静默替换。
   if (process.env.AI_CHANNEL_FALLBACK !== "0") {
+    const requestCreditsOf = (candidate: PlatformAiProvider) => providerCreditsForRequest(candidate, {
+      capabilityType: "video",
+      durationSeconds: args.input.options.duration,
+      resolution: args.input.options.resolution ?? "720p",
+      outputCount: 1
+    })?.unitCredits ?? null;
     const fallback = pickFallbackProvider(providers, provider, {
       aspect: args.input.options.aspect,
       duration: args.input.options.duration,
       resolution: args.input.options.resolution
-    });
+    }, Date.now(), requestCreditsOf);
     if (fallback) {
-      await recordChannelFallback({ fromProviderId: provider.id, toProviderId: fallback.id });
+      await recordChannelFallback({
+        fromProviderId: provider.id,
+        toProviderId: fallback.id,
+        durationSeconds: args.input.options.duration,
+        credits: requestCreditsOf(fallback)
+      });
       provider = fallback;
       const fallbackCapability = modelCapabilities.find((model) => model.id === fallback.id);
       if (fallbackCapability) capability = fallbackCapability;

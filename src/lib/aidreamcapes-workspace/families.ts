@@ -1,5 +1,6 @@
 import { modelSupportsDurationSeconds } from "./capabilities";
 import type { ModelCapability, WorkspaceBillingMode, WorkspaceModelFamily } from "./types";
+import { DEFAULT_SMART_POLICY, sortProvidersSmart } from "@/lib/ai-channel-smart-core";
 
 /**
  * Family → concrete channel resolution.
@@ -65,11 +66,22 @@ export function resolveFamilyChannel(
   const channels = family.channels
     .map((id) => models.find((model) => model.id === id))
     .filter((model): model is ModelCapability => Boolean(model));
-  const fitting = orderChannelsByBillingPreference(
-    channels.filter((model) => model.available && channelSupportsSpec(model, spec)),
-    spec.duration
-  );
-  if (currentChannelId && fitting.some((model) => model.id === currentChannelId)) return currentChannelId;
+  const matches = channels.filter((model) => model.available && channelSupportsSpec(model, spec));
+  const smart = family.selectionStrategy === "smart";
+  const fitting = smart
+    ? sortProvidersSmart(matches, {
+        stats: Object.fromEntries(matches.map((model) => [model.id, model.channelStats])),
+        durationSeconds: spec.duration ?? null,
+        policy: family.smartPolicy ?? DEFAULT_SMART_POLICY,
+        creditsOf: (channel) => {
+          const model = channel as ModelCapability;
+          return model.durationCredits?.[String(spec.duration ?? "")] ?? null;
+        }
+      })
+    : orderChannelsByBillingPreference(matches, spec.duration);
+  // Smart already ranks by measured success/speed for this duration; keeping a
+  // previous channel would ignore the fresh ranking when the length changes.
+  if (!smart && currentChannelId && fitting.some((model) => model.id === currentChannelId)) return currentChannelId;
   return (fitting[0] ?? channels.find((model) => model.available) ?? channels[0])?.id;
 }
 

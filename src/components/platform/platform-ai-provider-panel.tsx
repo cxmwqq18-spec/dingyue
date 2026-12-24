@@ -84,6 +84,7 @@ type AiProviderRow = {
   isDefaultVariant?: boolean;
   familyOverride?: boolean;
   healthState?: "unknown" | "healthy" | "degraded" | "down";
+  channelStats?: Record<string, { samples: number; ok: number; failed: number; fallbackIn: number; successRate: number; p50Ms: number | null; p95Ms?: number | null }> | null;
   consecutiveFailures?: number;
   cooldownUntil?: string | null;
   lastProbeAt?: string | null;
@@ -137,7 +138,8 @@ type ModelGroupsPayload = {
 
 type AiProviderPayload = {
   ok: boolean;
-  selectionStrategy?: "priority" | "price" | "stability";
+  selectionStrategy?: "priority" | "price" | "stability" | "smart";
+  smartPolicy?: { windowDays: number; minSamples: number; priorWeight: number; latencyTolerancePct: number; degradedFailRate: number; downFailRate: number };
   source?: "relational" | "json-fallback";
   message?: string;
   accepted?: boolean;
@@ -1157,7 +1159,9 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [strategyBusy, setStrategyBusy] = useState(false);
   // Optimistic selection: the button reflects the click immediately, the POST
   // response reconciles it, and a rejected save rolls it back.
-  const [selectedStrategy, setSelectedStrategy] = useState<"priority" | "price" | "stability">(initialStatus.selectionStrategy ?? "priority");
+  const [selectedStrategy, setSelectedStrategy] = useState<"priority" | "price" | "stability" | "smart">(initialStatus.selectionStrategy ?? "priority");
+  const [smartPolicy, setSmartPolicy] = useState(initialStatus.smartPolicy ?? { windowDays: 7, minSamples: 8, priorWeight: 8, latencyTolerancePct: 15, degradedFailRate: 0.5, downFailRate: 0.8 });
+  const [smartBusy, setSmartBusy] = useState(false);
   useEffect(() => {
     if (status.selectionStrategy) setSelectedStrategy(status.selectionStrategy);
   }, [status.selectionStrategy]);
@@ -1165,7 +1169,19 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
    * Channel strategy for a family with several channels. Stored as a platform
    * setting so the switch takes effect without a redeploy.
    */
-  async function saveSelectionStrategy(strategy: "priority" | "price" | "stability") {
+  async function saveSmartPolicy() {
+    if (smartBusy) return;
+    setSmartBusy(true);
+    try {
+      const result = await request("/api/platform/ai-providers", { method: "POST", body: JSON.stringify({ action: "set_smart_policy", policy: smartPolicy }) });
+      if (result.smartPolicy) setSmartPolicy(result.smartPolicy);
+      setMessage("智能策略参数已保存。");
+    } catch (error) {
+      setMessage(`保存失败：${error instanceof Error ? error.message : "unknown error"}`);
+    } finally { setSmartBusy(false); }
+  }
+
+  async function saveSelectionStrategy(strategy: "priority" | "price" | "stability" | "smart") {
     if (strategyBusy || selectedStrategy === strategy) return;
     const previous = selectedStrategy;
     setSelectedStrategy(strategy);
@@ -1177,7 +1193,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       });
       if (result.providers?.length) setStatus(result);
       if (result.selectionStrategy) setSelectedStrategy(result.selectionStrategy);
-      setMessage(`多渠道选择策略已切换为${strategy === "priority" ? "优先级优先" : strategy === "price" ? "价格优先" : "稳定性优先"}。`);
+      setMessage(`多渠道选择策略已切换为${strategy === "priority" ? "优先级优先" : strategy === "price" ? "价格优先" : strategy === "smart" ? "智能（成功率 + 速度）" : "稳定性优先"}。`);
     } catch (error) {
       setSelectedStrategy(previous);
       setMessage(`切换失败：${error instanceof Error ? error.message : "unknown error"}`);
@@ -1510,12 +1526,17 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-[#98a2b3]">多渠道策略</span>
               <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1" role="group" aria-label="多渠道选择策略">
-                {([["priority", "优先级"], ["price", "价格最低"], ["stability", "稳定性"]] as const).map(([value, label]) => <button aria-pressed={selectedStrategy === value} className={`rounded-md px-2.5 py-2 text-[12px] font-medium transition disabled:opacity-60 ${selectedStrategy === value ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} disabled={strategyBusy} key={value} onClick={() => void saveSelectionStrategy(value)} title={value === "priority" ? "优先标记 → 默认变体 → 优先级" : value === "price" ? "同族里最便宜的已定价通道优先" : "先避开冷却中的通道，再按优先级"} type="button">{label}</button>)}
+                {([["priority", "优先级"], ["price", "价格最低"], ["stability", "稳定性"], ["smart", "智能"] ] as const).map(([value, label]) => <button aria-pressed={selectedStrategy === value} className={`rounded-md px-2.5 py-2 text-[12px] font-medium transition disabled:opacity-60 ${selectedStrategy === value ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} disabled={strategyBusy} key={value} onClick={() => void saveSelectionStrategy(value)} title={value === "priority" ? "优先标记 → 默认变体 → 优先级" : value === "price" ? "同族里最便宜的已定价通道优先" : value === "smart" ? "近 7 天成功率优先；样本不足时回落到优先级；再比 P50 耗时与本次请求价格" : "先避开冷却中的通道，再按优先级"} type="button">{label}</button>)}
               </div>
             </div>
           </div>
           <div className="flex flex-wrap gap-2"><label className="relative min-w-[240px] flex-1 lg:max-w-[380px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商、模型 ID、协议或 URL" value={query} /></label><WorkbenchActionButton label="清除" onClick={() => { setQuery(""); setTypeFilter("all"); }} quiet /></div>
         </div>
+        {selectedStrategy === "smart" ? <div className="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-[#dbe7ff] bg-[#f5f8ff] px-3 py-2 text-[12px] text-[#475467]">
+          <span className="font-semibold text-[#245bd3]">智能策略参数</span>
+          {([["windowDays", "统计窗口(天)", 1, 90], ["minSamples", "最小样本", 1, 500], ["priorWeight", "先验权重", 0, 500], ["latencyTolerancePct", "耗时容差(%)", 0, 100]] as const).map(([key, label, min, max]) => <label className="flex items-center gap-1.5" key={key}>{label}<input className="erp-input w-16" min={min} max={max} onChange={(event) => setSmartPolicy((current) => ({ ...current, [key]: Number(event.target.value) || 0 }))} type="number" value={smartPolicy[key]} /></label>)}
+          <button className="admin_btn inline-flex h-[30px] items-center px-3 text-[12px] disabled:opacity-55" disabled={smartBusy} onClick={() => void saveSmartPolicy()} type="button">{smartBusy ? "保存中" : "保存参数"}</button>
+        </div> : null}
         {viewMode === "families" ? <div className="grid gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[12px] leading-5 text-[#667085]">{groups.length
@@ -1561,7 +1582,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
                     {group.enabled && group.enabledChannels === 0 ? <StatusPill label="客户不可见：无启用通道" tone="warn" /> : null}
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${channels.filter((channel) => channel.healthState === "healthy").length} 健康 · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${(() => { const samples = channels.reduce((n, c) => n + (c.channelStats?.all?.samples ?? 0), 0); const ok = channels.reduce((n, c) => n + (c.channelStats?.all?.ok ?? 0), 0); return samples ? `近7天成功率 ${Math.round((ok / samples) * 100)}%（${samples} 单）` : "暂无样本"; })()} · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => openGroupEditor(group)} type="button">编辑组</button>
@@ -1606,7 +1627,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div>{provider.upstreamPricingSyncedAt || provider.billingExpr ? <div className="mt-1 text-[11px] leading-5"><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={provider.billingExpr ?? undefined}>{billingModeLabel(provider.billingMode)}</span>{provider.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{provider.billingExpr}</span> : null}</div> : null}</div>
             <div className="flex flex-wrap items-center gap-2"><StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} /><span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span></div>
             <div className="truncate font-mono text-[12px] text-[#667085]" title={provider.aiUrl}>{provider.aiUrl || "未配置"}</div>
-            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span></div>
+            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span>{provider.channelStats?.all?.samples ? <span className="w-full text-[10px] leading-4 text-[#8a94a6]">{`近7天 ${Math.round(provider.channelStats.all.successRate * 100)}%（${provider.channelStats.all.samples} 单）${provider.channelStats.all.p50Ms ? ` · P50 ${Math.round(provider.channelStats.all.p50Ms / 1000)}s` : ""}${provider.channelStats.all.fallbackIn ? ` · 兜底 ${provider.channelStats.all.fallbackIn}` : ""}`}</span> : null}</div>
             <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => void probeProvider(provider)} type="button">检测</button>{provider.syncState === "upstream_removed" || provider.healthState === "down" ? <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setReplaceFor(provider)} type="button">接替</button> : null}<button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
           </WorkbenchTableRow>) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
           </WorkbenchTableShell>

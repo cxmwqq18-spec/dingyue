@@ -42,18 +42,34 @@ function supports(provider: Channel, specs: ChannelSpecs): boolean {
   return true;
 }
 
-function sameShape(left: Channel, right: Channel): boolean {
-  const list = (value?: number[] | string[] | null) => JSON.stringify(value ?? []);
-  return list(left.videoDurations) === list(right.videoDurations)
-    && list(left.videoAspectRatios) === list(right.videoAspectRatios)
-    && list(left.videoResolutions) === list(right.videoResolutions)
-    && (left.maxImagesPerRequest ?? 1) === (right.maxImagesPerRequest ?? 1)
-    && (left.maxVideoInputs ?? 0) === (right.maxVideoInputs ?? 0)
-    && (left.maxAudioInputs ?? 0) === (right.maxAudioInputs ?? 0)
-    && Boolean(left.videoNativeSpeech) === Boolean(right.videoNativeSpeech);
+/**
+ * A sibling may cover a superset of the chosen channel's specs (e.g. one that
+ * also sells 4s/8s/30s can take over a 6/10/15s channel), but must never cover
+ * less: every duration/aspect/resolution the chosen channel supports, with at
+ * least the same reference limits and native speech.
+ */
+function covers(chosen: Channel, candidate: Channel): boolean {
+  const coversList = (superList?: Array<number | string> | null, subList?: Array<number | string> | null) => {
+    const sup = new Set(superList ?? []);
+    return (subList ?? []).every((value) => sup.has(value));
+  };
+  return coversList(candidate.videoDurations, chosen.videoDurations)
+    && coversList(candidate.videoAspectRatios, chosen.videoAspectRatios)
+    && coversList(candidate.videoResolutions, chosen.videoResolutions)
+    && (candidate.maxImagesPerRequest ?? 1) >= (chosen.maxImagesPerRequest ?? 1)
+    && (candidate.maxVideoInputs ?? 0) >= (chosen.maxVideoInputs ?? 0)
+    && (candidate.maxAudioInputs ?? 0) >= (chosen.maxAudioInputs ?? 0)
+    && (!chosen.videoNativeSpeech || Boolean(candidate.videoNativeSpeech));
 }
 
-function samePrice(left: Channel, right: Channel): boolean {
+function samePrice(left: Channel, right: Channel, creditsOf?: (provider: Channel) => number | null | undefined): boolean {
+  if (creditsOf) {
+    const leftCredits = creditsOf(left);
+    const rightCredits = creditsOf(right);
+    if (typeof leftCredits === "number" && Number.isFinite(leftCredits) && typeof rightCredits === "number" && Number.isFinite(rightCredits)) {
+      return leftCredits === rightCredits;
+    }
+  }
   return Boolean(left.priceEnabled) === Boolean(right.priceEnabled)
     && (left.priceEnabled ? (left.priceCredits ?? 0) === (right.priceCredits ?? 0) : true);
 }
@@ -63,7 +79,8 @@ export function pickFallbackProvider<T extends Channel>(
   providers: readonly T[],
   chosen: T,
   specs: ChannelSpecs,
-  now = Date.now()
+  now = Date.now(),
+  creditsOf?: (provider: T) => number | null | undefined
 ): T | undefined {
   if (!isChannelCooling(chosen, now)) return undefined;
   if (!chosen.groupId) return undefined;
@@ -74,8 +91,8 @@ export function pickFallbackProvider<T extends Channel>(
     && Boolean(provider.apiKey)
     && !isChannelCooling(provider, now)
     && supports(provider, specs)
-    && sameShape(chosen, provider)
-    && samePrice(chosen, provider));
+    && covers(chosen, provider)
+    && samePrice(chosen, provider, creditsOf as ((provider: Channel) => number | null | undefined) | undefined));
   return candidates.sort((left, right) => (left.priceCredits ?? 0) - (right.priceCredits ?? 0))[0];
 }
 

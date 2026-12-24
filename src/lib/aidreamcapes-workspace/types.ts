@@ -227,6 +227,8 @@ export interface ModelCapability {
   referenceImageMax: number; videoReferenceMax: number; audioReferenceMax: number;
   firstFrame: boolean; lastFrame: boolean; multiReference: boolean;
   features: WorkspaceFeatureCapabilities;
+  /** Per-band outcome stats (smart strategy); absent when the channel has no samples. */
+  channelStats?: import("@/lib/ai-channel-smart-core").ChannelSmartStats;
 }
 /** 客户可见的模型族：一族一项，能力取族内可用通道的并集。 */
 export interface WorkspaceModelFamily {
@@ -253,6 +255,9 @@ export interface WorkspaceModelFamily {
   fromCredits?: number;
   /** 族内通道（按优先/价格排序），仅供选择器解析，不直接渲染。 */
   channels: string[];
+  /** 当前生效的通道选择策略；smart 时前端按通道统计重排。 */
+  selectionStrategy?: string;
+  smartPolicy?: import("@/lib/ai-channel-smart-core").SmartPolicy;
 }
 
 /** 客户可见的生图模型族（AI Image 标签页的模型选择器）。 */

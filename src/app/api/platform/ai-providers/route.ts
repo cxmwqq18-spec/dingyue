@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiProviderStatus, assertValidAiProviderUrl, testAiProviderConnection } from "@/lib/ai-provider-config";
 import { draftProviderPrice } from "@/lib/provider-price-draft";
-import { isProviderSelectionStrategy, getCachedProviderSelectionStrategy } from "@/lib/provider-selection-strategy";
-import { readAiProviderSelectionStrategyRelational, refreshAiProviderSelectionStrategyCache, writeAiProviderSelectionStrategyRelational } from "@/lib/stores/ai-selection-settings";
+import { isProviderSelectionStrategy, getCachedProviderSelectionStrategy, getCachedChannelStats, getCachedSmartPolicy } from "@/lib/provider-selection-strategy";
+import { readAiProviderSelectionStrategyRelational, refreshAiProviderSelectionStrategyCache, refreshAiProviderSmartPolicyCache, writeAiProviderSelectionStrategyRelational, writeAiProviderSmartPolicyRelational } from "@/lib/stores/ai-selection-settings";
+import { refreshChannelStatsCache } from "@/lib/ai-channel-stats";
+import { normalizeSmartPolicy } from "@/lib/ai-channel-smart-core";
 import { getCurrentPlatformAdmin, requirePlatformMutation } from "@/lib/api-auth";
 import { createAsyncJob, toAsyncJobAcceptedPayload } from "@/lib/async-jobs";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -55,6 +57,11 @@ async function requirePlatformRead() {
 }
 
 async function payload(extra: Record<string, unknown> = {}) {
+  await Promise.all([
+    refreshAiProviderSmartPolicyCache().catch(() => undefined),
+    refreshChannelStatsCache().catch(() => undefined)
+  ]);
+  const channelStats = getCachedChannelStats();
   const providers = await listPlatformAiProvidersRelational();
   const enabledProviders = providers.filter((provider) => provider.enabled);
   const currentProviderIds = Object.fromEntries(platformAiProviderTypes.map((providerType) => {
@@ -81,6 +88,7 @@ async function payload(extra: Record<string, unknown> = {}) {
     currentProviderId: current?.id ?? "",
     currentProviderIds,
     selectionStrategy: getCachedProviderSelectionStrategy(),
+    smartPolicy: getCachedSmartPolicy(),
     modelTypes: Array.from(new Set([...defaultModelTypes, ...providers.map((provider) => provider.modelType).filter(Boolean)])),
     providers: providers.map((provider) => ({
       id: provider.id,
@@ -137,6 +145,7 @@ async function payload(extra: Record<string, unknown> = {}) {
       updatedAt: provider.updatedAt,
       updatedBy: provider.updatedBy,
       isCurrent: provider.id === currentProviderIds[provider.providerType],
+      channelStats: channelStats[provider.id] ?? null,
       status: aiProviderStatus(provider)
     })),
     summary: {
@@ -319,7 +328,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy" | "set_smart_policy";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -391,6 +400,11 @@ export async function POST(request: NextRequest) {
         standardPriceUpdated += 1;
       }
       return NextResponse.json({ ...(await payload()), ok: true, standardPriceUpdated });
+    }
+    if (body.action === "set_smart_policy") {
+      const policy = normalizeSmartPolicy((body as { policy?: unknown }).policy);
+      const saved = await writeAiProviderSmartPolicyRelational({ policy, actor: permission.current.platformAdmin.id });
+      return NextResponse.json({ ok: true, smartPolicy: saved });
     }
     if (body.action === "set_selection_strategy") {
       const strategy = (body as { strategy?: unknown }).strategy;
