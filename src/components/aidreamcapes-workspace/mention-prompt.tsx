@@ -33,6 +33,10 @@ type MentionPromptProps = {
   onRequestUpload?: () => void;
   /** Text-to-Video has no reference slot, so the @ menu must stay closed. */
   mentionEnabled?: boolean;
+  /** Identifies which saved draft/tab this editor is showing. Changing scope
+   * swaps to another draft's prompt, so its tokens must not be reconciled
+   * against the previous draft's reference list. */
+  scopeKey?: string;
 };
 
 const TOKEN_PATTERN = /@(img|vid|aud|act)(\d{1,3})/g;
@@ -378,13 +382,14 @@ function mentionQueryAtCaret(root: HTMLElement): string | null {
   return match ? match[1] : null;
 }
 
-export function MentionPrompt({ value, onChange, references, placeholder, ariaLabel, maxLength, disabled = false, tall = false, onPasteFiles, onRequestUpload, mentionEnabled = true }: MentionPromptProps) {
+export function MentionPrompt({ value, onChange, references, placeholder, ariaLabel, maxLength, disabled = false, tall = false, onPasteFiles, onRequestUpload, mentionEnabled = true, scopeKey }: MentionPromptProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const composingRef = useRef(false);
   const [query, setQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
   const previousReferencesRef = useRef<MentionReference[] | null>(null);
+  const previousScopeRef = useRef<string | undefined>(scopeKey);
   const referenceKey = useMemo(() => references.map((reference) => `${referenceTokenKey(reference)}:${reference.key ?? reference.url}`).join("|"), [references]);
 
   const filtered = useMemo(() => {
@@ -480,9 +485,12 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     if (!editor) return;
     const previousReferences = previousReferencesRef.current;
     previousReferencesRef.current = references;
+    const previousScope = previousScopeRef.current;
+    previousScopeRef.current = scopeKey;
+    const scopeChanged = previousScope !== scopeKey;
     const referencesChanged = previousReferences === null || previousReferences !== references;
     let nextValue = value;
-    if (previousReferences && previousReferences !== references) {
+    if (previousReferences && previousReferences !== references && !scopeChanged) {
       nextValue = reconcileMentionReferences(nextValue, previousReferences, references);
     }
     nextValue = pruneMissingMentions(nextValue, references);
@@ -500,7 +508,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     const active = document.activeElement === editor;
     editor.replaceChildren(buildNodes(nextValue, references));
     if (active) placeCaretAtEnd(editor);
-  }, [value, references, referenceKey, emit]);
+  }, [value, references, referenceKey, emit, scopeKey]);
 
   useEffect(() => {
     if (!anchor) return;

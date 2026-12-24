@@ -689,6 +689,71 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     pendingObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
     pendingObjectUrls.current.clear();
   }, []);
+  // Keep the home composer's video draft (prompt, attached references, actor
+  // choice and selected tab) in this browser tab. The image composer has its
+  // own useImageDraft; together they preserve @ mentions and the references
+  // those tokens point at when the customer changes pages and comes back.
+  const homeDraftKey = `aidreamcapes:home-draft:${encodeURIComponent(siteId)}:${encodeURIComponent(customerId ?? "guest")}`;
+  const [homeDraftReady, setHomeDraftReady] = useState(false);
+  const hasExplicitHomeEntry = Boolean(initialPreset || initialHandoff);
+  useEffect(() => {
+    setHomeDraftReady(false);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const resumingGuestDraft = customerId !== undefined && params.get("resumeDraft") === "1";
+      const explicitEntry = hasExplicitHomeEntry || resumingGuestDraft
+        || ["source", "preset", "prompt", "tool", "tool_id"].some((name) => params.has(name));
+      const raw = explicitEntry ? null : sessionStorage.getItem(homeDraftKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as { version?: unknown; savedAt?: unknown; draft?: unknown };
+        const age = Date.now() - Number(saved.savedAt);
+        const freshEnough = Boolean(customerId) || (Number.isFinite(saved.savedAt) && age >= 0 && age < 30 * 60 * 1000);
+        const draft = saved.version === 1 && freshEnough && saved.draft && typeof saved.draft === "object"
+          ? saved.draft as Record<string, unknown> : null;
+        if (draft) {
+          const validArray = (value: unknown, max: number) => Array.isArray(value) && value.length <= max &&
+            value.every((item) => typeof item === "string" && item.length <= 2048);
+          const prompts = draft.promptByTab && typeof draft.promptByTab === "object"
+            ? Object.fromEntries(Object.entries(draft.promptByTab as Record<string, unknown>)
+                .filter(([key, entry]) => key.startsWith("home:") && typeof entry === "string" && entry.length <= WORKSPACE_PROMPT_MAX_LENGTH)) as Record<string, string>
+            : {};
+          if (typeof draft.composerTab === "string" && ["AI Video", "AI Video Agent", "AI Image"].includes(draft.composerTab)) {
+            setComposerTab(draft.composerTab as HomeComposerTab);
+          }
+          if (Object.keys(prompts).length) setPromptByTab((current) => ({ ...current, ...prompts }));
+          if (validArray(draft.videoReferenceUrls, 9)) setVideoReferenceUrls(draft.videoReferenceUrls as string[]);
+          if (validArray(draft.videoReferenceFiles, 4)) setVideoReferenceFiles(draft.videoReferenceFiles as string[]);
+          if (validArray(draft.audioReferenceFiles, 4)) setAudioReferenceFiles(draft.audioReferenceFiles as string[]);
+          if (typeof draft.composerActorId === "string" && draft.composerActorId.length <= 128) setComposerActorId(draft.composerActorId);
+          if (typeof draft.composerActorLookId === "string" && draft.composerActorLookId.length <= 128) setComposerActorLookId(draft.composerActorLookId);
+        }
+      }
+    } catch { /* The composer stays usable when browser storage is unavailable. */ }
+    setHomeDraftReady(true);
+  }, [homeDraftKey, customerId, hasExplicitHomeEntry]);
+  useEffect(() => {
+    if (!homeDraftReady || view !== "home") return;
+    try {
+      const homePrompts = Object.fromEntries(
+        Object.entries(promptByTab)
+          .filter(([key]) => key.startsWith("home:"))
+          .map(([key, value]) => [key, value.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)])
+      );
+      sessionStorage.setItem(homeDraftKey, JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        draft: {
+          composerTab,
+          promptByTab: homePrompts,
+          videoReferenceUrls: videoReferenceUrls.slice(0, 9),
+          videoReferenceFiles: videoReferenceFiles.slice(0, 4),
+          audioReferenceFiles: audioReferenceFiles.slice(0, 4),
+          composerActorId,
+          composerActorLookId
+        }
+      }));
+    } catch { /* Private browser modes may disable storage. */ }
+  }, [homeDraftReady, homeDraftKey, view, composerTab, promptByTab, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, composerActorId, composerActorLookId]);
   useEffect(() => {
     if (!customerId) { setComposerQuote(null); return; }
     if (composerTab === "AI Image") { setComposerQuote(null); return; }

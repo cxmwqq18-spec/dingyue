@@ -13,7 +13,7 @@ import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
-import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
+import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
@@ -397,7 +397,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
   const normalizedOperationSlug = normalizePromptStyleSlug(promptOperationSlug);
   const selectedOperationSlug = promptOperations.some((skill) => skill.slug === normalizedOperationSlug) ? normalizedOperationSlug : "";
-  const selectedPeopleHint = selectedPromptStyleSlug ? promptPeopleLabel(selectedPromptStyleSlug, selectedOperationSlug) : "";
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
@@ -447,6 +446,29 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // Real asset names for picked library files (URL → label). Renaming an asset
   // in Assets changes what the @ menu shows on the next pick.
   const [referenceNames, setReferenceNames] = useState<Record<string, string>>({});
+  const referenceNamesKey = siteId && customerId
+    ? `aidreamcapes:reference-names:${encodeURIComponent(siteId)}:${encodeURIComponent(customerId)}`
+    : "";
+  const [referenceNamesReady, setReferenceNamesReady] = useState(false);
+  useEffect(() => {
+    setReferenceNamesReady(false);
+    if (!referenceNamesKey) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(referenceNamesKey) || "null") as unknown;
+      if (saved && typeof saved === "object") {
+        const labels = Object.fromEntries(
+          Object.entries(saved as Record<string, unknown>)
+            .filter(([url, label]) => url.length <= 2048 && typeof label === "string" && label.length <= 80)
+        ) as Record<string, string>;
+        if (Object.keys(labels).length) setReferenceNames((current) => ({ ...labels, ...current }));
+      }
+    } catch { /* The @ menu falls back to URL-derived names. */ }
+    setReferenceNamesReady(true);
+  }, [referenceNamesKey]);
+  useEffect(() => {
+    if (!referenceNamesReady || !referenceNamesKey) return;
+    try { sessionStorage.setItem(referenceNamesKey, JSON.stringify(referenceNames)); } catch { /* Private browser modes may disable storage. */ }
+  }, [referenceNames, referenceNamesKey, referenceNamesReady]);
   const mentionReferences = useMemo(() => {
     // Labels follow the real asset names so typing `@` searches what the
     // customer sees in Assets instead of an opaque imgN index. Duplicates get a
@@ -468,17 +490,24 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       actorList.flatMap((actor) => [actor.imageUrl, actor.portraitFallbackUrl, ...actorLooks(actor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl])])
         .filter((url): url is string => Boolean(url))
     );
-    const actorCount = actorList.length;
+    const actorCount = imageMode ? 0 : actorList.length;
+    const presenterPortraitUrl = imageMode && presenter ? resolveActorLookImage(presenter, presenterLookId) : undefined;
     const images = (imageMode ? imageInput.assetUrls : videoReferenceUrls)
       .filter((url) => imageMode || !actorPortraitUrls.has(url))
-      .map((url, index) => ({
-        index: index + 1,
-        tokenIndex: actorCount + index + 1,
-        key: `image:${url}`,
-        label: named(url, `img${actorCount + index + 1}`),
-        url,
-        kind: "image" as const
-      }));
+      .map((url, index) => {
+        const fallback = `img${actorCount + index + 1}`;
+        const label = imageMode && presenter && url === presenterPortraitUrl
+          ? named(presenter.name || fallback, fallback)
+          : named(url, fallback);
+        return {
+          index: index + 1,
+          tokenIndex: actorCount + index + 1,
+          key: `image:${url}`,
+          label,
+          url,
+          kind: "image" as const
+        };
+      });
     if (!videoMode) return images;
     const videos = videoReferenceFiles.map((url, index) => ({ index: index + 1, tokenIndex: index + 1, key: `video:${url}`, label: named(url, `vid${index + 1}`), url, kind: "video" as const }));
     const audios = audioReferenceFiles.map((url, index) => ({ index: index + 1, tokenIndex: index + 1, key: `audio:${url}`, label: named(url, `aud${index + 1}`), url, kind: "audio" as const }));
@@ -509,7 +538,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     });
     return [...actors, ...images, ...videos, ...audios, ...pendingImages, ...pendingVideos, ...pendingAudios];
   }, [imageMode, imageInput.assetUrls, videoMode, videoReferenceUrls, videoReferenceFiles, audioReferenceFiles, pendingReferences, referenceNames, presenter, presenterLookId, mentionActors, mentionActorLookIds]);
-  const actorMentionCount = mentionActors?.length ? mentionActors.length : presenter ? 1 : 0;
+  const actorMentionCount = imageMode ? 0 : mentionActors?.length ? mentionActors.length : presenter ? 1 : 0;
   const citeCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const match of promptValue.matchAll(/@img(\d{1,3})/g)) {
@@ -849,6 +878,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         </div>}
         <MentionPrompt
           value={promptValue}
+          scopeKey={activeTab}
           onChange={(next) => { if (imageMode) onImageInputChange({ ...imageInput, prompt: next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH) }); else onPromptChange(next.slice(0, WORKSPACE_PROMPT_MAX_LENGTH)); }}
           references={mentionReferences}
           placeholder={placeholderOverride ?? (imageMode
@@ -916,7 +946,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Video style"
               disabled={disabled}
               value={selectedPromptStyleSlug}
-              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title, hint: `People: ${skill.peopleHint ?? "Same as base style"}` }))}
+              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -928,7 +958,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Enhancement"
               disabled={disabled}
               value={selectedOperationSlug}
-              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: `People: ${skill.peopleHint ?? "Same as base style"}` }))]}
+              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title }))]}
               onChange={(value) => onPromptOperationChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -939,7 +969,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
-        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
         </>}
         </>}
       </div>}
