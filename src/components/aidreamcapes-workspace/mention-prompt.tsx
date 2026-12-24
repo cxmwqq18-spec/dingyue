@@ -304,6 +304,29 @@ export function reconcileMentionReferences(value: string, previousReferences: Me
   }
   const nextKeyByIdentity = new Map<string, string>();
   for (const reference of nextReferences) nextKeyByIdentity.set(referenceIdentity(reference), referenceTokenKey(reference));
+  // A single presenter can be replaced directly without clearing the slot first:
+  // keep the actor chip bound to the new actor when the actor count is unchanged.
+  const oldActors = previousReferences.filter((reference) => (reference.kind ?? "image") === "actor").sort((left, right) => left.index - right.index);
+  const nextActors = nextReferences.filter((reference) => (reference.kind ?? "image") === "actor").sort((left, right) => left.index - right.index);
+  if (oldActors.length > 0 && oldActors.length === nextActors.length) {
+    oldActors.forEach((oldActor, position) => {
+      const identity = referenceIdentity(oldActor);
+      if (!nextKeyByIdentity.has(identity)) nextKeyByIdentity.set(identity, referenceTokenKey(nextActors[position]));
+    });
+  }
+  // A reference mentioned while its upload was still in flight keeps its slot
+  // when the upload completes and its temporary localUrl is replaced.
+  for (const oldReference of previousReferences) {
+    if (oldReference.status !== "uploading") continue;
+    const identity = referenceIdentity(oldReference);
+    if (nextKeyByIdentity.has(identity)) continue;
+    const oldKind = oldReference.kind ?? "image";
+    const oldToken = tokenFromKind(oldKind);
+    const nextSameSlot = nextReferences.find((candidate) => (candidate.kind ?? "image") === oldKind
+      && tokenFromKind(candidate.kind) === oldToken
+      && referenceTokenIndex(candidate) === referenceTokenIndex(oldReference));
+    if (nextSameSlot) nextKeyByIdentity.set(identity, referenceTokenKey(nextSameSlot));
+  }
   const legacyActorTokens = LEGACY_ACTOR_PATTERN.test(value);
   let changed = false;
   const replaced = value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string) => {
@@ -504,7 +527,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
         const meta = chipMeta(chip);
         return !meta || !references.some((reference) => referenceTokenKey(reference) === `${meta.token}:${meta.index}`);
       });
-    if (domValue === nextValue && !dangling) return;
+    if (domValue === nextValue && !dangling && !referencesChanged) return;
     const active = document.activeElement === editor;
     editor.replaceChildren(buildNodes(nextValue, references));
     if (active) placeCaretAtEnd(editor);
