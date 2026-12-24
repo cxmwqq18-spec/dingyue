@@ -695,7 +695,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // those tokens point at when the customer changes pages and comes back.
   const homeDraftKey = `aidreamcapes:home-draft:${encodeURIComponent(siteId)}:${encodeURIComponent(customerId ?? "guest")}`;
   const [homeDraftReady, setHomeDraftReady] = useState(false);
-  const hasExplicitHomeEntry = Boolean(initialPreset || initialHandoff);
+  const hasExplicitHomeEntry = Boolean(initialPreset) || Boolean(initialHandoff && Object.entries(initialHandoff).some(([key, value]) => key !== "view" && value !== undefined && value !== false && value !== ""));
   useEffect(() => {
     setHomeDraftReady(false);
     try {
