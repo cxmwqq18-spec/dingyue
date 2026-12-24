@@ -2758,7 +2758,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
       void refreshBalanceSoon();
       if (pending.surface === "composer") {
-        setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle("");
+        setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle(""); setComposerActorId(""); setComposerActorLookId("");
       } else {
         // 场景表单提交（文字转视频/产品链接）：清空表单并停留在当前模块页。
         setSelectedSceneId(""); setDraftReferenceUrls([]); setComposerProducts([]); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerTitle(""); setPrompt(""); setPresets((current) => ({ ...current, video: undefined })); setPresetSceneId(undefined);
@@ -2791,7 +2791,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const result = await request<{ task: WorkspaceTask }>("/tasks", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ sceneId: pending.scene.id, input: pending.input, title: pending.title, ...(pending.productBrief ? { productBrief: pending.productBrief } : {}), ...(pending.source ? { preset: pending.source } : {}) }) });
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
       if (pending.surface === "composer") {
-        setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle(""); setInlineRun(null);
+        setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle(""); setComposerActorId(""); setComposerActorLookId(""); setInlineRun(null);
       } else {
         setSelectedSceneId(""); setDraftReferenceUrls([]); setComposerProducts([]); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerTitle(""); setPrompt(""); setPresets((current) => ({ ...current, video: undefined })); setPresetSceneId(undefined);
         const url = new URL(window.location.href);
