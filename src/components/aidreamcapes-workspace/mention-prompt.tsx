@@ -286,6 +286,34 @@ export function pruneMissingMentions(value: string, references: MentionReference
 }
 
 /**
+ * Convert legacy `@actN` / `@imgN` tokens to the unified order, but keep
+ * unmatched tokens as plain text instead of deleting them. Used for pasted or
+ * externally loaded prompts that may arrive before their references are attached.
+ */
+export function normalizeLegacyMentionTokens(value: string, references: MentionReference[]): string {
+  if (!LEGACY_ACTOR_PATTERN.test(value)) return value;
+  const actorByKindIndex = new Map<number, MentionReference>();
+  const imageByKindIndex = new Map<number, MentionReference>();
+  for (const reference of references) {
+    const kind = reference.kind ?? "image";
+    if (kind === "actor") actorByKindIndex.set(reference.index, reference);
+    else if (kind === "image") imageByKindIndex.set(reference.index, reference);
+  }
+  return value.replace(TOKEN_PATTERN, (match, token: string, rawIndex: string) => {
+    const index = Number(rawIndex);
+    if (token === "act") {
+      const actor = actorByKindIndex.get(index);
+      return actor ? `@img${referenceTokenIndex(actor)}` : match;
+    }
+    if (token === "img") {
+      const image = imageByKindIndex.get(index);
+      return image ? `@img${referenceTokenIndex(image)}` : match;
+    }
+    return match;
+  });
+}
+
+/**
  * Keep prompt tokens bound to the same reference when the reference list
  * changes (actor added/removed, photo removed/reordered). Tokens for removed
  * references are dropped; surviving references get their new global index.
@@ -516,7 +544,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     if (previousReferences && previousReferences !== references && !scopeChanged) {
       nextValue = reconcileMentionReferences(nextValue, previousReferences, references);
     }
-    nextValue = pruneMissingMentions(nextValue, references);
+    nextValue = normalizeLegacyMentionTokens(nextValue, references);
     if (referencesChanged) {
       nextValue = normalizeImportedImageReferences(nextValue, references);
     }
@@ -604,7 +632,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     event.preventDefault();
     const raw = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
     if (!raw) return;
-    const text = normalizeImportedImageReferences(pruneMissingMentions(normalizePastedMentions(raw, references), references), references);
+    const text = normalizeImportedImageReferences(normalizeLegacyMentionTokens(normalizePastedMentions(raw, references), references), references);
     const selection = window.getSelection();
     if (!selection?.rangeCount) return;
     const range = selection.getRangeAt(0);

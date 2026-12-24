@@ -21,7 +21,7 @@ function mockRequire(id) {
   throw new Error(`Unexpected module: ${id}`);
 }
 new Function('require', 'module', 'exports', transpiled)(mockRequire, mod, mod.exports);
-const { normalizeImportedImageReferences, pruneMissingMentions, reconcileMentionReferences } = mod.exports;
+const { normalizeImportedImageReferences, pruneMissingMentions, normalizeLegacyMentionTokens, reconcileMentionReferences } = mod.exports;
 
 const ari = { index: 1, tokenIndex: 1, key: 'actor:ari', label: 'Ari', url: '/ari.png', kind: 'actor' };
 const mila = { index: 1, tokenIndex: 1, key: 'actor:mila', label: 'Mila', url: '/mila.png', kind: 'actor' };
@@ -62,7 +62,12 @@ assert.equal(normalizeImportedImageReferences(reconcileMentionReferences('Image 
 // 11) A prompt pasted before references exist, followed by actor then product, remaps correctly.
 const pastedProduct = normalizeImportedImageReferences('Image 1 product', [{ ...mug, tokenIndex: 1 }]);
 assert.equal(reconcileMentionReferences(pastedProduct, [{ ...mug, tokenIndex: 1 }], [ari, mug]), '@img2 product');
-// 12) Copy/paste label -> token conversion stays compatible.
+// 12) Tokens pasted before their references exist are preserved as plain text and activate later.
+assert.equal(normalizeLegacyMentionTokens('use @act1 and @img1', []), 'use @act1 and @img1');
+assert.equal(normalizeLegacyMentionTokens('use @act1 and @img1', [ari, mug]), 'use @img1 and @img2');
+assert.equal(normalizeLegacyMentionTokens('keep @img3 untouched', [ari, mug]), 'keep @img3 untouched');
+assert.equal(normalizeImportedImageReferences(normalizeLegacyMentionTokens('Image 1 product', []), [ari, mug]), '@img1 product');
+// 12b) Copy/paste label -> token conversion stays compatible.
 assert.equal(pruneMissingMentions('@Ari uses @Entry 54', [ari, mug]), '@Ari uses @Entry 54');
 
 // 13) Applied content manifest: all 93 prompt updates contain a concrete Image N reference.
