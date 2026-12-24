@@ -1,6 +1,4 @@
 import crypto from "crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { AsyncJobRollingLimitError, createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
@@ -16,6 +14,7 @@ import {
 } from "@/lib/static-ad-image-prompt-optimizer";
 import { promptOptimizerJobView, runPromptOptimizerJob } from "@/lib/prompt-optimizer-job";
 import { findStaticAdPromptSkill } from "@/lib/static-ad-prompt-skills";
+import { readSiteReferenceImage } from "@/lib/wan30-prompt-reference-files";
 
 const JOB_KIND = "static_ad_image_prompt_optimization";
 const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +69,7 @@ type ReferenceDescriptor =
   | { kind: "site"; pathname: string };
 
 const SITE_REFERENCE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
-const SITE_REFERENCE_MIME_BY_EXTENSION: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+const REFERENCE_URL_BASE = "https://www.aivideosugc.com";
 
 function parseReferences(value: unknown, siteId: string, customerId: string): ReferenceDescriptor[] {
   if (value === undefined || value === null) return [];
@@ -80,17 +79,16 @@ function parseReferences(value: unknown, siteId: string, customerId: string): Re
   const customerPrefix = `/api/sites/${siteId}/customers/${customerId}/assets/`;
   const sitePrefixes = [`/ai-image-generation/`, `/ai-video-generation/`, `/assets/sites/${siteId}/`, `/media/${siteId}/`];
   return urls.map((url) => {
-    let pathname = url;
-    if (url.startsWith("http")) {
-      try { pathname = new URL(url).pathname; } catch { throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400); }
-    }
+    let pathname: string;
+    try { pathname = new URL(url, REFERENCE_URL_BASE).pathname; } catch { throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400); }
     if (pathname.startsWith(customerPrefix) && pathname.endsWith("/download")) {
       const assetId = pathname.slice(customerPrefix.length, -"/download".length);
       if (!assetId || assetId.includes("/")) throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
       return { kind: "customer", assetId };
     }
     if (pathname.startsWith("/api/local-assets/")) {
-      const storageKey = pathname.slice("/api/local-assets/".length);
+      let storageKey: string;
+      try { storageKey = decodeURIComponent(pathname.slice("/api/local-assets/".length)); } catch { throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400); }
       if (!storageKey || storageKey.includes("/../")) throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
       return { kind: "local", storageKey };
     }
@@ -118,7 +116,6 @@ function normalizeSiteReferencePathname(pathname: string): string {
 
 async function loadReferenceDataUris(references: ReferenceDescriptor[], siteId: string, customerId: string): Promise<string[]> {
   const dataUris: string[] = [];
-  const publicRoot = path.resolve(process.cwd(), "public");
   for (const reference of references) {
     if (reference.kind === "customer" || reference.kind === "local") {
       const asset = reference.kind === "customer"
@@ -133,15 +130,10 @@ async function loadReferenceDataUris(references: ReferenceDescriptor[], siteId: 
       dataUris.push(`data:${mimeType};base64,${result.bytes.toString("base64")}`);
       continue;
     }
-    const filePath = path.resolve(publicRoot, `.${reference.pathname}`);
-    if (filePath !== publicRoot && !filePath.startsWith(publicRoot + path.sep)) {
-      throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
-    }
-    let bytes: Buffer;
-    try { bytes = await fs.readFile(filePath); } catch { throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400); }
-    if (bytes.length > MAX_REFERENCE_IMAGE_BYTES) throw new WorkspaceError("wan30_prompt_optimization_reference_too_large", 413);
-    const mimeType = SITE_REFERENCE_MIME_BY_EXTENSION[reference.pathname.slice(reference.pathname.lastIndexOf(".") + 1).toLowerCase()];
-    dataUris.push(`data:${mimeType};base64,${bytes.toString("base64")}`);
+    const siteImage = await readSiteReferenceImage(siteId, reference.pathname);
+    if (!siteImage) throw new WorkspaceError("wan30_prompt_optimization_reference_invalid", 400);
+    if (siteImage.bytes.length > MAX_REFERENCE_IMAGE_BYTES) throw new WorkspaceError("wan30_prompt_optimization_reference_too_large", 413);
+    dataUris.push(`data:${siteImage.mimeType};base64,${siteImage.bytes.toString("base64")}`);
   }
   return dataUris;
 }
