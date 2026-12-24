@@ -3439,6 +3439,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             promptSkills={promptSkills} promptSkillSlug={composerSkillSlug} onPromptSkillChange={(slug) => { const normalized = normalizePromptStyleSlug(slug) || "higgsfield-ugc-product-local"; setComposerSkillSlug(normalized); setComposerVideoType(normalized); }} promptOperationSlug={composerOperationSlug} onPromptOperationChange={(slug) => setComposerOperationSlug(normalizePromptStyleSlug(slug) || "")} imageAdWorkflowSlug={imageAdWorkflowSlug} onImageAdWorkflowChange={setImageAdWorkflowSlug}
             onOptimizePrompt={() => void optimizeCurrentPrompt()} promptOptimizing={promptOptimizing} referenceMismatch={optimizedRefsStale()} onReoptimize={() => void optimizeCurrentPrompt()} optimizedNotice={promptBeforeOptimize !== null} onUndoPromptOptimize={undoOptimizedPrompt}
             imageCreditsNote={composerImageCreditsNote}
+            onImageGenerate={() => void generateImage()} imageGenerateDisabled={!customer || !imageQuote?.available}
           />
           {importedBriefNotice()}
           {customer && starterOffer?.state === "eligible" && starterOffer.priceId && <section className={styles.panel} aria-live="polite">
