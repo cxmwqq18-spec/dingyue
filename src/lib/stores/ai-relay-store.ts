@@ -9,6 +9,14 @@ import { parseRelayVideoSettings, planRelayVideoCapabilityUpdate } from "@/lib/r
 import { parseRelayImageSettings, planRelayImageCapabilityUpdate, type RelayImageCapabilityTarget } from "@/lib/relay-image-capabilities";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import { logoForVendor, modelFamilyFor } from "@/lib/ai-model-family";
+import {
+  houseStandardImageCredits,
+  houseStandardVideoCredits,
+  HOUSE_BASE_RESOLUTION,
+  HOUSE_IMAGE_BASE_RESOLUTION,
+  HOUSE_IMAGE_QUALITY_FACTORS,
+  HOUSE_IMAGE_RESOLUTION_FACTORS
+} from "@/lib/aidreamcapes-workspace/price-formula";
 import { addAuditLogRelational, relationalUid, toPlatformAiProvider } from "./prisma-mappers";
 import type { PlatformAiProvider, PlatformAiRelay } from "@/lib/types";
 import { clearPlatformReadCache } from "./platform-store";
@@ -17,6 +25,65 @@ const relayTransactionOptions = {
   maxWait: Number(process.env.PLATFORM_AI_RELAY_TX_MAX_WAIT_MS ?? 10_000),
   timeout: Number(process.env.PLATFORM_AI_RELAY_TX_TIMEOUT_MS ?? 30_000)
 } as const;
+
+type SyncPriceableProviderType = "image" | "video";
+
+/**
+ * Auto-provision newly discovered / still-unpriced synced generation channels.
+ * Owner decision 2026-12-25: sync may write the default price and enable the
+ * channel so upstream additions (for example Seedance 2.6) appear without a
+ * manual pricing pass. Existing priced channels keep their custom price card
+ * and manual enabled state; manual disabling of a priced channel is preserved.
+ */
+function syncStandardPricing(providerType: SyncPriceableProviderType, videoDurations?: number[] | null) {
+  if (providerType === "image") {
+    const qualityKeys = Object.keys(HOUSE_IMAGE_QUALITY_FACTORS);
+    const resolutionKeys = Object.keys(HOUSE_IMAGE_RESOLUTION_FACTORS);
+    const priceImageQualities = Object.fromEntries(qualityKeys.map((quality) => [
+      quality,
+      houseStandardImageCredits({ quality, resolution: HOUSE_IMAGE_BASE_RESOLUTION })
+    ]));
+    const priceImageResolutions: Record<string, number> = {};
+    for (const quality of qualityKeys) {
+      for (const resolution of resolutionKeys) {
+        if (resolution === HOUSE_IMAGE_BASE_RESOLUTION.toLowerCase()) continue;
+        priceImageResolutions[`${quality}@${resolution}`] = houseStandardImageCredits({ quality, resolution });
+      }
+    }
+    return {
+      enabled: true,
+      priceEnabled: true,
+      priceCredits: houseStandardImageCredits({ quality: "low", resolution: HOUSE_IMAGE_BASE_RESOLUTION }),
+      priceImageQualities,
+      priceImageResolutions,
+      priceReviewedAt: new Date()
+    };
+  }
+  const durations = [...new Set([...(videoDurations ?? []), 15, 30])]
+    .filter((value) => Number.isSafeInteger(value) && value > 0)
+    .sort((left, right) => left - right);
+  const priceVideoDurations = Object.fromEntries(durations.map((duration) => [
+    String(duration),
+    houseStandardVideoCredits({ durationSeconds: duration, resolution: HOUSE_BASE_RESOLUTION })
+  ]));
+  const baseDuration = durations.includes(15) ? 15 : durations[0];
+  return {
+    enabled: true,
+    priceEnabled: true,
+    priceCredits: priceVideoDurations[String(baseDuration)] ?? 20,
+    priceVideoDurations,
+    priceReviewedAt: new Date()
+  };
+}
+
+function needsSyncAutoProvision(provider: { providerType: string; priceEnabled: boolean; priceCredits: number }): provider is {
+  providerType: SyncPriceableProviderType;
+  priceEnabled: boolean;
+  priceCredits: number;
+} {
+  return (provider.providerType === "image" || provider.providerType === "video")
+    && (!provider.priceEnabled || !(Number(provider.priceCredits) > 0));
+}
 
 function toPlatformAiRelay(record: {
   id: string;
@@ -498,10 +565,12 @@ export type RelaySyncApplyResult = {
   removed: number;
   renamed: number;
   unchanged: number;
-  /** 本次同步按上游 video_settings 改写的通道数（价格/启用/优先级不在此列）。 */
+  /** 本次同步按上游 video_settings 改写的通道数（不包含自动定价启用数）。 */
   capabilityUpdated: number;
   /** 本次同步按上游 image_settings 改写的图像通道数。 */
   imageCapabilityUpdated: number;
+  /** 本次同步自动套用标准价并启用的新增/未定价通道数。 */
+  autoProvisioned: number;
   providerIds: string[];
   /** 本次同步删除的通道（上游下线或隐藏变体），用于审计与界面提示。 */
   removedProviders?: Array<{ id: string; modelId: string; providerType: string }>;
@@ -509,9 +578,11 @@ export type RelaySyncApplyResult = {
 
 /**
  * 把同步计划写入关系数据。
- * 语义：新建/更新只覆盖同步拥有的字段（模型 ID、能力类型、协议、模型族、连接地址、
- * 密钥，以及上游 `video_settings` 发布的时长/画幅/清晰度/参考素材上限）；
- * 人工维护的调度与价格字段（优先级、优先标记、启用状态、price*）一律保留。
+ * 语义：同步拥有生成通道的模型 ID、能力类型、协议、模型族、连接地址、密钥，
+ * 以及上游 `video_settings` / `image_settings` 发布的时长/画幅/清晰度/参考素材上限；
+ * 优先级、优先标记与已配置的自定义价格保留。
+ * 新增或仍未定价的 image/video 通道会按房屋标准价自动定价并启用（owner 2026-12-25）；
+ * 已定价通道的启停与自定义价格保持不变（人工停用不会因同步被重新启用）。
  * 上游下线的通道只停用并标记，不删除，避免丢失人工配置与审计线索。
  * 新增模型按命名规则自动归组；改名通过别名表复用原通道。
  */
@@ -519,7 +590,7 @@ export type RelaySyncApplyResult = {
  * 把同步计划写入关系数据（渠道频繁更替下的安全语义）。
  *
  * - 上游下线：标记 `upstream_removed` 并停用，**不删除行**（保留归组、价格、优先级）；
- * - 上游新增：建档（默认停用）+ 按命名规则自动归组，人工只需确认启用；
+ * - 上游新增：建档并自动套用标准价、默认启用 + 按命名规则自动归组；
  * - 上游改名：命中别名表、或同一族的"下线 + 新增"成对出现时，视为同一通道改名，
  *   更新 modelType 并写入别名，归组与价格原样保留；
  * - 人工直连通道（relayId 不同）永远不在同步范围内；
@@ -545,6 +616,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
     let unchangedCount = 0;
     let capabilityUpdatedCount = 0;
     let imageCapabilityUpdatedCount = 0;
+    let autoProvisionedCount = 0;
 
     // 同一族里"下线 A + 新增 B"成对出现时按改名处理，避免每换一次名字就丢配置。
     // 配对必须在循环前算好：否则 create 可能先于 remove 执行，先建出重复行。
@@ -642,6 +714,11 @@ export async function syncPlatformAiRelayModelsRelational(params: {
         if (!matched) continue;
         const creator = renameSourceByProviderId.get(matched.id);
         if (creator) {
+          const autoProvision = needsSyncAutoProvision(matched)
+            && (creator.providerType === "image" || creator.providerType === "video")
+            ? syncStandardPricing(creator.providerType, creator.capabilities?.durations ?? matched.videoDurations)
+            : undefined;
+          if (autoProvision) autoProvisionedCount += 1;
           await tx.platformAiProvider.update({
             where: { id: matched.id },
             data: {
@@ -658,6 +735,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               ...pricingData(creator),
               ...capabilityData(creator),
               ...imageCapabilityData(creator),
+              ...(autoProvision ?? {}),
               updatedBy: params.actor
             }
           });
@@ -735,16 +813,28 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           const imageCapabilities = imageCapabilityData(entry);
           const imageCapabilitiesChanged = Object.keys(imageCapabilities).length > 0;
           if (imageCapabilitiesChanged) imageCapabilityUpdatedCount += 1;
-          await tx.platformAiProvider.update({
-            where: { id: matched.id },
-            data: {
-              lastSeenAt: new Date(),
-              syncState: "synced",
-              ...(pricingChanged ? pricing : {}),
-              ...(capabilitiesChanged ? capabilities : {}),
-              ...(imageCapabilitiesChanged ? imageCapabilities : {})
-            }
-          });
+          const autoProvision = needsSyncAutoProvision(matched)
+            ? syncStandardPricing(matched.providerType, entry.capabilities?.durations ?? matched.videoDurations)
+            : undefined;
+          if (autoProvision) autoProvisionedCount += 1;
+          if (pricingChanged || capabilitiesChanged || imageCapabilitiesChanged || autoProvision) {
+            await tx.platformAiProvider.update({
+              where: { id: matched.id },
+              data: {
+                lastSeenAt: new Date(),
+                syncState: "synced",
+                ...(pricingChanged ? pricing : {}),
+                ...(capabilitiesChanged ? capabilities : {}),
+                ...(imageCapabilitiesChanged ? imageCapabilities : {}),
+                ...(autoProvision ?? {})
+              }
+            });
+          } else {
+            await tx.platformAiProvider.update({
+              where: { id: matched.id },
+              data: { lastSeenAt: new Date(), syncState: "synced" }
+            });
+          }
         }
         continue;
       }
@@ -757,6 +847,11 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           const renamedHere = (matched.upstreamModelId ?? "") !== entry.upstreamModelId;
           if (entry.capabilityChanges?.length) capabilityUpdatedCount += 1;
           if (entry.imageCapabilityChanges?.length) imageCapabilityUpdatedCount += 1;
+          const autoProvision = needsSyncAutoProvision(matched)
+            && (entry.providerType === "image" || entry.providerType === "video")
+            ? syncStandardPricing(entry.providerType, entry.capabilities?.durations ?? matched.videoDurations)
+            : undefined;
+          if (autoProvision) autoProvisionedCount += 1;
           await tx.platformAiProvider.update({
             where: { id: matched.id },
             data: {
@@ -771,6 +866,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
               ...pricingData(entry),
               ...capabilityData(entry),
               ...imageCapabilityData(entry),
+              ...(autoProvision ?? {}),
               updatedBy: params.actor
             }
           });
@@ -833,6 +929,10 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             minDuration: defaults.minDuration,
             maxDuration: defaults.maxDuration
           };
+        const autoProvision = entry.providerType === "image" || entry.providerType === "video"
+          ? syncStandardPricing(entry.providerType, capabilities.videoDurations)
+          : undefined;
+        if (autoProvision) autoProvisionedCount += 1;
         const createdProvider = await tx.platformAiProvider.create({
           data: {
             id: relationalUid("aiprov"),
@@ -843,7 +943,6 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             providerType: entry.providerType,
             priority: 0,
             preferred: false,
-            enabled: false,
             supportsGenerationN: false,
             supportsEditN: false,
             maxImagesPerRequest: entry.providerType === "image"
@@ -867,6 +966,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             syncState: "synced",
             lastSeenAt: new Date(),
             ...pricingData(entry),
+            ...autoProvision,
             updatedBy: params.actor
           }
         });
@@ -907,7 +1007,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
     await tx.platformAiModelGroup.deleteMany({
       where: { providerType: { in: ["image", "video"] }, providers: { none: {} } }
     });
-    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, capabilityUpdated: capabilityUpdatedCount, imageCapabilityUpdated: imageCapabilityUpdatedCount, providerIds: created, removedProviders: removed };
+    return { created: created.length, updated: updatedCount, removed: removed.length, unchanged: unchangedCount, renamed: renamed.length, capabilityUpdated: capabilityUpdatedCount, imageCapabilityUpdated: imageCapabilityUpdatedCount, autoProvisioned: autoProvisionedCount, providerIds: created, removedProviders: removed };
   }, relayTransactionOptions);
 
   await addAuditLogRelational(prisma, {
@@ -926,6 +1026,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
       unchanged: result.unchanged,
       capabilityUpdated: result.capabilityUpdated,
       imageCapabilityUpdated: result.imageCapabilityUpdated,
+      autoProvisioned: result.autoProvisioned,
       removedModels: (result.removedProviders ?? []).map((item) => item.modelId).join(", ")
     }
   }, { syncPlatformState: false });
@@ -972,6 +1073,8 @@ export async function getPlatformAiRelayOverviewRelational() {
       priority: provider.priority,
       preferred: provider.preferred,
       enabled: provider.enabled,
+      priceEnabled: provider.priceEnabled,
+      priceCredits: provider.priceCredits,
       videoModelFamily: provider.videoModelFamily,
       syncState: provider.syncState,
       upstreamModelId: provider.upstreamModelId

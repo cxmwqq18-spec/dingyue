@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
   const overview = await getPlatformAiRelayOverviewRelational();
   return NextResponse.json({
     ok: true,
-    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}，生图档位更新 ${applied.imageCapabilityUpdated}${hiddenNote}${preservedNote}${pricingNoteText}`,
+    message: `同步完成：新增 ${applied.created}，更新 ${applied.updated}，移除 ${applied.removed}，未变 ${applied.unchanged}，能力更新 ${applied.capabilityUpdated}，生图档位更新 ${applied.imageCapabilityUpdated}，自动定价启用 ${applied.autoProvisioned}${hiddenNote}${preservedNote}${pricingNoteText}`,
     plan,
     hidden,
     applied,

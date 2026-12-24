@@ -121,11 +121,13 @@ try {
   if (synced.json.applied.created !== upstreamModels.length) throw new Error(`sync create count mismatch: ${JSON.stringify(synced.json.applied)}`);
   results.push({ step: "synced", ok: true, applied: synced.json.applied });
 
-  // 4. 同步后通道应归属该中转，且默认停用（不自动进入生产队列）
+  // 4. 同步后通道应归属该中转，并已自动套用标准价且启用（owner 2026-12-25）
   const relayRows = await request("/api/platform/ai-relays", { cookie });
   const rows = relayRows.json.providers[relayId] ?? [];
   if (rows.length !== upstreamModels.length) throw new Error(`relay provider rows mismatch: ${rows.length}`);
-  if (rows.some((row) => row.enabled)) throw new Error("synced providers must not be auto-enabled");
+  if (rows.some((row) => row.providerType !== "image" && row.providerType !== "video")) throw new Error("sync created non-generation channels");
+  if (rows.some((row) => !row.enabled)) throw new Error("synced generation providers must be auto-enabled");
+  if (rows.some((row) => !row.priceEnabled || !(Number(row.priceCredits) > 0))) throw new Error("synced generation providers must be auto-priced");
   if (rows.some((row) => row.syncState !== "synced")) throw new Error(`unexpected sync state: ${JSON.stringify(rows.map((row) => row.syncState))}`);
   const videoRow = rows.find((row) => row.modelType === "grok-imagine-video-1.5");
   if (!videoRow || videoRow.providerType !== "video") throw new Error(`video row missing: ${JSON.stringify(rows)}`);
