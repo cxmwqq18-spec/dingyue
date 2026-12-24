@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  computeDefaultCredits,
   houseStandardImageCredits,
   houseStandardVideoCredits,
   HOUSE_IMAGE_BASE_RESOLUTION,
@@ -10,6 +9,7 @@ import {
   HOUSE_BASE_RESOLUTION
 } from "@/lib/aidreamcapes-workspace/price-formula";
 import { resolveProviderRate } from "@/lib/aidreamcapes-workspace/provider-rate-card";
+import { videoResolutionPriceFactor } from "@/lib/ai-provider-pricing";
 
 /**
  * Draft prices for an existing channel from the shared cost formula.
@@ -111,8 +111,9 @@ export function draftProviderPrice(provider: ProviderPriceDraftInput): ProviderP
   ]));
   const priceVideoResolutions: Record<string, number> = {};
   for (const duration of durations) {
+    const baseDurationPrice = priceVideoDurations[String(duration)] ?? 20;
     for (const resolution of ["480p", "1080p", "4k"]) {
-      priceVideoResolutions[`${duration}@${resolution}`] = houseStandardVideoCredits({ durationSeconds: duration, resolution });
+      priceVideoResolutions[`${duration}@${resolution}`] = Math.max(1, Math.round(baseDurationPrice * videoResolutionPriceFactor(resolution)));
     }
   }
   const baseDuration = durations.includes(15) ? 15 : durations[0];

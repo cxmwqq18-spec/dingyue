@@ -9,6 +9,7 @@ import { parseRelayVideoSettings, planRelayVideoCapabilityUpdate } from "@/lib/r
 import { parseRelayImageSettings, planRelayImageCapabilityUpdate, type RelayImageCapabilityTarget } from "@/lib/relay-image-capabilities";
 import { normalizeAiProviderProtocol } from "@/lib/video-provider-family";
 import { logoForVendor, modelFamilyFor } from "@/lib/ai-model-family";
+import { videoResolutionPriceFactor } from "@/lib/ai-provider-pricing";
 import {
   houseStandardImageCredits,
   houseStandardVideoCredits,
@@ -35,7 +36,11 @@ type SyncPriceableProviderType = "image" | "video";
  * manual pricing pass. Existing priced channels keep their custom price card
  * and manual enabled state; manual disabling of a priced channel is preserved.
  */
-function syncStandardPricing(providerType: SyncPriceableProviderType, videoDurations?: number[] | null) {
+function syncStandardPricing(
+  providerType: SyncPriceableProviderType,
+  videoDurations?: number[] | null,
+  videoResolutions?: string[] | null
+) {
   if (providerType === "image") {
     const qualityKeys = Object.keys(HOUSE_IMAGE_QUALITY_FACTORS);
     const resolutionKeys = Object.keys(HOUSE_IMAGE_RESOLUTION_FACTORS);
@@ -67,11 +72,20 @@ function syncStandardPricing(providerType: SyncPriceableProviderType, videoDurat
     houseStandardVideoCredits({ durationSeconds: duration, resolution: HOUSE_BASE_RESOLUTION })
   ]));
   const baseDuration = durations.includes(15) ? 15 : durations[0];
+  const sellableResolutions = [...new Set((videoResolutions ?? []).map((value) => String(value).trim().toLowerCase()).filter(Boolean))];
+  const priceVideoResolutions: Record<string, number> = {};
+  for (const duration of durations) {
+    const basePrice = priceVideoDurations[String(duration)] ?? 20;
+    for (const resolution of sellableResolutions) {
+      priceVideoResolutions[`${duration}@${resolution}`] = Math.max(1, Math.round(basePrice * videoResolutionPriceFactor(resolution)));
+    }
+  }
   return {
     enabled: true,
     priceEnabled: true,
     priceCredits: priceVideoDurations[String(baseDuration)] ?? 20,
     priceVideoDurations,
+    priceVideoResolutions,
     priceReviewedAt: new Date()
   };
 }
@@ -716,7 +730,11 @@ export async function syncPlatformAiRelayModelsRelational(params: {
         if (creator) {
           const autoProvision = needsSyncAutoProvision(matched)
             && (creator.providerType === "image" || creator.providerType === "video")
-            ? syncStandardPricing(creator.providerType, creator.capabilities?.durations ?? matched.videoDurations)
+            ? syncStandardPricing(
+              creator.providerType,
+              creator.capabilities?.durations ?? matched.videoDurations,
+              creator.capabilities?.resolutions ?? matched.videoResolutions
+            )
             : undefined;
           if (autoProvision) autoProvisionedCount += 1;
           await tx.platformAiProvider.update({
@@ -814,7 +832,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           const imageCapabilitiesChanged = Object.keys(imageCapabilities).length > 0;
           if (imageCapabilitiesChanged) imageCapabilityUpdatedCount += 1;
           const autoProvision = needsSyncAutoProvision(matched)
-            ? syncStandardPricing(matched.providerType, entry.capabilities?.durations ?? matched.videoDurations)
+            ? syncStandardPricing(matched.providerType, entry.capabilities?.durations ?? matched.videoDurations, matched.videoResolutions)
             : undefined;
           if (autoProvision) autoProvisionedCount += 1;
           if (pricingChanged || capabilitiesChanged || imageCapabilitiesChanged || autoProvision) {
@@ -849,7 +867,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
           if (entry.imageCapabilityChanges?.length) imageCapabilityUpdatedCount += 1;
           const autoProvision = needsSyncAutoProvision(matched)
             && (entry.providerType === "image" || entry.providerType === "video")
-            ? syncStandardPricing(entry.providerType, entry.capabilities?.durations ?? matched.videoDurations)
+            ? syncStandardPricing(entry.providerType, entry.capabilities?.durations ?? matched.videoDurations, entry.capabilities?.resolutions ?? matched.videoResolutions)
             : undefined;
           if (autoProvision) autoProvisionedCount += 1;
           await tx.platformAiProvider.update({
@@ -930,7 +948,7 @@ export async function syncPlatformAiRelayModelsRelational(params: {
             maxDuration: defaults.maxDuration
           };
         const autoProvision = entry.providerType === "image" || entry.providerType === "video"
-          ? syncStandardPricing(entry.providerType, capabilities.videoDurations)
+          ? syncStandardPricing(entry.providerType, capabilities.videoDurations, capabilities.videoResolutions)
           : undefined;
         if (autoProvision) autoProvisionedCount += 1;
         const createdProvider = await tx.platformAiProvider.create({
