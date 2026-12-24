@@ -2327,11 +2327,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
 
   /** 把任务的提交表单回填到首页作曲家门，用户可再编辑；重新提交会创建一个新视频。 */
-  function prefillFromTask(item: WorkspaceTask) {
+  function prefillFromTask(item: WorkspaceTask, options: { fillHomeComposer?: boolean } = {}) {
     setDetailTaskId(null);
     // Presenter tasks go back to the AI actor studio with every previous
     // setting restored, so regenerating is one click away.
-    const presenterActor = item.sceneId === "presenter_showcase" && item.input.actorId && presenterStudioEnabled
+    const presenterActor = !options.fillHomeComposer && item.sceneId === "presenter_showcase" && item.input.actorId && presenterStudioEnabled
       ? catalog?.actors.find((entry) => entry.actorId === item.input.actorId)
       : undefined;
     if (presenterActor) {
@@ -2353,6 +2353,13 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       return;
     }
     const targetTab = item.sceneId === "text_to_video" ? "AI Video Agent" : "AI Video";
+    const restoredActor = item.input.actorId ? catalog?.actors.find((entry) => entry.actorId === item.input.actorId) ?? null : null;
+    const restoredLook = restoredActor ? resolveActorLook(restoredActor, item.input.actorLookId) : undefined;
+    const actorImages = new Set([
+      ...(restoredActor ? [restoredActor.imageUrl, restoredActor.portraitFallbackUrl] : []),
+      ...(restoredActor ? actorLooks(restoredActor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl]) : [])
+    ].filter((value): value is string => Boolean(value)));
+    const productImages = Object.values(item.input.images).flat().filter((url) => !actorImages.has(url));
     const navigation = navigate("home");
     setComposerTab(targetTab);
     writePromptAt(`home:${targetTab}`, String(item.input.fields.description ?? item.input.creativeDirection ?? Object.values(item.input.fields).find((value) => typeof value === "string" && value.trim()) ?? ""));
@@ -2360,9 +2367,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setComposerAspect(item.input.options.aspect);
     setComposerDuration(item.input.options.duration);
     setComposerResolution(item.input.options.resolution ?? "");
-    setVideoReferenceUrls(Object.values(item.input.images).flat());
+    setVideoReferenceUrls(productImages);
     setVideoReferenceFiles(item.input.referenceVideos ?? []);
     setAudioReferenceFiles(item.input.referenceAudios ?? []);
+    if (restoredActor) {
+      setComposerActorId(restoredActor.actorId);
+      setComposerActorLookId(restoredLook && !restoredLook.isDefault ? restoredLook.lookId : "");
+    } else {
+      setComposerActorId(item.input.actorId ?? "");
+      setComposerActorLookId(item.input.actorId ? item.input.actorLookId ?? "" : "");
+    }
     setComposerTitle("");
     setMessageAction(false);
     setMessage("Your previous settings are loaded. Adjust anything, then generate to create a new video.");
@@ -2939,6 +2953,20 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }
 
+  /** Restore a failed inline run's inputs into the home composer without starting a new generation. */
+  async function restoreInlineRunInputs(taskId: string) {
+    try {
+      const { task } = await request<{ task: WorkspaceTask }>(`/tasks/${encodeURIComponent(taskId)}`);
+      prefillFromTask(task, { fillHomeComposer: true });
+      setInlineRun(null);
+      setMessage("Your previous prompt, photos and actor are back in the form. Adjust anything, then generate again.");
+      setMessageKind("info");
+    } catch (error) {
+      setMessage((error as Error).message);
+      setMessageKind("error");
+    }
+  }
+
   /** Featured video → prompt template + one reference frame (no copying). */
   function applyCuratedVideo(video: CuratedVideo) {
     setComposerTab("AI Video");
@@ -3405,7 +3433,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           <p className={styles.help} style={{ margin: "4px 0 0" }}>{inlineRun.title} · {inlineRun.status}</p>
           <div className={styles.footerActions}>
             {inlineRun.state === "ready" && inlineRun.videoUrl && <a className={`${styles.button} ${styles.primary}`} href={inlineRun.videoUrl} download><Download size={16} /><span>Download video</span></a>}
-            {inlineRun.state === "failed" && inlineRun.taskId && <button className={`${styles.button} ${styles.primary}`} onClick={() => { setInlineRun((current) => current && current.taskId === inlineRun.taskId ? { ...current, state: "running", soft: false, status: "Retrying generation…" } : current); void autoRunVideoTask(inlineRun.taskId); }}><RotateCcw size={16} /><span>Try again</span></button>}
+            {inlineRun.state === "failed" && inlineRun.taskId && <button className={`${styles.button} ${styles.primary}`} onClick={() => void restoreInlineRunInputs(inlineRun.taskId)}><RotateCcw size={16} /><span>Try again</span></button>}
             {inlineRun.state === "running" && inlineRun.soft && <button className={styles.button} onClick={() => void recheckInlineRun(inlineRun.taskId)}><RotateCcw size={16} /><span>Check progress</span></button>}
             <button className={styles.linkButton} onClick={() => { setInlineRun(null); void navigate("library"); }}><span>Open Library </span><ArrowRight size={15} /></button>
           </div>
