@@ -167,7 +167,8 @@ async function main() {
         }))
       };
       fs.writeFileSync(inverseFile, `${JSON.stringify(inverse, null, 2)}\n`);
-      return { ok: true, mode: 'apply', siteId: SITE_ID, manifestHash: hash(manifest), pages: manifest.pages.length, operations: manifest.summary.operations, protectedHashBefore: beforeProtected, protectedHashAfter: afterProtected, inverse: inverseFile };
+      const operationCount = manifest.summary?.operations ?? manifest.pages.reduce((total, page) => total + page.operations.length, 0);
+      return { ok: true, mode: 'apply', siteId: SITE_ID, manifestHash: hash(manifest), pages: manifest.pages.length, operations: operationCount, protectedHashBefore: beforeProtected, protectedHashAfter: afterProtected, inverse: inverseFile };
     }, { isolationLevel: 'Serializable', timeout: 180000 });
     fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
     console.log(JSON.stringify(report, null, 2));

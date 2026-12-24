@@ -1048,8 +1048,8 @@
           "label": "Matcha Whisk Morning Drink Tutorial",
           "slug": "matcha-whisk-morning-ugc",
           "kind": "video",
-          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product reference (Image 1) + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink — start with matcha and water, whisk, then combine with milk — with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
-          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink — start with matcha and water, whisk, then combine with milk — with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product reference (Image 1) + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink \u2014 start with matcha and water, whisk, then combine with milk \u2014 with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink \u2014 start with matcha and water, whisk, then combine with milk \u2014 with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
           "beforePromptHash": "4dec48504003a02eee557ca58e8981f20fd449618e01cbdca2b28bb9ea333c86",
           "afterPromptHash": "5e434b819391e4e0e36cb40f22e9e6e997d3b3c8c5a6a47e29bf9bf2aa98dc4a"
         },
@@ -1088,12 +1088,22 @@
           "label": "White Lace-Up Sneakers Doorstep Styling",
           "slug": "white-laceup-sneaker-styling",
           "kind": "video",
-          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; product reference (Image 1) + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") — rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
-          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; product + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") — rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; product reference (Image 1) + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") \u2014 rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; product + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") \u2014 rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
           "beforePromptHash": "622d5701a2c4ab7a28a9e8a2aed213dc0bd0ce880056426381c2eb90b3848e65",
           "afterPromptHash": "17455c381a33526919c1e45941ee68a49e9e4d3e636298b38980a39cc59ae749"
         }
       ]
     }
-  ]
+  ],
+  "summary": {
+    "ownerTargetCards": 84,
+    "uniqueTargetPrompts": 84,
+    "pages": 20,
+    "operations": 93,
+    "byKind": {
+      "photo": 86,
+      "video": 7
+    }
+  }
 }
