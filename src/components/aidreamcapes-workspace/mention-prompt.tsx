@@ -78,6 +78,29 @@ function cleanupMentionWhitespace(value: string): string {
   return value.replace(/ {2,}/g, " ").replace(/(^|\n) +/g, "$1").replace(/[ \t]+$/g, "");
 }
 
+const IMPORTED_IMAGE_REF_PATTERN = /(@?)(?:\b(?:reference\s+image|image|photo|picture)\s*#?\s*|(?:参考图|图片|图)\s*)(\d{1,2})(?!\d)/gi;
+
+/** Public detail/template prompts describe references as "Image 1" / "参考图1".
+ * When such a prompt is pasted or loaded into the composer, bind those phrases
+ * to the unified global @imgN sequence using the current draft's references. */
+export function normalizeImportedImageReferences(value: string, references: MentionReference[]): string {
+  if (!value) return value;
+  const validImageTokens = new Set<number>();
+  for (const reference of references) {
+    const kind = reference.kind ?? "image";
+    if (kind === "image" || kind === "actor") validImageTokens.add(referenceTokenIndex(reference));
+  }
+  if (!validImageTokens.size) return value;
+  let changed = false;
+  const replaced = value.replace(IMPORTED_IMAGE_REF_PATTERN, (match, _at: string, rawIndex: string) => {
+    const index = Number(rawIndex);
+    if (!validImageTokens.has(index)) return match;
+    changed = true;
+    return `@img${index}`;
+  });
+  return changed ? replaced : value;
+}
+
 /** Read the editor back as plain text: all image-like chips become global `@imgN` tokens. */
 export function serializeMentionPrompt(root: HTMLElement): string {
   let out = "";
@@ -457,14 +480,16 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     if (!editor) return;
     const previousReferences = previousReferencesRef.current;
     previousReferencesRef.current = references;
+    const referencesChanged = previousReferences === null || previousReferences !== references;
     let nextValue = value;
     if (previousReferences && previousReferences !== references) {
-      const reconciled = reconcileMentionReferences(value, previousReferences, references);
-      if (reconciled !== value) { emit(reconciled); return; }
-      nextValue = reconciled;
+      nextValue = reconcileMentionReferences(nextValue, previousReferences, references);
     }
-    const pruned = pruneMissingMentions(nextValue, references);
-    if (pruned !== nextValue) { emit(pruned); return; }
+    nextValue = pruneMissingMentions(nextValue, references);
+    if (referencesChanged) {
+      nextValue = normalizeImportedImageReferences(nextValue, references);
+    }
+    if (nextValue !== value) { emit(nextValue); return; }
     const domValue = serializeMentionPrompt(editor);
     const dangling = [...editor.querySelectorAll<HTMLElement>(`.${styles.chip}`)]
       .some((chip) => {
@@ -548,7 +573,7 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     event.preventDefault();
     const raw = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
     if (!raw) return;
-    const text = normalizePastedMentions(raw, references);
+    const text = normalizeImportedImageReferences(pruneMissingMentions(normalizePastedMentions(raw, references), references), references);
     const selection = window.getSelection();
     if (!selection?.rangeCount) return;
     const range = selection.getRangeAt(0);
