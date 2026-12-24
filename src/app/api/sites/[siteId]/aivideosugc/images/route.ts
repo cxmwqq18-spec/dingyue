@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
 import { workspaceResponse, workspaceFailure, jsonBody, imageTask } from "@/lib/aidreamcapes-workspace/api";
 import { verifyQuote } from "@/lib/aidreamcapes-workspace/quote";
-import { quoteWorkspaceAction } from "@/lib/aidreamcapes-workspace/provider";
+import { quoteWorkspaceAction, assetIdForReference } from "@/lib/aidreamcapes-workspace/provider";
 import { getCustomerAssetsRelational, toThemeRuntimeAssetRelational } from "@/lib/stores/asset-store";
 import { submitGenerationJob } from "@/lib/generation-submit";
 import { settleGenerationJobRelational } from "@/lib/stores/job-store";
@@ -50,13 +50,9 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (!pricing.available || pricing.credits !== expectedCredits) throw new WorkspaceError("workspace_quote_price_changed", 409);
     const key = request.headers.get("idempotency-key");
     if (!key || key.length > 180) throw new WorkspaceError("idempotency_key_required", 428);
-    const { assets } = await getCustomerAssetsRelational({ siteId, customerId });
-    const assetIds = Object.values(task.input.images).flat().map(url => {
-      const asset = assets.find(a => a.siteId === siteId && a.customerId === customerId &&
-        workspaceAssetHasMedia(a, { siteId, customerId, kind: "image" }) && toThemeRuntimeAssetRelational(a).previewUrl === url);
-      if (!asset) throw new WorkspaceError("asset_not_owned", 403);
-      return asset.id;
-    });
+    const assetIds = await Promise.all(
+      Object.values(task.input.images).flat().map((url) => assetIdForReference({ siteId, customerId, url }))
+    );
     const baseUrls = resolveWorkerBaseUrls(publicUrlForRequest(request, "/").origin);
     // The quoted channel is the channel that runs the image: job creation prices
     // it, and the dispatch payload pins the same provider so the worker cannot

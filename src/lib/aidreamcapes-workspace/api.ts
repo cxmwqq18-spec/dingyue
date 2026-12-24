@@ -180,7 +180,11 @@ export async function assertOwnedImages(siteId: string, customerId: string, inpu
   }
 
   const inputUrls = Object.values(input.images).flat();
-  if (inputUrls.some((url) => typeof url !== "string" || !url || !findOwnedPreview(url))) throw new WorkspaceError("asset_not_owned", 403);
+  // AI Image lets a presenter portrait ride in the reference strip. Built-in
+  // actor catalog images are read-only catalog assets rather than customer
+  // uploads; the generation route materializes them through assetIdForReference.
+  const isBuiltinActorImage = (url: string) => isBuiltinActorCatalogReference(url, "image", builtinActors);
+  if (inputUrls.some((url) => typeof url !== "string" || !url || (!findOwnedPreview(url) && !isBuiltinActorImage(url)))) throw new WorkspaceError("asset_not_owned", 403);
   const storyboardUrls = storyboard?.shots.flatMap((shot) => [
     ...Object.entries(shot.refImgs).map(([kind, url]) => ({ kind, url })),
     ...(shot.firstFrame ? [{ kind: "frame", url: shot.firstFrame }] : []),
