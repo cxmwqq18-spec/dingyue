@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "mode": "apply",
+  "siteId": "site_aidreamcapes",
+  "manifestHash": "dfd40923b9a1f30b9f3b3869ea5761c63963d2f8d7fcb1f02a88e07d824f17da",
+  "pages": 20,
+  "operations": 93,
+  "protectedHashBefore": "d21ab68011164c0f3116815df688e0f28a2cf80c6f978d279436c0b3d664a25c",
+  "protectedHashAfter": "d21ab68011164c0f3116815df688e0f28a2cf80c6f978d279436c0b3d664a25c",
+  "inverse": "/tmp/aidreamcapes-reference-prompts-20261224.inverse.json"
+}

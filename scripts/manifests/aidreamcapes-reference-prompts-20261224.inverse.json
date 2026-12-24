@@ -1,0 +1,1099 @@
+{
+  "version": 1,
+  "siteId": "site_aidreamcapes",
+  "kind": "inverse-manifest",
+  "sourceManifestHash": "dfd40923b9a1f30b9f3b3869ea5761c63963d2f8d7fcb1f02a88e07d824f17da",
+  "createdAt": "2026-12-24T10:02:18.756Z",
+  "pages": [
+    {
+      "pageId": "aidreamcapes_image_theme_feed_ad_still",
+      "slug": "/ai-image-generation/social-ad-photos",
+      "beforeContentHash": "cc74f1c9185d1fc8ea2667f163ac63bca4271349d5a5aad03223ed7399c84b2c",
+      "afterContentHash": "c92acdbdb526b0eb7a7ac34fcdfae4492958205ced5b622a018d5423027281d3",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Charcoal hiking shoe city curb",
+          "slug": "charcoal-hiking-shoe-city-curb",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Place it on a clean city curb in soft morning light with open space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Place it on a clean city curb in soft morning light with open space for a headline.",
+          "beforePromptHash": "e5df101fcd8bdb7a8f5b0260ee1abbffcf8fb7ddf182c436ec9d4b8a58deccc5",
+          "afterPromptHash": "c57854a93ec115580b75401388346224b273cbc927c0b66807a6dc0e307e9b8d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[1]",
+          "label": "Charcoal hiking shoe front hall",
+          "slug": "charcoal-hiking-shoe-front-hall",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Place it on a warm oak entryway floor beside a blank cream wall with room for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Place it on a warm oak entryway floor beside a blank cream wall with room for a headline.",
+          "beforePromptHash": "ad9477c1f59a09d87ffabe5962cb8dbf7f4f19fdd640c8a666a4526bb2a0db92",
+          "afterPromptHash": "18c79ad2fc66804ad28a84c925448d7488b032feb5098b95c1656f5c601e6871"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[2]",
+          "label": "Charcoal hiking shoe studio",
+          "slug": "charcoal-hiking-shoe-studio",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Set it on a seamless pale gray studio sweep with a soft shadow and blank space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded charcoal hiking shoe as the exact product reference. Keep its color, laces and sole unchanged. Set it on a seamless pale gray studio sweep with a soft shadow and blank space for a headline.",
+          "beforePromptHash": "aaa8a7f0ab0e677b6db2ecd7bc032745909b54f1e9c55413529483db078baff6",
+          "afterPromptHash": "730d135935a628c97229029d7ca498013a03b297d065c14f15d2d5cc0d228f0d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[3]",
+          "label": "Sage bottle front hall",
+          "slug": "sage-bottle-front-hall",
+          "kind": "photo",
+          "beforePrompt": "Place a plain matte sage insulated bottle on a bright entryway bench as an adult hand reaches to pick it up. Keep the bottle fully visible with clean blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Place a plain matte sage insulated bottle on a bright entryway bench as an adult hand reaches to pick it up. Keep the bottle fully visible with clean blank wall space for a headline.",
+          "beforePromptHash": "30eaa2377c378b8e41983f02f3adf806a87d63df0c318f28799ef5f6171c11e0",
+          "afterPromptHash": "4e50e3d2d0434b9e989b15fef3c8b38ae5d56ee7cf9d6f40af1ff6d4d67a756a"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[4]",
+          "label": "Cream mug desk",
+          "slug": "cream-mug-desk",
+          "kind": "photo",
+          "beforePrompt": "Show a plain cream ceramic mug beside a closed laptop on a tidy oak desk as an adult hand lifts it. Keep the handle clear and leave blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain cream ceramic mug beside a closed laptop on a tidy oak desk as an adult hand lifts it. Keep the handle clear and leave blank wall space for a headline.",
+          "beforePromptHash": "758cab9b4118d16b979b96105af0fca058f28d2c6f5912bce6d2cc083394c6b3",
+          "afterPromptHash": "e93746196ab3563250608d44f8501dc6b2d49c368e12cc80e6de799f35a79323"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[5]",
+          "label": "Canvas tote sidewalk",
+          "slug": "canvas-tote-sidewalk",
+          "kind": "photo",
+          "beforePrompt": "Show a plain cream canvas tote carried by an adult through a quiet sidewalk. Keep the full bag visible with clear sky space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain cream canvas tote carried by an adult through a quiet sidewalk. Keep the full bag visible with clear sky space for a headline.",
+          "beforePromptHash": "5da8e407cbf359a645c99ce454925f2d034ebf7729b9385820ae55e87e7a9867",
+          "afterPromptHash": "5d70529fcd79ecde67d279a7626b58a43d1f301ff5543f1e78588b1d61c099d9"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[6]",
+          "label": "Graphite speaker desk",
+          "slug": "graphite-speaker-desk",
+          "kind": "photo",
+          "beforePrompt": "Show a compact unbranded rounded graphite speaker on a tidy desk as an adult hand presses one button. Keep the speaker fully visible with clean wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a compact unbranded rounded graphite speaker on a tidy desk as an adult hand presses one button. Keep the speaker fully visible with clean wall space for a headline.",
+          "beforePromptHash": "13e5fa101519e5784f0095c9c808b4fd4e5b80821b80e39ab523db6ebe418c89",
+          "afterPromptHash": "8c5d12aa9e8f8f98de668fee192f5a5909a61e8bae60555bae59cc405eb4c442"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[7]",
+          "label": "Folding phone stand",
+          "slug": "folding-phone-stand",
+          "kind": "photo",
+          "beforePrompt": "Show an unbranded folding graphite phone stand holding a plain phone with one small circular camera opening as an adult hand adjusts it on a desk. Leave blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show an unbranded folding graphite phone stand holding a plain phone with one small circular camera opening as an adult hand adjusts it on a desk. Leave blank wall space for a headline.",
+          "beforePromptHash": "ff8c5aeb62089e143a4801396f30a2db4071e105e11b421cf0e148f50fab30e5",
+          "afterPromptHash": "9640dbfa81698622012822327f70120f9869db97bdf309deec63e985098c15e6"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[8]",
+          "label": "Cream bowl sauce demo",
+          "slug": "cream-bowl-sauce-demo",
+          "kind": "photo",
+          "beforePrompt": "Show a plain cream ceramic serving bowl as an adult hand pours red sauce over vegetables on a clean kitchen counter. Keep the bowl fully visible with clear wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain cream ceramic serving bowl as an adult hand pours red sauce over vegetables on a clean kitchen counter. Keep the bowl fully visible with clear wall space for a headline.",
+          "beforePromptHash": "0f98ed4340e78bc388191e926e6a589e6fd57b6c537e9ca172e78b5e2c86035b",
+          "afterPromptHash": "efc71a2abda0724e0d523c66588e45683081feca3e2f1b90fc3dd678ca55cbd8"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[9]",
+          "label": "Olive jacket cuff",
+          "slug": "olive-jacket-cuff",
+          "kind": "photo",
+          "beforePrompt": "Show a plain olive utility jacket on a simple wooden peg as an adult hand adjusts the cuff. Keep the full garment visible with clean wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain olive utility jacket on a simple wooden peg as an adult hand adjusts the cuff. Keep the full garment visible with clean wall space for a headline.",
+          "beforePromptHash": "bb7bfdbe5a1d942ec4e41e742d79dbbbdf124c92cefffaefb2b8c63d0dfdd5f4",
+          "afterPromptHash": "3cb945c6d9b5e0be6561a6603cb9a7d8bb624b3a778cb94167a5e19a60ac26b8"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[10]",
+          "label": "Walnut organizer desk",
+          "slug": "walnut-organizer-desk",
+          "kind": "photo",
+          "beforePrompt": "Show a plain walnut desk organizer with open compartments as an adult hand places a pen inside. Keep the organizer fully visible with blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain walnut desk organizer with open compartments as an adult hand places a pen inside. Keep the organizer fully visible with blank wall space for a headline.",
+          "beforePromptHash": "cfb43082a63f23d7fceac30b9596f0f731eb9ba90d949316073fce97e1c035b8",
+          "afterPromptHash": "0fc20bec364af5141a55c1423a0cc887981034283307f16b89238eacab87a561"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[11]",
+          "label": "Cream lamp desk",
+          "slug": "cream-lamp-desk",
+          "kind": "photo",
+          "beforePrompt": "Show a plain matte cream desk lamp as an adult hand turns its small switch beside a notebook. Keep the lamp fully visible with clean wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain matte cream desk lamp as an adult hand turns its small switch beside a notebook. Keep the lamp fully visible with clean wall space for a headline.",
+          "beforePromptHash": "0fb232673c445d72ae7b1d2d6d379c39d6a3ed16ed567a62d8aac3d84769e785",
+          "afterPromptHash": "c03d75bdb97afc95741a800bc5bb6b55a29ddd9a6da20857ac6204d113430e24"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[12]",
+          "label": "Teal leash dog",
+          "slug": "teal-leash-dog",
+          "kind": "photo",
+          "beforePrompt": "Show a plain teal pet leash as an adult hand clips it to a calm dog collar on a clean bench. Keep the hardware visible with blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain teal pet leash as an adult hand clips it to a calm dog collar on a clean bench. Keep the hardware visible with blank wall space for a headline.",
+          "beforePromptHash": "0f49b8b8064cda10916f9d70cedcf181267827ffe69d455800941c82a6f38167",
+          "afterPromptHash": "4730ba403e456ef5a6bb5d65ebd40fd2dc202a98c2851c7c7620dc7577c3351d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[13]",
+          "label": "Cream candle jar",
+          "slug": "cream-candle-jar",
+          "kind": "photo",
+          "beforePrompt": "Show a plain cream candle jar on a wooden side table as an adult hand lifts the lid. Keep the jar fully visible with clean wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain cream candle jar on a wooden side table as an adult hand lifts the lid. Keep the jar fully visible with clean wall space for a headline.",
+          "beforePromptHash": "2ada9aa41e3f18ba6e26e4d6750e0da411297eaad8577920688205719a9469ea",
+          "afterPromptHash": "a6e233c51b291ef2f61a67bee702bcb8eabacda4591dd558c8e083ab135d9a80"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[14]",
+          "label": "Leather sandal strap",
+          "slug": "leather-sandal-strap",
+          "kind": "photo",
+          "beforePrompt": "Show a plain cognac leather sandal on a pale stone step as an adult hand adjusts the strap. Keep the full sandal visible with blank wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain cognac leather sandal on a pale stone step as an adult hand adjusts the strap. Keep the full sandal visible with blank wall space for a headline.",
+          "beforePromptHash": "3a4d6c7436d68a9279b125993cb48aaefc7dba6f8cbc88ecf0dd12ac56f12059",
+          "afterPromptHash": "3a810d1bdfe26e819b3ca8397250e63a2bf38b20ee6b1b7bd8c5fbc4cc6accfe"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[15]",
+          "label": "Kraft coffee pour",
+          "slug": "kraft-coffee-pour",
+          "kind": "photo",
+          "beforePrompt": "Show a plain kraft coffee pouch with no label beside a hand grinder as adult hands pour beans into the grinder. Keep the products visible with clean wall space for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show a plain kraft coffee pouch with no label beside a hand grinder as adult hands pour beans into the grinder. Keep the products visible with clean wall space for a headline.",
+          "beforePromptHash": "71065b9d41e248198915154f8354c257d20bfdf16946499fa226346f0c380987",
+          "afterPromptHash": "583a113d3fcf6763df94a82c46197bb2b375040a294da73cc31d6394e03c6df2"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_background_remove_replace",
+      "slug": "/ai-image-generation/change-background",
+      "beforeContentHash": "8868f61bc66042456b2af9e33bd489c48cda6e3ea935fd52607693ed44fcbb58",
+      "afterContentHash": "34092c7eb11e0ce1dac714416eb0b95b4715537c70298a2d33896e8797e9de65",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Clean studio",
+          "slug": "clean-studio",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a clean neutral studio surface with soft warm light.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a clean neutral studio surface with soft warm light.",
+          "beforePromptHash": "fedeb916ac2ed2876e07732a6b19d17acf69d622882a280385f559c666cb1b3b",
+          "afterPromptHash": "08f5cb69197ed877f751058859eeb843c770f8f4a3994fbf4035c746b914aea8"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[1]",
+          "label": "Warm wood counter",
+          "slug": "warm-wood-counter",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a warm wood counter with folded linen.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a warm wood counter with folded linen.",
+          "beforePromptHash": "a802c886c8a23e4e3d818c5fbc50763cd26cfe579e2b75f3d2c419fec818c22b",
+          "afterPromptHash": "4a189a51a685bd9a2f188188bcbef3daaae2bc49d6e3a9d718cb82e1e2a263ef"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[2]",
+          "label": "Seasonal garden",
+          "slug": "seasonal-garden",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a shaded garden table with oatmeal linen and soft foliage.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded matte blue ceramic vase as the exact product. Keep its shape, color and rim unchanged on a shaded garden table with oatmeal linen and soft foliage.",
+          "beforePromptHash": "7c24c64c5953d2d11078f75cf0644fc481af18fa8bc911a382789467cd816944",
+          "afterPromptHash": "2f141a44eb2aa8e701f01a07f939ad6bc490da4cf241e47543f3b09073c04f7e"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[3]",
+          "label": "Hand cream on a bathroom counter",
+          "slug": "hand-cream-on-a-bathroom-counter",
+          "kind": "photo",
+          "beforePrompt": "Recreate the hand cream tube photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the hand cream tube photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "487dac1b7b9dd328f5d8d03c95a4ff11a63dc05cc2c85b162cbc019df1a4df8a",
+          "afterPromptHash": "70e8232564cf15000b451afe74c1e1f3276a9f613e9ddfb2bb77694673f0cb29"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[4]",
+          "label": "Matcha bowl set on linen",
+          "slug": "matcha-bowl-set-on-linen",
+          "kind": "photo",
+          "beforePrompt": "Recreate the matcha bowl set photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the matcha bowl set photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "7c63915f548ebf59365dc98e14a0a48248e185bec35c7d01e7539277e210af81",
+          "afterPromptHash": "c8a8f41383e73cbe3ee127efa739e42843de756cb4f5e41f233d2b04bc3ea4dd"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[5]",
+          "label": "Hand Demo: Open a leather wallet",
+          "slug": "hand-demo-open-a-leather-wallet",
+          "kind": "photo",
+          "beforePrompt": "Recreate the brown leather wallet photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the brown leather wallet photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "f27699188387b0a4eb5a90c2e13d12f08e6604564ed9447e13d206b8d787b2a1",
+          "afterPromptHash": "0d458b4b45b252eb69b2e927fcadd304ff432889f477079b46c59f27278b6dd6"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_mirror_page_3cdceb40eb9fd743",
+      "slug": "/ai-image-generation",
+      "beforeContentHash": "5ca8742adf267ff1d434bf2c40a1301a1db997f79d1e2dd8df45a761ad26d8a3",
+      "afterContentHash": "110994b0ea4d942372c04eb0bf9288f1c754f9fc9173705a7c46d60723d7a875",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[0]",
+          "label": "Set the Sauce Bottle with Tomatoes",
+          "slug": "set-the-sauce-bottle-with-tomatoes",
+          "kind": "photo",
+          "beforePrompt": "A glass bottle of red sauce with a blank label and black cap among ripe tomatoes on a dark wood table, soft window light, rustic product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A glass bottle of red sauce with a blank label and black cap among ripe tomatoes on a dark wood table, soft window light, rustic product photo.",
+          "beforePromptHash": "545dc0f5921f2b2b3f7761f45dad85e3895ca0b1130492de0b704e023f0f5c9f",
+          "afterPromptHash": "83b293eb5f0222f0f6aedc3aa1c40ae5af2e5cac7d7d92fc36b6b2ee63493243"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[1]",
+          "label": "Show the Sauce Bottle on White",
+          "slug": "show-the-sauce-bottle-on-white",
+          "kind": "photo",
+          "beforePrompt": "A glass bottle of red sauce with a blank label and black cap centered on a seamless white studio background, soft shadows, ecommerce product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A glass bottle of red sauce with a blank label and black cap centered on a seamless white studio background, soft shadows, ecommerce product photo.",
+          "beforePromptHash": "66bf354d0af44f1344c2116d7f75a0dd0ff1252aae70256805e8975a9b96af98",
+          "afterPromptHash": "dac89e0f9ee1f41337883273b1c031c23e1d66307a2e41782ba6057568c17fb4"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[1].items[0]",
+          "label": "Splash the Pump Bottle",
+          "slug": "splash-the-pump-bottle",
+          "kind": "photo",
+          "beforePrompt": "A blank blush-pink pump bottle standing in shallow water with a splash around its base, warm light on a neutral surface, fresh cosmetic product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A blank blush-pink pump bottle standing in shallow water with a splash around its base, warm light on a neutral surface, fresh cosmetic product photo.",
+          "beforePromptHash": "726e6390a3e38e17d940ab1a14e66ff53b0dd3ac102bbb511844fd931454fc30",
+          "afterPromptHash": "7d89a8cfb314429dbe1fc88a9c446ddcce1aaa2db4cef71471e7a19fb96f3d0b"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[1].items[1]",
+          "label": "Show the Pump Bottle on White",
+          "slug": "show-the-pump-bottle-on-white",
+          "kind": "photo",
+          "beforePrompt": "A blank blush-pink pump bottle centered on a seamless white studio background, soft shadows, clean ecommerce product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A blank blush-pink pump bottle centered on a seamless white studio background, soft shadows, clean ecommerce product photo.",
+          "beforePromptHash": "f7b641635998dffc8d869fe90af39c74bf3e9d688f99fd97a3f46e4c1878dcae",
+          "afterPromptHash": "e49a485c80406daac5f01868abe8c73dd4bb80e1b78d716e2f76e53f8b7832dc"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[2].items[0]",
+          "label": "Place the Blue Bottle Underwater",
+          "slug": "place-the-blue-bottle-underwater",
+          "kind": "photo",
+          "beforePrompt": "A round cobalt-blue glass bottle with a silver cap submerged underwater, soft ripples and refracted light, clean editorial product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A round cobalt-blue glass bottle with a silver cap submerged underwater, soft ripples and refracted light, clean editorial product photo.",
+          "beforePromptHash": "97ff4d3d7ca022082cc100704450cfa895e949b10e22e2a2308c534d923f87b4",
+          "afterPromptHash": "9b885eee0ee2cf570a814b1ca725132a28e1cc1a2943f95f768f5812370209b4"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[2].items[1]",
+          "label": "Show the Blue Bottle on White",
+          "slug": "show-the-blue-bottle-on-white",
+          "kind": "photo",
+          "beforePrompt": "A round cobalt-blue glass bottle with a silver cap on a seamless white studio background, soft even lighting, ecommerce product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A round cobalt-blue glass bottle with a silver cap on a seamless white studio background, soft even lighting, ecommerce product photo.",
+          "beforePromptHash": "5ed34f8c12e199cdf0f7c0acc8ad757e91c94f56d7dcd66683c260621aa40028",
+          "afterPromptHash": "2b1e8c89a2927d43637c387484a842382e9604fb9a734f23fb280e2fa95183ec"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[3].items[0]",
+          "label": "Steam the Ceramic Canister",
+          "slug": "steam-the-ceramic-canister",
+          "kind": "photo",
+          "beforePrompt": "A cream ceramic canister with its wood lid ajar and steam rising, on a warm wood kitchen counter, soft morning light, lifestyle product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A cream ceramic canister with its wood lid ajar and steam rising, on a warm wood kitchen counter, soft morning light, lifestyle product photo.",
+          "beforePromptHash": "0c4e58b9cfed6b79772ab6c6ad8b243cf43b908d4f1aa8e4709815b0f28cab46",
+          "afterPromptHash": "a9f33a3743f2acbfc1ccab1e4a005778b249a3184925a26ceea0c16cf34240b5"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[3].items[1]",
+          "label": "Show the Canister on White",
+          "slug": "show-the-canister-on-white",
+          "kind": "photo",
+          "beforePrompt": "A cream ceramic canister with a closed wood lid centered on a seamless white studio background, soft shadows, ecommerce product photo.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A cream ceramic canister with a closed wood lid centered on a seamless white studio background, soft shadows, ecommerce product photo.",
+          "beforePromptHash": "ce2afd45ab91d3430c011b2162597a72b27d422a3cba50dc692d13a1e268a24d",
+          "afterPromptHash": "ca498aa2602f996a341ec92dce1664a461747c09586c3d3aee6e26ff0e93b29e"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_lifestyle_scene",
+      "slug": "/ai-image-generation/lifestyle-photos",
+      "beforeContentHash": "fbae5ae6cf02e416e0571c17fbf950161fd24fc37369be64cadf77e876b7ba6a",
+      "afterContentHash": "61167f3b874f3ee952fbd170eec00486bea3d4afdc835193e4819302a19e7aa4",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Basket on a room shelf",
+          "slug": "basket-on-a-room-shelf",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded product photo as the exact product reference. Place it on a pale wood room shelf with folded linen nearby; preserve its shape and color, with no readable text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded product photo as the exact product reference. Place it on a pale wood room shelf with folded linen nearby; preserve its shape and color, with no readable text or logos.",
+          "beforePromptHash": "d7875c727d59db68be16888db96c1010bad0fdee632014b0072808dfe9deba98",
+          "afterPromptHash": "b008da8b4b5904c2952652db58e9c3aab4723526ebbb59149d02db47a0bf69ea"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[1]",
+          "label": "Bag on a cafe table",
+          "slug": "bag-on-a-cafe-table",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded product photo as the exact product reference. Place it on a marble cafe table beside one plain ceramic cup in soft window light; preserve the product, with no readable text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded product photo as the exact product reference. Place it on a marble cafe table beside one plain ceramic cup in soft window light; preserve the product, with no readable text or logos.",
+          "beforePromptHash": "4005157e46c1f63b9a9bec208213c844bae3a16f0a6b4d76eee302e51193ac70",
+          "afterPromptHash": "4504189cd95650f80dcf966e4140751433dd185589fd57c706fc4fad480e5dc1"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[2]",
+          "label": "Tote at a farmers market",
+          "slug": "tote-at-a-farmers-market",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded product photo as the exact product reference. Show it carried at a bright farmers market stall with unmarked produce crates behind it; keep the product fully visible, with no readable text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded product photo as the exact product reference. Show it carried at a bright farmers market stall with unmarked produce crates behind it; keep the product fully visible, with no readable text or logos.",
+          "beforePromptHash": "91381dbb85072cdf70a291fee48bd7ffa630407102b0d40db897e0d9171bb0f2",
+          "afterPromptHash": "2e199cdde7136ef6fa8eda121ee93ac8c0dbe963bfafc2d1da0d5a3f06697131"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[3]",
+          "label": "Handbag on a marble cafe table",
+          "slug": "handbag-on-a-marble-cafe-table",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded product photo as the exact product reference. Place it on a marble cafe table beside one plain cup; preserve the product, with no readable text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded product photo as the exact product reference. Place it on a marble cafe table beside one plain cup; preserve the product, with no readable text or logos.",
+          "beforePromptHash": "ebbbf5806b2253790c6c1bd3a10c4a1a031d239cab08e3e1a8e2da36d254ccdb",
+          "afterPromptHash": "dce306c7dd07a7d71466977e6690df89eca5677fcce92032a93ae4a05fbbcccd"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[4]",
+          "label": "Linen tote at a farmers market",
+          "slug": "linen-tote-at-a-farmers-market",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded product photo as the exact product reference. Show it at a bright farmers market stall; keep the product fully visible, with no readable text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded product photo as the exact product reference. Show it at a bright farmers market stall; keep the product fully visible, with no readable text or logos.",
+          "beforePromptHash": "301a78a804a5b36b82e52489ce6c4f287c97c93905adcda5c965c1f013b3972e",
+          "afterPromptHash": "71c96b25ff0da23716762b828c6850efb702fd94653f4d0b0190032bdefbed2d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[5]",
+          "label": "Moisturizer lifted from a carton",
+          "slug": "moisturizer-lifted-from-a-carton",
+          "kind": "photo",
+          "beforePrompt": "Recreate the moisturizer jar photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the moisturizer jar photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "9d9dc029a644fa1c0557878ed29e6649eea3d66c842f8ce6bb093ebbe264ab65",
+          "afterPromptHash": "38783815c28ae60d3a7f7189d0e001bb1bd1838673d76df65597e6b799b52b9b"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[6]",
+          "label": "Unbranded red sauce poured over tacos",
+          "slug": "unbranded-red-sauce-poured-over-tacos",
+          "kind": "photo",
+          "beforePrompt": "Recreate the red sauce bottle photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the red sauce bottle photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "1024b1cd7934dc7ebee2406e2886702f7af6a0deb5a92b95ba051fc671980c4a",
+          "afterPromptHash": "2736799b3ba607f898188b096634de2cbee49f153f1497d0c29b70386a2474e0"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[7]",
+          "label": "Camel weekender on a car seat",
+          "slug": "camel-weekender-on-a-car-seat",
+          "kind": "photo",
+          "beforePrompt": "Recreate the canvas weekender bag photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the canvas weekender bag photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "6068418d3542faf345ee7e5e9d039ac526e0351345459553e1505a918f04abe9",
+          "afterPromptHash": "0c14d32bab9b8a4cd68b3b678db08350cdd0116f8a7fee799d1b8502df8f8b21"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_ecommerce_main_image",
+      "slug": "/ai-image-generation/white-background-photos",
+      "beforeContentHash": "ca374b410302a9b2686e50b811c8331e7f6f7284d3f67ccf668a03f0347a17bd",
+      "afterContentHash": "31fbbb6b1541d7d83728f45a906018c68f48d340228e1d6045659a0d7fbc3a18",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Tote on White for a Marketplace",
+          "slug": "tote-on-white-for-a-marketplace",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the canvas tote on a pure white background with a soft contact shadow and the complete handles visible, ready for a marketplace main image.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the canvas tote on a pure white background with a soft contact shadow and the complete handles visible, ready for a marketplace main image.",
+          "beforePromptHash": "cdd57ed60aa1fc623a79370b77c71278eaf892502545cb79f8bdd2365bf7e1a7",
+          "afterPromptHash": "7480587537fb3e5be5c366a69be3a48ffca4d84d5bc0ee09a24bea16fa5b5d6f"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[1]",
+          "label": "Sea-Glass Kettle on White",
+          "slug": "sea-glass-kettle-on-white",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow, ready for a marketplace main image.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow, ready for a marketplace main image.",
+          "beforePromptHash": "68364e5a29bbb82d1094f9535aae3239184a87c78e50b68d8806110bf224aac3",
+          "afterPromptHash": "9027a03e06c9acbc7b559c0d625be4028e3f618d01f0f1df513fe14b08980f42"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[2]",
+          "label": "Mug on white for store page",
+          "slug": "mug-on-white-for-store-page",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the ceramic mug on a pure white background with a soft contact shadow and its handle fully visible, ready for a store product page.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the ceramic mug on a pure white background with a soft contact shadow and its handle fully visible, ready for a store product page.",
+          "beforePromptHash": "1193f5e72c18ba73bad085f28470ad2256b0c6ee9b2b487ad64fdd291c3d31d9",
+          "afterPromptHash": "24a9a948d6573dedc950c9a0cb6c5a4f49343c820a96f70666e50d0539195843"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[3]",
+          "label": "Felt Slippers on White",
+          "slug": "felt-slippers-on-white",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow, ready for a store product page.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow, ready for a store product page.",
+          "beforePromptHash": "752280ec19826d955e3d4044eadee6d0dbd80448964b414358361a21efab05c0",
+          "afterPromptHash": "3036f160c2ad34f9cabe646cbdac781700b533f0a82a592e6301b893be6f6090"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[4]",
+          "label": "Jar on white for catalog match",
+          "slug": "jar-on-white-for-catalog-match",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the glass storage jar on a pure white background with a soft contact shadow and consistent centered framing for a catalog.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape, color and label area exactly. Place the glass storage jar on a pure white background with a soft contact shadow and consistent centered framing for a catalog.",
+          "beforePromptHash": "986e3d28ee9a1ccdadc8631b5ce4a099488fb11485ab2438825a09c545193f1f",
+          "afterPromptHash": "a8ea8f3446d93e69d19b5c7a6e40cec2ddd2f1172dc6dd4f5e9e53f6e4431272"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[5]",
+          "label": "Terracotta Planter on White",
+          "slug": "terracotta-planter-on-white",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow and consistent centered framing for a catalog.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded photo as the product and keep its shape and color exactly. Place it on a pure white background with a soft contact shadow and consistent centered framing for a catalog.",
+          "beforePromptHash": "9f7585a7c33a9daaf34daf40d6705b2ad64504c4173c0b4bef7d6a9917aaae6f",
+          "afterPromptHash": "7d9bc16183a5dcbc743179d355b2dc04c3617823678cba777337a33b1a1c30d5"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[6]",
+          "label": "Steel bottle on white",
+          "slug": "steel-bottle-on-white",
+          "kind": "photo",
+          "beforePrompt": "Recreate the steel water bottle photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the steel water bottle photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "f1525566e3178883e2e764c7b0f4f3bfe0a8224957951be45382d72b89d36185",
+          "afterPromptHash": "0788e51183f1f8200685a740f984dee2cd248143a1a3309a33f5958e8c867ce1"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[7]",
+          "label": "Sage soap dispenser on white",
+          "slug": "sage-soap-dispenser-on-white",
+          "kind": "photo",
+          "beforePrompt": "Recreate the sage ceramic soap dispenser photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the sage ceramic soap dispenser photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "9f190baee20c556519ffe0bd7b557659a38be861010945b3b0088d2975ff0a97",
+          "afterPromptHash": "867331c3823a27553e6040a53e9b0f2abbb332f261a016bc024d9ee62818ebaf"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[8]",
+          "label": "Wooden toy train on white",
+          "slug": "wooden-toy-train-on-white",
+          "kind": "photo",
+          "beforePrompt": "Recreate the wooden toy train photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the wooden toy train photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "6b36098fbc96640afbf8e7b0991ed11c446b1326d1099bf9ed2caba2eeaadfef",
+          "afterPromptHash": "fbcb6fd7b6b2d23096f794644258a2a75afc21728a0e1a2cb06c7c7d34bfaf8f"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_v2_occ_holidays",
+      "slug": "/occasions/holidays",
+      "beforeContentHash": "88e271542bb1b8beb6dfdded91b84f2cfa90c2c71bf52e0253f114a5607d54bc",
+      "afterContentHash": "a0ea4abd32e77fc847c8824e9282ca84f06a2f644790f49afad3c6f9dea421d1",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[0]",
+          "label": "Lipstick Gift Reveal",
+          "slug": "lipstick-gift-reveal",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded product photo as the product. Adult hands reveal it from cream tissue beside evergreen branches, with clear space for the holiday offer added after download. No text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded product photo as the product. Adult hands reveal it from cream tissue beside evergreen branches, with clear space for the holiday offer added after download. No text or logos.",
+          "beforePromptHash": "44f800c680cc5539ec33716f3eafb198802ae7fb6c2f5e15e79d649665df3947",
+          "afterPromptHash": "13bd6285156bc780b8dfecb66f70628357cb97400bb2d89ae18ac67aceb89d02"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[1]",
+          "label": "Seasonal Product Use",
+          "slug": "seasonal-product-use",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded product photo as the product. An adult hand uses it beside a wrapped gift in warm window light, with clear space for the shipping cutoff added after download. No text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded product photo as the product. An adult hand uses it beside a wrapped gift in warm window light, with clear space for the shipping cutoff added after download. No text or logos.",
+          "beforePromptHash": "345a59e0c42fbaf1f0a47be5b849c4c31183c377b36eefcc06c1cadcf76095a5",
+          "afterPromptHash": "2844f7425e0cabd6f9559b881204e4336b9dfcd9eab0b34739ed4a4b726f5ba8"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[2]",
+          "label": "Gift-Guide Product Pack",
+          "slug": "gift-guide-product-pack",
+          "kind": "photo",
+          "beforePrompt": "Adult hands hold a wrapped parcel beside a plain candle jar by a snowy window.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Adult hands hold a wrapped parcel beside a plain candle jar by a snowy window.",
+          "beforePromptHash": "5dfa2bee23804f011cd6d4f9923fb2fc5b53c650104f41124679d7b236eb4cea",
+          "afterPromptHash": "5915457fdc8f0a1bada5861fa985bcbac0f7f9232b4622c4ceef7a2be492500f"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_v2_occ_black_friday",
+      "slug": "/occasions/black-friday",
+      "beforeContentHash": "05bfb3fab243b666cb735e5c272fd360b94059e6ce490379fdbf59848de03320",
+      "afterContentHash": "3d440e6e7f32bee2979274da5af955cac98b4629aa293eace67404d9a737a174",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[0]",
+          "label": "Gift Reveal Product Bundle",
+          "slug": "gift-reveal-product-bundle",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded product photo as the product. Adult hands reveal it from cream tissue in a kraft gift box, warm neutral light, with clear space for the Black Friday offer added after download. No text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded product photo as the product. Adult hands reveal it from cream tissue in a kraft gift box, warm neutral light, with clear space for the Black Friday offer added after download. No text or logos.",
+          "beforePromptHash": "539fb94458977b1ee5f32c4307c03e6a29bccda8f3cce9d5d0a35f2d34443540",
+          "afterPromptHash": "9a90dafd6df3c7cb0a0efa56e49fc0360e65464df31b82aedaee74b8b5bb820a"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[1]",
+          "label": "Deal-Day Product Demo",
+          "slug": "deal-day-product-demo",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded product photo as the product. An adult hand demonstrates it smoothing a folded shirt in warm sale-season light, with clear space for the Black Friday offer added after download. No text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded product photo as the product. An adult hand demonstrates it smoothing a folded shirt in warm sale-season light, with clear space for the Black Friday offer added after download. No text or logos.",
+          "beforePromptHash": "1af53963c8783f8d52804ace971a71752f95eaedce2156e766b0fa6a249a3d8a",
+          "afterPromptHash": "05b64dccd21f3cd936e3a6f685a1282342ac933440951261d7dfe2e98f399b97"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[2]",
+          "label": "Phone-First Sale Post",
+          "slug": "phone-first-sale-post",
+          "kind": "photo",
+          "beforePrompt": "Use the uploaded product photo as the product. An adult hand holds it beside a plain parcel in a vertical feed composition, with clear space for the Black Friday offer added after download. No text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use the uploaded product photo as the product. An adult hand holds it beside a plain parcel in a vertical feed composition, with clear space for the Black Friday offer added after download. No text or logos.",
+          "beforePromptHash": "b929147cb37b3c7e6b82f43d0e80cfe361b008df350d9eb253cf96bd77934ec0",
+          "afterPromptHash": "02e0b7255b8c06b2826a9a7e2395c1cf29ff233db0cb83365ee844288e69230f"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_v2_occ_sale_discount",
+      "slug": "/occasions/sale-discount",
+      "beforeContentHash": "898af28c099548cce0dfe7aaef89dc5f2000566555ae49858e4c35894795860b",
+      "afterContentHash": "317705532e043a3387c53844382a6bd67bc073934ea9e4be4de150731e99321b",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[0]",
+          "label": "Offer-ready product view",
+          "slug": "offer-ready-product-view",
+          "kind": "photo",
+          "beforePrompt": "Create an offer-ready sale photo from my uploaded product image: show a plain denim jacket on a hanger against a clean wall with generous empty space on the left for later offer details, no words, numbers, prices, discount symbols, labels or watermark.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create an offer-ready sale photo from my uploaded product image: show a plain denim jacket on a hanger against a clean wall with generous empty space on the left for later offer details, no words, numbers, prices, discount symbols, labels or watermark.",
+          "beforePromptHash": "092942077dc55d383e8cbadc7f43125f9ba149d852d93585c823cf0924b8d877",
+          "afterPromptHash": "dd5403de2616fcf70499e41adc1d04248c4b738631da86cf8ea57c4e9b22d8b5"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[1]",
+          "label": "Product-in-use sale scene",
+          "slug": "product-in-use-sale-scene",
+          "kind": "photo",
+          "beforePrompt": "Create a product-in-use sale scene from my uploaded product image: show a hand applying a small amount of cream from a plain jar on a warm bathroom counter, preserve the jar, no words, numbers, prices, discount symbols, labels or watermark.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create a product-in-use sale scene from my uploaded product image: show a hand applying a small amount of cream from a plain jar on a warm bathroom counter, preserve the jar, no words, numbers, prices, discount symbols, labels or watermark.",
+          "beforePromptHash": "51860ce51606e4099c69b11f10d183ec9ab19965400443f1789d4ee7c07f78d0",
+          "afterPromptHash": "de777adfddd80a21609c4209acfb045b1ac481a00a6d9771fdcdc33d23ac8869"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[2]",
+          "label": "Short sale clip opening",
+          "slug": "short-sale-clip-opening",
+          "kind": "photo",
+          "beforePrompt": "Create the opening frame for a short sale ad from my uploaded product image: show a plain brass desk lamp switched on at a tidy home office with clear empty space for the offer layer, no words, numbers, prices, discount symbols, labels or watermark.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create the opening frame for a short sale ad from my uploaded product image: show a plain brass desk lamp switched on at a tidy home office with clear empty space for the offer layer, no words, numbers, prices, discount symbols, labels or watermark.",
+          "beforePromptHash": "b233e619298758db814a3bc430af10812cd44ce99965ecb2c065273274e1601f",
+          "afterPromptHash": "596bf1afc5c61a6762262694f1868565e6d8b61e809a7e04c56b839b8e56b9e4"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[3]",
+          "label": "Tea bundle unbox scene",
+          "slug": "tea-bundle-unbox-scene",
+          "kind": "photo",
+          "beforePrompt": "Create an unbox sale scene from my uploaded product photo: adult hands arrange a plain travel mug and tea pouch on a bright kitchen counter, preserve both products, no words, prices, discount symbols or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create an unbox sale scene from my uploaded product photo: adult hands arrange a plain travel mug and tea pouch on a bright kitchen counter, preserve both products, no words, prices, discount symbols or logos.",
+          "beforePromptHash": "6c1046ef16648cf86db2aa8c3ac1ba4439a760767fa9efa15c77e1392f003690",
+          "afterPromptHash": "ef3b5dc15b254e92fc71c04716449b7c621bbe3f70270cca0bb55664940891a8"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[4]",
+          "label": "Picnic blanket in use",
+          "slug": "picnic-blanket-in-use",
+          "kind": "photo",
+          "beforePrompt": "Create a product-in-use sale scene from my uploaded product photo: adult hands fold a plain checked picnic blanket beside a basket in a sunny park, leave open space for later offer details, no words, prices or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create a product-in-use sale scene from my uploaded product photo: adult hands fold a plain checked picnic blanket beside a basket in a sunny park, leave open space for later offer details, no words, prices or logos.",
+          "beforePromptHash": "69ab2c3acad94178c690230be4b97075970fcd9ff509365fe051c8e281e37829",
+          "afterPromptHash": "6ad187d86eecb4c6683a7ad98c37dac41fbe3eb934cb36965e8cc592e9904e13"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.workspaceCases[5]",
+          "label": "Organizer review scene",
+          "slug": "organizer-review-scene",
+          "kind": "photo",
+          "beforePrompt": "Create an offer-ready review scene from my uploaded product photo: an adult presents a plain travel organizer bundle on a bed, preserve the products and leave open space for later offer details, no words, prices or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Create an offer-ready review scene from my uploaded product photo: an adult presents a plain travel organizer bundle on a bed, preserve the products and leave open space for later offer details, no words, prices or logos.",
+          "beforePromptHash": "9457cf583e2975cf6fd7807dce973e6d9a2fae79e32735855c58af4bc5600c6c",
+          "afterPromptHash": "d55c5968244a66c692782f17f7c858bd515a3b3e966ea28bb8667c6d949ff0c1"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_colorway_variations",
+      "slug": "/ai-image-generation/colorway-variations",
+      "beforeContentHash": "cd4ce8481574c652123ff792c68297cd8cc25da54b5b5daa3a0d5f73f9459c47",
+      "afterContentHash": "0fcee3ac4efa9fc822aefcac94cdd50e89aa4161fa4b0f7d7e75b3c2ffcb959a",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Color Variants",
+          "slug": "color-variants",
+          "kind": "photo",
+          "beforePrompt": "Place the uploaded dispenser on a clean white surface with its shade unchanged.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Place the uploaded dispenser on a clean white surface with its shade unchanged.",
+          "beforePromptHash": "514cfe5a4739229e28b9d4f7c0b7b77518344fba5ac190b98cce78a3b749b1a8",
+          "afterPromptHash": "4fb8107d3512553d9469ed5445d139bc3727f898575ee9ca1e3cffaa04ba7343"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Color Variants",
+          "slug": "color-variants",
+          "kind": "photo",
+          "beforePrompt": "Place the uploaded dispenser on a clean white surface with its shade unchanged.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Place the uploaded dispenser on a clean white surface with its shade unchanged.",
+          "beforePromptHash": "514cfe5a4739229e28b9d4f7c0b7b77518344fba5ac190b98cce78a3b749b1a8",
+          "afterPromptHash": "4fb8107d3512553d9469ed5445d139bc3727f898575ee9ca1e3cffaa04ba7343"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_jewelry_positioning",
+      "slug": "/ai-image-generation/jewelry-positioning",
+      "beforeContentHash": "5c119dc53fe76c5869a0c235af7cc34dc30c3bb950caa5472c8a3f9d495a1397",
+      "afterContentHash": "c52bd66aa783fa74fd81efb285973a709e220d02f2302bc4405e7e83fc3f476d",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Jewelry On Model",
+          "slug": "jewelry-on-model",
+          "kind": "photo",
+          "beforePrompt": "Show an adult wearing the silver necklace at the collarbone, with a light touch on the chain so the size is easy to judge. Keep the pendant and chain visible, in soft window light.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show an adult wearing the silver necklace at the collarbone, with a light touch on the chain so the size is easy to judge. Keep the pendant and chain visible, in soft window light.",
+          "beforePromptHash": "43608f0595fdc390f06bb88a9b17855c408a7ab5c32d8ad935bf7139205f9669",
+          "afterPromptHash": "a6e529f6ab06c04c74a215e2de0e7ec3b74e9a8dc06138d89fb5c925c845f60a"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Jewelry On Model",
+          "slug": "jewelry-on-model",
+          "kind": "photo",
+          "beforePrompt": "Show an adult wearing the silver necklace at the collarbone, with a light touch on the chain so the size is easy to judge. Keep the pendant and chain visible, in soft window light.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Show an adult wearing the silver necklace at the collarbone, with a light touch on the chain so the size is easy to judge. Keep the pendant and chain visible, in soft window light.",
+          "beforePromptHash": "43608f0595fdc390f06bb88a9b17855c408a7ab5c32d8ad935bf7139205f9669",
+          "afterPromptHash": "a6e529f6ab06c04c74a215e2de0e7ec3b74e9a8dc06138d89fb5c925c845f60a"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_on_model_generation",
+      "slug": "/ai-image-generation/model-photos",
+      "beforeContentHash": "a4a69030baf9734f22731cc2d8d25eaf9326f5c414c7df52baacb6d88bb069e5",
+      "afterContentHash": "d6c527fcfede35327fe725d48fd42becfede9fcbfe1620335682bbef63e00ebf",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Charcoal sweatshirt, plain studio",
+          "slug": "charcoal-sweatshirt-plain-studio",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded plain charcoal sweatshirt as the exact garment reference. Show it on an adult model with short straight gray hair in a clean neutral studio; preserve the garment shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded plain charcoal sweatshirt as the exact garment reference. Show it on an adult model with short straight gray hair in a clean neutral studio; preserve the garment shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "80059853113255722f61e22e172b217e3c64ecf08d008369436836a240a0782d",
+          "afterPromptHash": "9300dd7b92c4273f931c0e916d7a614df1f824fa4b249021835962cb60892c7f"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[1]",
+          "label": "Cream blouse in a studio",
+          "slug": "cream-blouse-in-a-studio",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model in a clean neutral studio; preserve the garment shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model in a clean neutral studio; preserve the garment shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "cc8274dcdc4d2a8851ab41f578abdd20221edf71ea469372cf7db4ebae1eed3f",
+          "afterPromptHash": "1b81390152098973537b2eec3733adfc7dbea9e4d4afd8e3631b58f4f875e26b"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[2]",
+          "label": "Blue denim jacket, city sidewalk",
+          "slug": "blue-denim-jacket-city-sidewalk",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded plain blue denim jacket as the exact garment reference. Show it on an adult model with a short straight bob walking on a quiet city sidewalk; preserve the jacket shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded plain blue denim jacket as the exact garment reference. Show it on an adult model with a short straight bob walking on a quiet city sidewalk; preserve the jacket shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "db07f7cdaf8c94de6894283cf645d6a8924fe08bff9727c26bc314e299c8e1af",
+          "afterPromptHash": "26765cac1c5facdc533f956c45ba5a67f66190bb3be9dd86f2086ad7fc1c2bab"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[3]",
+          "label": "Camel coat on a sidewalk",
+          "slug": "camel-coat-on-a-sidewalk",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model on a city sidewalk; preserve the garment shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model on a city sidewalk; preserve the garment shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "adf94a4f2adbb588fedb81bed0a5a4c1ab86f787097cb3df6f21cf27c2655775",
+          "afterPromptHash": "cbb9b3c10d8c07a14b0fef6dd54ce6fb21e3cdde3595b8010328ce79f60fba1e"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[4]",
+          "label": "Olive overshirt, sunset terrace",
+          "slug": "olive-overshirt-sunset-terrace",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded plain olive overshirt as the exact garment reference. Show it on an adult model with a tight bun on a quiet terrace at sunset; preserve the overshirt shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded plain olive overshirt as the exact garment reference. Show it on an adult model with a tight bun on a quiet terrace at sunset; preserve the overshirt shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "d1a1ff7d71beb5f0c9277d547681bb5b891ba742b464f39c12b67881c70d5d58",
+          "afterPromptHash": "286e08bf5d3f63a33e4851ba0a2769be503fc07712a3028b3c7cbff703f87484"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[5]",
+          "label": "Linen suit on a terrace",
+          "slug": "linen-suit-on-a-terrace",
+          "kind": "photo",
+          "beforePrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model on a sunny terrace; preserve the garment shape and color, full face visible, no text or logos.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Use my uploaded garment photo as the exact reference. Show it on an adult model on a sunny terrace; preserve the garment shape and color, full face visible, no text or logos.",
+          "beforePromptHash": "6bbe4d5ffb8cc5abc1d2ffdaee960ae98c6ed87039bdc09ec70044232ed05fa0",
+          "afterPromptHash": "030b2ae3b1177f75436103e6f83b1b2db03e1be8c0e335967c2d3fca17597305"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[6]",
+          "label": "Camel coat on a city walk",
+          "slug": "camel-coat-on-a-city-walk",
+          "kind": "photo",
+          "beforePrompt": "Recreate the camel wool coat photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the camel wool coat photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "2193ee083d55f0de8b017a614e5089ae3d977569b9da544a22a28480fc2403fc",
+          "afterPromptHash": "39b61e8b5bd43fc3ac7fd9e2c25d194033113ec5691051f3aad2cafed2123e81"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[7]",
+          "label": "Crossbody Try-On: fabric messenger bag",
+          "slug": "crossbody-try-on-fabric-messenger-bag",
+          "kind": "photo",
+          "beforePrompt": "Recreate the fabric messenger bag photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the fabric messenger bag photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "9550f5657f9513978a97c2ac13cc324c530b67ea9e3e036077245c823e690d08",
+          "afterPromptHash": "1aa61e13c38e1da32ba5f40ee8843f03307dfcda0edd597866e19bbaeb63cc3f"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[8]",
+          "label": "Jewelry Try-On: layered gold necklaces",
+          "slug": "jewelry-try-on-layered-gold-necklaces",
+          "kind": "photo",
+          "beforePrompt": "Recreate the layered gold necklaces photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Recreate the layered gold necklaces photo: use my uploaded product image and keep the product, its shape and colors exactly, with the same framing and setting.",
+          "beforePromptHash": "4d61acfdbd91dd372a587fc45669b8b0f226643fb5f407b05a625fea7a9ef7b1",
+          "afterPromptHash": "7c6e25eaaa80e5a7b308a88837bce1f7615d6015508136f6a6e61fe3f3b87b90"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_packaging_mockup",
+      "slug": "/ai-image-generation/packaging-mockup",
+      "beforeContentHash": "21079c152a4edb8d54a0220183198b9320eafd165f060b150bc0b5822e9dfb87",
+      "afterContentHash": "54b2cf340195274a9c74ad7b584ce9e547b9171b8fbcf60535892bc4340f871a",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Packaging Preview",
+          "slug": "packaging-preview",
+          "kind": "photo",
+          "beforePrompt": "A plain paper coffee pouch sits on a cafe counter with the front panel facing forward.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A plain paper coffee pouch sits on a cafe counter with the front panel facing forward.",
+          "beforePromptHash": "0da28fb3ba4b774a39ed5d505f348f7a6443c332541638c28449506a70f29f8b",
+          "afterPromptHash": "b34bff81662a64e993a96ae27e8e480b2e068a197281fb23d6f4c2fd3132b33a"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Packaging Preview",
+          "slug": "packaging-preview",
+          "kind": "photo",
+          "beforePrompt": "A plain paper coffee pouch sits on a cafe counter with the front panel facing forward.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "A plain paper coffee pouch sits on a cafe counter with the front panel facing forward.",
+          "beforePromptHash": "0da28fb3ba4b774a39ed5d505f348f7a6443c332541638c28449506a70f29f8b",
+          "afterPromptHash": "b34bff81662a64e993a96ae27e8e480b2e068a197281fb23d6f4c2fd3132b33a"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_packshot_multi_angle",
+      "slug": "/ai-image-generation/packshot-multi-angle",
+      "beforeContentHash": "b3949d7812fde2fdafa58860466b3e46ae462355699d85c7c99f404ad92db4e5",
+      "afterContentHash": "2121de920c3127ac6bdee083f141e92fb8d0397a6c7e7737d961c1fc1011817c",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Every Angle",
+          "slug": "every-angle",
+          "kind": "photo",
+          "beforePrompt": "Front and back of the speaker on one plain background, with the port left as it was photographed.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Front and back of the speaker on one plain background, with the port left as it was photographed.",
+          "beforePromptHash": "becb07d85f82dad6d720b50eabb2337999b33ee8c7d272819a1e92f1f94f356c",
+          "afterPromptHash": "9c4ce2c32702aba2ee4ca9d33b64a8aae39cf22437d84fffe88559d9761d760d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Every Angle",
+          "slug": "every-angle",
+          "kind": "photo",
+          "beforePrompt": "Front and back of the speaker on one plain background, with the port left as it was photographed.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Front and back of the speaker on one plain background, with the port left as it was photographed.",
+          "beforePromptHash": "becb07d85f82dad6d720b50eabb2337999b33ee8c7d272819a1e92f1f94f356c",
+          "afterPromptHash": "9c4ce2c32702aba2ee4ca9d33b64a8aae39cf22437d84fffe88559d9761d760d"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_professional_headshot",
+      "slug": "/ai-image-generation/professional-headshot",
+      "beforeContentHash": "f6b34c95c4d7e5554c78bdc841eeeadbafe10e5a9ef196c001a03be0a6aac719",
+      "afterContentHash": "c19a0754c80271e7dbb9f20119d8faef8f5c0177b38f33383aa001bf8bf368e2",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Team Headshots",
+          "slug": "team-headshots",
+          "kind": "photo",
+          "beforePrompt": "Make a square portrait of the uploaded person, on a soft gray background, with even light.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Make a square portrait of the uploaded person, on a soft gray background, with even light.",
+          "beforePromptHash": "3291fffbbfe7ec4784bda5bb6c7c22c8ddd58fe9d27005d7ab8f0f7ce9d3e7ac",
+          "afterPromptHash": "fb64010597a7ac9c67bc44efb952674ffee0f6a8611114a37278204de9713e41"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Team Headshots",
+          "slug": "team-headshots",
+          "kind": "photo",
+          "beforePrompt": "Make a square portrait of the uploaded person, on a soft gray background, with even light.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Make a square portrait of the uploaded person, on a soft gray background, with even light.",
+          "beforePromptHash": "3291fffbbfe7ec4784bda5bb6c7c22c8ddd58fe9d27005d7ab8f0f7ce9d3e7ac",
+          "afterPromptHash": "fb64010597a7ac9c67bc44efb952674ffee0f6a8611114a37278204de9713e41"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_sale_campaign_key_visual",
+      "slug": "/ai-image-generation/sale-campaign-key-visual",
+      "beforeContentHash": "2174b19e634697b56b1e5efb15a7711c0cf9342a805011d0a14c009b66573035",
+      "afterContentHash": "9eabe024f85f7bc5cc8a30c7b3bb1e54be30ff64138fe98af29beef904e9c21c",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Sale Banner",
+          "slug": "sale-banner",
+          "kind": "photo",
+          "beforePrompt": "Place the suitcase in a seasonal scene with an empty area beside it for an offer added later.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Place the suitcase in a seasonal scene with an empty area beside it for an offer added later.",
+          "beforePromptHash": "1ed510ad14e2bf1cf2f94b48455aefbcaf4794c930e7fa7c57df10b13be399ca",
+          "afterPromptHash": "5693a4d93ef5f4bee152db28b33fb036d43740b08e1b138ba9ef0ae6795a0282"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Sale Banner",
+          "slug": "sale-banner",
+          "kind": "photo",
+          "beforePrompt": "Place the suitcase in a seasonal scene with an empty area beside it for an offer added later.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "Place the suitcase in a seasonal scene with an empty area beside it for an offer added later.",
+          "beforePromptHash": "1ed510ad14e2bf1cf2f94b48455aefbcaf4794c930e7fa7c57df10b13be399ca",
+          "afterPromptHash": "5693a4d93ef5f4bee152db28b33fb036d43740b08e1b138ba9ef0ae6795a0282"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_story_ad_vertical",
+      "slug": "/ai-image-generation/story-ad-vertical",
+      "beforeContentHash": "b5d046d0b5ecbad87e2cfd47fbee31fb4b2eb96be8c8d77112427f49d8a58d64",
+      "afterContentHash": "cd57653285887f83ab5a87f6959b0cad6daf2e578b79cd87acb09c5f257b499c",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Story Ad",
+          "slug": "story-ad",
+          "kind": "photo",
+          "beforePrompt": "An adult hand tilts the hot sauce bottle and drizzles it over a taco plate on a pale counter, with fresh chilies nearby and open space above for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "An adult hand tilts the hot sauce bottle and drizzles it over a taco plate on a pale counter, with fresh chilies nearby and open space above for a headline.",
+          "beforePromptHash": "fed21a88cb70af7fe46547ff4e062644b2e63c0150959f0cf96736c7971a8796",
+          "afterPromptHash": "096d3bec8b8be0642d4f5de6bdf448e0a338ecea64759419888c5246fb06c012"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Story Ad",
+          "slug": "story-ad",
+          "kind": "photo",
+          "beforePrompt": "An adult hand tilts the hot sauce bottle and drizzles it over a taco plate on a pale counter, with fresh chilies nearby and open space above for a headline.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "An adult hand tilts the hot sauce bottle and drizzles it over a taco plate on a pale counter, with fresh chilies nearby and open space above for a headline.",
+          "beforePromptHash": "fed21a88cb70af7fe46547ff4e062644b2e63c0150959f0cf96736c7971a8796",
+          "afterPromptHash": "096d3bec8b8be0642d4f5de6bdf448e0a338ecea64759419888c5246fb06c012"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_ugc_still_ad",
+      "slug": "/ai-image-generation/ugc-still-ad",
+      "beforeContentHash": "36b4b78ae105b1cbdf5c1ead56ecd531d3cebc953349218dd8452e83d69e54d2",
+      "afterContentHash": "4a5334235cae36e7793fb9602c163c5ea9c4aa20e9ef321da60743422a9803a1",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Creator-Style Photo",
+          "slug": "creator-style-photo",
+          "kind": "photo",
+          "beforePrompt": "The bottle sits in a quiet corner after a workout, with a light curl of condensation and the whole bottle easy to see.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "The bottle sits in a quiet corner after a workout, with a light curl of condensation and the whole bottle easy to see.",
+          "beforePromptHash": "949e9df973a68c764c81e749c809b82e93d1637ebaf5c782f836e37b0d36a0ee",
+          "afterPromptHash": "1c76bae9392fbf6433785034cf85aa3c1a6566456be65122b19650203a6f717d"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Creator-Style Photo",
+          "slug": "creator-style-photo",
+          "kind": "photo",
+          "beforePrompt": "The bottle sits in a quiet corner after a workout, with a light curl of condensation and the whole bottle easy to see.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "The bottle sits in a quiet corner after a workout, with a light curl of condensation and the whole bottle easy to see.",
+          "beforePromptHash": "949e9df973a68c764c81e749c809b82e93d1637ebaf5c782f836e37b0d36a0ee",
+          "afterPromptHash": "1c76bae9392fbf6433785034cf85aa3c1a6566456be65122b19650203a6f717d"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_image_theme_virtual_try_on",
+      "slug": "/ai-image-generation/virtual-try-on",
+      "beforeContentHash": "14b0aafc85060f719b18861bcd2bf59d9d13481255fdc0655707f6ff0815f776",
+      "afterContentHash": "654321e5d9cb2d76921941f8dc800a30e0609b456b3c25926bf7955f61fa919b",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.templateDefinition.card",
+          "label": "Clothing Try-On",
+          "slug": "clothing-try-on",
+          "kind": "photo",
+          "beforePrompt": "An adult wears the garment in soft daylight, with the collar, sleeves, pockets, and hem still in frame.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "An adult wears the garment in soft daylight, with the collar, sleeves, pockets, and hem still in frame.",
+          "beforePromptHash": "47e3c3219ff93e4a14f9d565c810e7766afe116fa012188985ba71fa25cdac67",
+          "afterPromptHash": "e682afd4a72e97d9cbc328b0761f41c9ed480de3e5c7d253b11cd8d28b553a16"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.visual.picker.cards[0]",
+          "label": "Clothing Try-On",
+          "slug": "clothing-try-on",
+          "kind": "photo",
+          "beforePrompt": "An adult wears the garment in soft daylight, with the collar, sleeves, pockets, and hem still in frame.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "An adult wears the garment in soft daylight, with the collar, sleeves, pockets, and hem still in frame.",
+          "beforePromptHash": "47e3c3219ff93e4a14f9d565c810e7766afe116fa012188985ba71fa25cdac67",
+          "afterPromptHash": "e682afd4a72e97d9cbc328b0761f41c9ed480de3e5c7d253b11cd8d28b553a16"
+        }
+      ]
+    },
+    {
+      "pageId": "aidreamcapes_mirror_page_bf80d4528b76f1ef",
+      "slug": "/ai-video-generation/product-video",
+      "beforeContentHash": "b2ad1b11e21f19939ae086ee09f1149862975c05ec42e100fb841a85b9eff684",
+      "afterContentHash": "cc0b8a5f771c8d67e5869436613a3a62ffccc37ab740dd81fd899fd2a3007bda",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[0]",
+          "label": "Orange Glass Ring Lamp Glow",
+          "slug": "orange-glass-ring-lamp-glow",
+          "kind": "video",
+          "beforePrompt": "15 seconds, 9:16 vertical, realistic handheld phone UGC. A single 12-inch round orange glass ring lamp with a glossy translucent shell and a rear cord rests on a dark wood sideboard in a softly lit room. Keep the ring shape, orange glass, gloss, rear cord and single-lamp quantity identical in every shot; never add a second lamp or change the design. Same adult demonstrator in cream sleeves, cool dusk light from the right, cabinet-height table scene.\n\n00-03 s At cabinet height, establish the unlit ring flat on the surface. Left hand rests beside it, right hand reaches behind the lower housing toward the rear cord area. Voiceover \"This corner felt a little flat.\"\n\n03-07 s Drop lower on the same side, matching the same hands. Slide the switch by the rear cord exit; the orange light comes on, base and cord fixed, exposure locked. No dialogue.\n\n07-12 s Cut to a three-quarter medium close-up with the lit ring and both hands in place. Withdraw the hands to reveal the warm spill on the wall and table. Voiceover \"That orange glow is the whole point.\"\n\n12-15 s Hold the glowing ring from the same angle, ending on two seconds of room tone. No dialogue.\n\nUse a natural English pace. Sync action sounds to contact and leave audible gaps. Keep music low. No captions, overlays, price stickers, watermark or end card.\n\nUse Image 1 as the reference image and keep its appearance consistent.",
+          "afterPrompt": "15 seconds, 9:16 vertical, realistic handheld phone UGC. A single 12-inch round orange glass ring lamp with a glossy translucent shell and a rear cord rests on a dark wood sideboard in a softly lit room. Keep the ring shape, orange glass, gloss, rear cord and single-lamp quantity identical in every shot; never add a second lamp or change the design. Same adult demonstrator in cream sleeves, cool dusk light from the right, cabinet-height table scene.\n\n00-03 s At cabinet height, establish the unlit ring flat on the surface. Left hand rests beside it, right hand reaches behind the lower housing toward the rear cord area. Voiceover \"This corner felt a little flat.\"\n\n03-07 s Drop lower on the same side, matching the same hands. Slide the switch by the rear cord exit; the orange light comes on, base and cord fixed, exposure locked. No dialogue.\n\n07-12 s Cut to a three-quarter medium close-up with the lit ring and both hands in place. Withdraw the hands to reveal the warm spill on the wall and table. Voiceover \"That orange glow is the whole point.\"\n\n12-15 s Hold the glowing ring from the same angle, ending on two seconds of room tone. No dialogue.\n\nUse a natural English pace. Sync action sounds to contact and leave audible gaps. Keep music low. No captions, overlays, price stickers, watermark or end card.",
+          "beforePromptHash": "49be985019bcffc10f9645a33a54be0dedb151811c3b0d6f6265d59d8a581d75",
+          "afterPromptHash": "6711e6c4e945295ef268bb70a478deeef2fb84392eea1d64edf7fdc99b3c080d"
+        }
+      ]
+    },
+    {
+      "pageId": "site_aidreamcapes_home",
+      "slug": "/",
+      "beforeContentHash": "e741236cdfa18a9b423a7f329e2c673bd7ebdbed73ddee24c88e8ba682e966d2",
+      "afterContentHash": "f04494e53d1a5f24ed1a2cb1ac23deb13f148f9ef255be0700bfc9a84632705b",
+      "operations": [
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[0]",
+          "label": "Pink Serum Dropper for a Vanity Routine",
+          "slug": "pink-serum-dropper-routine",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; product/vanity reference (Image 1) + identity reference, non-first-frame mode. Soft natural skincare demo on a sunlit vanity: a pink glass dropper bottle beside a pink cream jar. The presenter explains the dropper format (\"A dropper lets you apply this serum a little at a time\"), draws one drop onto her fingertip, presses it gently onto her cheek, and closes with a routine recommendation. Lip-synced natural English female voice; hand and skin close-ups stay silent; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; product/vanity + identity reference, non-first-frame mode. Soft natural skincare demo on a sunlit vanity: a pink glass dropper bottle beside a pink cream jar. The presenter explains the dropper format (\"A dropper lets you apply this serum a little at a time\"), draws one drop onto her fingertip, presses it gently onto her cheek, and closes with a routine recommendation. Lip-synced natural English female voice; hand and skin close-ups stay silent; no background music.",
+          "beforePromptHash": "e6f9158a53debdf0d9334a2f8ca024c3222bf93029abaf73833497c2b2a15eb2",
+          "afterPromptHash": "3da7d4bc60f9f95f61fd5dbf754250979db188512cd0396513ed5c78716e0188"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[1]",
+          "label": "Matcha Whisk Morning Drink Tutorial",
+          "slug": "matcha-whisk-morning-ugc",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product reference (Image 1) + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink — start with matcha and water, whisk, then combine with milk — with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; phone-shot UGC framing, product + identity reference, non-first-frame mode. Bright home kitchen: matcha tin, bowl, bamboo whisk and milk. She walks through a homemade matcha drink — start with matcha and water, whisk, then combine with milk — with hard-cut omissions for tool handling (\"For a matcha drink at home, start with matcha and water\"). Lip-synced natural English female voice; realistic UGC texture; no added branding.",
+          "beforePromptHash": "4dec48504003a02eee557ca58e8981f20fd449618e01cbdca2b28bb9ea333c86",
+          "afterPromptHash": "5e434b819391e4e0e36cb40f22e9e6e997d3b3c8c5a6a47e29bf9bf2aa98dc4a"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[2]",
+          "label": "Phone Stand Speaker Desk Demo",
+          "slug": "phone-stand-speaker-desk",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; product reference (Image 1) + identity reference, non-first-frame mode. Real desk e-commerce ad for a phone stand with built-in speaker: she places the phone into the cradle (\"The cradle keeps your phone upright, and the built-in speaker plays your audio\"), the speaker plays a prepared sample clip, and the light ring holds a steady glow. Lip-synced natural English female voice; contact sounds only in close-ups; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; product + identity reference, non-first-frame mode. Real desk e-commerce ad for a phone stand with built-in speaker: she places the phone into the cradle (\"The cradle keeps your phone upright, and the built-in speaker plays your audio\"), the speaker plays a prepared sample clip, and the light ring holds a steady glow. Lip-synced natural English female voice; contact sounds only in close-ups; no background music.",
+          "beforePromptHash": "2acb55dcb75a7df576134b167f2c8b0b79b6110c8b95ba7257a4ba82136e5e74",
+          "afterPromptHash": "4ee1dc0ef077f18e7b756cc4113a7b0a61628da78c3d0ac152581aa5fcf3768f"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[3]",
+          "label": "Pickleball Paddle Court Intro",
+          "slug": "pickleball-paddle-intro",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; court/product reference (Image 1) + two identity references, non-first-frame mode. Outdoor pickleball court in natural daylight: she introduces the paddle (\"Check the grip, paddle face, and bright perforated ball before you play\"), points out the grip and face pattern, then returns one slow practice ball with a single controlled swing. Lip-synced natural English female voice; one real hit sound; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; court/product + two identity references, non-first-frame mode. Outdoor pickleball court in natural daylight: she introduces the paddle (\"Check the grip, paddle face, and bright perforated ball before you play\"), points out the grip and face pattern, then returns one slow practice ball with a single controlled swing. Lip-synced natural English female voice; one real hit sound; no background music.",
+          "beforePromptHash": "080f52a6afc4e96fe09919c38f821ba1cccd46d57ba83cea6d338b712de67795",
+          "afterPromptHash": "5b93ef4d67dd0376535e150c2a581edf00416d37fcae0e6c5084407781cd8614"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[4]",
+          "label": "Berry Citrus Drink for Iced Serve",
+          "slug": "berry-citrus-iced-drink",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; finished-drink reference (Image 1) + identity reference, non-first-frame mode. Bright bar counter: a clear cup of berry and citrus iced drink with condensation (\"A chilled fruit drink with citrus, berries, and ice, ready to serve\"). The camera glides along the cup wall past orange slices, berries and ice, then she lifts the cup to show it upright to the camera. Lip-synced natural English female voice; light ice sounds only; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; finished-drink + identity reference, non-first-frame mode. Bright bar counter: a clear cup of berry and citrus iced drink with condensation (\"A chilled fruit drink with citrus, berries, and ice, ready to serve\"). The camera glides along the cup wall past orange slices, berries and ice, then she lifts the cup to show it upright to the camera. Lip-synced natural English female voice; light ice sounds only; no background music.",
+          "beforePromptHash": "debc5b0e115beb517695dbe9ec63990302fa5f6bc1f2a34489b8a67d8c9ad320",
+          "afterPromptHash": "1e05ba28a1bea19e2575bf44edbd3b712da030b7cf665d7daad84f2cad62479f"
+        },
+        {
+          "path": "contentJson.sections.v2_main.settings.data.examples.groups[0].items[5]",
+          "label": "White Lace-Up Sneakers Doorstep Styling",
+          "slug": "white-laceup-sneaker-styling",
+          "kind": "video",
+          "beforePrompt": "Wan 3.0; 30s; 9:16; sound on; product reference (Image 1) + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") — rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
+          "afterPrompt": "Wan 3.0; 30s; 9:16; sound on; product + identity reference, non-first-frame mode. Sunlit doorstep: a white low-top lace-up sneaker shown in hand (\"A simple white sneaker pairs easily with a casual denim outfit\") — rotating to show the upper, stitching and lace structure, then worn for a few natural steps. Purchase reasons stay on the clean white look and denim pairing. Lip-synced natural English female voice; no background music.",
+          "beforePromptHash": "622d5701a2c4ab7a28a9e8a2aed213dc0bd0ce880056426381c2eb90b3848e65",
+          "afterPromptHash": "17455c381a33526919c1e45941ee68a49e9e4d3e636298b38980a39cc59ae749"
+        }
+      ]
+    }
+  ]
+}
