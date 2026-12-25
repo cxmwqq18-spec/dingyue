@@ -798,22 +798,18 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (composerTab === "AI Image") { setComposerQuote(null); return; }
     let cancelled = false;
     const timer = setTimeout(() => {
-      // Quote the model the composer actually displays (published pricing
-      // channel first) — an empty modelId would fall back to the server's
-      // priority default and show a rate the user isn't looking at.
-      const defaultFamilyChannel = catalog?.familyPickerEnabled
-        ? catalog.families?.find((family) => family.key === catalog.defaultFamilyKey)?.channels
-            .map((id) => catalog.models.find((model) => model.id === id))
-            .find((model) => model?.available)?.id
-        : undefined;
-      const quotedModelId = composerModel
-        || defaultFamilyChannel
-        || catalog?.models.find((model) => model.available && model.id === "aiprov_aivideosugc_wan1080")?.id
-        || catalog?.models.find((model) => model.available)?.id
-        || undefined;
+      // Quote the exact model/specs the composer displays. The UI falls back to
+      // the first available resolution (for example 480p) when no explicit
+      // resolution is stored yet; sending `undefined` here made the server quote
+      // 720p while the generated task used 480p.
+      const quotedOptions = homeComposerVideoOptions(catalog, composerModel, composerAspect, composerDuration, composerResolution);
+      const quotedModelId = quotedOptions.model?.id || composerModel || undefined;
+      const quotedDuration = quotedOptions.selectedDuration ?? composerDuration;
+      const quotedAspect = quotedOptions.selectedAspect ?? composerAspect;
+      const quotedResolution = quotedOptions.selectedResolution;
       request<{ quote: { available: boolean; credits?: number } }>("/generation-quote", {
         method: "POST",
-        body: JSON.stringify({ direct: true, modelId: quotedModelId, duration: composerDuration, aspect: composerAspect, resolution: composerResolution || undefined, imageInputCount: composerTab === "AI Video" ? videoReferenceUrls.length : composerProducts.length, videoInputCount: composerTab === "AI Video" ? videoReferenceFiles.length : 0, audioInputCount: composerTab === "AI Video" ? audioReferenceFiles.length : 0 })
+        body: JSON.stringify({ direct: true, modelId: quotedModelId, duration: quotedDuration, aspect: quotedAspect, resolution: quotedResolution || undefined, imageInputCount: composerTab === "AI Video" ? videoReferenceUrls.length : composerProducts.length, videoInputCount: composerTab === "AI Video" ? videoReferenceFiles.length : 0, audioInputCount: composerTab === "AI Video" ? audioReferenceFiles.length : 0 })
       }).then((result) => { if (!cancelled) setComposerQuote(result.quote); }).catch(() => { if (!cancelled) setComposerQuote(null); });
     }, 400);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -1714,13 +1710,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       });
       if (castLooks.some(Boolean)) input.castActorLookIds = castLooks;
     }
-    input.options.duration = preset?.duration ?? composerDuration; input.options.aspect = preset?.aspect ?? composerAspect;
-    const resolution = preset?.resolution ?? composerResolution;
+    const effectiveOptions = homeComposerVideoOptions(catalog, preset?.modelId ?? composerModel, preset?.aspect ?? composerAspect, preset?.duration ?? composerDuration, preset?.resolution ?? composerResolution);
+    input.options.duration = preset?.duration ?? effectiveOptions.selectedDuration ?? composerDuration;
+    input.options.aspect = preset?.aspect ?? effectiveOptions.selectedAspect ?? composerAspect;
+    const resolution = preset?.resolution ?? effectiveOptions.selectedResolution ?? composerResolution;
     if (resolution) input.options.resolution = resolution;
     if (preset?.referenceVideos?.length) input.referenceVideos = preset.referenceVideos;
     if (preset?.referenceAudios?.length) input.referenceAudios = preset.referenceAudios;
     input.options.subtitle = selected.needsActor && Boolean(catalog?.subtitles?.available);
-    const modelId = preset?.modelId ?? composerModel;
+    const modelId = preset?.modelId ?? (composerModel || effectiveOptions.model?.id);
     if (modelId) input.modelId = modelId;
     const imageField = selected.sections.flatMap((section) => section.fields).find((field) => field.type === "images" && field.required);
     const referenceUrls = preset?.referenceUrls ?? composerProducts.map((asset) => asset.previewUrl);
