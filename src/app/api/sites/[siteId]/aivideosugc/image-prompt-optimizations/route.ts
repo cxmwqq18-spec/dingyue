@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { AsyncJobRollingLimitError, createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
+import { createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
 import { workspaceFailure, jsonBody } from "@/lib/aidreamcapes-workspace/api";
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
@@ -17,8 +17,9 @@ import { findStaticAdPromptSkill } from "@/lib/static-ad-prompt-skills";
 import { readSiteReferenceImage } from "@/lib/wan30-prompt-reference-files";
 
 const JOB_KIND = "static_ad_image_prompt_optimization";
-const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
-const QUOTA_MAX_JOBS = 10;
+// Per-customer optimization quota is temporarily disabled for open testing;
+// keep the job retention window so finished optimization records still expire.
+const JOB_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_REFERENCE_IMAGE_BYTES = 8 * 1024 * 1024;
 const REFERENCE_IMAGE_MIME_PREFIX = "image/";
 
@@ -203,54 +204,43 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const referenceImages = await loadReferenceDataUris(references, siteId, customerId);
 
-    try {
-      const job = await createAsyncJob<StaticAdPromptOptimizationResult>({
-        kind: JOB_KIND,
-        actorId: customerId,
-        idempotencyKey: scopedIdempotencyKey,
-        ttlMs: QUOTA_WINDOW_MS,
-        rollingLimit: { windowMs: QUOTA_WINDOW_MS, maxJobs: QUOTA_MAX_JOBS, statuses: ["queued", "running", "succeeded"] },
-        metadata: {
-          siteId,
-          customerId,
-          requestFingerprint,
-          sourceHash: promptHash,
-          sourceLength: prompt.length,
-          phase: "queued",
-          heartbeatEnabled: true,
-          heartbeatAt: new Date().toISOString(),
-          workflowSlug: skill.slug,
-          workflowTitle: skill.title,
-          workflowVersion: skill.version,
-          aspectRatio,
-          resolution,
-          referenceCount: referenceImages.length,
-          ...(requestedOutputCount ? { requestedOutputCount } : {}),
-          ...(feedback ? { hasFeedback: true } : {}),
-          ...(previousPrompt ? { hasPreviousPrompt: true } : {})
-        },
-        run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeStaticAdImagePrompt({
-          sourcePrompt: prompt,
-          workflowSlug: skill.slug,
-          aspectRatio,
-          resolution,
-          referenceImages,
-          productBrief,
-          ...(requestedOutputCount ? { requestedOutputCount } : {}),
-          ...(feedback ? { feedback } : {}),
-          ...(previousPrompt ? { previousPrompt } : {})
-        }, hooks))
-      });
-      return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<StaticAdPromptOptimizationResult>) }, { status: 202 });
-    } catch (error) {
-      if (error instanceof AsyncJobRollingLimitError) {
-        return NextResponse.json(
-          { ok: false, error: "wan30_prompt_optimization_limit_reached", retryAfter: error.retryAfterSeconds },
-          { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds) } }
-        );
-      }
-      throw error;
-    }
+    const job = await createAsyncJob<StaticAdPromptOptimizationResult>({
+      kind: JOB_KIND,
+      actorId: customerId,
+      idempotencyKey: scopedIdempotencyKey,
+      ttlMs: JOB_TTL_MS,
+      metadata: {
+        siteId,
+        customerId,
+        requestFingerprint,
+        sourceHash: promptHash,
+        sourceLength: prompt.length,
+        phase: "queued",
+        heartbeatEnabled: true,
+        heartbeatAt: new Date().toISOString(),
+        workflowSlug: skill.slug,
+        workflowTitle: skill.title,
+        workflowVersion: skill.version,
+        aspectRatio,
+        resolution,
+        referenceCount: referenceImages.length,
+        ...(requestedOutputCount ? { requestedOutputCount } : {}),
+        ...(feedback ? { hasFeedback: true } : {}),
+        ...(previousPrompt ? { hasPreviousPrompt: true } : {})
+      },
+      run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeStaticAdImagePrompt({
+        sourcePrompt: prompt,
+        workflowSlug: skill.slug,
+        aspectRatio,
+        resolution,
+        referenceImages,
+        productBrief,
+        ...(requestedOutputCount ? { requestedOutputCount } : {}),
+        ...(feedback ? { feedback } : {}),
+        ...(previousPrompt ? { previousPrompt } : {})
+      }, hooks))
+    });
+    return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<StaticAdPromptOptimizationResult>) }, { status: 202 });
   } catch (error) { return workspaceFailure(error); }
 }
 

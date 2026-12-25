@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { AsyncJobRollingLimitError, createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
+import { createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
 import { requireCustomerMutation } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -15,8 +15,9 @@ import { isVideoPromptPersonaId } from "@/lib/video-prompt-personas";
 import { optimizeVideoPrompt, type VideoPromptOptimizationResult } from "@/lib/video-prompt-optimizer";
 
 const JOB_KIND = "video_prompt_optimization";
-const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
-const QUOTA_MAX_JOBS = 10;
+// Per-customer optimization quota is temporarily disabled for open testing;
+// keep the job retention window so finished optimization records still expire.
+const JOB_TTL_MS = 24 * 60 * 60 * 1000;
 
 type RequestBody = {
   customerId?: unknown;
@@ -136,12 +137,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       kind: JOB_KIND,
       actorId: customerId,
       idempotencyKey: scopedIdempotencyKey,
-      ttlMs: QUOTA_WINDOW_MS,
-      rollingLimit: {
-        windowMs: QUOTA_WINDOW_MS,
-        maxJobs: QUOTA_MAX_JOBS,
-        statuses: ["queued", "running", "succeeded"]
-      },
+      ttlMs: JOB_TTL_MS,
       metadata: {
         siteId,
         customerId,
@@ -174,12 +170,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     return NextResponse.json(acceptedJob(job), { status: 202 });
   } catch (error) {
-    if (error instanceof AsyncJobRollingLimitError) {
-      return NextResponse.json(
-        { ok: false, error: "video_prompt_optimization_limit_reached", retryAfter: error.retryAfterSeconds },
-        { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds) } }
-      );
-    }
     const message = error instanceof Error ? error.message : "video_prompt_optimization_create_failed";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

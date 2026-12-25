@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { AsyncJobRollingLimitError, createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
+import { createAsyncJob, getAsyncJobByIdempotency, type AsyncJobSnapshot } from "@/lib/async-jobs";
 import { workspaceAuth } from "@/lib/aidreamcapes-workspace/auth";
 import { workspaceFailure, jsonBody } from "@/lib/aidreamcapes-workspace/api";
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
@@ -19,8 +19,9 @@ import { promptOptimizerJobView, runPromptOptimizerJob } from "@/lib/prompt-opti
 import { readSiteReferenceImage } from "@/lib/wan30-prompt-reference-files";
 
 const JOB_KIND = "wan30_video_prompt_optimization";
-const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
-const QUOTA_MAX_JOBS = 10;
+// Per-customer optimization quota is temporarily disabled for open testing;
+// keep the job retention window so finished optimization records still expire.
+const JOB_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_REFERENCE_IMAGE_BYTES = 8 * 1024 * 1024;
 const REFERENCE_IMAGE_MIME_PREFIX = "image/";
 
@@ -267,68 +268,57 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // 参考图在入库前完成来源校验与字节读取（data URI 传给视觉模型）。
     const referenceImages = await loadReferenceDataUris(references, siteId, customerId);
 
-    try {
-      const job = await createAsyncJob<Wan30PromptOptimizationResult>({
-        kind: JOB_KIND,
-        actorId: customerId,
-        idempotencyKey: scopedIdempotencyKey,
-        ttlMs: QUOTA_WINDOW_MS,
-        rollingLimit: { windowMs: QUOTA_WINDOW_MS, maxJobs: QUOTA_MAX_JOBS, statuses: ["queued", "running", "succeeded"] },
-        metadata: {
-          siteId,
-          customerId,
-          requestFingerprint,
-          sourceHash: promptHash,
-          sourceLength: prompt.length,
-          phase: "queued",
-          heartbeatEnabled: true,
-          heartbeatAt: new Date().toISOString(),
-          videoTypeId,
-          durationSeconds,
-          aspectRatio,
-          resolution,
-          referenceCount: referenceImages.length,
-          ...(requestedOutputCount ? { requestedOutputCount } : {}),
-          ...(feedback ? { hasFeedback: true } : {}),
-          ...(previousPrompt ? { hasPreviousPrompt: true } : {}),
-          skillSlug: skill.slug,
-          skillTitle: skill.title,
-          skillVersion: skill.version,
-          ...(operationSkill ? {
-            operationSlug: operationSkill.slug,
-            operationTitle: operationSkill.title,
-            operationVersion: operationSkill.version
-          } : {})
-        },
-        run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeWan30VideoPrompt({
-          sourcePrompt: prompt,
-          videoTypeId,
-          durationSeconds,
-          aspectRatio,
-          resolution,
-          referenceImages,
-          ...(referenceRoles ? { referenceRoles } : {}),
-          productBrief,
-          skill,
-          operationSkill,
-          ...(requestedOutputCount ? { requestedOutputCount } : {}),
-          ...(feedback ? { feedback } : {}),
-          ...(previousPrompt ? { previousPrompt } : {})
-        }, hooks))
-      });
-      if (job.metadata.requestFingerprint !== requestFingerprint) {
-        return NextResponse.json({ ok: false, error: "idempotency_key_conflict" }, { status: 409 });
-      }
-      return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<Wan30PromptOptimizationResult>) }, { status: 202 });
-    } catch (error) {
-      if (error instanceof AsyncJobRollingLimitError) {
-        return NextResponse.json(
-          { ok: false, error: "wan30_prompt_optimization_limit_reached", retryAfter: error.retryAfterSeconds },
-          { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds) } }
-        );
-      }
-      throw error;
+    const job = await createAsyncJob<Wan30PromptOptimizationResult>({
+      kind: JOB_KIND,
+      actorId: customerId,
+      idempotencyKey: scopedIdempotencyKey,
+      ttlMs: JOB_TTL_MS,
+      metadata: {
+        siteId,
+        customerId,
+        requestFingerprint,
+        sourceHash: promptHash,
+        sourceLength: prompt.length,
+        phase: "queued",
+        heartbeatEnabled: true,
+        heartbeatAt: new Date().toISOString(),
+        videoTypeId,
+        durationSeconds,
+        aspectRatio,
+        resolution,
+        referenceCount: referenceImages.length,
+        ...(requestedOutputCount ? { requestedOutputCount } : {}),
+        ...(feedback ? { hasFeedback: true } : {}),
+        ...(previousPrompt ? { hasPreviousPrompt: true } : {}),
+        skillSlug: skill.slug,
+        skillTitle: skill.title,
+        skillVersion: skill.version,
+        ...(operationSkill ? {
+          operationSlug: operationSkill.slug,
+          operationTitle: operationSkill.title,
+          operationVersion: operationSkill.version
+        } : {})
+      },
+      run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeWan30VideoPrompt({
+        sourcePrompt: prompt,
+        videoTypeId,
+        durationSeconds,
+        aspectRatio,
+        resolution,
+        referenceImages,
+        ...(referenceRoles ? { referenceRoles } : {}),
+        productBrief,
+        skill,
+        operationSkill,
+        ...(requestedOutputCount ? { requestedOutputCount } : {}),
+        ...(feedback ? { feedback } : {}),
+        ...(previousPrompt ? { previousPrompt } : {})
+      }, hooks))
+    });
+    if (job.metadata.requestFingerprint !== requestFingerprint) {
+      return NextResponse.json({ ok: false, error: "idempotency_key_conflict" }, { status: 409 });
     }
+    return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<Wan30PromptOptimizationResult>) }, { status: 202 });
   } catch (error) { return workspaceFailure(error); }
 }
 
