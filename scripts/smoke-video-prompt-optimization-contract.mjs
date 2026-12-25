@@ -14,6 +14,7 @@ const asyncJobs = read("src/lib/async-jobs.ts");
 const workspace = read("src/components/storefront/customer-video-workspace.tsx");
 const client = read("src/lib/video-prompt-optimization-client.ts");
 const themeProvider = read("src/lib/video-theme-prompt-provider.ts");
+const optimizerWorkspace = read("src/components/aidreamcapes-workspace/workspace.tsx");
 
 assert.match(postRoute, /requireCustomerMutation/);
 assert.match(postRoute, /idempotency-key/);
@@ -62,6 +63,12 @@ assert.match(workspace, /undoPromptOptimization/);
 assert.match(workspace, /setAppliedPromptOptimization\(null\)/);
 
 assert.match(themeProvider, /generatePlatformText/);
+assert.match(optimizerWorkspace, /OPTIMIZER_SINGLE_OUTPUT_COUNT\s*=\s*1/);
+assert.match(optimizerWorkspace, /prompt-optimizer-history/);
+assert.match(optimizerWorkspace, /Prompt history/);
+assert.match(optimizerWorkspace, /appendOptimizerHistory/);
+assert.doesNotMatch(optimizerWorkspace, /optimizerOutputCount/);
+assert.doesNotMatch(optimizerWorkspace, /Versions per run/);
 assert.doesNotMatch(themeProvider, /fetch\(/);
 
 console.log(JSON.stringify({ ok: true, routes: 2, workspaceContract: true, sharedTextAdapter: true }, null, 2));
