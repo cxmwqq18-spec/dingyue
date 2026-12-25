@@ -500,4 +500,9 @@
 
 /* Selected style/enhancement people rule: visible without opening the menu. */
 .optimizerPeopleHint { display: flex; flex: 1 0 100%; min-width: 0; align-items: flex-start; gap: 5px; margin: 0; color: var(--muted, #73777d); font-size: 11px; line-height: 1.4; }
+.optimizerPeopleHint > span { flex: 1 1 auto; min-width: 0; }
 .optimizerPeopleHint svg { flex: none; margin-top: 2px; }
+.optimizerDetailsLink { display: inline-flex; flex: none; align-items: center; align-self: flex-start; gap: 3px; margin: 0; padding: 0; border: 0; background: none; color: var(--composer-accent, #6b4dff); font: inherit; font-size: 11px; font-weight: 650; line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+.optimizerDetailsLink:hover { color: color-mix(in srgb, var(--composer-accent, #6b4dff) 78%, #000); }
+.optimizerDetailsLink:focus-visible { outline: 2px solid var(--composer-accent, #6b4dff); outline-offset: 2px; border-radius: 4px; }
+.optimizerDetailsLink svg { margin-top: 0; }

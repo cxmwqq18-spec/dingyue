@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Film, ImageIcon, Info, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
@@ -16,6 +16,7 @@ import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/ima
 import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
+import { PromptSkillGuideDialog } from "./prompt-skill-guide-dialog";
 import { PresenterPicker } from "./presenter-picker";
 import { MentionPrompt } from "./mention-prompt";
 import { MediaPicker } from "./media-picker";
@@ -438,6 +439,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const presenterLook = presenter ? resolveActorLook(presenter, presenterLookId) : undefined;
   const presenterLookImage = presenter ? resolveActorLookFallbackImage(presenter, presenterLookId) : "";
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [skillGuideOpen, setSkillGuideOpen] = useState(false);
+  const closeSkillGuide = useCallback(() => setSkillGuideOpen(false), []);
   // Kept so the composer can show which template produced the current prompt.
   const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
   // Handwritten prompt → switching template asks before replacing it.
@@ -950,7 +953,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               options={basePromptStyles.map((skill) => ({
                 value: skill.slug,
                 label: skill.title,
-                hint: skill.kind === "operation" ? skill.peopleHint : skill.peopleHint ? `On camera: ${skill.peopleHint}` : undefined
+                hint: skill.summary || undefined
               }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
@@ -963,7 +966,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Enhancement"
               disabled={disabled}
               value={selectedOperationSlug}
-              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: skill.peopleHint || "Works on top of your selected video style" }))]}
+              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: skill.summary || undefined }))]}
               onChange={(value) => onPromptOperationChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -974,7 +977,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
-        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
+        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span><button type="button" className={styles.optimizerDetailsLink} onClick={() => setSkillGuideOpen(true)} aria-label="View video style details"><Info size={12} aria-hidden="true" /><span>Details</span></button></p>}
         </>}
         </>}
       </div>}
@@ -1138,5 +1141,12 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         onClose={() => setTemplatePickerOpen(false)}
         onSelect={(template) => { applyVideoTemplate(template); setTemplatePickerOpen(false); }}
       />
+      {skillGuideOpen && promptSkills.length > 0 && (
+        <PromptSkillGuideDialog
+          skills={promptSkills}
+          initialSlug={selectedPromptStyleSlug}
+          onClose={closeSkillGuide}
+        />
+      )}
     </section>;
   }

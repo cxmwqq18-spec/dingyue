@@ -30,6 +30,7 @@ const {
   promptStyleKind,
   isPromptStyleOperation
 } = jiti("../src/lib/prompt-style-aliases.ts");
+const { PROMPT_SKILL_GUIDES } = jiti("../src/lib/prompt-skill-guides.ts");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "docs/skills/packs/manifest.json"), "utf8"));
 
 assert.equal(UNIFIED_PROMPT_STYLES.length, 10, "expected 10 prompt styles");
@@ -39,6 +40,12 @@ for (const entry of manifest.skills) {
   assert.ok(style, `${entry.slug}: missing from UNIFIED_PROMPT_STYLES`);
   assert.ok(style.title.trim(), `${entry.slug}: missing title`);
   assert.ok(style.peopleHint.trim(), `${entry.slug}: missing peopleHint`);
+  assert.ok(style.summary.trim(), `${entry.slug}: missing menu summary`);
+  assert.ok(style.summary.length <= 64, `${entry.slug}: menu summary should stay concise`);
+  const guide = PROMPT_SKILL_GUIDES[entry.slug];
+  assert.ok(guide?.description.trim(), `${entry.slug}: missing details description`);
+  assert.ok(guide.bestFor.length >= 1 && guide.bestFor.every((item) => item.trim()), `${entry.slug}: missing bestFor`);
+  assert.ok(guide.examples.length >= 1 && guide.examples[0].input.trim() && guide.examples[0].output.trim(), `${entry.slug}: missing example`);
   const packText = fs.readFileSync(path.join(root, "docs/skills/packs", entry.file), "utf8");
   const packTitle = /^title:\s*(.+)$/m.exec(packText)?.[1]?.trim();
   assert.equal(packTitle, style.title, `${entry.slug}: pack title must equal UI title`);
