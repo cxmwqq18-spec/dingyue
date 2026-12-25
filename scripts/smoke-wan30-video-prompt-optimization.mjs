@@ -309,5 +309,73 @@ assert.ok(!unifiedResult.optimizedPrompt.includes("@act"), "output must never co
 assert.match(captured[0].messages[0].content, /Actor\/presenter portraits and product photos share this single sequence/);
 assert.match(captured[0].messages[0].content, /never output @actN/);
 
+// 9) Product Review Video: short briefs must expand into a story arc with
+// embedded per-cut dialogue, enough spoken substance, and no label recitation.
+const reviewSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ugc-review-local.md", "utf8");
+const reviewSkill = {
+  slug: "higgsfield-ugc-review-local",
+  title: "Product Review Video",
+  version: "hf-native-2026-12-26-v3",
+  skillMd: reviewSkillMd
+};
+const reviewInput = {
+  ...baseInput,
+  sourcePrompt: "Phenylmine supplement product review, 30 seconds, use these photos.",
+  durationSeconds: 30,
+  resolution: "720p",
+  skill: reviewSkill,
+  productBrief: {
+    title: "Phenylmine Weight Management Supplement",
+    description: "Phenylmine is a dietary supplement described as an appetite, energy and focus activator and a complete daily formula for men and women."
+  }
+};
+const reviewPrompt = [
+  "Style & Mood: UGC iPhone aesthetic, bright waterfront daylight, MIXED handheld selfie and static POV, 9:16 vertical format; presenter locked to @img1 and product locked to @img2.",
+  "Narrative Summary: A creator turns a relatable busy-morning moment into a clear story about checking Phenylmine's label, from hook to product introduction, proof and closing orientation.",
+  "Dynamic Description:",
+  'Cut 1 (0-4s) — Medium close-up selfie POV: The creator walks toward the camera and lifts @img2 into frame. She says: "Mornings can feel nonstop when you are trying to balance everything at once." Hard cut to.',
+  'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Hard cut to.',
+  'Cut 3 (8-12s) — Tight product close-up: A slow wrist turn presents the bottle clearly. She says: "The label shows a white bottle with 60 speckled tablets and a clear front panel." Hard cut to.',
+  "Cut 4 (12-16s) — Macro detail on the tablets and open bottle cap: A quiet product-focused beat with natural ambience and no spoken line. Hard cut to.",
+  'Cut 5 (16-20s) — Medium close-up selfie POV: She gestures toward the label while holding the bottle steady. She says: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Hard cut to.',
+  'Cut 6 (20-24s) — Static bench POV: She points beside the daily-formula line without covering it. She says: "It also describes a complete daily formula for men and women." Hard cut to.',
+  'Cut 7 (24-28s) — Medium-wide promenade POV: She relaxes her shoulders and looks into the lens. She says: "So if you are comparing daily options, read the label and see whether it fits your routine." Hard cut to.',
+  'Cut 8 (28-30s) — Clean close-up ending: She holds the bottle square to camera and gives a small nod. She says: "Phenylmine is on Amazon.com if you want to check the listing."',
+  "Static Description: Sunny waterfront promenade with a bench, clear water, green trees and warm natural daylight from camera-left.",
+  'Audio: The same creator speaks to camera with natural outdoor ambience; Cut 4 is a silent detail beat. Lines by cut: Cut 1: "Mornings can feel nonstop when you are trying to balance everything at once." Cut 2: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Cut 3: "The label shows a white bottle with 60 speckled tablets and a clear front panel." Cut 5: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Cut 6: "It also describes a complete daily formula for men and women." Cut 7: "So if you are comparing daily options, read the label and see whether it fits your routine." Cut 8: "Phenylmine is on Amazon.com if you want to check the listing."',
+  "Facial features clear and undistorted; consistent clothing and product appearance. Shot on iPhone with natural light. Avoid medical or weight-loss outcome claims, fake personal results, invented prices or discounts, label distortion, extra people, on-screen text and background music."
+].join("\n");
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt }));
+const reviewResult = await optimizeWan30VideoPrompt(reviewInput);
+assert.ok(reviewResult.optimizedPrompt.includes("She says:"));
+assert.ok(captured[0].messages[0].content.includes("Narrative quality & creative expansion rules"), "system must instruct story expansion for short briefs");
+assert.ok(captured[0].messages[0].content.includes("short sourcePrompt"), "system must state that short briefs still need full ad structure");
+const reviewPayload = JSON.parse(captured[0].messages[1].content[0].text);
+assert.equal(reviewPayload.narrativeQuality?.expandShortBrief, true);
+assert.match(reviewPayload.narrativeQuality?.arc ?? "", /hook.*situation.*product reveal/i);
+
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  optimizedPrompt: reviewPrompt
+    .replaceAll(/ She says: "[^"]+"/g, " She speaks the line.")
+    .replace(/Lines by cut:[\s\S]*?(?=\n\nFacial features)/, "Lines by cut: seven short spoken lines.")
+}));
+await assert.rejects(
+  () => optimizeWan30VideoPrompt(reviewInput),
+  /inline_dialogue_missing|dialogue_too_thin/u,
+  "review prompts without inline per-cut dialogue must be rejected"
+);
+
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  optimizedPrompt: reviewPrompt.replaceAll(/She says: "[^"]+"/g, (match, offset, whole) => {
+    return 'She says: "The label describes this product as a daily supplement with sixty tablets for men and women."';
+  })
+}));
+await assert.rejects(
+  () => optimizeWan30VideoPrompt(reviewInput),
+  /label_recitation|unverified_claim/u,
+  "a review script made mostly of label-reading sentences must be rejected"
+);
+
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");

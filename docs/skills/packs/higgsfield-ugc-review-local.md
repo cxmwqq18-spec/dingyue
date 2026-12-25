@@ -3,7 +3,7 @@ name: higgsfield-ugc-review-local
 title: Product Review Video
 slug: higgsfield-ugc-review-local
 summary: A creator reviews and demonstrates your product on camera in a real-life setting.
-version: hf-native-2026-12-20-v2
+version: hf-native-2026-12-26-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -34,21 +34,21 @@ sourceRefs: [higgsfield-local-2026-12-19]
 ```text
 Style & Mood: UGC iPhone aesthetic, [匹配场景的自然光描述], [SELFIE front-facing handheld / STATIC locked-off static camera / MIXED 的具体 POV 语言], social media vertical format.
 
-Narrative Summary: [一句话概括本段内容和弧线，点明自然、真实、有参与感的创作者语气]。
+Narrative Summary: [一句话概括完整广告弧线：钩子→观众处境/需求→产品出现→展示/证据→收尾引导，点明自然、真实、有参与感的创作者语气]。
 
 Dynamic Description:
-Cut 1 (0-Xs) — [景别 + POV]: [开场第一帧已在动作中；手部职责、动作、神态、产品/场景位置、2 个以上微动作和钩子；不要先站定或寒暄]。Hard cut to.
-Cut 2 (Xs-Ys) — [不同于上一 Cut 的景别 + POV]: [动作与台词推进，左右手职责、表情、微动作]。Hard cut to.
-Cut 3 (Ys-Zs) — [景别 + POV]: [产品使用/场景证据演示，一拍一个主要动作]。Hard cut to.
-Cut 4 (Zs-As) — [景别 + POV]: [细节/特写或新使用角度，和 Cut 3 不同]。Hard cut to.
-Cut 5 (As-Bs) — [景别 + POV]: [体验/场景延展或对比证据，不重复 Cut 2–4]。Hard cut to.
-Cut 6 (Bs-Cs) — [景别 + POV]: [第二个细节/使用结果或局部证据]。Hard cut to.
-Cut 7 (Cs-Ds) — [景别 + POV]: [新环境/新角度或收尾前完整展示]。Hard cut to.
-Cut 8 (Ds-end) — [景别 + POV]: [自然收束或清晰但不过度承诺的下一步；可留轻微动作]。
+Cut 1 (0-Xs) — [景别 + POV]: [开场第一帧已在动作中；手部职责、动作、神态、产品/场景位置、2 个以上微动作和钩子；She says: "开场钩子台词"；不要先站定或寒暄]。Hard cut to.
+Cut 2 (Xs-Ys) — [不同于上一 Cut 的景别 + POV]: [处境/需求推进与动作、左右手职责、表情、微动作；She says: "第二句台词"]。Hard cut to.
+Cut 3 (Ys-Zs) — [景别 + POV]: [产品使用/场景证据演示，一拍一个主要动作；She says: "第三句台词"]。Hard cut to.
+Cut 4 (Zs-As) — [景别 + POV]: [细节/特写或新使用角度，和 Cut 3 不同；可静音或继续保持旁白/口播]。Hard cut to.
+Cut 5 (As-Bs) — [景别 + POV]: [体验/场景延展或证据，不重复 Cut 2–4；She says: "第五句台词"]。Hard cut to.
+Cut 6 (Bs-Cs) — [景别 + POV]: [第二个细节/使用结果或局部证据；She says: "第六句台词"]。Hard cut to.
+Cut 7 (Cs-Ds) — [景别 + POV]: [新环境/新角度或收尾前完整展示；She says: "第七句台词"]。Hard cut to.
+Cut 8 (Ds-end) — [景别 + POV]: [自然收束或清晰但不过度承诺的下一步；She says: "收尾台词"；可留轻微动作]。
 
 Static Description: [1–2 句：场景、台面/环境道具、光向与氛围]。
 
-Audio: [She | He] speaks to camera, iPhone microphone audio with natural room tone[, 可选开头 1–3 个语气声]: "[用户逐字口播，按八拍自然短语边界分配，不重复同一句/卖点]"
+Audio: [She | He] speaks to camera, iPhone microphone audio with natural room tone[, 可选开头 1–3 个语气声]: "[按八拍自然分配的用户逐字口播/完整脚本；与每个 Cut 内嵌台词一致，不重复同一句/卖点]"
 
 [仅当用户明确要求时追加 Music: ...]
 
@@ -64,9 +64,18 @@ Facial features clear and undistorted, consistent clothing throughout. Shot on i
 5. **Cut 标记**：Cut 1→2 到 7→8 每条末尾写 `Hard cut to.`（共 7 处；Cut 8 后不加）；保留 `Style & Mood:`、`Narrative Summary:`、`Dynamic Description:`、`Static Description:`、`Audio:` 与尾部质量段。
 6. **表达**：默认自然参与感；只有用户明确要求“高能/夸张”才提高能量；未要求时禁止夸张表演。
 
+### 短输入创意补全与叙事质量（强制）
+
+1. **短输入不能省掉广告结构**：用户只写产品名、品类或一两句话时，必须根据商品品类、已确认产品信息、参考图和时长，把它扩展成完整可看的短视频广告；不能只把标签文字逐条读出来。
+2. **完整叙事弧线**：必须设计 Hook 钩子（Cut 1，开头 1–3 秒）→ 观众处境/需求/日常瞬间（Cut 2）→ 产品出现（Cut 3）→ 展示/证据（Cut 4–6）→ 收尾/下一步引导（Cut 7–8）。每个 Cut 的动作、镜头和情绪递进要服务这条弧线。
+3. **台词内嵌到每个 Cut**：每个开口的 Cut 必须在 `Dynamic Description` 里写出逐字台词（例如 `She says: "..."`），同时在 `Audio:` 保留完整口播脚本；不能只写 `she speaks the line` 却没有具体台词。静音/细节 Cut 可保留，但 30 秒至少要有 5 个开口 Cut，15 秒至少 4 个。
+4. **禁止念标签**：不能整条脚本都是 `This is... / The label says... / The bottle holds... / It is described as...` 的包装文字罗列。台词要有钩子、对话感、递进和收尾；同时把已确认的产品事实自然融入，不要生硬念规格。
+5. **口播量与节奏**：英文口播按每秒约 2–2.5 个词控制，15 秒约 30–40 词，30 秒约 60–75 词（扣除有意设计的静音细节节拍）；中文等语言按自然语速匹配。不要留大段无意义空白，也不要赶得听不清。
+6. **创意补全边界**：可以依据产品品类和确认事实，创造非欺骗性的日常场景、目标人群处境、情绪钩子、主持人身份/意图和镜头故事；不能编造产品成分、规格、价格、折扣、疗效、减肥/医疗结果、保证、奖项、评价、销量或假的亲历体验。没有真实体验资料时，用主持人介绍口吻（如 `If you're looking for...`、`The label describes...`、`Here is what this product is for...`），但依然要有场景、钩子和完整叙事，不能退化成读标签。
+
 ## 四、硬纪律
 
-1. **素材诚实**：无产品图不声称锁定包装；无门店图不编地址、菜单、价格、营业时间；无真实体验资料不虚构亲历体验。
+1. **素材诚实**：无产品图不声称锁定包装；无门店图不编地址、菜单、价格、营业时间；无真实体验资料不虚构亲历体验；但短输入必须通过非欺骗性的场景、人物意图和镜头故事补全完整广告弧线。
 2. **卖点不扩大**：一个核心卖点贯穿全片；不升级为医学功效、保证、折扣或销量承诺。
 3. **结构不输出**（内部推演不输出，但必须输出上面的原 Higgsfield 模板）：检查表和规则说明留在内部；最终只输出模板正文，不含 Markdown `#` 标题或额外解释。
 4. **模板固定**：保留 `Style & Mood:`、`Narrative Summary:`、`Dynamic Description:` 的 Cut 1–8、`Static Description:`、`Audio:` 及质量/负向尾部；7 处 `Hard cut to.` 必须到位。
@@ -84,8 +93,10 @@ Facial features clear and undistorted, consistent clothing throughout. Shot on i
 ## 六、交付前自检
 
 - [ ] 输出包含原模板标签、8 个 Cut、7 处 `Hard cut to.`、质量与负向尾部，无 Markdown `#` 标题。
-- [ ] Cut 1 第一帧在动作中，第一句不是暖场词；8 个 Cut 的时间和镜头衔接完整。
+- [ ] Cut 1 第一帧在动作中，第一句不是暖场词；完整包含 Hook→处境/需求→产品出现→展示/证据→收尾引导的叙事弧线。
+- [ ] 每个开口 Cut 都在 Dynamic Description 内嵌逐字台词，`Audio:` 保留完整脚本；不是念标签式罗列。
+- [ ] 台词词数符合时长（15s 约 30–40 英文词；30s 约 60–75 英文词），至少一个闭嘴/细节停顿。
 - [ ] 同一固定人物外观/服装/声线一致；产品和门店只引用真实素材。
-- [ ] 用户逐字台词保留；没有虚构亲历、评价、优惠、地址或功效。
-- [ ] 至少一个闭嘴停顿；口播、环境声、音乐边界清楚。
+- [ ] 用户逐字台词保留；没有虚构亲历、评价、优惠、地址、医疗/减肥功效或保证。
+- [ ] 口播、环境声、音乐边界清楚。
 - [ ] 含本次风险负向约束，最终仅为模板正文，无内部检查表或解释。

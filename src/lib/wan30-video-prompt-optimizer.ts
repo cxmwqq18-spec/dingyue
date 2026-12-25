@@ -205,6 +205,37 @@ function validatePreservedDialogues(prompt: string, input: Wan30PromptOptimizati
   if (missing.length) throw new Error("wan30_prompt_optimization_dialogue_missing");
 }
 
+function quotedLines(value: string): string[] {
+  return Array.from(
+    value.matchAll(/"([^"\n]{2,400})"|“([^”\n]{2,400})”|「([^」\n]{2,400})」|『([^『\n]{2,400})』/g),
+    (match) => (match[1] ?? match[2] ?? match[3] ?? match[4] ?? "").trim()
+  ).filter(Boolean);
+}
+
+function spokenWeight(value: string): number {
+  const words = (value.match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g) ?? []).length;
+  const cjk = (value.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) ?? []).length;
+  return words + Math.ceil(cjk / 1.6);
+}
+
+function validateReviewNarrative(prompt: string, input: Wan30PromptOptimizationInput): void {
+  if (input.skill?.slug !== "higgsfield-ugc-review-local") return;
+  if (input.feedback && /\b(?:no|without|remove)\s+(?:spoken|dialogue|voiceover|speech)|silent|无对白|不要口播/i.test(input.feedback)) return;
+  const dynamicMatch = /Dynamic Description\s*:([\s\S]*?)(?=\n\s*Static Description\s*:|$)/i.exec(prompt);
+  const dynamic = dynamicMatch?.[1] ?? prompt;
+  const cuts = dynamic.split(/(?=^\s*Cut\s+\d+\b)/mi).filter((block) => /^\s*Cut\s+\d+\b/im.test(block));
+  if (cuts.length < 6) throw new Error("wan30_prompt_optimization_story_cuts_missing");
+  const cutLines = cuts.map((block) => quotedLines(block));
+  const speakingCuts = cutLines.filter((lines) => lines.length > 0).length;
+  const minSpeaking = Math.min(cuts.length - 1, input.durationSeconds >= 25 ? 5 : 4);
+  if (speakingCuts < minSpeaking) throw new Error("wan30_prompt_optimization_inline_dialogue_missing");
+  const inlineDialogue = cutLines.flat().join(" ");
+  const minSpoken = input.durationSeconds >= 25 ? 50 : input.durationSeconds >= 12 ? 24 : 10;
+  if (spokenWeight(inlineDialogue) < minSpoken) throw new Error("wan30_prompt_optimization_dialogue_too_thin");
+  const labelLike = cutLines.flat().filter((line) => /^(?:this is|the label\b|the front label\b|the bottle (?:holds|is labeled)|it(?:'|’)s (?:described|labeled))\b/i.test(line));
+  if (labelLike.length >= Math.ceil(speakingCuts * 0.6)) throw new Error("wan30_prompt_optimization_label_recitation");
+}
+
 const UNSUPPORTED_CLAIM_PATTERNS: Array<{ pattern: RegExp; /** A confirmed product brief turns the price into a sourced fact. */ briefAllowsPrice?: boolean }> = [
   { pattern: /\b(?:clinically proven|doctor approved|guaranteed|certified|award[- ]winning|best[- ]selling|waterproof|cure[sd]?)\b/i },
   { pattern: /\b(?:recommended|endorsed) by\b/i },
@@ -310,6 +341,7 @@ function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInp
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
   validateNoSectionLabels(prompt);
+  validateReviewNarrative(prompt, input);
   return prompt;
 }
 
@@ -352,6 +384,21 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). Each optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks.",
   "- JSON response format: return strict JSON only: {\"variants\":[{\"title\":\"...\",\"summary\":\"...\",\"optimizedPrompt\":\"...\"}]}. When requestedOutputCount=N is present, return exactly N variant objects (default 1). Each title must be a short English title (max 8 words). Each summary must be 1-2 English sentences (max 260 characters) describing the concrete visual process, shots, pacing and angle of that variant so the user can compare versions without reading the full prompt. optimizedPrompt must contain only the finished prompt for that variant, with no Version label, no request-instruction sentence and no feedback text. Never copy the user's English request instruction (for example 'Create 3 different openings...') into any optimizedPrompt.",
   "- If structured input includes previousPrompt and/or feedback: treat the selected prompt as the base to revise, apply the user's feedback faithfully, keep confirmed product facts, source dialogues, reference tokens, duration/aspect/resolution and explicit avoidance constraints consistent, and return requestedOutputCount fresh complete revised variants with new English title and summary."
+].join("\n");
+
+/** Authoritative narrative rules for every video prompt style. A short user
+ * brief is input to creative direction, not permission to return a thin label
+ * dump. Appended after the skill markdown so it can refine/override rigid
+ * "do not invent anything" readings without weakening product-claim safety. */
+export const WAN30_NARRATIVE_QUALITY_RULES = [
+  "",
+  "===== Narrative quality & creative expansion rules (authoritative; override conflicting guidance above) =====",
+  "- Treat a short sourcePrompt as a creative brief, NOT as permission to return a thin, literal or label-reading prompt. Even when the user writes only a product name, a category or one sentence, expand it into a complete, watchable short-form ecommerce ad in the selected style using the product category, confirmed productBrief facts, references and videoType as raw material.",
+  "- Required story arc in the visual/dynamic description: (1) a concrete hook in the first 1–3 seconds that stops the scroll; (2) a relatable audience situation, everyday moment, desire or tension; (3) a natural product reveal; (4) a demonstration/proof beat grounded in confirmed product facts; (5) a clear payoff or closing orientation/CTA appropriate to the style. Make the scenes, presenter intention, camera moments and transitions specific and filmable. Never output a checklist of label text or generic 'show the product' lines.",
+  "- Dialogue quality: write natural, conversational, vivid spoken lines with a hook, narrative progression and a clear close. Avoid label recitation — do NOT produce chains of 'This is...', 'The label says...', 'The bottle holds...', 'It is described as...' as the whole script. For on-camera presenter/review styles, put each speaking Cut's exact quoted line INSIDE that Cut's Dynamic Description (for example: `She says: \"...\"`), and ALSO keep the consolidated script under `Audio:`. Never write only 'she speaks the line' without the actual quote in that Cut.",
+  "- Length and pacing: fill the requested duration with purposeful beats. For English speech, target about 2–2.5 words per spoken second (roughly 30–40 words for 15s and 60–75 words for 30s after allowing for any deliberate silent detail beat); match natural spoken pacing in other languages. Keep at least one visual/detail pause in longer presenter videos; avoid dead air and do not rush unreadably.",
+  "- Creative expansion vs. product truth: you MAY invent non-deceptive creative framing — a relatable scene, an audience situation, an emotional hook, a presenter persona/intent, camera business and a host-style introduction — derived from the product category and confirmed facts. You MUST NOT invent product specifications, ingredients, prices, discounts, availability, clinical/medical or weight-loss outcomes, guarantees, awards, reviews, sales numbers, or fake first-person experience/results. When the user provides no personal experience, use a host/introduction framing (e.g. 'If you're looking for...', 'The label describes...', 'Here is what this product is for...') and present confirmed facts clearly while still making the story engaging through situation, pacing, visual proof and a meaningful close.",
+  "- Keep all style-specific templates, reference tokens, settings, output language, JSON/schema rules and negative constraints. For silent/visual styles apply the story arc visually; use voiceover only when the selected style allows it."
 ].join("\n");
 
 /** Extra output rules applied only when an enhancer skill is combined with a base video style. */
@@ -417,6 +464,12 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       }
     } : {}),
     requestedOutputCount: input.requestedOutputCount ?? 1,
+    narrativeQuality: {
+      expandShortBrief: true,
+      arc: "hook (first 1-3s) -> relatable situation/desire -> product reveal -> demo/proof from confirmed facts -> payoff/closing orientation",
+      dialogueRule: "Write natural conversational dialogue, never a label-reading chain; for on-camera review styles embed each speaking Cut's exact quoted line inside that Cut AND keep Audio:.",
+      creativeVsFacts: "Creative scene/audience hook/presenter intent may be invented; product specs, medical/weight-loss outcomes, prices, reviews and fake personal results may not."
+    },
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
     ...(input.feedback ? {
       feedback: input.feedback,
@@ -435,6 +488,7 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
     + baseSkillMd
     + (operationSkillMd ? `\n\n===== Selected enhancement skill =====\n${operationSkillMd}` : "")
     + WAN30_PLATFORM_OUTPUT_RULES
+    + WAN30_NARRATIVE_QUALITY_RULES
     + (operationSkillMd ? WAN30_OPERATION_OUTPUT_RULES : "");
   return [
     { role: "system", content: systemContent },
