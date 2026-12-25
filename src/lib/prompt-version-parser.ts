@@ -4,8 +4,8 @@
  * Enhancement skills (Ad Variations / Different Openings / Reference Ad Remake)
  * default to a single clean prompt. When the user explicitly asks for several
  * versions, the native output is one complete video prompt per version, separated
- * by a simple "Version 1" line. Older structured output (Version 01 + Prompt: /
- * Full Prompt: fields) is also understood so drafts don't break.
+ * by a standalone "Version 1" or "Opening 1" line. Older structured output
+ * (Version 01 + Prompt: / Full Prompt: fields) is also understood so drafts don't break.
  */
 
 export type PromptVersionField = { label: string; value: string };
@@ -76,7 +76,7 @@ function cleanBlockSummary(text: string): string {
 export function parsePromptVersions(value: string | null | undefined): ParsedPromptVersions | null {
   const source = String(value ?? "").trim();
   if (!source) return null;
-  const versionPattern = /^Version\s+(\d{1,3})\s*:?\s*$/gmi;
+  const versionPattern = /^(Version|Opening)\s+(\d{1,3})\s*:?\s*$/gmi;
   const matches = [...source.matchAll(versionPattern)];
   if (!matches.length) return null;
 
@@ -104,10 +104,12 @@ export function parsePromptVersions(value: string | null | undefined): ParsedPro
     const summary = fields["Changed"]
       ?? fields["Spoken Opening"]
       ?? cleanBlockSummary(prompt);
-    const label = `Version ${String(index + 1)}`;
+    const kindLabel = match[1].toLowerCase() === "opening" ? "Opening" : "Version";
+    const numberLabel = match[2] ?? String(index + 1);
+    const label = `${kindLabel} ${numberLabel}`;
 
     versions.push({
-      id: `version-${index + 1}`,
+      id: `${kindLabel.toLowerCase()}-${numberLabel}`,
       label,
       summary: summary.length > 96 ? `${summary.slice(0, 93)}...` : summary,
       prompt,

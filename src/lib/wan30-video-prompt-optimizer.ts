@@ -8,7 +8,7 @@ import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
-export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
+export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
@@ -38,6 +38,8 @@ export type Wan30PromptOptimizationInput = {
   skill?: Wan30PromptSkillRef;
   /** Optional enhancer skill (variations / new openings / reference remake) combined with the base style. */
   operationSkill?: Wan30PromptSkillRef;
+  /** Explicit structured request for N complete outputs from the UI action. */
+  requestedOutputCount?: number;
   /** Confirmed product facts from the product-links importer. When present the
    * optimizer states these facts verbatim instead of guessing, and the
    * unverified-claim validator allows the sourced price. */
@@ -92,7 +94,22 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     if (!/^[\w-]{1,100}$/.test(slug) || !title.trim() || title.length > 200 || !version.trim() || version.length > 100) throw new Error("wan30_prompt_optimization_operation_invalid");
     if (skillMd.trim().length < 200 || skillMd.length > 60_000) throw new Error("wan30_prompt_optimization_operation_invalid");
   }
-  return { ...input, sourcePrompt, videoTypeId: input.videoTypeId, durationSeconds, aspectRatio: input.aspectRatio.trim(), resolution, referenceImages: input.referenceImages };
+  let requestedOutputCount: number | undefined;
+  if (input.requestedOutputCount !== undefined) {
+    const count = Number(input.requestedOutputCount);
+    if (!Number.isSafeInteger(count) || count < 1 || count > 5) throw new Error("wan30_prompt_optimization_requested_output_count_invalid");
+    if (count > 1) requestedOutputCount = count;
+  }
+  return {
+    ...input,
+    sourcePrompt,
+    videoTypeId: input.videoTypeId,
+    durationSeconds,
+    aspectRatio: input.aspectRatio.trim(),
+    resolution,
+    referenceImages: input.referenceImages,
+    ...(requestedOutputCount ? { requestedOutputCount } : { requestedOutputCount: undefined })
+  };
 }
 
 function mockOptimizedPrompt(input: Wan30PromptOptimizationInput): string {
@@ -246,6 +263,10 @@ function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimiz
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
   validateNoSectionLabels(prompt);
+  if (input.requestedOutputCount && input.requestedOutputCount > 1) {
+    const count = Array.from(prompt.matchAll(/^(?:Version|Opening)\s+\d{1,3}\s*:?\s*$/gmi)).length;
+    if (count !== input.requestedOutputCount) throw new Error("wan30_prompt_optimization_version_count_invalid");
+  }
   return prompt;
 }
 
@@ -255,7 +276,7 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
   "- Reference tokens: refer to uploaded images with @img1, @img2, ... in global upload order (never 图1, 图片1, Image 1, or @act1/@actN). Actor/presenter portraits and product photos share this single sequence: @img1 is the first reference, @img2 the second, and so on. Ignore any @actN examples in the skill text above, never output @actN, and never replace tokens with names or translate them.",
-  "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). The entire optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Only when the user explicitly asks for multiple versions/openings should you output each complete prompt separated by a minimal label such as Version 1 / Version 2. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
+  "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). The entire optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Only when requestedOutputCount=N (N > 1) is present in the structured input, treat it as the user's explicit request and output exactly N complete prompts, each preceded by a standalone line `Version 1`, `Version 2`, ... (never inline, never a request sentence). Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
 ].join("\n");
 
 /** Extra output rules applied only when an enhancer skill is combined with a base video style. */
@@ -263,7 +284,7 @@ const WAN30_OPERATION_OUTPUT_RULES = [
   "",
   "===== Combined enhancement rules (authoritative when an enhancement is selected) =====",
   "- Two skills are active: one base video style and one enhancement. Apply the enhancement's creative intent INTERNALLY to the base video style; the final optimizedPrompt must be ONLY the finished, user-ready video prompt(s) written in the base video style's native template (Style & Mood / Narrative Summary / Dynamic Description / Cut 1... / Static Description / Audio for UGC styles, time blocks for Brand Film, single-shot fields for Website Demo).",
-  "- If the user did NOT explicitly ask for multiple versions or openings, return exactly ONE complete clean prompt. If the user explicitly asked for N versions/openings, return N complete ready-to-use prompts, each written in the base style's native template, separated only by a minimal label such as Version 1 / Version 2 (or Opening 1 / Opening 2).",
+  "- If neither requestedOutputCount (N > 1) nor an explicit user request for multiple versions/openings is present, return exactly ONE complete clean prompt. If requestedOutputCount=N or the user explicitly asks for N versions/openings, return exactly N complete ready-to-use prompts, each written in the base style's native template, each preceded by a standalone line `Version 1`, `Version 2`, ... (or `Opening 1`, `Opening 2`, ...). Never include the request instruction itself as a line inside any prompt.",
   "- NEVER output workflow or planning fields in optimizedPrompt: no Version 01 metadata blocks, Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Concept, Opening Options, Selected Opening, CTA Options, Selected CTA, On-screen Text, Missing Assets, Post-test Variables, Final Original Prompt, Original Cut Point, First Frame, Spoken Opening, Evidence, Opening Duration, Join Point, Full Prompt, or Prompt: prefixes. Those are internal reasoning only.",
   "- Every output prompt must be self-contained, preserve the base style's visual language, unified @imgN references, confirmed facts, output language rules and explicit avoidance/negative constraints. The enhancement must not invent facts or change the user's settings.",
 ].join("\n");
@@ -317,8 +338,12 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       baseVideoStyle: input.skill?.title ?? "Default video style",
       enhancement: {
         title: input.operationSkill.title,
-        rule: "Apply this enhancement internally to the base video style. Return only the finished prompt(s): one clean base-style prompt by default, or N complete base-style prompts separated by minimal Version/Opening labels only when the user explicitly asks for multiple versions. Never return workflow metadata fields."
+        rule: "Apply this enhancement internally to the base video style. Return only the finished prompt(s): one clean base-style prompt by default, or N complete base-style prompts separated by standalone Version/Opening lines only when requestedOutputCount=N or the user explicitly asks for multiple versions. Never return workflow metadata fields."
       }
+    } : {}),
+    ...(input.requestedOutputCount && input.requestedOutputCount > 1 ? {
+      requestedOutputCount: input.requestedOutputCount,
+      requestedOutputRule: `The user explicitly requested exactly ${input.requestedOutputCount} complete ready-to-use prompts. Prefix each with a standalone line Version 1..${input.requestedOutputCount}. Do not put any request sentence or instruction line inside the prompts.`
     } : {})
   });
   const content: string | PlatformTextContentPart[] = input.referenceImages.length
@@ -346,7 +371,7 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N).`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N).${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` Return exactly ${input.requestedOutputCount} complete plausible prompts, each preceded by a standalone line Version 1..${input.requestedOutputCount}; do not include any request sentence inside the prompts.` : ""}`
     }
   ];
 }

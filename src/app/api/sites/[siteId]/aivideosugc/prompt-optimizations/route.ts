@@ -33,6 +33,7 @@ type RequestBody = {
   referenceUrls?: unknown;
   referenceRoles?: unknown;
   productBrief?: unknown;
+  requestedOutputCount?: unknown;
   skillSlug?: unknown;
   operationSlug?: unknown;
 };
@@ -198,6 +199,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const referenceRoles = parseReferenceRoles(body.referenceRoles, references.length);
     const productBrief = parseProductBrief(body.productBrief);
+    let requestedOutputCount: number | undefined;
+    if (body.requestedOutputCount !== undefined && body.requestedOutputCount !== null && body.requestedOutputCount !== "") {
+      const count = Number(body.requestedOutputCount);
+      if (!Number.isSafeInteger(count) || count < 1 || count > 5) {
+        throw new WorkspaceError("wan30_prompt_optimization_requested_output_count_invalid", 400);
+      }
+      if (count > 1) requestedOutputCount = count;
+    }
     // 可选 skill：管理员维护的提示词优化技能文件；缺省走站点默认（Wan3.0）。
     const requestedSkillSlug = typeof body.skillSlug === "string" ? body.skillSlug.trim().slice(0, 100) : "";
     let skill: Awaited<ReturnType<typeof resolvePromptSkill>>;
@@ -232,6 +241,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
       siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief,
+      requestedOutputCount: requestedOutputCount ?? null,
       skillSlug: skill.slug, skillVersion: skill.version,
       operationSlug: operationSkill?.slug ?? "", operationVersion: operationSkill?.version ?? ""
     })).digest("hex");
@@ -268,6 +278,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceCount: referenceImages.length,
+          ...(requestedOutputCount ? { requestedOutputCount } : {}),
           skillSlug: skill.slug,
           skillTitle: skill.title,
           skillVersion: skill.version,
@@ -287,7 +298,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           ...(referenceRoles ? { referenceRoles } : {}),
           productBrief,
           skill,
-          operationSkill
+          operationSkill,
+          ...(requestedOutputCount ? { requestedOutputCount } : {})
         }, hooks))
       });
       if (job.metadata.requestFingerprint !== requestFingerprint) {

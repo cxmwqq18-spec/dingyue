@@ -25,6 +25,7 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
+const { parsePromptVersions } = jiti("../src/lib/prompt-version-parser.ts");
 const { WAN30_PROMPT_SKILL_MD, WAN30_OPTIMIZER_SYSTEM_PREFIX } = jiti("../src/lib/wan30-prompt-skill.ts");
 const { WAN30_VIDEO_TYPES } = jiti("../src/lib/wan30-video-prompt-types.ts");
 
@@ -200,6 +201,29 @@ captured.length = 0;
   optimizedPrompt: "Version 01\nTime Segment: 0-15 seconds\nFixed: base ad\nChanged: N/A\nTarget Language: English\nPrompt: " + structuredTemplate + "\nAcceptance Criteria: clean"
 }));
 await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, operationSkill }), /planning_metadata/u);
+
+// 7b) Library action requestedOutputCount=3 drives multi-output via structure,
+// without injecting an English instruction into the source prompt.
+captured.length = 0;
+const cleanSourcePrompt = "陶瓷马克杯三只摆放在木桌上，晨光从左侧照入，展示杯口釉色和把手。";
+const versionBlock = validPayloadFor(baseInput).optimizedPrompt;
+const threeVersions = [1, 2, 3].map((index) => `Version ${index}\n${versionBlock}`).join("\n\n");
+const normalizedThreeVersions = threeVersions.replaceAll("图1", "@img1");
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: threeVersions }));
+const requestedResult = await optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 3 });
+assert.equal(requestedResult.optimizedPrompt, normalizedThreeVersions);
+const requestedPayload = JSON.parse(captured[0].messages[1].content[0].text);
+assert.equal(requestedPayload.sourcePrompt, cleanSourcePrompt);
+assert.equal(requestedPayload.requestedOutputCount, 3);
+assert.ok(captured[0].messages[0].content.includes("requestedOutputCount=N"));
+const parsedVersions = parsePromptVersions(requestedResult.optimizedPrompt);
+assert.equal(parsedVersions?.versions.length, 3);
+assert.deepEqual(parsedVersions?.versions.map((version) => version.label), ["Version 1", "Version 2", "Version 3"]);
+const openingVersions = parsePromptVersions(threeVersions.replace(/^Version /gm, "Opening "));
+assert.equal(openingVersions?.versions.length, 3);
+assert.deepEqual(openingVersions?.versions.map((version) => version.label), ["Opening 1", "Opening 2", "Opening 3"]);
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: versionBlock }));
+await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 3 }), /version_count_invalid/u);
 
 // 8) Unified global @imgN references: actor portrait first (@img1), product photo second (@img2).
 captured.length = 0;
