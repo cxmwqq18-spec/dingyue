@@ -1,7 +1,8 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 
 import { prisma } from "@/lib/prisma";
-import { releaseStaleActiveGenerationJobsRelational, releaseWorkspaceTaskHoldRelational } from "@/lib/stores/job-store";
+import { releaseStaleActiveGenerationJobsRelational, releaseWorkspaceTaskHoldRemainingTx } from "@/lib/stores/job-store";
 import { getTask, saveTask, saveTaskWithHoldRelease } from "@/lib/aidreamcapes-workspace/store";
 
 const SITE_ID = "site_aidreamcapes";
@@ -9,16 +10,26 @@ const DEFAULT_INTERVAL_MS = 5 * 60_000;
 const OPERATION_LEASE_GRACE_MS = 2 * 60_000;
 const PENDING_OPERATION_STALE_MS = 10 * 60_000;
 const ACTIVE_JOB_LOOKBACK_MS = 5 * 60_000;
+const DEFAULT_TASK_HOLD_TTL_HOURS = 24;
+const TASK_WRITE_TRANSACTION_OPTIONS = { timeout: 30_000 };
 
 type ReconcilerMode = "off" | "report" | "apply";
 
 export interface WorkspaceCreditReconciliationReport {
   mode: Exclude<ReconcilerMode, "off">;
   scannedAt: string;
+  taskHoldTtlHours: number;
   staleJobs: Array<{ customerId: string; activeJobs: number; releasedJobIds?: string[]; error?: string }>;
   staleOperations: Array<{ taskId: string; customerId: string; action: string; operationId: string; status: "planned" | "repaired" | "skipped"; reason: string; releasedCredits?: number }>;
   orphanHolds: Array<{ taskId: string; customerId: string; credits: number; status: "planned" | "released" | "skipped"; reason: string }>;
+  idleHolds: Array<{ taskId: string; customerId: string; credits: number; status: "planned" | "released" | "skipped"; reason: string; lastActivityAt: string }>;
   integrityMismatches: Array<{ customerId: string; balance: number; reserved: number; activeJobReserved: number; taskHoldRemaining: number; expectedReserved: number; difference: number }>;
+}
+
+function taskHoldTtlMs(): number {
+  const raw = Number(process.env.WORKSPACE_TASK_HOLD_TTL_HOURS ?? DEFAULT_TASK_HOLD_TTL_HOURS);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.trunc(raw * 60 * 60_000);
 }
 
 function readMode(explicit?: ReconcilerMode): ReconcilerMode {
@@ -48,6 +59,8 @@ function operationIsStale(operation: Record<string, unknown>, updatedAt: Date, n
   return false;
 }
 
+type HoldReconcileResult = WorkspaceCreditReconciliationReport["orphanHolds"][number] & { lastActivityAt?: string };
+
 async function releaseOrphanTaskHold(params: {
   mode: Exclude<ReconcilerMode, "off">;
   taskId: string;
@@ -55,16 +68,50 @@ async function releaseOrphanTaskHold(params: {
   credits: number;
   holdKey: string;
   reason: string;
-}): Promise<WorkspaceCreditReconciliationReport["orphanHolds"][number]> {
+  auditAction?: string;
+  metadata?: Record<string, unknown>;
+}): Promise<HoldReconcileResult> {
   if (params.mode !== "apply") {
     return { taskId: params.taskId, customerId: params.customerId, credits: params.credits, status: "planned", reason: params.reason };
   }
-  const released = await releaseWorkspaceTaskHoldRelational({
-    siteId: SITE_ID,
-    customerId: params.customerId,
-    taskId: params.taskId,
-    ref: `reconcile:${params.reason}:${params.holdKey}`
-  });
+  const released = await prisma.$transaction(async (tx) => {
+    const before = await tx.creditBalance.findFirst({
+      where: { siteId: SITE_ID, customerId: params.customerId },
+      select: { balance: true, reserved: true }
+    });
+    const amount = await releaseWorkspaceTaskHoldRemainingTx(tx, {
+      siteId: SITE_ID,
+      customerId: params.customerId,
+      taskId: params.taskId,
+      ref: `reconcile:${params.reason}:${params.holdKey}`
+    });
+    if (amount <= 0) return 0;
+    const after = await tx.creditBalance.findFirst({
+      where: { siteId: SITE_ID, customerId: params.customerId },
+      select: { balance: true, reserved: true }
+    });
+    await tx.auditLog.create({
+      data: {
+        id: `audit_reconcile_${randomUUID().replaceAll("-", "").slice(0, 20)}`,
+        siteId: SITE_ID,
+        actorType: "system_reconciliation",
+        actorId: "system_reconciliation",
+        action: params.auditAction ?? "workspace_task_hold_reconciled",
+        targetType: "workspace_task",
+        targetId: params.taskId,
+        metadata: {
+          reason: params.reason,
+          customerId: params.customerId,
+          holdKey: params.holdKey,
+          releasedCredits: amount,
+          before: before ? { balance: before.balance, reserved: before.reserved } : undefined,
+          after: after ? { balance: after.balance, reserved: after.reserved } : undefined,
+          ...(params.metadata ?? {})
+        }
+      }
+    });
+    return amount;
+  }, TASK_WRITE_TRANSACTION_OPTIONS);
   return {
     taskId: params.taskId,
     customerId: params.customerId,
@@ -83,12 +130,15 @@ export async function reconcileWorkspaceCredits(options: {
   const now = options.now ?? new Date();
   const nowMs = now.getTime();
   const scannedAt = now.toISOString();
+  const ttlMs = taskHoldTtlMs();
   const report: WorkspaceCreditReconciliationReport = {
     mode: mode === "off" ? "report" : mode,
     scannedAt,
+    taskHoldTtlHours: ttlMs / (60 * 60_000),
     staleJobs: [],
     staleOperations: [],
     orphanHolds: [],
+    idleHolds: [],
     integrityMismatches: []
   };
   if (mode === "off") return report;
@@ -178,49 +228,94 @@ export async function reconcileWorkspaceCredits(options: {
       }));
       continue;
     }
-    if (!operationIsStale(operation, taskRow.updatedAt, nowMs)) continue;
-    const releaseRef = taskHoldFailureReleaseRef(data.input, action, operationId);
-    if (mode !== "apply") {
-      report.staleOperations.push({
-        taskId,
-        customerId: hold.customerId,
-        action,
-        operationId,
-        status: "planned",
-        reason: `expired_operation_${String(operation.state ?? "unknown")}`,
-        ...(releaseRef ? { releasedCredits: hold.credits } : {})
-      });
-      continue;
-    }
-    try {
-      const current = await getTask(SITE_ID, hold.customerId, taskId);
-      if (!current.operation || current.operation.id !== operationId || !operationIsStale(asRecord(current.operation), new Date(current.updatedAt), Date.now())) {
-        report.staleOperations.push({ taskId, customerId: hold.customerId, action, operationId, status: "skipped", reason: "operation_changed" });
+    if (operationIsStale(operation, taskRow.updatedAt, nowMs)) {
+      const releaseRef = taskHoldFailureReleaseRef(data.input, action, operationId);
+      if (mode !== "apply") {
+        report.staleOperations.push({
+          taskId,
+          customerId: hold.customerId,
+          action,
+          operationId,
+          status: "planned",
+          reason: `expired_operation_${String(operation.state ?? "unknown")}`,
+          ...(releaseRef ? { releasedCredits: hold.credits } : {})
+        });
         continue;
       }
-      current.operation.state = "fail";
-      current.operation.error = "operation_interrupted";
-      current.operation.leaseUntil = undefined;
-      current.error = "operation_interrupted";
-      if (releaseRef) await saveTaskWithHoldRelease(current, current.revision, { ref: releaseRef });
-      else await saveTask(current, current.revision);
-      report.staleOperations.push({
-        taskId,
-        customerId: hold.customerId,
-        action,
-        operationId,
-        status: "repaired",
-        reason: "expired_operation_reconciled",
-        ...(releaseRef ? { releasedCredits: hold.credits } : {})
+      try {
+        const current = await getTask(SITE_ID, hold.customerId, taskId);
+        if (!current.operation || current.operation.id !== operationId || !operationIsStale(asRecord(current.operation), new Date(current.updatedAt), Date.now())) {
+          report.staleOperations.push({ taskId, customerId: hold.customerId, action, operationId, status: "skipped", reason: "operation_changed" });
+          continue;
+        }
+        current.operation.state = "fail";
+        current.operation.error = "operation_interrupted";
+        current.operation.leaseUntil = undefined;
+        current.error = "operation_interrupted";
+        if (releaseRef) await saveTaskWithHoldRelease(current, current.revision, { ref: releaseRef });
+        else await saveTask(current, current.revision);
+        report.staleOperations.push({
+          taskId,
+          customerId: hold.customerId,
+          action,
+          operationId,
+          status: "repaired",
+          reason: "expired_operation_reconciled",
+          ...(releaseRef ? { releasedCredits: hold.credits } : {})
+        });
+      } catch (error) {
+        report.staleOperations.push({
+          taskId,
+          customerId: hold.customerId,
+          action,
+          operationId,
+          status: "skipped",
+          reason: error instanceof Error ? error.message : String(error)
+        });
+      }
+      continue;
+    }
+    // Non-terminal tasks that have been idle for the configured TTL release
+    // their remaining hold. Active operations or active child jobs are never
+    // expired here; the next paid action validates a fresh quote and reserves
+    // that shot from available credits.
+    const operationState = typeof operation.state === "string" ? operation.state : "";
+    if (
+      ttlMs > 0 &&
+      taskRow.updatedAt.getTime() + ttlMs <= nowMs &&
+      operationState !== "run" &&
+      operationState !== "pending"
+    ) {
+      const activeJobs = await prisma.generationJob.count({
+        where: {
+          siteId: SITE_ID,
+          customerId: hold.customerId,
+          status: { in: ["queued", "running"] },
+          requestJson: { path: ["workspace", "taskId"], equals: taskId }
+        }
       });
-    } catch (error) {
-      report.staleOperations.push({
+      if (activeJobs > 0) continue;
+      const result = await releaseOrphanTaskHold({
+        mode,
         taskId,
         customerId: hold.customerId,
-        action,
-        operationId,
-        status: "skipped",
-        reason: error instanceof Error ? error.message : String(error)
+        credits: hold.credits,
+        holdKey: hold.holdKey,
+        reason: "idle_task_ttl",
+        auditAction: "workspace_task_hold_ttl_released",
+        metadata: {
+          ttlHours: ttlMs / (60 * 60_000),
+          lastActivityAt: taskRow.updatedAt.toISOString(),
+          taskStatus: status
+        }
+      });
+      report.idleHolds.push({
+        taskId: result.taskId,
+        customerId: result.customerId,
+        credits: result.credits,
+        status: result.status,
+        reason: result.reason,
+        lastActivityAt: taskRow.updatedAt.toISOString()
       });
     }
   }
@@ -239,9 +334,17 @@ export async function reconcileWorkspaceCredits(options: {
     GROUP BY l."customerId"
   `;
   const activeJobReservedByCustomer = new Map(activeJobLedger.map((row) => [row.customerId, Number(row.amount)]));
+  // Re-read the hold ledger after apply-mode fixes so the integrity audit
+  // compares the post-repair state instead of the pre-repair snapshot.
+  const effectiveHoldLedger = mode === "apply"
+    ? await prisma.creditLedger.findMany({
+        where: { siteId: SITE_ID, sourceType: "workspace_task_hold" },
+        select: { customerId: true, amount: true }
+      })
+    : holdLedger;
   const taskHoldByCustomer = new Map<string, number>();
-  for (const hold of holdsByTask.values()) {
-    taskHoldByCustomer.set(hold.customerId, (taskHoldByCustomer.get(hold.customerId) ?? 0) + Math.max(0, hold.credits));
+  for (const row of effectiveHoldLedger) {
+    taskHoldByCustomer.set(row.customerId, (taskHoldByCustomer.get(row.customerId) ?? 0) - row.amount);
   }
   const balances = await prisma.creditBalance.findMany({
     where: { siteId: SITE_ID },
@@ -279,12 +382,14 @@ export function scheduleWorkspaceCreditReconciliation(): void {
   const run = () => {
     void reconcileWorkspaceCredits({ mode: readMode() })
       .then((result) => {
-        if (result.staleJobs.length || result.staleOperations.length || result.orphanHolds.length || result.integrityMismatches.length) {
+        if (result.staleJobs.length || result.staleOperations.length || result.orphanHolds.length || result.idleHolds.length || result.integrityMismatches.length) {
           console.warn("workspace_credit_reconciliation_report", {
             mode: result.mode,
+            taskHoldTtlHours: result.taskHoldTtlHours,
             staleJobs: result.staleJobs.length,
             staleOperations: result.staleOperations.length,
             orphanHolds: result.orphanHolds.length,
+            idleHolds: result.idleHolds.length,
             integrityMismatches: result.integrityMismatches.length
           });
         }

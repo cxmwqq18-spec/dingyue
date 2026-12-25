@@ -43,6 +43,11 @@ assert(reconciler.includes("WORKSPACE_CREDIT_RECONCILER_MODE"), "reconciler must
 assert(reconciler.includes("releaseStaleActiveGenerationJobsRelational"), "reconciler must repair stale generation jobs");
 assert(reconciler.includes("saveTaskWithHoldRelease"), "reconciler must use transactional state + release");
 assert(reconciler.includes("integrityMismatches"), "reconciler must audit reserved pool vs ledger");
+assert(reconciler.includes("WORKSPACE_TASK_HOLD_TTL_HOURS"), "reconciler must support the idle task hold TTL policy");
+assert(reconciler.includes("idle_task_ttl"), "reconciler must release remaining holds from idle non-terminal tasks");
+assert(reconciler.includes("workspace_task_hold_ttl_released"), "TTL release must write an audit action");
+assert(reconciler.includes("taskRow.updatedAt.getTime() + ttlMs <= nowMs"), "TTL must be based on last task activity");
+assert(reconciler.includes('operationState !== "run"') && reconciler.includes('operationState !== "pending"'), "TTL must not release active operations");
 assert(instrumentation.includes("scheduleWorkspaceCreditReconciliation"), "live service must schedule periodic credit reconciliation");
 assert(instrumentation.includes("WORKSPACE_WORKER_RECOVERY === \"1\""), "reconciler must keep single-instance deployment guard");
 
