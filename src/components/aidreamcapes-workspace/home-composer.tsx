@@ -979,7 +979,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           </button>
         </div>}
         {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
-        {showNoPresenterActorWarning && <p className={styles.optimizerPeopleWarning} role="alert"><TriangleAlert size={13} aria-hidden="true" /><span>AI actor selected: this style does not show a presenter on camera. Product Showcase uses hands only and an off-screen voiceover. Choose Product Review, How-To Demo, Unboxing, Clothing Try-On, or Website Demo to show your actor.</span></p>}
+        {showNoPresenterActorWarning && <p className={styles.optimizerPeopleWarning} role="alert"><TriangleAlert size={13} aria-hidden="true" /><span>AI actor selected: this style does not show a presenter on camera (no face shown). Product Showcase uses hands only and an off-screen voiceover. Choose Product Review, How-To Demo, Unboxing, Clothing Try-On, or Website Demo to show your actor.</span></p>}
         </>}
         </>}
       </div>}
