@@ -10,6 +10,7 @@ import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
+export const WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH = 1000;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
 /** Ride out short upstream relay overloads (CPU 503 / gateway 502) inside the job. */
@@ -40,6 +41,9 @@ export type Wan30PromptOptimizationInput = {
   operationSkill?: Wan30PromptSkillRef;
   /** Explicit structured request for N complete outputs from the UI action. */
   requestedOutputCount?: number;
+  /** Follow-up feedback from the user: apply these changes to sourcePrompt
+   * (the previous optimized prompt) while preserving everything else. */
+  revisionInstruction?: string;
   /** Confirmed product facts from the product-links importer. When present the
    * optimizer states these facts verbatim instead of guessing, and the
    * unverified-claim validator allows the sourced price. */
@@ -100,6 +104,13 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     if (!Number.isSafeInteger(count) || count < 1 || count > 5) throw new Error("wan30_prompt_optimization_requested_output_count_invalid");
     if (count > 1) requestedOutputCount = count;
   }
+  let revisionInstruction: string | undefined;
+  if (input.revisionInstruction !== undefined) {
+    if (typeof input.revisionInstruction !== "string" || input.revisionInstruction.length > WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
+      throw new Error("wan30_prompt_optimization_revision_instruction_invalid");
+    }
+    revisionInstruction = input.revisionInstruction.trim() || undefined;
+  }
   return {
     ...input,
     sourcePrompt,
@@ -108,6 +119,7 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     aspectRatio: input.aspectRatio.trim(),
     resolution,
     referenceImages: input.referenceImages,
+    ...(revisionInstruction ? { revisionInstruction } : { revisionInstruction: undefined }),
     ...(requestedOutputCount ? { requestedOutputCount } : { requestedOutputCount: undefined })
   };
 }
@@ -176,6 +188,8 @@ function sourceDialogues(sourcePrompt: string): string[] {
 }
 
 function validatePreservedDialogues(prompt: string, input: Wan30PromptOptimizationInput): void {
+  // A follow-up revision may explicitly ask to change or remove quoted dialogue.
+  if (input.revisionInstruction) return;
   const missing = sourceDialogues(input.sourcePrompt).filter((dialogue) => dialogue?.trim() && !prompt.includes(dialogue.trim()));
   if (missing.length) throw new Error("wan30_prompt_optimization_dialogue_missing");
 }
@@ -344,6 +358,10 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
     ...(input.requestedOutputCount && input.requestedOutputCount > 1 ? {
       requestedOutputCount: input.requestedOutputCount,
       requestedOutputRule: `The user explicitly requested exactly ${input.requestedOutputCount} complete ready-to-use prompts. Prefix each with a standalone line Version 1..${input.requestedOutputCount}. Do not put any request sentence or instruction line inside the prompts.`
+    } : {}),
+    ...(input.revisionInstruction ? {
+      revisionInstruction: input.revisionInstruction,
+      revisionRule: "Follow-up revision: sourcePrompt is the previous optimized prompt. Apply revisionInstruction as the authoritative user change request. Preserve everything the user did not ask to change, including product facts, selected video style and template, settings, reference tokens @img1..@imgN, spoken language, negative constraints and structure. Return the complete revised user-ready prompt(s), not a diff, explanation or feedback commentary; never include revisionInstruction as a line inside the prompt."
     } : {})
   });
   const content: string | PlatformTextContentPart[] = input.referenceImages.length

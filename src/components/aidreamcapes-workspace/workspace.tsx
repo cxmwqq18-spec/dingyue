@@ -91,6 +91,11 @@ type OptimizerJobView = {
 type PromptOptimizerState = {
   status: "submitting" | "polling" | "succeeded" | "failed";
   sourcePrompt: string;
+  /** Prompt before the first optimization run; preserved across revision rounds. */
+  originalPrompt?: string;
+  /** Follow-up user feedback for this run, when refining a previous result. */
+  revisionInstruction?: string;
+  revisionRound?: number;
   optimizedPrompt?: string;
   variants?: PromptVersionOption[];
   variantCutPoint?: string;
@@ -107,11 +112,13 @@ type PromptOptimizerState = {
   updatedAt?: string;
   connectionIssue?: boolean;
 };
+type OptimizerRunOptions = { originalPrompt?: string; revisionInstruction?: string; revisionRound?: number };
 const OPTIMIZER_POLL_INTERVAL_MS = 3000;
 const OPTIMIZER_POLL_ATTEMPTS = 100;
 const OPTIMIZER_MAX_POLL_RETRIES = 8;
 const OPTIMIZER_POST_ATTEMPTS = 3;
 const OPTIMIZER_SLOW_HINT_SECONDS = 90;
+const OPTIMIZER_FEEDBACK_MAX_LENGTH = 1000;
 
 function isTransientOptimizerNetworkError(error: unknown): boolean {
   const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
@@ -576,6 +583,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const optimizerRunSerial = useRef(0);
   const [optimizerClock, setOptimizerClock] = useState(() => Date.now());
   const [optimizerVariantIndex, setOptimizerVariantIndex] = useState(0);
+  const [optimizerFeedback, setOptimizerFeedback] = useState("");
   // Prompt text before an adopted optimization, so the composer can offer "Undo original".
   const [promptBeforeOptimize, setPromptBeforeOptimize] = useState<string | null>(null);
   const promptOptimizing = Boolean(promptOptimizer && (promptOptimizer.status === "submitting" || promptOptimizer.status === "polling"));
@@ -2500,12 +2508,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setComposerOperationSlug((current) => resolveActivePromptOperationSlug(promptSkills, current));
   }, [promptSkills]);
 
-  async function optimizeCurrentPrompt(overrideSource?: string) {
+  async function optimizeCurrentPrompt(overrideSource?: string, options?: OptimizerRunOptions) {
     if (composerTab === "AI Image") {
-      await optimizeCurrentImagePrompt(overrideSource);
+      await optimizeCurrentImagePrompt(overrideSource, options);
       return;
     }
     const source = (overrideSource ?? prompt).trim();
+    const revisionInstruction = options?.revisionInstruction?.trim() || undefined;
+    const originalPrompt = (options?.originalPrompt ?? source).trim();
+    const revisionRound = options?.revisionRound ?? (revisionInstruction ? 1 : 0);
     if (!source) return;
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
@@ -2518,8 +2529,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const resolvedOperationSlug = resolveActivePromptOperationSlug(promptSkills, composerOperationSlug) || undefined;
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
+    const runMeta = {
+      originalPrompt,
+      ...(revisionInstruction ? { revisionInstruction } : {}),
+      ...(revisionRound > 0 ? { revisionRound } : {})
+    };
     setPromptBeforeOptimize(null);
-    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "video", startedAt });
+    setOptimizerFeedback("");
+    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "video", startedAt, ...runMeta });
     setOptimizerVariantIndex(0);
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
@@ -2544,6 +2561,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               referenceUrls: refsForOptimization,
               referenceRoles,
               productBrief,
+              ...(revisionInstruction ? { revisionInstruction } : {}),
               ...(composerRequestedOutputCount > 1 ? { requestedOutputCount: composerRequestedOutputCount } : {})
             }),
             headers: { "Idempotency-Key": idempotencyKey }
@@ -2557,14 +2575,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (!accepted) {
-        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", startedAt, error: optimizerErrorMessage("Failed to fetch") });
+        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", startedAt, ...runMeta, error: optimizerErrorMessage("Failed to fetch") });
         return;
       }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
-      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "video", startedAt, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "video", startedAt, ...runMeta, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
       let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
@@ -2592,6 +2610,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             ...(parsed ? { variants: parsed.versions, variantCutPoint: parsed.originalCutPoint } : {}),
             refs: refsForOptimization,
             medium: "video",
+            ...runMeta,
             jobId: accepted.jobId,
             startedAt
           });
@@ -2600,7 +2619,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
         if (job.status === "failed") {
           const rawError = job.error?.message || "";
-          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
+          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
           return;
         }
         if (job.status === "queued" || job.status === "running") {
@@ -2617,7 +2636,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
+      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
       setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
@@ -2625,8 +2644,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }
 
   /** AI Image：按所选静态广告工作流优化图片提示词，多版本结果同样在弹层里切换与采用。 */
-  async function optimizeCurrentImagePrompt(overrideSource?: string) {
+  async function optimizeCurrentImagePrompt(overrideSource?: string, options?: OptimizerRunOptions) {
     const source = (overrideSource ?? imageInput.prompt).trim();
+    const revisionInstruction = options?.revisionInstruction?.trim() || undefined;
+    const originalPrompt = (options?.originalPrompt ?? source).trim();
+    const revisionRound = options?.revisionRound ?? (revisionInstruction ? 1 : 0);
     if (!source) return;
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
@@ -2634,8 +2656,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const refsForOptimization = imageInput.assetUrls.slice(0, 4);
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
+    const runMeta = {
+      originalPrompt,
+      ...(revisionInstruction ? { revisionInstruction } : {}),
+      ...(revisionRound > 0 ? { revisionRound } : {})
+    };
     setPromptBeforeOptimize(null);
-    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt });
+    setOptimizerFeedback("");
+    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta });
     setOptimizerVariantIndex(0);
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
@@ -2652,7 +2680,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               aspectRatio: imageInput.aspect,
               resolution: imageInput.resolution || "1K",
               referenceUrls: refsForOptimization,
-              productBrief: optimizationProductBrief()
+              productBrief: optimizationProductBrief(),
+              ...(revisionInstruction ? { revisionInstruction } : {})
             }),
             headers: { "Idempotency-Key": idempotencyKey }
           });
@@ -2665,14 +2694,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (!accepted) {
-        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, error: optimizerErrorMessage("Failed to fetch") });
+        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta, error: optimizerErrorMessage("Failed to fetch") });
         return;
       }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/image-prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
-      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
       let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
@@ -2701,6 +2730,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             refs: refsForOptimization,
             medium: "image",
             skillTitle: workflow.title,
+            ...runMeta,
             jobId: accepted.jobId,
             startedAt
           });
@@ -2709,7 +2739,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
         if (job.status === "failed") {
           const rawError = job.error?.message || "";
-          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
+          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
           return;
         }
         if (job.status === "queued" || job.status === "running") {
@@ -2726,7 +2756,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
+      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
       setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
@@ -2741,8 +2771,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       if (promptOptimizer.medium === "image") {
         setImageInput((current) => ({ ...current, prompt: optimizedPrompt }));
       } else {
-        if (promptOptimizer.sourcePrompt && promptOptimizer.sourcePrompt !== optimizedPrompt) {
-          setPromptBeforeOptimize(promptOptimizer.sourcePrompt);
+        const originalPrompt = promptOptimizer.originalPrompt ?? promptOptimizer.sourcePrompt;
+        if (originalPrompt && originalPrompt !== optimizedPrompt) {
+          setPromptBeforeOptimize(originalPrompt);
         }
         setPrompt(optimizedPrompt);
         // Bind the snapshot to the prompt that now sits in the composer: only an
@@ -2750,6 +2781,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         setOptimizedRefsSnapshot(promptOptimizer.refs ?? []);
       }
     }
+    setOptimizerFeedback("");
     setModal(null);
   }
 
@@ -2767,6 +2799,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setPromptBeforeOptimize(null);
     setOptimizedRefsSnapshot(null);
     setPromptOptimizer(null);
+    setOptimizerFeedback("");
   }
 
   /** True when the adopted prompt’s reference photos were added, removed or reordered. */
@@ -2777,13 +2810,46 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return optimizedRefsSnapshot.some((url, index) => url !== currentRefs[index]);
   }
 
-  /** 优化弹层里的重试：用同一份原文重新发起（新幂等键）。 */
+  /** 优化弹层里的重试：用同一份输入重新发起（包括失败的整改请求）。 */
   function retryPromptOptimization() {
-    const source = promptOptimizer?.sourcePrompt ?? "";
+    const current = promptOptimizer;
+    const source = current?.sourcePrompt ?? "";
+    if (!source) return;
+    const options: OptimizerRunOptions = {
+      originalPrompt: current?.originalPrompt ?? source,
+      ...(current?.revisionInstruction ? { revisionInstruction: current.revisionInstruction } : {}),
+      ...(current?.revisionRound ? { revisionRound: current.revisionRound } : {})
+    };
+    setPromptOptimizer(null);
+    setOptimizerVariantIndex(0);
+    void optimizeCurrentPrompt(source, options);
+  }
+
+  /** Re-run from the original prompt before any revision rounds. */
+  function reoptimizeOriginalPrompt() {
+    const current = promptOptimizer;
+    const source = current?.originalPrompt ?? current?.sourcePrompt ?? "";
     if (!source) return;
     setPromptOptimizer(null);
     setOptimizerVariantIndex(0);
-    void optimizeCurrentPrompt(source);
+    setOptimizerFeedback("");
+    void optimizeCurrentPrompt(source, { originalPrompt: source, revisionRound: 0 });
+  }
+
+  /** Apply the user's follow-up feedback to the currently selected result. */
+  function reviseOptimizedPrompt() {
+    const current = promptOptimizer;
+    if (!current || current.status !== "succeeded" || promptOptimizing) return;
+    const selected = current.variants?.[optimizerVariantIndex] ?? current.variants?.[0];
+    const source = selected?.prompt ?? current.optimizedPrompt;
+    const feedback = optimizerFeedback.trim();
+    if (!source || !feedback) return;
+    const originalPrompt = current.originalPrompt ?? current.sourcePrompt;
+    void optimizeCurrentPrompt(source, {
+      originalPrompt,
+      revisionInstruction: feedback,
+      revisionRound: (current.revisionRound ?? 0) + 1
+    });
   }
 
   /** 取消正在执行的优化：立即停止前端轮询，并通知后台标记失败、释放配额。 */
@@ -2801,6 +2867,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   /** 关闭优化弹层时，若仍在执行则一并取消，避免后台任务变成无人接收的孤儿。 */
   function dismissPromptOptimizerModal() {
     if (promptOptimizing) cancelPromptOptimization();
+    setOptimizerFeedback("");
     closeModal();
   }
 
@@ -4559,6 +4626,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const selectedVariant = optimizerVariants[optimizerVariantIndex] ?? optimizerVariants[0];
       const displayedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt ?? "";
       const multipleVersions = optimizerVariants.length > 1;
+      const isRevision = Boolean(promptOptimizer?.revisionInstruction);
       const optimizerElapsedSeconds = promptOptimizer?.startedAt ? Math.max(0, Math.floor((optimizerClock - promptOptimizer.startedAt) / 1000)) : 0;
       const optimizerElapsed = formatOptimizerElapsed(optimizerElapsedSeconds);
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) dismissPromptOptimizerModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
@@ -4580,8 +4648,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.optimizerProgressTrack} aria-hidden="true"><span className={styles.optimizerProgressBar} /></div>
             {optimizerElapsedSeconds >= OPTIMIZER_SLOW_HINT_SECONDS && <p className={styles.optimizerSlowHint}>Still working — the model is taking longer than usual.</p>}
           </div>}
+          {isRevision && <div className={styles.optimizerRevisionNote}>
+            <strong>Requested changes{promptOptimizer.revisionRound ? ` · round ${promptOptimizer.revisionRound}` : ""}</strong>
+            <p>{promptOptimizer.revisionInstruction}</p>
+          </div>}
           <div className={styles.optimizerCard}>
-            <div className={styles.optimizerCardHead}><span>Original</span><span className={styles.optimizerCount}>{promptOptimizer.sourcePrompt.length} characters</span></div>
+            <div className={styles.optimizerCardHead}><span>{isRevision ? "Previous version" : "Original"}</span><span className={styles.optimizerCount}>{promptOptimizer.sourcePrompt.length} characters</span></div>
             <p className={styles.optimizerText}>{promptOptimizer.sourcePrompt}</p>
           </div>
           {promptOptimizer.status === "succeeded" && displayedPrompt && <div className={`${styles.optimizerCard} ${styles.optimizerResult}`}>
@@ -4610,10 +4682,31 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             </dl> : null}
             <p className={styles.optimizerText}>{displayedPrompt}</p>
           </div>}
+          {promptOptimizer.status === "succeeded" && <div className={styles.optimizerFeedback}>
+            <div className={styles.optimizerFeedbackHead}>
+              <strong>Want changes to this result?</strong>
+              <span>Tell the optimizer what to keep and what to adjust.</span>
+            </div>
+            <textarea
+              className={styles.optimizerFeedbackInput}
+              aria-label="Revision feedback"
+              value={optimizerFeedback}
+              maxLength={OPTIMIZER_FEEDBACK_MAX_LENGTH}
+              disabled={promptOptimizing}
+              placeholder="Example: Keep the same scenes, but make shot 2 a handheld close-up and remove the price."
+              onChange={(event) => setOptimizerFeedback(event.target.value)}
+            />
+            <div className={styles.optimizerFeedbackFoot}>
+              <span>{optimizerFeedback.length} / {OPTIMIZER_FEEDBACK_MAX_LENGTH}</span>
+              <button type="button" className={styles.button} disabled={promptOptimizing || !optimizerFeedback.trim()} onClick={() => void reviseOptimizedPrompt()}>
+                <WandSparkles size={15} /><span>Continue with changes</span>
+              </button>
+            </div>
+          </div>}
           {promptOptimizer.status === "failed" && <div className={`${styles.notice} ${styles.error}`} role="alert" style={{ margin: 0 }}>{promptOptimizer.error || "Prompt optimization failed."}</div>}
           <div className={styles.optimizerFooter}>
-            {promptOptimizer.status === "failed" && <button type="button" className={styles.linkButton} onClick={closeModal}>Close</button>}
-            {promptOptimizer.status === "succeeded" && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>Optimize again</button>}
+            {promptOptimizer.status === "failed" && <button type="button" className={styles.linkButton} onClick={dismissPromptOptimizerModal}>Close</button>}
+            {promptOptimizer.status === "succeeded" && <button type="button" className={styles.linkButton} onClick={promptOptimizer.revisionInstruction ? reoptimizeOriginalPrompt : retryPromptOptimization}>{promptOptimizer.revisionInstruction ? "Re-optimize original" : "Optimize again"}</button>}
             {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
             <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing}
               onClick={() => { if (promptOptimizer.status === "succeeded") adoptOptimizedPrompt(); else if (promptOptimizer.status === "failed") retryPromptOptimization(); }}>
@@ -5302,6 +5395,7 @@ function humanError(code?: string) {
     wan30_prompt_optimization_reference_image_invalid: "One of the reference images isn't a supported photo format. Use a JPG, PNG, or WebP image.",
     wan30_prompt_optimization_reference_too_large: "A reference image is too large. Use a smaller file.",
     wan30_prompt_optimization_product_brief_invalid: "The imported product details are incomplete. Re-import the product page.",
+    wan30_prompt_optimization_revision_instruction_invalid: "Your change request is too long. Shorten it and try again.",
     wan30_prompt_optimization_limit_reached: "You've reached today's optimization limit. Try again tomorrow.",
     wan30_prompt_optimization_legacy_actor_token: "The optimized prompt used an outdated reference format. Please try again.",
     wan30_prompt_optimization_reference_roles_invalid: "The reference order could not be read. Re-select your actor and photos and try again.",

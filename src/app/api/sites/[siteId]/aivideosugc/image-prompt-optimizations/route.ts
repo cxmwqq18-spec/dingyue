@@ -9,6 +9,7 @@ import {
   optimizeStaticAdImagePrompt,
   STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH,
   STATIC_AD_PROMPT_OPTIMIZATION_MAX_REFERENCES,
+  STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH,
   type StaticAdPromptOptimizationInput,
   type StaticAdPromptOptimizationResult
 } from "@/lib/static-ad-image-prompt-optimizer";
@@ -29,7 +30,16 @@ type RequestBody = {
   resolution?: unknown;
   referenceUrls?: unknown;
   productBrief?: unknown;
+  revisionInstruction?: unknown;
 };
+
+function parseRevisionInstruction(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.length > STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
+    throw new WorkspaceError("wan30_prompt_optimization_revision_instruction_invalid", 400);
+  }
+  return value.trim() || undefined;
+}
 
 function parseProductBrief(value: unknown): StaticAdPromptOptimizationInput["productBrief"] {
   if (value === undefined || value === null) return undefined;
@@ -162,6 +172,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (resolution.length > 12) throw new WorkspaceError("wan30_prompt_optimization_resolution_invalid", 400);
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const productBrief = parseProductBrief(body.productBrief);
+    const revisionInstruction = parseRevisionInstruction(body.revisionInstruction);
 
     const idempotencyKey = request.headers.get("idempotency-key")?.trim();
     if (!idempotencyKey) throw new WorkspaceError("idempotency_key_required", 400);
@@ -170,7 +181,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
       siteId, customerId, promptHash, workflowSlug: skill.slug, workflowVersion: skill.version,
-      aspectRatio, resolution, references, productBrief
+      aspectRatio, resolution, references, productBrief,
+      revisionInstruction: revisionInstruction ?? null
     })).digest("hex");
     const scopedIdempotencyKey = `${siteId}:${customerId}:static-ad-prompt:${idempotencyKey}`;
     const existingJob = await getAsyncJobByIdempotency({ kind: JOB_KIND, actorId: customerId, idempotencyKey: scopedIdempotencyKey });
@@ -204,7 +216,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           workflowVersion: skill.version,
           aspectRatio,
           resolution,
-          referenceCount: referenceImages.length
+          referenceCount: referenceImages.length,
+          ...(revisionInstruction ? { revisionInstructionLength: revisionInstruction.length } : {})
         },
         run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeStaticAdImagePrompt({
           sourcePrompt: prompt,
@@ -212,7 +225,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceImages,
-          productBrief
+          productBrief,
+          ...(revisionInstruction ? { revisionInstruction } : {})
         }, hooks))
       });
       return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<StaticAdPromptOptimizationResult>) }, { status: 202 });

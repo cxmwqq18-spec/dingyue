@@ -8,6 +8,7 @@ import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 9000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
+export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH = 1000;
 
 const OPTIMIZER_TIMEOUT_MS = 180_000;
 const OPTIMIZER_RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 15_000, 25_000, 35_000, 40_000];
@@ -19,6 +20,8 @@ export type StaticAdPromptOptimizationInput = {
   resolution: string;
   /** Reference images as data URIs (already ownership-checked by the route). */
   referenceImages: string[];
+  /** Follow-up user feedback applied to sourcePrompt (the previous result). */
+  revisionInstruction?: string;
   productBrief?: {
     title?: string;
     description?: string;
@@ -57,7 +60,14 @@ export function validateStaticAdOptimizationInput(input: StaticAdPromptOptimizat
   for (const dataUri of input.referenceImages) {
     if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(dataUri)) throw new Error("wan30_prompt_optimization_reference_image_invalid");
   }
-  return { ...input, sourcePrompt, workflowSlug, aspectRatio, resolution };
+  let revisionInstruction: string | undefined;
+  if (input.revisionInstruction !== undefined) {
+    if (typeof input.revisionInstruction !== "string" || input.revisionInstruction.length > STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
+      throw new Error("wan30_prompt_optimization_revision_instruction_invalid");
+    }
+    revisionInstruction = input.revisionInstruction.trim() || undefined;
+  }
+  return { ...input, sourcePrompt, workflowSlug, aspectRatio, resolution, ...(revisionInstruction ? { revisionInstruction } : { revisionInstruction: undefined }) };
 }
 
 function mockOptimizedPrompt(input: StaticAdPromptOptimizationInput): string {
@@ -213,6 +223,10 @@ function generationMessages(input: StaticAdPromptOptimizationInput): PlatformTex
         ...(input.productBrief.variants?.length ? { variants: input.productBrief.variants } : {}),
         rule: "Use only these confirmed product facts when writing product details, prices or variants; never invent others."
       }
+    } : {}),
+    ...(input.revisionInstruction ? {
+      revisionInstruction: input.revisionInstruction,
+      revisionRule: "Follow-up revision: sourcePrompt is the previous optimized image prompt. Apply revisionInstruction as the authoritative user change request. Preserve everything the user did not ask to change, including product facts, workflow rules, aspect ratio, resolution, reference tokens @img1..@imgN and negative constraints. Return the complete revised user-ready prompt(s), not a diff, explanation or feedback commentary; never include revisionInstruction as a line inside the prompt."
     } : {})
   });
   const content: string | PlatformTextContentPart[] = input.referenceImages.length

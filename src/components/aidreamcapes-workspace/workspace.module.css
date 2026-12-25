@@ -567,7 +567,7 @@ textarea.input { resize: vertical; min-height: 100px; }
 }
 
 /* ---- Prompt optimizer modal (Wan3.0 skill rewrite) ---- */
-.optimizerModal { width: min(680px, 100%); padding: 0; overflow: hidden; }
+.optimizerModal { width: min(680px, 100%); padding: 0; overflow-y: auto; }
 .optimizerHead { display: flex; align-items: flex-start; gap: 14px; padding: 22px 25px 19px; background: linear-gradient(135deg, rgba(87, 32, 255, .09), rgba(52, 126, 249, .03) 65%, transparent); border-bottom: 1px solid var(--line); }
 .optimizerBadge { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--purple, #6035ff), color-mix(in srgb, var(--purple, #6035ff) 76%, #0b1220)); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--purple, #6035ff) 55%, transparent); }
 .optimizerHeadCopy { flex: 1; min-width: 0; }
@@ -602,6 +602,17 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerVariantFields > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; font-size: 11.5px; line-height: 1.45; }
 .optimizerVariantFields dt { color: var(--muted); font-weight: 600; }
 .optimizerVariantFields dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.optimizerRevisionNote { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 9px 12px; font-size: 12px; line-height: 1.45; }
+.optimizerRevisionNote strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 12px; }
+.optimizerRevisionNote p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.optimizerFeedback { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.optimizerFeedbackHead { display: grid; gap: 2px; }
+.optimizerFeedbackHead strong { font-size: 13px; color: var(--ink); }
+.optimizerFeedbackHead span { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.optimizerFeedbackInput { width: 100%; min-height: 76px; max-height: 180px; resize: vertical; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: var(--canvas); color: var(--ink); font: inherit; font-size: 12.5px; line-height: 1.5; }
+.optimizerFeedbackInput:focus-visible { outline: 2px solid color-mix(in srgb, var(--purple, #6035ff) 45%, transparent); outline-offset: 1px; }
+.optimizerFeedbackFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.optimizerFeedbackFoot > span { color: var(--muted); font-size: 11px; }
 .optimizerFooter { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 3px; }
 @media (max-width: 640px) { .optimizerHead { padding: 18px 18px 15px; } .optimizerBody { padding: 15px 18px 17px; } .optimizerFooter { flex-wrap: wrap; } .optimizerFooter .button { flex: 1; } .optimizerVariantFields > div { grid-template-columns: 1fr; gap: 2px; } }
 @media (prefers-reduced-motion: reduce) { .optimizerProgressBar { animation: none; transform: none; } }

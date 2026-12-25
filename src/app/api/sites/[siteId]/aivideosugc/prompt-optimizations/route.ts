@@ -9,6 +9,7 @@ import {
   optimizeWan30VideoPrompt,
   WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH,
   WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES,
+  WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH,
   type Wan30PromptOptimizationInput,
   type Wan30PromptOptimizationResult
 } from "@/lib/wan30-video-prompt-optimizer";
@@ -36,7 +37,16 @@ type RequestBody = {
   requestedOutputCount?: unknown;
   skillSlug?: unknown;
   operationSlug?: unknown;
+  revisionInstruction?: unknown;
 };
+
+function parseRevisionInstruction(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.length > WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
+    throw new WorkspaceError("wan30_prompt_optimization_revision_instruction_invalid", 400);
+  }
+  return value.trim() || undefined;
+}
 
 /** 确认过的产品简介：标题/描述/价格/规格，作为优化器的事实锚点。 */
 function parseProductBrief(value: unknown): Wan30PromptOptimizationInput["productBrief"] {
@@ -199,6 +209,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const referenceRoles = parseReferenceRoles(body.referenceRoles, references.length);
     const productBrief = parseProductBrief(body.productBrief);
+    const revisionInstruction = parseRevisionInstruction(body.revisionInstruction);
     let requestedOutputCount: number | undefined;
     if (body.requestedOutputCount !== undefined && body.requestedOutputCount !== null && body.requestedOutputCount !== "") {
       const count = Number(body.requestedOutputCount);
@@ -241,6 +252,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
       siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief,
+      revisionInstruction: revisionInstruction ?? null,
       requestedOutputCount: requestedOutputCount ?? null,
       skillSlug: skill.slug, skillVersion: skill.version,
       operationSlug: operationSkill?.slug ?? "", operationVersion: operationSkill?.version ?? ""
@@ -278,6 +290,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceCount: referenceImages.length,
+          ...(revisionInstruction ? { revisionInstructionLength: revisionInstruction.length } : {}),
           ...(requestedOutputCount ? { requestedOutputCount } : {}),
           skillSlug: skill.slug,
           skillTitle: skill.title,
@@ -299,6 +312,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           productBrief,
           skill,
           operationSkill,
+          ...(revisionInstruction ? { revisionInstruction } : {}),
           ...(requestedOutputCount ? { requestedOutputCount } : {})
         }, hooks))
       });

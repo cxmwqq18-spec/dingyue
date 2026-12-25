@@ -247,5 +247,29 @@ assert.ok(!unifiedResult.optimizedPrompt.includes("@act"), "output must never co
 assert.match(captured[0].messages[0].content, /Actor\/presenter portraits and product photos share this single sequence/);
 assert.match(captured[0].messages[0].content, /never output @actN/);
 
+// 9) Follow-up revision: previous optimized prompt + user feedback, preserving
+// original optimization semantics while allowing a requested dialogue change.
+captured.length = 0;
+const previousOptimized = validPayloadFor(baseInput).optimizedPrompt;
+const revisionFeedback = "Keep the kitchen scene and structure, but change the spoken line to \"Make a quick foam every morning.\"";
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  optimizedPrompt: previousOptimized.replace("Make smooth, creamy foam for your morning latte.", "Make a quick foam every morning.")
+}));
+const revisionResult = await optimizeWan30VideoPrompt({
+  ...baseInput,
+  sourcePrompt: previousOptimized,
+  revisionInstruction: revisionFeedback
+});
+const revisionPayload = JSON.parse(captured[0].messages[1].content[0].text);
+assert.equal(revisionPayload.sourcePrompt, previousOptimized, "revision uses the previous optimized prompt as its source");
+assert.equal(revisionPayload.revisionInstruction, revisionFeedback, "revision feedback must reach the optimizer payload");
+assert.ok(revisionPayload.revisionRule.includes("authoritative user change request"), "revision rule must instruct targeted changes");
+assert.ok(revisionResult.optimizedPrompt.includes("Make a quick foam every morning."), "revision may change a quoted line when the user asks");
+await assert.rejects(
+  () => optimizeWan30VideoPrompt({ ...baseInput, revisionInstruction: "x".repeat(1001) }),
+  /revision_instruction_invalid/u,
+  "revision feedback must stay within the length limit"
+);
+
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");
