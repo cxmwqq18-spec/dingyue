@@ -52,25 +52,27 @@ for (const entry of manifest.skills) {
   assert.equal(promptStyleKind(style.slug), style.kind);
 }
 
-assert.equal(promptPeopleLabel("higgsfield-ugc-product-local"), "People: No presenter needed; hands optional");
-assert.equal(promptPeopleLabel("higgsfield-ugc-review-local"), "People: Creator speaks on camera");
-assert.equal(promptPeopleLabel("higgsfield-ugc-tutorial-local"), "People: Hands-on demo with presenter");
-assert.equal(promptPeopleLabel("higgsfield-ugc-unboxing-local"), "People: Creator speaks on camera");
-assert.equal(promptPeopleLabel("higgsfield-ugc-try-on-local"), "People: Creator wears product on camera");
-assert.equal(promptPeopleLabel("higgsfield-ugc-website-local"), "People: Presenter speaks on camera");
-assert.equal(promptPeopleLabel("higgsfield-brand-film-local"), "People: Presenter optional");
-assert.equal(
-  promptPeopleLabel("higgsfield-ugc-product-local", "higgsfield-ad-multiplier-local"),
-  "People: No presenter needed; hands optional (same as base style)"
+assert.deepEqual(
+  UNIFIED_PROMPT_STYLES.filter((style) => style.kind === "style").map((style) => style.slug),
+  [
+    "higgsfield-ugc-review-local",
+    "higgsfield-ugc-tutorial-local",
+    "higgsfield-ugc-unboxing-local",
+    "higgsfield-ugc-try-on-local",
+    "higgsfield-ugc-website-local",
+    "higgsfield-brand-film-local",
+    "higgsfield-ugc-product-local"
+  ],
+  "on-camera styles must come first; Product Showcase stays the product-first default at the end"
 );
-assert.equal(
-  promptPeopleLabel("higgsfield-ugc-review-local", "higgsfield-marketing-adapt-video-local"),
-  "People: Creator speaks on camera (same as base style)"
-);
-assert.equal(
-  promptPeopleLabel("higgsfield-ugc-try-on-local", "higgsfield-marketing-hook-variants-local"),
-  "People: Creator wears product on camera (same as base style)"
-);
-
+assert.equal(UNIFIED_PROMPT_STYLES.find((style) => style.slug === "higgsfield-ugc-product-local")?.isDefault, true, "Product Showcase remains the default style");
+assert.equal(promptPeopleLabel("higgsfield-ugc-product-local"), "On camera: No presenter — hands optional · off-screen voiceover · no on-screen text or captions");
+assert.equal(promptPeopleLabel("higgsfield-ugc-review-local"), "On camera: Creator speaks to camera");
+assert.equal(promptPeopleLabel("higgsfield-ugc-tutorial-local"), "On camera: Hands-on presenter on camera · Step captions baked in");
+assert.equal(promptPeopleLabel("higgsfield-ugc-unboxing-local"), "On camera: Creator opens the package on camera");
+assert.equal(promptPeopleLabel("higgsfield-ugc-try-on-local"), "On camera: Creator wears and styles the product on camera");
+assert.equal(promptPeopleLabel("higgsfield-ugc-website-local"), "On camera: Presenter speaks to camera · website or app screens shown");
+assert.equal(promptPeopleLabel("higgsfield-brand-film-local"), "On camera: Presenter optional · cinematic brand film");
+assert.equal(promptPeopleLabel("higgsfield-ugc-review-local"), "On camera: Creator speaks to camera");
 Module._load = originalLoad;
 console.log("smoke-prompt-style-people: all assertions passed");

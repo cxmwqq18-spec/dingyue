@@ -13,7 +13,7 @@ import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
-import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
 import { PresenterPicker } from "./presenter-picker";
@@ -397,6 +397,11 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
   const normalizedOperationSlug = normalizePromptStyleSlug(promptOperationSlug);
   const selectedOperationSlug = promptOperations.some((skill) => skill.slug === normalizedOperationSlug) ? normalizedOperationSlug : "";
+  const selectedBaseSkill = basePromptStyles.find((skill) => skill.slug === selectedPromptStyleSlug);
+  const selectedPeopleHint = selectedPromptStyleSlug ? promptPeopleLabel(selectedPromptStyleSlug) : "";
+  const selectedNoPresenter = selectedBaseSkill?.people === "no-presenter-hands-optional" || (!selectedBaseSkill?.people && selectedPromptStyleSlug === "higgsfield-ugc-product-local");
+  const actorSelectedForVideo = Boolean(presenter || mentionActors?.length);
+  const showNoPresenterActorWarning = !imageMode && actorSelectedForVideo && selectedNoPresenter;
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
   const validVideo = Boolean(model?.available && selectedAspect && selectedDuration);
@@ -946,7 +951,11 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Video style"
               disabled={disabled}
               value={selectedPromptStyleSlug}
-              options={basePromptStyles.map((skill) => ({ value: skill.slug, label: skill.title }))}
+              options={basePromptStyles.map((skill) => ({
+                value: skill.slug,
+                label: skill.title,
+                hint: skill.kind === "operation" ? skill.peopleHint : skill.peopleHint ? `On camera: ${skill.peopleHint}` : undefined
+              }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -958,7 +967,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               ariaLabel="Enhancement"
               disabled={disabled}
               value={selectedOperationSlug}
-              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title }))]}
+              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: skill.peopleHint || "Works on top of your selected video style" }))]}
               onChange={(value) => onPromptOperationChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
@@ -969,6 +978,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
+        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
+        {showNoPresenterActorWarning && <p className={styles.optimizerPeopleWarning} role="alert"><TriangleAlert size={13} aria-hidden="true" /><span>AI actor selected: this style does not show a presenter on camera. Product Showcase uses hands only and an off-screen voiceover. Choose Product Review, How-To Demo, Unboxing, Clothing Try-On, or Website Demo to show your actor.</span></p>}
         </>}
         </>}
       </div>}

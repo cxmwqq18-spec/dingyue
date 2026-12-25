@@ -17,13 +17,14 @@ export type PromptSkillOption = {
 
 /** The built-in fallback used when a site has no PromptSkill rows yet. */
 export function builtInPromptSkill(): Wan30PromptSkillRef & { summary: string; isDefault: true; kind: PromptStyleKind; people: PromptPeopleMode; peopleHint: string } {
+  const style = UNIFIED_PROMPT_STYLES.find((item) => item.isDefault) ?? UNIFIED_PROMPT_STYLES[0];
   return {
-    slug: UNIFIED_PROMPT_STYLES[0].slug,
-    title: UNIFIED_PROMPT_STYLES[0].title,
-    summary: UNIFIED_PROMPT_STYLES[0].summary,
-    kind: UNIFIED_PROMPT_STYLES[0].kind,
-    people: UNIFIED_PROMPT_STYLES[0].people,
-    peopleHint: UNIFIED_PROMPT_STYLES[0].peopleHint,
+    slug: style.slug,
+    title: style.title,
+    summary: style.summary,
+    kind: style.kind,
+    people: style.people,
+    peopleHint: style.peopleHint,
     isDefault: true,
     skillMd: WAN30_PROMPT_SKILL_MD,
     version: WAN30_PROMPT_SKILL_VERSION
@@ -42,7 +43,7 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
       .map((row) => {
         const slug = normalizePromptStyleSlug(row.slug);
         const unified = UNIFIED_PROMPT_STYLES.find((style) => style.slug === slug);
-        return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: slug === UNIFIED_PROMPT_STYLES[0].slug ? true : row.isDefault, kind: unified?.kind ?? promptStyleKind(slug) ?? "style", people: unified?.people ?? "inherit", peopleHint: unified?.peopleHint ?? "Same as base style" };
+        return { slug, title: unified?.title ?? row.title, summary: unified?.summary ?? row.summary ?? "", isDefault: unified ? unified.isDefault : row.isDefault, kind: unified?.kind ?? promptStyleKind(slug) ?? "style", people: unified?.people ?? "inherit", peopleHint: unified?.peopleHint ?? "Same as base style" };
       })
       .filter((item) => {
         if (seen.has(item.slug)) return false;
