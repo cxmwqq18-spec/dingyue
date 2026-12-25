@@ -21,6 +21,7 @@ import starterStyles from "./starter-offer.module.css";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { confirmedBriefFromSnapshot, type ConfirmedProductBrief, type ImportedProductAsset, type ProductBriefSnapshotLike } from "./product-url-import";
+import { importedProductPromptText, mergeImportedProductPrompt } from "@/lib/aidreamcapes-workspace/product-import-prompt";
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { BatchDraftDialog, type BatchDraftItem } from "./batch-draft-dialog";
 import { startWorkspacePolling } from "./polling";
@@ -3114,6 +3115,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         setVideoReferenceUrls((current) => [...current, ...importedUrls.filter((url) => !current.includes(url))].slice(0, 4));
       }
       if (title) setComposerTitle(title.slice(0, 120));
+      if (brief) {
+        const importedPrompt = importedProductPromptText(brief);
+        if (importedPrompt) setPrompt((current) => mergeImportedProductPrompt(current, importedPrompt, WORKSPACE_PROMPT_MAX_LENGTH));
+      }
     }
     setModal(null);
     if (customerId) void fetchProductImports();
@@ -3141,6 +3146,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setComposerProducts(restored);
     setDraftReferenceUrls(restoredUrls);
     if (record.title) setComposerTitle(record.title.slice(0, 120));
+    if (brief && composerTab !== "AI Image" && view !== "images") {
+      const importedPrompt = importedProductPromptText(brief);
+      if (importedPrompt) setPrompt((current) => mergeImportedProductPrompt(current, importedPrompt, WORKSPACE_PROMPT_MAX_LENGTH));
+    }
     setMessage("");
     window.requestAnimationFrame(() => document.querySelector("section[aria-label='Create your video']")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }

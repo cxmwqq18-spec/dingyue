@@ -33,8 +33,10 @@ Module._load = function (request, parent, isMain) {
 
 try {
   compile(path.join(root, "src/lib/product-url-import.ts"));
+  compile(path.join(root, "src/lib/aidreamcapes-workspace/product-import-prompt.ts"));
   const require = createRequire(path.join(temp, "entry.cjs"));
   const { productDetailsFromHtml } = require(path.join(temp, "product-url-import.js"));
+  const { importedProductPromptText, mergeImportedProductPrompt } = require(path.join(temp, "product-import-prompt.js"));
 
   const pageUrl = new URL("https://shop.example/products/item");
   const html = `<!doctype html><html><head>
@@ -86,6 +88,18 @@ try {
   const workspaceCss = fs.readFileSync(path.join(root, "src/components/aidreamcapes-workspace/workspace.module.css"), "utf8");
   assert.match(workspaceCss, /\.notice \{[^}]*overflow-wrap:\s*anywhere/s, "long imported product URLs must wrap inside the decoded-brief notice");
   assert.match(workspaceCss, /\.notice p, \.notice a \{[^}]*overflow-wrap:\s*anywhere/s, "source links inside the notice must wrap without widening the page");
+
+  const importedBrief = {
+    title: { value: "Sample Product" },
+    description: { value: "Buy Sample Product at https://www.amazon.com/dp/B0TEST?tag=abc today." }
+  };
+  const importedText = importedProductPromptText(importedBrief);
+  assert.ok(importedText.includes("Sample Product"), "imported prompt keeps the product name");
+  assert.ok(!/https?:\/\//i.test(importedText), "imported prompt must never contain the source URL");
+  assert.equal(mergeImportedProductPrompt("", importedText), importedText, "an empty prompt is prefilled with product facts");
+  assert.equal(mergeImportedProductPrompt("Keep the scene bright.", importedText), `Keep the scene bright.\n\n${importedText}`, "existing user prompt is preserved and product facts are appended");
+  assert.equal(mergeImportedProductPrompt(`Keep the scene bright.\n\n${importedText}`, importedText), `Keep the scene bright.\n\n${importedText}`, "re-importing the same product does not duplicate prompt facts");
+  assert.equal(importedProductPromptText({ title: { value: "Sample Product" }, description: { value: "Buy Sample Product today" } }), "Buy Sample Product today", "description already containing the product name avoids a duplicate title line");
   console.log("PASS: product page parsing extracts sourced titles and images from JSON-LD, Open Graph and Amazon gallery fixtures");
 } finally {
   Module._load = originalLoad;
