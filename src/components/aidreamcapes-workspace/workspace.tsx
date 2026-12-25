@@ -258,7 +258,7 @@ const OPTIMIZER_POLL_INTERVAL_MS = 3000;
 const OPTIMIZER_POLL_ATTEMPTS = 100;
 const OPTIMIZER_MAX_POLL_RETRIES = 8;
 const OPTIMIZER_POST_ATTEMPTS = 3;
-const OPTIMIZER_SLOW_HINT_SECONDS = 90;
+const OPTIMIZER_SLOW_HINT_SECONDS = 120;
 
 function isTransientOptimizerNetworkError(error: unknown): boolean {
   const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
@@ -4924,7 +4924,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
           <div className={styles.optimizerHeadCopy}>
             <h2>{imageOptimization ? "Optimize image prompt" : "Optimize prompt"}</h2>
-            <p>{imageOptimization ? `Rewrites your image prompt for the selected ad workflow${skillTitle ? ` (${skillTitle})` : ""}.` : `Rewrites your prompt in the selected style${skillTitle ? ` (${skillTitle})` : ""}.`} Generates one prompt at a time. Refine with feedback to create a new prompt, then import the one you want. Usually about a minute.</p>
+            <p>{imageOptimization ? `Rewrites your image prompt for the selected ad workflow${skillTitle ? ` (${skillTitle})` : ""}.` : `Rewrites your prompt in the selected style${skillTitle ? ` (${skillTitle})` : ""}.`} Generates one prompt at a time. Refine with feedback to create a new prompt, then import the one you want. Usually 1 minute; with multiple reference photos, 1–2 minutes.</p>
           </div>
           <button className={styles.iconButton} onClick={dismissPromptOptimizerModal} aria-label="Close dialog"><X size={23} /></button>
         </div>
@@ -4970,7 +4970,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </div> : promptOptimizing ? <div className={styles.optimizerEmptyState} role="status" aria-live="polite">
                 <Loader2 size={22} className={styles.spin} aria-hidden="true" />
                 <strong>Creating Prompt {nextPromptNumber}…</strong>
-                <span>Usually takes about a minute. Generated prompts stay in the history so you can revisit them later.</span>
+                <span>Usually 1 minute; with multiple reference photos, 1–2 minutes. Generated prompts stay in the history so you can revisit them later.</span>
                 <div className={styles.optimizerSkeleton} aria-hidden="true"><span /><span /><span /><span /></div>
               </div> : null}
             </div>
