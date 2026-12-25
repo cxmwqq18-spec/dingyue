@@ -61,6 +61,7 @@ const VideoPostEditor = dynamic(() => import("./video-post-editor").then((module
 const MusicCatalogPicker = dynamic(() => import("./music-catalog-picker").then((module) => module.MusicCatalogPicker), { loading: () => <p role="status">Loading licensed music…</p> });
 
 import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { resolveActivePromptOperationSlug, resolveActivePromptStyleSlug, resolvePromptStyleForTaskVariation } from "@/lib/prompt-optimization-choice";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { parsePromptVersions, type PromptVersionOption } from "@/lib/prompt-version-parser";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
@@ -1569,9 +1570,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   function applyComposerDraft(draft: ComposerDraft) {
     const restoredStyleSlug = normalizePromptStyleSlug(draft.composerSkillSlug);
     const legacyOperationSlug = isPromptStyleOperation(restoredStyleSlug);
-    setComposerSkillSlug(legacyOperationSlug ? "higgsfield-ugc-product-local" : restoredStyleSlug);
-    setComposerOperationSlug(legacyOperationSlug ? restoredStyleSlug : normalizePromptStyleSlug(draft.composerOperationSlug ?? ""));
-    setComposerVideoType(restoredStyleSlug || normalizeWan30VideoTypeId(draft.composerVideoType) || "general_product");
+    const activeStyleSlug = resolveActivePromptStyleSlug(promptSkills, legacyOperationSlug ? "" : restoredStyleSlug);
+    setComposerSkillSlug(activeStyleSlug);
+    setComposerOperationSlug(resolveActivePromptOperationSlug(promptSkills, legacyOperationSlug ? restoredStyleSlug : normalizePromptStyleSlug(draft.composerOperationSlug ?? "")));
+    setComposerVideoType(activeStyleSlug || normalizeWan30VideoTypeId(draft.composerVideoType) || "general_product");
     setComposerTab(draft.composerTab);
     setMultiCastIds(draft.multiCastIds);
     setMultiCastLookIds(draft.multiCastLookIds ?? {});
@@ -2443,6 +2445,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return references.slice(0, 4);
   }
 
+  // Keep the composer's stored prompt style/enhancement aligned with the
+  // active options it actually displays; stale slugs must never reach the
+  // optimizer request.
+  useEffect(() => {
+    if (!promptSkills.length) return;
+    setComposerSkillSlug((current) => resolveActivePromptStyleSlug(promptSkills, current));
+    setComposerOperationSlug((current) => resolveActivePromptOperationSlug(promptSkills, current));
+  }, [promptSkills]);
+
   async function optimizeCurrentPrompt(overrideSource?: string) {
     if (composerTab === "AI Image") {
       await optimizeCurrentImagePrompt(overrideSource);
@@ -2457,6 +2468,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const optimizationRefs = optimizationReferences();
     const refsForOptimization = optimizationRefs.map((reference) => reference.url);
     const referenceRoles = optimizationRefs.map((reference) => reference.role);
+    const resolvedSkillSlug = resolveActivePromptStyleSlug(promptSkills, composerSkillSlug) || undefined;
+    const resolvedOperationSlug = resolveActivePromptOperationSlug(promptSkills, composerOperationSlug) || undefined;
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
     setPromptBeforeOptimize(null);
@@ -2477,8 +2490,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             body: JSON.stringify({
               prompt: source,
               videoTypeId: normalizeWan30VideoTypeId(composerVideoType) ?? "general_product",
-              skillSlug: normalizePromptStyleSlug(composerSkillSlug) || undefined,
-              operationSlug: normalizePromptStyleSlug(composerOperationSlug) || undefined,
+              skillSlug: resolvedSkillSlug,
+              operationSlug: resolvedOperationSlug,
               durationSeconds: composerDuration,
               aspectRatio: composerAspect,
               resolution: composerResolution || (catalog?.models.find((model) => model.id === composerModel) ?? activeModel)?.resolutions?.[0] || undefined,
@@ -4472,8 +4485,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     </section></div>}
     {modal === "promptOptimizer" && (() => {
       const imageOptimization = promptOptimizer?.medium === "image";
-      const baseSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerSkillSlug))?.title;
-      const operationSkillTitle = promptSkills.find((skill) => skill.slug === normalizePromptStyleSlug(composerOperationSlug))?.title;
+      const includedStyleSlug = resolveActivePromptStyleSlug(promptSkills, composerSkillSlug);
+      const baseSkillTitle = promptSkills.find((skill) => skill.slug === includedStyleSlug)?.title;
+      const operationSkillTitle = promptSkills.find((skill) => skill.slug === resolveActivePromptOperationSlug(promptSkills, composerOperationSlug))?.title;
       const skillTitle = imageOptimization ? (promptOptimizer?.skillTitle ?? "") : [baseSkillTitle, operationSkillTitle].filter(Boolean).join(" + ");
       const optimizerVariants = promptOptimizer?.variants ?? [];
       const selectedVariant = optimizerVariants[optimizerVariantIndex] ?? optimizerVariants[0];
@@ -4681,8 +4695,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       ? "Create 3 distinct versions for testing while keeping the confirmed product facts the same."
       : "Create 3 different openings while keeping the rest of the video the same.";
     const nextPrompt = `${instruction}\n\n${source}`.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
-    const restoredStyle = normalizePromptStyleSlug(item.input.options.style);
-    const baseStyle = restoredStyle && !isPromptStyleOperation(restoredStyle) ? restoredStyle : "higgsfield-ugc-product-local";
+    const baseStyle = resolvePromptStyleForTaskVariation(item.input.options.style, promptSkills);
     setDetailTaskId(null);
     const navigation = navigate("home");
     setComposerTab("AI Video");
