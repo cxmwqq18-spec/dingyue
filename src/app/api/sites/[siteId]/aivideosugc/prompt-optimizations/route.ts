@@ -204,8 +204,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     try {
       skill = await resolvePromptSkill(siteId, requestedSkillSlug || undefined);
     } catch (error) {
-      if ((error as Error).message === "prompt_skill_not_found") throw new WorkspaceError("wan30_prompt_optimization_skill_not_found", 400);
-      throw error;
+      if ((error as Error).message !== "prompt_skill_not_found") throw error;
+      // A stale tab or legacy draft can still send an older style slug. The
+      // composer already displays the active default style in that case, so use
+      // that style instead of rejecting the whole optimization request.
+      skill = await resolvePromptSkill(siteId);
     }
     // 可选增强操作：叠加在基础视频风格之上（多版本 / 开头变体 / 参考广告改编）。
     const requestedOperationSlug = typeof body.operationSlug === "string" ? body.operationSlug.trim().slice(0, 100) : "";
@@ -216,8 +219,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       try {
         operationSkill = await resolvePromptSkill(siteId, normalizedOperationSlug);
       } catch (error) {
-        if ((error as Error).message === "prompt_skill_not_found") throw new WorkspaceError("wan30_prompt_optimization_operation_not_found", 400);
-        throw error;
+        // Stale enhancement choices fall back to no enhancement, matching the
+        // "None" option the composer displays for unavailable operations.
+        if ((error as Error).message !== "prompt_skill_not_found") throw error;
       }
     }
 

@@ -2331,6 +2331,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   /** 把任务的提交表单回填到首页作曲家门，用户可再编辑；重新提交会创建一个新视频。 */
   function prefillFromTask(item: WorkspaceTask, options: { fillHomeComposer?: boolean } = {}) {
     setDetailTaskId(null);
+    resetPromptOptimizationState();
     // Presenter tasks go back to the AI actor studio with every previous
     // setting restored, so regenerating is one click away.
     const presenterActor = !options.fillHomeComposer && item.sceneId === "presenter_showcase" && item.input.actorId && presenterStudioEnabled
@@ -2715,9 +2716,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setOptimizedRefsSnapshot(null);
   }
 
+  /** Clear optimizer notice/snapshot when the composer moves on to a new brief. */
+  function resetPromptOptimizationState() {
+    setPromptBeforeOptimize(null);
+    setOptimizedRefsSnapshot(null);
+    setPromptOptimizer(null);
+  }
+
   /** True when the adopted prompt’s reference photos were added, removed or reordered. */
   function optimizedRefsStale(): boolean {
-    if (!optimizedRefsSnapshot || composerTab !== "AI Video") return false;
+    if (!optimizedRefsSnapshot || composerTab !== "AI Video" || !prompt.trim()) return false;
     const currentRefs = optimizationReferences().map((reference) => reference.url);
     if (optimizedRefsSnapshot.length !== currentRefs.length) return true;
     return optimizedRefsSnapshot.some((url, index) => url !== currentRefs[index]);
@@ -2784,6 +2792,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const result = await request<{ task: WorkspaceTask }>("/tasks", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ sceneId: pending.scene.id, input: pending.input, title: pending.title, ...(pending.productBrief ? { productBrief: pending.productBrief } : {}), ...(pending.source ? { preset: pending.source } : {}) }) });
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
       void refreshBalanceSoon();
+      resetPromptOptimizationState();
       if (pending.surface === "composer") {
         setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle(""); setComposerActorId(""); setComposerActorLookId("");
       } else {
@@ -2817,6 +2826,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     try {
       const result = await request<{ task: WorkspaceTask }>("/tasks", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ sceneId: pending.scene.id, input: pending.input, title: pending.title, ...(pending.productBrief ? { productBrief: pending.productBrief } : {}), ...(pending.source ? { preset: pending.source } : {}) }) });
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
+      resetPromptOptimizationState();
       if (pending.surface === "composer") {
         setPrompt(""); setVideoReferenceUrls([]); setVideoReferenceFiles([]); setAudioReferenceFiles([]); setComposerProducts([]); setComposerTitle(""); setComposerActorId(""); setComposerActorLookId(""); setInlineRun(null);
       } else {
@@ -4697,6 +4707,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const nextPrompt = `${instruction}\n\n${source}`.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
     const baseStyle = resolvePromptStyleForTaskVariation(item.input.options.style, promptSkills);
     setDetailTaskId(null);
+    resetPromptOptimizationState();
     const navigation = navigate("home");
     setComposerTab("AI Video");
     writePromptAt("home:AI Video", nextPrompt);
