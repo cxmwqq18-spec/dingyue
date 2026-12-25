@@ -21,7 +21,7 @@ function mockRequire(id) {
   throw new Error(`Unexpected module: ${id}`);
 }
 new Function('require', 'module', 'exports', transpiled)(mockRequire, mod, mod.exports);
-const { normalizeImportedImageReferences, pruneMissingMentions, normalizeLegacyMentionTokens, reconcileMentionReferences } = mod.exports;
+const { normalizeImportedImageReferences, pruneMissingMentions, normalizeLegacyMentionTokens, reconcileMentionReferences, serializeMentionFragment } = mod.exports;
 
 const ari = { index: 1, tokenIndex: 1, key: 'actor:ari', label: 'Ari', url: '/ari.png', kind: 'actor' };
 const mila = { index: 1, tokenIndex: 1, key: 'actor:mila', label: 'Mila', url: '/mila.png', kind: 'actor' };
@@ -67,8 +67,46 @@ assert.equal(normalizeLegacyMentionTokens('use @act1 and @img1', []), 'use @act1
 assert.equal(normalizeLegacyMentionTokens('use @act1 and @img1', [ari, mug]), 'use @img1 and @img2');
 assert.equal(normalizeLegacyMentionTokens('keep @img3 untouched', [ari, mug]), 'keep @img3 untouched');
 assert.equal(normalizeImportedImageReferences(normalizeLegacyMentionTokens('Image 1 product', []), [ari, mug]), '@img1 product');
-// 12b) Copy/paste label -> token conversion stays compatible.
+// 12b) Legacy copy/paste label -> token conversion stays compatible.
 assert.equal(pruneMissingMentions('@Ari uses @Entry 54', [ari, mug]), '@Ari uses @Entry 54');
+// 12c) Copying from the editor writes canonical @imgN tokens, not display labels.
+class FakeNode {
+  static TEXT_NODE = 3;
+  constructor(nodeType = 1, nodeName = '#fragment', textContent = '') {
+    this.nodeType = nodeType;
+    this.nodeName = nodeName;
+    this.textContent = textContent;
+    this.childNodes = [];
+  }
+}
+class FakeElement extends FakeNode {
+  constructor(nodeName = 'DIV') {
+    super(1, nodeName, '');
+    this.dataset = {};
+  }
+}
+globalThis.Node = FakeNode;
+globalThis.HTMLElement = FakeElement;
+const makeChip = (token, index, kind, label) => {
+  const chip = new FakeElement('SPAN');
+  chip.dataset = { mentionToken: token, mentionIndex: String(index), mentionKind: kind };
+  chip.textContent = label;
+  return chip;
+};
+const copyRoot = new FakeElement('#fragment');
+copyRoot.childNodes = [
+  new FakeNode(3, '#text', 'Style: same creator as '),
+  makeChip('img', 1, 'actor', '@Vera'),
+  new FakeNode(3, '#text', ' shows '),
+  makeChip('img', 2, 'image', '@5701-4854-9f3f-d224eaeb739b-prod'),
+  new FakeNode(3, '#text', ' and uses '),
+  makeChip('img', 3, 'image', '@a2b4-4b44-9cbc-497b9afa5ca3-prod'),
+  new FakeNode(3, '#text', '.')
+];
+assert.equal(
+  serializeMentionFragment(copyRoot),
+  'Style: same creator as @img1 shows @img2 and uses @img3.'
+);
 
 // 13) Applied content manifest: all 93 prompt updates contain a concrete Image N reference.
 const manifestPath = path.join(process.cwd(), 'scripts/manifests/aidreamcapes-reference-prompts-20261224.manifest.json');
@@ -81,4 +119,4 @@ assert.equal(operations.every((operation) => !/Image\s*#?\s*\d/i.test(operation.
 assert.equal(operations.every((operation) => /Image\s*1/.test(operation.afterPrompt)), true);
 assert.equal(operations.filter((operation) => operation.kind === 'video').every((operation) => /reference \(Image 1\)|Use Image 1/.test(operation.afterPrompt)), true);
 
-console.log(JSON.stringify({ ok: true, unitScenarios: 12, manifest: { pages: manifest.pages.length, operations: operations.length }, workspace: 'mention-prompt-reference-tokens' }, null, 2));
+console.log(JSON.stringify({ ok: true, unitScenarios: 13, manifest: { pages: manifest.pages.length, operations: operations.length }, workspace: 'mention-prompt-reference-tokens' }, null, 2));

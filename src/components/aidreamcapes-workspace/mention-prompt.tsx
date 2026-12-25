@@ -117,18 +117,24 @@ export function serializeMentionPrompt(root: HTMLElement): string {
   return out;
 }
 
-/** Visible clipboard text: keep chips as their human-readable `@Label` so
- * select-all + copy never drops the asset/actor references. */
-function serializeMentionFragment(root: Node): string {
+/** Clipboard text for a selected part of the editor: chips serialize as the
+ * canonical `@imgN` tokens used by drafts, the API and the upstream prompt, not
+ * their human-readable display labels. Labels remain accepted when pasting so
+ * older copied prompts still map back to tokens. */
+export function serializeMentionFragment(root: Node): string {
   let out = "";
   root.childNodes.forEach((node) => {
     if (node.nodeType === Node.TEXT_NODE) { out += node.textContent ?? ""; return; }
     if (node.nodeName === "BR") { out += "\n"; return; }
-    if (node instanceof HTMLElement && (chipMeta(node) || node.dataset.mentionIndex)) { out += node.textContent ?? ""; return; }
-    if (node instanceof HTMLElement && (node.nodeName === "DIV" || node.nodeName === "P")) {
-      if (out && !out.endsWith("\n")) out += "\n";
-      out += serializeMentionFragment(node);
-      return;
+    if (node instanceof HTMLElement) {
+      const meta = chipMeta(node);
+      if (meta) { out += `@${meta.token}${meta.index}`; return; }
+      if (node.dataset.mentionIndex) { out += node.textContent ?? ""; return; }
+      if (node.nodeName === "DIV" || node.nodeName === "P") {
+        if (out && !out.endsWith("\n")) out += "\n";
+        out += serializeMentionFragment(node);
+        return;
+      }
     }
     out += serializeMentionFragment(node);
   });
