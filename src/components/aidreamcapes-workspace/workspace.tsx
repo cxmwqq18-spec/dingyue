@@ -641,6 +641,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [messageKind, setMessageKind] = useState<"info" | "error">("error");
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
   const detailTask = detailTaskId ? tasks.find((item) => item.taskId === detailTaskId) : undefined;
+  const homeRecentVideosRef = useRef<HTMLElement | null>(null);
+  const pendingHomeResultsScrollRef = useRef<string | null>(null);
   // The home composer creates one direct clip. Its quote already covers the
   // selected duration, so do not multiply a 30s quote by two 15s units.
   const composerCreditsNote = composerQuote?.available && composerQuote.credits != null ? `Est. ${creditLabel(composerQuote.credits)}` : undefined;
@@ -1260,6 +1262,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       } catch { /* keep the last known cards until the next refresh */ }
     }, 4000);
   }, [customerId, homeTasksInFlight, mergeTaskList, request]);
+  // After a home generation starts, wait for the new Recent videos section to
+  // render and bring its complete header + cards into view.
+  useEffect(() => {
+    if (!customer || view !== "home") return;
+    const taskId = pendingHomeResultsScrollRef.current;
+    if (!taskId || !tasks.some((item) => item.taskId === taskId)) return;
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      const target = homeRecentVideosRef.current;
+      if (!target) return;
+      pendingHomeResultsScrollRef.current = null;
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => { cancelled = true; window.cancelAnimationFrame(frame); };
+  }, [customer, tasks, view]);
   useEffect(() => {
     if (!taskId || !customerId || !taskRunning) return;
     return startWorkspacePolling(async (signal) => {
@@ -2820,6 +2838,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     try {
       const result = await request<{ task: WorkspaceTask }>("/tasks", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ sceneId: pending.scene.id, input: pending.input, title: pending.title, ...(pending.productBrief ? { productBrief: pending.productBrief } : {}), ...(pending.source ? { preset: pending.source } : {}) }) });
       setTasks((current) => [result.task, ...current.filter((item) => item.taskId !== result.task.taskId)]);
+      if (view === "home") pendingHomeResultsScrollRef.current = result.task.taskId;
       void refreshBalanceSoon();
       resetPromptOptimizationState();
       if (pending.surface === "composer") {
@@ -2841,6 +2860,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setMessageKind("error");
       setMessageAction(false);
       setInlineRun({ taskId: "", title: pending.title, status: reason, state: "failed", soft: false });
+      if (view === "home") window.scrollTo({ top: 0, behavior: "smooth" });
     } finally { setBusy(false); }
   }
 
@@ -3479,7 +3499,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }}>Log In</a>}</div>
       </header>
       <main className={`${styles.main} ${view === "home" || view === "agent" || view === "video" || view === "images" ? styles.composerMain : ""} ${view === "actors" && presenterStudioEnabled ? styles.creatorMain : ""} ${view === "subtitles" ? styles.studioMain : ""}`}>
-        {message && <div className={`${styles.notice} ${messageKind === "error" ? styles.error : ""}`} role="alert"><span>{message}</span>{messageAction && <button className={styles.linkButton} onClick={() => { setMessageAction(false); void navigate("library"); }}><span>View in Library </span><ArrowRight size={14} /></button>}{saveStatus.startsWith("Not saved") && <button className={styles.linkButton} onClick={() => void persist().catch(() => {})}>Retry saving</button>}<button className={styles.iconButton} onClick={() => { setMessage(""); setMessageAction(false); }} aria-label="Dismiss message"><X size={15} /></button></div>}
+        {message && <div className={`${styles.notice} ${messageKind === "error" ? styles.error : ""}`} role="alert"><span>{message}</span>{messageAction && <button className={styles.linkButton} onClick={() => { setMessageAction(false); viewLibraryRecord(inlineRun?.taskId ?? tasks[0]?.taskId); }}><span>View in Library </span><ArrowRight size={14} /></button>}{saveStatus.startsWith("Not saved") && <button className={styles.linkButton} onClick={() => void persist().catch(() => {})}>Retry saving</button>}<button className={styles.iconButton} onClick={() => { setMessage(""); setMessageAction(false); }} aria-label="Dismiss message"><X size={15} /></button></div>}
         {inlineRun && <section className={`${styles.panel} ${styles.inlineRun} ${inlineRun.state === "failed" ? styles.inlineRunFailed : ""}`} aria-live="polite">
           <h2>{inlineRun.state === "ready" ? "Your video is ready" : inlineRun.state === "failed" ? "Generation stopped" : "Generating your video"}</h2>
           <p className={styles.help} style={{ margin: "4px 0 0" }}>{inlineRun.title} · {inlineRun.status}</p>
@@ -3487,7 +3507,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {inlineRun.state === "ready" && inlineRun.videoUrl && <a className={`${styles.button} ${styles.primary}`} href={inlineRun.videoUrl} download><Download size={16} /><span>Download video</span></a>}
             {inlineRun.state === "failed" && inlineRun.taskId && <button className={`${styles.button} ${styles.primary}`} onClick={() => void restoreInlineRunInputs(inlineRun.taskId)}><RotateCcw size={16} /><span>Try again</span></button>}
             {inlineRun.state === "running" && inlineRun.soft && <button className={styles.button} onClick={() => void recheckInlineRun(inlineRun.taskId)}><RotateCcw size={16} /><span>Check progress</span></button>}
-            <button className={styles.linkButton} onClick={() => { setInlineRun(null); void navigate("library"); }}><span>Open Library </span><ArrowRight size={15} /></button>
+            <button className={styles.linkButton} onClick={() => { const taskId = inlineRun.taskId; setInlineRun(null); viewLibraryRecord(taskId); }}><span>Open Library </span><ArrowRight size={15} /></button>
           </div>
         </section>}
         {batchNotice && <div className={styles.notice} role="status"><span>{batchNotice}</span><button className={styles.iconButton} onClick={() => setBatchNotice("")} aria-label="Dismiss batch result"><X size={15} /></button></div>}
@@ -3566,7 +3586,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               </article>)}
             </div>
           </section>}
-{customer && tasks.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Recent videos</h2><button className={styles.linkButton} onClick={() => void navigate("library")}><span>View Library </span><ArrowRight size={15} /></button></div>{renderTaskCards(tasks.slice(0, 3))}</section>}
+{customer && tasks.length > 0 && <section ref={homeRecentVideosRef} id="home-recent-videos" className={`${styles.section} ${styles.homeResultsAnchor}`}><div className={styles.sectionHead}><h2>Recent videos</h2><button className={styles.linkButton} onClick={() => viewLibraryRecord(tasks[0]?.taskId)}><span>View Library </span><ArrowRight size={15} /></button></div>{renderTaskCards(tasks.slice(0, 3))}</section>}
         </>}
 
         {view === "starterOffer" && (
@@ -4808,6 +4828,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         <ImageIcon size={32} /><h3>Your images will appear here</h3><p>{emptyDescription}</p>
       </div>}
     </>;
+  }
+
+  function viewLibraryRecord(taskId?: string | null) {
+    if (taskId) setDetailTaskId(taskId);
+    void navigate("library");
   }
 
   function renderTaskCards(items: WorkspaceTask[]) {

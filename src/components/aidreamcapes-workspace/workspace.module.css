@@ -70,6 +70,7 @@
 .quick { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); color: #55565a; border: 1px solid var(--line); border-radius: 26px; padding: 9px 17px; font-size: 13px; }
 .quick:hover { border-color: #927aff; color: #542cff; }
 .section { margin-top: 30px; }
+.homeResultsAnchor { scroll-margin-top: 16px; }
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 16px; }
 .linkButton { border: none; background: transparent; color: #2871ff; display: inline-flex; align-items: center; gap: 7px; padding: 5px 0; }
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
