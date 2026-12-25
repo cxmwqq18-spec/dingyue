@@ -65,6 +65,7 @@ import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-s
 import { resolveActivePromptOperationSlug, resolveActivePromptStyleSlug, resolvePromptStyleForTaskVariation } from "@/lib/prompt-optimization-choice";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { parsePromptVersions, type PromptVersionOption } from "@/lib/prompt-version-parser";
+import type { PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
@@ -80,7 +81,7 @@ type WorkspaceTask = BaseWorkspaceTask & { operation?: { action: string; state: 
 type OptimizerJobStatus = "queued" | "running" | "succeeded" | "failed";
 type OptimizerJobView = {
   status: OptimizerJobStatus;
-  result?: { optimizedPrompt: string };
+  result?: { optimizedPrompt: string; variants?: PromptOptimizationVariant[] };
   error?: { message?: string } | null;
   phase?: string;
   heartbeatAt?: string;
@@ -88,17 +89,35 @@ type OptimizerJobView = {
   finishedAt?: string;
   updatedAt?: string;
 };
+type OptimizerBatch = {
+  round: number;
+  variants: PromptVersionOption[];
+  feedback?: string;
+  basedOn?: string;
+  createdAt: number;
+};
+type OptimizerRunOptions = {
+  feedback?: string;
+  previousPrompt?: string;
+  outputCount?: number;
+  basedOn?: string;
+};
+type OptimizerLastRequest = {
+  followUp: boolean;
+  feedback?: string;
+  previousPrompt?: string;
+  outputCount: number;
+  basedOn?: string;
+};
 type PromptOptimizerState = {
   status: "submitting" | "polling" | "succeeded" | "failed";
   sourcePrompt: string;
-  /** Prompt before the first optimization run; preserved across revision rounds. */
-  originalPrompt?: string;
-  /** Follow-up user feedback for this run, when refining a previous result. */
-  revisionInstruction?: string;
-  revisionRound?: number;
   optimizedPrompt?: string;
   variants?: PromptVersionOption[];
   variantCutPoint?: string;
+  batches?: OptimizerBatch[];
+  activeBatchIndex?: number;
+  lastRequest?: OptimizerLastRequest;
   error?: string;
   errorCode?: string;
   refs?: string[];
@@ -112,13 +131,54 @@ type PromptOptimizerState = {
   updatedAt?: string;
   connectionIssue?: boolean;
 };
-type OptimizerRunOptions = { originalPrompt?: string; revisionInstruction?: string; revisionRound?: number };
+
+function optimizerVariantsFromResult(result: { optimizedPrompt?: string; variants?: PromptOptimizationVariant[] }): { variants: PromptVersionOption[]; cutPoint?: string } {
+  const structured = Array.isArray(result.variants) ? result.variants : [];
+  if (structured.length) {
+    return {
+      variants: structured.map((variant, index) => ({
+        id: `version-${index + 1}`,
+        label: `Version ${index + 1}`,
+        title: variant.title,
+        summary: variant.summary,
+        prompt: variant.optimizedPrompt,
+        fields: [],
+        raw: variant.optimizedPrompt
+      }))
+    };
+  }
+  const prompt = result.optimizedPrompt ?? "";
+  const parsed = parsePromptVersions(prompt);
+  if (parsed?.versions.length) {
+    return { variants: parsed.versions, ...(parsed.originalCutPoint ? { cutPoint: parsed.originalCutPoint } : {}) };
+  }
+  return prompt
+    ? { variants: [{ id: "version-1", label: "Version 1", title: "Optimized prompt", summary: "Optimized from your original prompt.", prompt, fields: [], raw: prompt }] }
+    : { variants: [] };
+}
+
+function activeOptimizerBatch(state: PromptOptimizerState | null): { batch?: OptimizerBatch; index: number } {
+  const batches = state?.batches ?? [];
+  if (!batches.length) return { index: 0 };
+  const index = Math.min(Math.max(state?.activeBatchIndex ?? batches.length - 1, 0), batches.length - 1);
+  return { batch: batches[index], index };
+}
+
+const OPTIMIZER_VIDEO_FEEDBACK_SUGGESTIONS = [
+  { label: "Faster pacing", text: "Make the pacing faster and the cuts shorter while keeping every required product fact and dialogue." },
+  { label: "More close-ups", text: "Add more product close-ups and detail shots while keeping the same overall flow and duration." },
+  { label: "Stronger hook", text: "Make the opening hook stronger and clearer in the first two seconds without changing the product facts." }
+] as const;
+const OPTIMIZER_IMAGE_FEEDBACK_SUGGESTIONS = [
+  { label: "Cleaner composition", text: "Simplify the composition and leave cleaner negative space while keeping the product as the clear hero." },
+  { label: "Premium lighting", text: "Make the lighting more premium and directional while keeping the product appearance unchanged." },
+  { label: "Less clutter", text: "Reduce background clutter and distractions while keeping the same scene and product facts." }
+] as const;
 const OPTIMIZER_POLL_INTERVAL_MS = 3000;
 const OPTIMIZER_POLL_ATTEMPTS = 100;
 const OPTIMIZER_MAX_POLL_RETRIES = 8;
 const OPTIMIZER_POST_ATTEMPTS = 3;
 const OPTIMIZER_SLOW_HINT_SECONDS = 90;
-const OPTIMIZER_FEEDBACK_MAX_LENGTH = 1000;
 
 function isTransientOptimizerNetworkError(error: unknown): boolean {
   const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
@@ -584,6 +644,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const [optimizerClock, setOptimizerClock] = useState(() => Date.now());
   const [optimizerVariantIndex, setOptimizerVariantIndex] = useState(0);
   const [optimizerFeedback, setOptimizerFeedback] = useState("");
+  const [optimizerOutputCount, setOptimizerOutputCount] = useState<2 | 3>(3);
   // Prompt text before an adopted optimization, so the composer can offer "Undo original".
   const [promptBeforeOptimize, setPromptBeforeOptimize] = useState<string | null>(null);
   const promptOptimizing = Boolean(promptOptimizer && (promptOptimizer.status === "submitting" || promptOptimizer.status === "polling"));
@@ -2509,17 +2570,28 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }, [promptSkills]);
 
   async function optimizeCurrentPrompt(overrideSource?: string, options?: OptimizerRunOptions) {
-    if (composerTab === "AI Image") {
-      await optimizeCurrentImagePrompt(overrideSource, options);
+    if (composerTab === "AI Image" && !options?.previousPrompt && !options?.feedback) {
+      await optimizeCurrentImagePrompt(overrideSource);
       return;
     }
     const source = (overrideSource ?? prompt).trim();
-    const revisionInstruction = options?.revisionInstruction?.trim() || undefined;
-    const originalPrompt = (options?.originalPrompt ?? source).trim();
-    const revisionRound = options?.revisionRound ?? (revisionInstruction ? 1 : 0);
     if (!source) return;
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
+    const followUp = Boolean(options?.previousPrompt || options?.feedback);
+    const feedback = options?.feedback?.trim() || undefined;
+    const previousPrompt = options?.previousPrompt?.trim() || undefined;
+    const outputCount = options?.outputCount ?? (followUp ? optimizerOutputCount : (composerRequestedOutputCount > 1 ? composerRequestedOutputCount : 3));
+    const basedOn = options?.basedOn;
+    const lastRequest: OptimizerLastRequest = {
+      followUp,
+      ...(feedback ? { feedback } : {}),
+      ...(previousPrompt ? { previousPrompt } : {}),
+      outputCount,
+      ...(basedOn ? { basedOn } : {})
+    };
+    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : [];
+    const existingActiveBatchIndex = followUp ? (promptOptimizer?.activeBatchIndex ?? Math.max(0, existingBatches.length - 1)) : 0;
     // Snapshot the references this run sees, so a later add/remove/reorder can be
     // detected instead of shipping a prompt that points at the wrong photo.
     const optimizationRefs = optimizationReferences();
@@ -2529,15 +2601,25 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const resolvedOperationSlug = resolveActivePromptOperationSlug(promptSkills, composerOperationSlug) || undefined;
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
-    const runMeta = {
-      originalPrompt,
-      ...(revisionInstruction ? { revisionInstruction } : {}),
-      ...(revisionRound > 0 ? { revisionRound } : {})
-    };
+    if (!followUp) {
+      setOptimizerFeedback("");
+      setOptimizerOutputCount(3);
+    }
     setPromptBeforeOptimize(null);
-    setOptimizerFeedback("");
-    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "video", startedAt, ...runMeta });
-    setOptimizerVariantIndex(0);
+    setPromptOptimizer({
+      status: "submitting",
+      sourcePrompt: source,
+      medium: "video",
+      startedAt,
+      ...(followUp ? {
+        ...(promptOptimizer?.optimizedPrompt ? { optimizedPrompt: promptOptimizer.optimizedPrompt } : {}),
+        ...(promptOptimizer?.variants ? { variants: promptOptimizer.variants } : {}),
+        batches: existingBatches,
+        activeBatchIndex: existingActiveBatchIndex
+      } : { batches: [], activeBatchIndex: 0 }),
+      lastRequest
+    });
+    if (!followUp) setOptimizerVariantIndex(0);
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
     // The confirmed product brief rides along so the optimized prompt states
@@ -2561,8 +2643,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               referenceUrls: refsForOptimization,
               referenceRoles,
               productBrief,
-              ...(revisionInstruction ? { revisionInstruction } : {}),
-              ...(composerRequestedOutputCount > 1 ? { requestedOutputCount: composerRequestedOutputCount } : {})
+              requestedOutputCount: outputCount,
+              ...(feedback ? { feedback } : {}),
+              ...(previousPrompt ? { previousPrompt } : {})
             }),
             headers: { "Idempotency-Key": idempotencyKey }
           });
@@ -2575,14 +2658,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (!accepted) {
-        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", startedAt, ...runMeta, error: optimizerErrorMessage("Failed to fetch") });
+        setPromptOptimizer((current) => current ? { ...current, status: "failed", error: optimizerErrorMessage("Failed to fetch"), errorCode: "Failed to fetch" } : null);
         return;
       }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
-      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "video", startedAt, ...runMeta, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      setPromptOptimizer((current) => current ? { ...current, status: "polling", jobId: accepted.jobId, jobStatus: "queued", phase: "queued" } : current);
       let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
@@ -2602,24 +2685,36 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
         if (runSerial !== optimizerRunSerial.current) return;
         if (job.status === "succeeded" && job.result?.optimizedPrompt) {
-          const parsed = parsePromptVersions(job.result.optimizedPrompt);
+          const { variants, cutPoint } = optimizerVariantsFromResult(job.result);
+          const batch: OptimizerBatch = {
+            round: existingBatches.length + 1,
+            variants,
+            ...(feedback ? { feedback } : {}),
+            ...(basedOn ? { basedOn } : {}),
+            createdAt: Date.now()
+          };
+          const nextBatches = [...existingBatches, batch];
           setPromptOptimizer({
             status: "succeeded",
             sourcePrompt: source,
             optimizedPrompt: job.result.optimizedPrompt,
-            ...(parsed ? { variants: parsed.versions, variantCutPoint: parsed.originalCutPoint } : {}),
+            variants,
+            ...(cutPoint ? { variantCutPoint: cutPoint } : {}),
+            batches: nextBatches,
+            activeBatchIndex: nextBatches.length - 1,
             refs: refsForOptimization,
             medium: "video",
-            ...runMeta,
             jobId: accepted.jobId,
-            startedAt
+            startedAt,
+            lastRequest
           });
           setOptimizerVariantIndex(0);
+          setOptimizerFeedback("");
           return;
         }
         if (job.status === "failed") {
           const rawError = job.error?.message || "";
-          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
+          setPromptOptimizer((current) => current ? { ...current, status: "failed", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined } : null);
           return;
         }
         if (job.status === "queued" || job.status === "running") {
@@ -2636,7 +2731,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "video", ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
+      setPromptOptimizer((current) => current ? { ...current, status: "failed", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" } : null);
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
       setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
@@ -2646,25 +2741,47 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   /** AI Image：按所选静态广告工作流优化图片提示词，多版本结果同样在弹层里切换与采用。 */
   async function optimizeCurrentImagePrompt(overrideSource?: string, options?: OptimizerRunOptions) {
     const source = (overrideSource ?? imageInput.prompt).trim();
-    const revisionInstruction = options?.revisionInstruction?.trim() || undefined;
-    const originalPrompt = (options?.originalPrompt ?? source).trim();
-    const revisionRound = options?.revisionRound ?? (revisionInstruction ? 1 : 0);
     if (!source) return;
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
+    const followUp = Boolean(options?.previousPrompt || options?.feedback);
+    const feedback = options?.feedback?.trim() || undefined;
+    const previousPrompt = options?.previousPrompt?.trim() || undefined;
+    const outputCount = options?.outputCount ?? (followUp ? optimizerOutputCount : 3);
+    const basedOn = options?.basedOn;
+    const lastRequest: OptimizerLastRequest = {
+      followUp,
+      ...(feedback ? { feedback } : {}),
+      ...(previousPrompt ? { previousPrompt } : {}),
+      outputCount,
+      ...(basedOn ? { basedOn } : {})
+    };
+    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : [];
+    const existingActiveBatchIndex = followUp ? (promptOptimizer?.activeBatchIndex ?? Math.max(0, existingBatches.length - 1)) : 0;
     const workflow = findStaticAdWorkflow(imageAdWorkflowSlug);
     const refsForOptimization = imageInput.assetUrls.slice(0, 4);
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;
-    const runMeta = {
-      originalPrompt,
-      ...(revisionInstruction ? { revisionInstruction } : {}),
-      ...(revisionRound > 0 ? { revisionRound } : {})
-    };
+    if (!followUp) {
+      setOptimizerFeedback("");
+      setOptimizerOutputCount(3);
+    }
     setPromptBeforeOptimize(null);
-    setOptimizerFeedback("");
-    setPromptOptimizer({ status: "submitting", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta });
-    setOptimizerVariantIndex(0);
+    setPromptOptimizer({
+      status: "submitting",
+      sourcePrompt: source,
+      medium: "image",
+      skillTitle: workflow.title,
+      startedAt,
+      ...(followUp ? {
+        ...(promptOptimizer?.optimizedPrompt ? { optimizedPrompt: promptOptimizer.optimizedPrompt } : {}),
+        ...(promptOptimizer?.variants ? { variants: promptOptimizer.variants } : {}),
+        batches: existingBatches,
+        activeBatchIndex: existingActiveBatchIndex
+      } : { batches: [], activeBatchIndex: 0 }),
+      lastRequest
+    });
+    if (!followUp) setOptimizerVariantIndex(0);
     setCopiedOptimizedPrompt(false);
     setModal("promptOptimizer");
     try {
@@ -2681,7 +2798,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               resolution: imageInput.resolution || "1K",
               referenceUrls: refsForOptimization,
               productBrief: optimizationProductBrief(),
-              ...(revisionInstruction ? { revisionInstruction } : {})
+              requestedOutputCount: outputCount,
+              ...(feedback ? { feedback } : {}),
+              ...(previousPrompt ? { previousPrompt } : {})
             }),
             headers: { "Idempotency-Key": idempotencyKey }
           });
@@ -2694,14 +2813,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (!accepted) {
-        setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta, error: optimizerErrorMessage("Failed to fetch") });
+        setPromptOptimizer((current) => current ? { ...current, status: "failed", error: optimizerErrorMessage("Failed to fetch"), errorCode: "Failed to fetch" } : null);
         return;
       }
       if (runSerial !== optimizerRunSerial.current) {
         void request(`/image-prompt-optimizations/${accepted.jobId}`, { method: "DELETE" }).catch(() => undefined);
         return;
       }
-      setPromptOptimizer({ status: "polling", sourcePrompt: source, medium: "image", skillTitle: workflow.title, startedAt, ...runMeta, jobId: accepted.jobId, jobStatus: "queued", phase: "queued" });
+      setPromptOptimizer((current) => current ? { ...current, status: "polling", jobId: accepted.jobId, jobStatus: "queued", phase: "queued" } : current);
       let transientPollFailures = 0;
       for (let attempt = 0; attempt < OPTIMIZER_POLL_ATTEMPTS; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, OPTIMIZER_POLL_INTERVAL_MS));
@@ -2721,25 +2840,37 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
         if (runSerial !== optimizerRunSerial.current) return;
         if (job.status === "succeeded" && job.result?.optimizedPrompt) {
-          const parsed = parsePromptVersions(job.result.optimizedPrompt);
+          const { variants, cutPoint } = optimizerVariantsFromResult(job.result);
+          const batch: OptimizerBatch = {
+            round: existingBatches.length + 1,
+            variants,
+            ...(feedback ? { feedback } : {}),
+            ...(basedOn ? { basedOn } : {}),
+            createdAt: Date.now()
+          };
+          const nextBatches = [...existingBatches, batch];
           setPromptOptimizer({
             status: "succeeded",
             sourcePrompt: source,
             optimizedPrompt: job.result.optimizedPrompt,
-            ...(parsed ? { variants: parsed.versions, variantCutPoint: parsed.originalCutPoint } : {}),
+            variants,
+            ...(cutPoint ? { variantCutPoint: cutPoint } : {}),
+            batches: nextBatches,
+            activeBatchIndex: nextBatches.length - 1,
             refs: refsForOptimization,
             medium: "image",
             skillTitle: workflow.title,
-            ...runMeta,
             jobId: accepted.jobId,
-            startedAt
+            startedAt,
+            lastRequest
           });
           setOptimizerVariantIndex(0);
+          setOptimizerFeedback("");
           return;
         }
         if (job.status === "failed") {
           const rawError = job.error?.message || "";
-          setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined });
+          setPromptOptimizer((current) => current ? { ...current, status: "failed", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage(rawError), errorCode: rawError || undefined } : null);
           return;
         }
         if (job.status === "queued" || job.status === "running") {
@@ -2756,7 +2887,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       }
       if (runSerial !== optimizerRunSerial.current) return;
-      setPromptOptimizer({ status: "failed", sourcePrompt: source, medium: "image", skillTitle: workflow.title, ...runMeta, jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" });
+      setPromptOptimizer((current) => current ? { ...current, status: "failed", jobId: accepted.jobId, startedAt, error: optimizerErrorMessage("prompt_optimization_timeout"), errorCode: "prompt_optimization_timeout" } : null);
     } catch (error) {
       if (runSerial !== optimizerRunSerial.current) return;
       setPromptOptimizer((current) => current ? { ...current, status: "failed", connectionIssue: false, error: optimizerErrorMessage((error as Error).message), errorCode: (error as Error).message } : null);
@@ -2765,15 +2896,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
 
   /** 采用优化结果：写回作曲家输入框（多版本时采用当前选中的版本），并关闭弹层。 */
   function adoptOptimizedPrompt() {
-    const selectedVariant = promptOptimizer?.variants?.[optimizerVariantIndex] ?? promptOptimizer?.variants?.[0];
+    const { batch } = activeOptimizerBatch(promptOptimizer);
+    const variants = batch?.variants ?? promptOptimizer?.variants ?? [];
+    const selectedVariant = variants[optimizerVariantIndex] ?? variants[0];
     const optimizedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt;
-    if (promptOptimizer?.status === "succeeded" && optimizedPrompt) {
+    const canAdopt = Boolean(optimizedPrompt) && (promptOptimizer?.status === "succeeded" || Boolean(batch?.variants.length));
+    if (promptOptimizer && canAdopt && optimizedPrompt) {
       if (promptOptimizer.medium === "image") {
         setImageInput((current) => ({ ...current, prompt: optimizedPrompt }));
       } else {
-        const originalPrompt = promptOptimizer.originalPrompt ?? promptOptimizer.sourcePrompt;
-        if (originalPrompt && originalPrompt !== optimizedPrompt) {
-          setPromptBeforeOptimize(originalPrompt);
+        if (promptOptimizer.sourcePrompt && promptOptimizer.sourcePrompt !== optimizedPrompt) {
+          setPromptBeforeOptimize(promptOptimizer.sourcePrompt);
         }
         setPrompt(optimizedPrompt);
         // Bind the snapshot to the prompt that now sits in the composer: only an
@@ -2810,46 +2943,61 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return optimizedRefsSnapshot.some((url, index) => url !== currentRefs[index]);
   }
 
-  /** 优化弹层里的重试：用同一份输入重新发起（包括失败的整改请求）。 */
+  /** 优化弹层里的重试：失败后按上一次请求重试；首次失败则用同一份原文重新发起。 */
   function retryPromptOptimization() {
     const current = promptOptimizer;
     const source = current?.sourcePrompt ?? "";
-    if (!source) return;
-    const options: OptimizerRunOptions = {
-      originalPrompt: current?.originalPrompt ?? source,
-      ...(current?.revisionInstruction ? { revisionInstruction: current.revisionInstruction } : {}),
-      ...(current?.revisionRound ? { revisionRound: current.revisionRound } : {})
-    };
-    setPromptOptimizer(null);
-    setOptimizerVariantIndex(0);
-    void optimizeCurrentPrompt(source, options);
-  }
-
-  /** Re-run from the original prompt before any revision rounds. */
-  function reoptimizeOriginalPrompt() {
-    const current = promptOptimizer;
-    const source = current?.originalPrompt ?? current?.sourcePrompt ?? "";
-    if (!source) return;
+    if (!current || !source) return;
+    const last = current.lastRequest;
+    if (last?.followUp) {
+      const options: OptimizerRunOptions = {
+        ...(last.feedback ? { feedback: last.feedback } : {}),
+        ...(last.previousPrompt ? { previousPrompt: last.previousPrompt } : {}),
+        outputCount: last.outputCount,
+        ...(last.basedOn ? { basedOn: last.basedOn } : {})
+      };
+      if (current.medium === "image") void optimizeCurrentImagePrompt(source, options);
+      else void optimizeCurrentPrompt(source, options);
+      return;
+    }
     setPromptOptimizer(null);
     setOptimizerVariantIndex(0);
     setOptimizerFeedback("");
-    void optimizeCurrentPrompt(source, { originalPrompt: source, revisionRound: 0 });
+    setOptimizerOutputCount(3);
+    if (current.medium === "image") void optimizeCurrentImagePrompt(source);
+    else void optimizeCurrentPrompt(source);
   }
 
-  /** Apply the user's follow-up feedback to the currently selected result. */
-  function reviseOptimizedPrompt() {
+  /** 从原文重新开始一轮优化（清空历史与反馈）。 */
+  function restartPromptOptimization() {
     const current = promptOptimizer;
-    if (!current || current.status !== "succeeded" || promptOptimizing) return;
-    const selected = current.variants?.[optimizerVariantIndex] ?? current.variants?.[0];
-    const source = selected?.prompt ?? current.optimizedPrompt;
+    const source = current?.sourcePrompt ?? "";
+    if (!current || !source) return;
+    setPromptOptimizer(null);
+    setOptimizerVariantIndex(0);
+    setOptimizerFeedback("");
+    setOptimizerOutputCount(3);
+    if (current.medium === "image") void optimizeCurrentImagePrompt(source);
+    else void optimizeCurrentPrompt(source);
+  }
+
+  /** 按用户反馈重生成：以当前选中的版本为基准，保留历史轮次。 */
+  function regenerateOptimizedPrompt() {
+    const current = promptOptimizer;
+    if (!current || promptOptimizing) return;
+    const { batch } = activeOptimizerBatch(current);
+    const variants = batch?.variants ?? current.variants ?? [];
+    const selected = variants[optimizerVariantIndex] ?? variants[0];
     const feedback = optimizerFeedback.trim();
-    if (!source || !feedback) return;
-    const originalPrompt = current.originalPrompt ?? current.sourcePrompt;
-    void optimizeCurrentPrompt(source, {
-      originalPrompt,
-      revisionInstruction: feedback,
-      revisionRound: (current.revisionRound ?? 0) + 1
-    });
+    if (!selected?.prompt) return;
+    const options: OptimizerRunOptions = {
+      ...(feedback ? { feedback } : {}),
+      previousPrompt: selected.prompt,
+      outputCount: optimizerOutputCount,
+      basedOn: selected.title ? `${selected.label} · ${selected.title}` : selected.label
+    };
+    if (current.medium === "image") void optimizeCurrentImagePrompt(current.sourcePrompt, options);
+    else void optimizeCurrentPrompt(current.sourcePrompt, options);
   }
 
   /** 取消正在执行的优化：立即停止前端轮询，并通知后台标记失败、释放配额。 */
@@ -4622,11 +4770,18 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const baseSkillTitle = promptSkills.find((skill) => skill.slug === includedStyleSlug)?.title;
       const operationSkillTitle = promptSkills.find((skill) => skill.slug === resolveActivePromptOperationSlug(promptSkills, composerOperationSlug))?.title;
       const skillTitle = imageOptimization ? (promptOptimizer?.skillTitle ?? "") : [baseSkillTitle, operationSkillTitle].filter(Boolean).join(" + ");
-      const optimizerVariants = promptOptimizer?.variants ?? [];
+      const batches = promptOptimizer?.batches ?? [];
+      const { batch: activeBatch, index: activeBatchIndex } = activeOptimizerBatch(promptOptimizer);
+      const optimizerVariants = activeBatch?.variants ?? promptOptimizer?.variants ?? [];
       const selectedVariant = optimizerVariants[optimizerVariantIndex] ?? optimizerVariants[0];
       const displayedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt ?? "";
-      const multipleVersions = optimizerVariants.length > 1;
-      const isRevision = Boolean(promptOptimizer?.revisionInstruction);
+      const hasResult = Boolean(displayedPrompt) && (promptOptimizer?.status === "succeeded" || batches.length > 0);
+      const activeRoundNumber = activeBatch?.round ?? 1;
+      const latestRoundNumber = batches[batches.length - 1]?.round ?? activeRoundNumber;
+      const isViewingPrevious = batches.length > 1 && activeBatchIndex < batches.length - 1;
+      const feedbackSuggestions = imageOptimization ? OPTIMIZER_IMAGE_FEEDBACK_SUGGESTIONS : OPTIMIZER_VIDEO_FEEDBACK_SUGGESTIONS;
+      const canRegenerate = Boolean(selectedVariant?.prompt) && !promptOptimizing;
+      const primaryAction = hasResult ? adoptOptimizedPrompt : promptOptimizer?.status === "failed" ? retryPromptOptimization : undefined;
       const optimizerElapsedSeconds = promptOptimizer?.startedAt ? Math.max(0, Math.floor((optimizerClock - promptOptimizer.startedAt) / 1000)) : 0;
       const optimizerElapsed = formatOptimizerElapsed(optimizerElapsedSeconds);
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) dismissPromptOptimizerModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
@@ -4634,7 +4789,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
           <div className={styles.optimizerHeadCopy}>
             <h2>{imageOptimization ? "Optimize image prompt" : "Optimize prompt"}</h2>
-            <p>{imageOptimization ? `Rewrites your image prompt for the selected ad workflow${skillTitle ? ` (${skillTitle})` : ""}.` : `Rewrites your prompt in the selected style${skillTitle ? ` (${skillTitle})` : ""}.`}{multipleVersions ? ` ${optimizerVariants.length} versions are ready to compare.` : ""} Usually about a minute.</p>
+            <p>{imageOptimization ? `Rewrites your image prompt for the selected ad workflow${skillTitle ? ` (${skillTitle})` : ""}.` : `Rewrites your prompt in the selected style${skillTitle ? ` (${skillTitle})` : ""}.`} Compare versions, refine with feedback, then import the one you want. Usually about a minute.</p>
           </div>
           <button className={styles.iconButton} onClick={dismissPromptOptimizerModal} aria-label="Close dialog"><X size={23} /></button>
         </div>
@@ -4642,78 +4797,134 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           {(promptOptimizer.status === "submitting" || promptOptimizer.status === "polling") && <div className={styles.optimizerProgress} role="status" aria-live="polite">
             <div className={styles.optimizerProgressCopy}>
               <Loader2 size={15} className={styles.spin} aria-hidden="true" />
-              <span>{optimizerStageLabel(promptOptimizer)}</span>
+              <span>{promptOptimizer.lastRequest?.followUp ? "Revising selected version — " : ""}{optimizerStageLabel(promptOptimizer)}</span>
               {promptOptimizer.startedAt ? <span className={styles.optimizerElapsed}>{optimizerElapsed}</span> : null}
             </div>
             <div className={styles.optimizerProgressTrack} aria-hidden="true"><span className={styles.optimizerProgressBar} /></div>
             {optimizerElapsedSeconds >= OPTIMIZER_SLOW_HINT_SECONDS && <p className={styles.optimizerSlowHint}>Still working — the model is taking longer than usual.</p>}
           </div>}
-          {isRevision && <div className={styles.optimizerRevisionNote}>
-            <strong>Requested changes{promptOptimizer.revisionRound ? ` · round ${promptOptimizer.revisionRound}` : ""}</strong>
-            <p>{promptOptimizer.revisionInstruction}</p>
-          </div>}
-          <div className={styles.optimizerCard}>
-            <div className={styles.optimizerCardHead}><span>{isRevision ? "Previous version" : "Original"}</span><span className={styles.optimizerCount}>{promptOptimizer.sourcePrompt.length} characters</span></div>
-            <p className={styles.optimizerText}>{promptOptimizer.sourcePrompt}</p>
-          </div>
-          {promptOptimizer.status === "succeeded" && displayedPrompt && <div className={`${styles.optimizerCard} ${styles.optimizerResult}`}>
-            <div className={styles.optimizerCardHead}>
-              <span>{selectedVariant ? `${selectedVariant.label}${skillTitle ? ` · ${skillTitle}` : ""}` : (skillTitle ? `Optimized · ${skillTitle}` : "Optimized prompt")}</span>
-              <button type="button" className={styles.optimizerCopy} onClick={() => { void navigator.clipboard?.writeText(displayedPrompt); setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }}>
-                {copiedOptimizedPrompt ? <Check size={13} /> : <Copy size={13} />}<span>{copiedOptimizedPrompt ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
-            {multipleVersions ? <div className={styles.optimizerVariants} role="tablist" aria-label="Generated versions">
-              {optimizerVariants.map((variant, index) => <button
-                key={variant.id}
-                type="button"
-                role="tab"
-                aria-selected={index === optimizerVariantIndex}
-                className={`${styles.optimizerVariantTab} ${index === optimizerVariantIndex ? styles.optimizerVariantTabActive : ""}`}
-                onClick={() => setOptimizerVariantIndex(index)}
-              >
-                <strong>{variant.label}</strong>
-                {variant.summary ? <span title={variant.summary}>{variant.summary}</span> : null}
-              </button>)}
-            </div> : null}
-            {promptOptimizer.variantCutPoint ? <p className={styles.optimizerVariantMeta}>Original cut point: {promptOptimizer.variantCutPoint}</p> : null}
-            {selectedVariant?.fields.length ? <dl className={styles.optimizerVariantFields}>
-              {selectedVariant.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}
-            </dl> : null}
-            <p className={styles.optimizerText}>{displayedPrompt}</p>
-          </div>}
-          {promptOptimizer.status === "succeeded" && <div className={styles.optimizerFeedback}>
-            <div className={styles.optimizerFeedbackHead}>
-              <strong>Want changes to this result?</strong>
-              <span>Tell the optimizer what to keep and what to adjust.</span>
-            </div>
-            <textarea
-              className={styles.optimizerFeedbackInput}
-              aria-label="Revision feedback"
-              value={optimizerFeedback}
-              maxLength={OPTIMIZER_FEEDBACK_MAX_LENGTH}
-              disabled={promptOptimizing}
-              placeholder="Example: Keep the same scenes, but make shot 2 a handheld close-up and remove the price."
-              onChange={(event) => setOptimizerFeedback(event.target.value)}
-            />
-            <div className={styles.optimizerFeedbackFoot}>
-              <span>{optimizerFeedback.length} / {OPTIMIZER_FEEDBACK_MAX_LENGTH}</span>
-              <button type="button" className={styles.button} disabled={promptOptimizing || !optimizerFeedback.trim()} onClick={() => void reviseOptimizedPrompt()}>
-                <WandSparkles size={15} /><span>Continue with changes</span>
-              </button>
-            </div>
-          </div>}
           {promptOptimizer.status === "failed" && <div className={`${styles.notice} ${styles.error}`} role="alert" style={{ margin: 0 }}>{promptOptimizer.error || "Prompt optimization failed."}</div>}
+          <div className={styles.optimizerWorkspace}>
+            <div className={styles.optimizerMain}>
+              <details className={styles.optimizerOriginal}>
+                <summary><span>Original prompt</span><span>{promptOptimizer.sourcePrompt.length} characters</span></summary>
+                <p className={styles.optimizerText}>{promptOptimizer.sourcePrompt}</p>
+              </details>
+              {hasResult ? <div className={`${styles.optimizerCard} ${styles.optimizerResult}`}>
+                <div className={styles.optimizerResultHead}>
+                  <div className={styles.optimizerResultTitle}>
+                    <span className={styles.optimizerRoundBadge}>{isViewingPrevious ? `Round ${activeRoundNumber} · previous` : `Round ${activeRoundNumber}`}</span>
+                    <h3>{selectedVariant?.title || selectedVariant?.label || "Optimized prompt"}</h3>
+                    <p className={styles.optimizerResultMeta}>{selectedVariant?.label ?? "Optimized prompt"}{skillTitle ? ` · ${skillTitle}` : ""}</p>
+                  </div>
+                  <button type="button" className={styles.optimizerCopy} onClick={() => { void navigator.clipboard?.writeText(displayedPrompt); setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }}>
+                    {copiedOptimizedPrompt ? <Check size={13} /> : <Copy size={13} />}<span>{copiedOptimizedPrompt ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+                {selectedVariant?.summary ? <div className={styles.optimizerSummary}>
+                  <span>AI process summary</span>
+                  <p>{selectedVariant.summary}</p>
+                </div> : null}
+                {promptOptimizer.variantCutPoint ? <p className={styles.optimizerVariantMeta}>Original cut point: {promptOptimizer.variantCutPoint}</p> : null}
+                {selectedVariant?.fields.length ? <dl className={styles.optimizerVariantFields}>
+                  {selectedVariant.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}
+                </dl> : null}
+                <div className={styles.optimizerPromptScroll}>
+                  <p className={styles.optimizerText}>{displayedPrompt}</p>
+                </div>
+              </div> : promptOptimizing ? <div className={styles.optimizerEmptyState} role="status" aria-live="polite">
+                <Loader2 size={22} className={styles.spin} aria-hidden="true" />
+                <strong>Creating {optimizerOutputCount} versions…</strong>
+                <span>The first round usually takes about a minute. You can compare them here as soon as they are ready.</span>
+                <div className={styles.optimizerSkeleton} aria-hidden="true"><span /><span /><span /><span /></div>
+              </div> : null}
+            </div>
+            <aside className={styles.optimizerSide}>
+              {hasResult ? <div className={styles.optimizerSideSection}>
+                <div className={styles.optimizerSideHead}><span>Choose a version</span><span>{optimizerVariants.length} ready</span></div>
+                <div className={styles.optimizerVersionList} role="radiogroup" aria-label="Generated versions">
+                  {optimizerVariants.map((variant, index) => <button
+                    key={variant.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={index === optimizerVariantIndex}
+                    className={`${styles.optimizerVersionCard} ${index === optimizerVariantIndex ? styles.optimizerVersionCardActive : ""}`}
+                    onClick={() => setOptimizerVariantIndex(index)}
+                  >
+                    <span className={styles.optimizerVersionRadio} aria-hidden="true">{index === optimizerVariantIndex ? <Check size={12} /> : null}</span>
+                    <span className={styles.optimizerVersionCopy}>
+                      <span className={styles.optimizerVersionLabel}><span>{variant.label}</span>{variant.title ? <strong>{variant.title}</strong> : null}</span>
+                      {variant.summary ? <span className={styles.optimizerVersionSummary}>{variant.summary}</span> : null}
+                    </span>
+                  </button>)}
+                </div>
+                {batches.length > 1 ? <details className={styles.optimizerHistory}>
+                  <summary><span>Round history</span><span>{batches.length} rounds</span></summary>
+                  <div className={styles.optimizerHistoryList}>
+                    {batches.map((batch, index) => <button
+                      key={batch.round}
+                      type="button"
+                      className={`${styles.optimizerHistoryItem} ${index === activeBatchIndex ? styles.optimizerHistoryItemActive : ""}`}
+                      onClick={() => { setPromptOptimizer((current) => current ? { ...current, activeBatchIndex: index } : current); setOptimizerVariantIndex(0); }}
+                    >
+                      <strong>Round {batch.round}{index === batches.length - 1 ? " · Latest" : ""}</strong>
+                      <span>{batch.variants.length} versions{batch.feedback ? ` · "${batch.feedback.slice(0, 64)}${batch.feedback.length > 64 ? "…" : ""}"` : ""}</span>
+                    </button>)}
+                  </div>
+                </details> : null}
+              </div> : null}
+              <div className={styles.optimizerRefine}>
+                <div className={styles.optimizerSideHead}><span>Refine this result</span></div>
+                <p className={styles.optimizerRefineHelp}>Pick a version, describe what to change, then regenerate. Product facts, references and dialogue stay locked.</p>
+                {hasResult ? <>
+                  <div className={styles.optimizerSuggestions} aria-label="Feedback suggestions">
+                    {feedbackSuggestions.map((suggestion) => <button key={suggestion.label} type="button" className={styles.optimizerSuggestion} disabled={promptOptimizing} onClick={() => setOptimizerFeedback(suggestion.text)}>{suggestion.label}</button>)}
+                  </div>
+                  <label className={styles.optimizerFeedbackLabel} htmlFor="optimizer-feedback">What should change?</label>
+                  <textarea
+                    id="optimizer-feedback"
+                    className={styles.optimizerFeedbackInput}
+                    value={optimizerFeedback}
+                    onChange={(event) => setOptimizerFeedback(event.target.value)}
+                    maxLength={1500}
+                    rows={4}
+                    placeholder={imageOptimization ? "e.g. Make the lighting more premium and keep the product centered. Keep the same aspect ratio and product appearance." : "e.g. Keep Version 2, shorten Cut 2, and add a close-up of the product. Keep the product facts and voiceover unchanged."}
+                    disabled={promptOptimizing}
+                  />
+                  <div className={styles.optimizerFeedbackMeta}><span>{optimizerFeedback.length}/1500</span><span>Applied to {selectedVariant?.label ?? "selected version"}</span></div>
+                  <div className={styles.optimizerCountRow}>
+                    <span>Versions per run</span>
+                    <div className={styles.optimizerCountToggle} role="group" aria-label="Versions per run">
+                      {[2, 3].map((count) => <button
+                        key={count}
+                        type="button"
+                        className={optimizerOutputCount === count ? styles.optimizerCountOptionActive : styles.optimizerCountOption}
+                        aria-pressed={optimizerOutputCount === count}
+                        disabled={promptOptimizing}
+                        onClick={() => setOptimizerOutputCount(count as 2 | 3)}
+                      >{count}</button>)}
+                    </div>
+                  </div>
+                  <button type="button" className={`${styles.button} ${styles.primary} ${styles.optimizerRegenerate}`} disabled={!canRegenerate} onClick={() => void regenerateOptimizedPrompt()}>
+                    {promptOptimizing ? <><Loader2 size={15} className={styles.spin} /><span>Generating new versions…</span></> : <><Sparkles size={15} /><span>{optimizerFeedback.trim() ? "Regenerate with feedback" : "Generate another round"}</span></>}
+                  </button>
+                </> : <p className={styles.optimizerRefineHelp}>Feedback becomes available once the first versions are ready.</p>}
+              </div>
+            </aside>
+          </div>
           <div className={styles.optimizerFooter}>
-            {promptOptimizer.status === "failed" && <button type="button" className={styles.linkButton} onClick={dismissPromptOptimizerModal}>Close</button>}
-            {promptOptimizer.status === "succeeded" && <button type="button" className={styles.linkButton} onClick={promptOptimizer.revisionInstruction ? reoptimizeOriginalPrompt : retryPromptOptimization}>{promptOptimizer.revisionInstruction ? "Re-optimize original" : "Optimize again"}</button>}
-            {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
-            <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing}
-              onClick={() => { if (promptOptimizer.status === "succeeded") adoptOptimizedPrompt(); else if (promptOptimizer.status === "failed") retryPromptOptimization(); }}>
-              {promptOptimizer.status === "succeeded" ? <><Check size={16} /><span>{multipleVersions && selectedVariant ? `Use ${selectedVariant.label}` : "Use this prompt"}</span></>
-                : promptOptimizer.status === "failed" ? <><WandSparkles size={15} /><span>Try again</span></>
-                : <><Loader2 size={15} className={styles.spin} /><span>Optimizing…</span></>}
-            </button>
+            <div className={styles.optimizerFooterMeta}>{hasResult ? `Round ${activeRoundNumber}${isViewingPrevious ? ` of ${latestRoundNumber}` : ""} · ${optimizerVariants.length} versions` : promptOptimizing ? "Generating…" : ""}</div>
+            <div className={styles.optimizerFooterActions}>
+              {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
+              {hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={restartPromptOptimization}>Start over</button>}
+              {promptOptimizer.status === "failed" && hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>Try again</button>}
+              {promptOptimizer.status === "failed" && !hasResult && <button type="button" className={styles.linkButton} onClick={closeModal}>Close</button>}
+              <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing || !primaryAction} onClick={() => primaryAction?.()}>
+                {hasResult && !promptOptimizing ? <><Check size={16} /><span>{selectedVariant ? `Import ${selectedVariant.label}` : "Import prompt"}</span></>
+                  : promptOptimizer.status === "failed" && !hasResult ? <><WandSparkles size={15} /><span>Try again</span></>
+                  : <><Loader2 size={15} className={styles.spin} /><span>{promptOptimizing ? "Optimizing…" : "Import prompt"}</span></>}
+              </button>
+            </div>
           </div>
         </div>}
       </section></div>;
@@ -5395,7 +5606,14 @@ function humanError(code?: string) {
     wan30_prompt_optimization_reference_image_invalid: "One of the reference images isn't a supported photo format. Use a JPG, PNG, or WebP image.",
     wan30_prompt_optimization_reference_too_large: "A reference image is too large. Use a smaller file.",
     wan30_prompt_optimization_product_brief_invalid: "The imported product details are incomplete. Re-import the product page.",
-    wan30_prompt_optimization_revision_instruction_invalid: "Your change request is too long. Shorten it and try again.",
+    wan30_prompt_optimization_feedback_too_long: "Your change request is too long. Shorten it and try again.",
+    wan30_prompt_optimization_previous_prompt_required: "Select a version before regenerating.",
+    wan30_prompt_optimization_previous_prompt_too_long: "The selected version is too long to revise. Try a shorter version.",
+    wan30_prompt_optimization_variants_required: "The optimizer returned an incomplete result. Please try again.",
+    wan30_prompt_optimization_variant_invalid: "The optimizer returned an incomplete result. Please try again.",
+    wan30_prompt_optimization_variant_title_missing: "The optimizer returned an incomplete result. Please try again.",
+    wan30_prompt_optimization_variant_summary_missing: "The optimizer returned an incomplete result. Please try again.",
+    wan30_prompt_optimization_variant_copy_not_english: "The optimizer returned an incomplete result. Please try again.",
     wan30_prompt_optimization_limit_reached: "You've reached today's optimization limit. Try again tomorrow.",
     wan30_prompt_optimization_legacy_actor_token: "The optimized prompt used an outdated reference format. Please try again.",
     wan30_prompt_optimization_reference_roles_invalid: "The reference order could not be read. Re-select your actor and photos and try again.",

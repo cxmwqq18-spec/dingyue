@@ -13,6 +13,8 @@ export type PromptVersionField = { label: string; value: string };
 export type PromptVersionOption = {
   id: string;
   label: string;
+  /** AI-written short title when the optimizer returns structured variants. */
+  title?: string;
   summary: string;
   prompt: string;
   fields: PromptVersionField[];

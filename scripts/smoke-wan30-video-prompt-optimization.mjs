@@ -202,16 +202,25 @@ captured.length = 0;
 }));
 await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, operationSkill }), /planning_metadata/u);
 
-// 7b) Library action requestedOutputCount=3 drives multi-output via structure,
-// without injecting an English instruction into the source prompt.
+// 7b) Library action requestedOutputCount=3 drives structured multi-output
+// with AI titles/summaries, without injecting an English instruction into the source prompt.
 captured.length = 0;
 const cleanSourcePrompt = "陶瓷马克杯三只摆放在木桌上，晨光从左侧照入，展示杯口釉色和把手。";
 const versionBlock = validPayloadFor(baseInput).optimizedPrompt;
 const threeVersions = [1, 2, 3].map((index) => `Version ${index}\n${versionBlock}`).join("\n\n");
 const normalizedThreeVersions = threeVersions.replaceAll("图1", "@img1");
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: threeVersions }));
+const structuredVariants = [1, 2, 3].map((index) => ({
+  title: `Option ${index}`,
+  summary: `Process summary ${index} describing the shots and pacing.`,
+  optimizedPrompt: versionBlock
+}));
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ variants: structuredVariants }));
 const requestedResult = await optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 3 });
 assert.equal(requestedResult.optimizedPrompt, normalizedThreeVersions);
+assert.equal(requestedResult.variants?.length, 3);
+assert.deepEqual(requestedResult.variants?.map((variant) => variant.title), ["Option 1", "Option 2", "Option 3"]);
+assert.ok(requestedResult.variants?.every((variant) => variant.summary.includes("Process summary")));
+assert.ok(requestedResult.variants?.every((variant) => variant.optimizedPrompt.includes("@img1") && !variant.optimizedPrompt.includes("图1")));
 const requestedPayload = JSON.parse(captured[0].messages[1].content[0].text);
 assert.equal(requestedPayload.sourcePrompt, cleanSourcePrompt);
 assert.equal(requestedPayload.requestedOutputCount, 3);
@@ -223,7 +232,60 @@ const openingVersions = parsePromptVersions(threeVersions.replace(/^Version /gm,
 assert.equal(openingVersions?.versions.length, 3);
 assert.deepEqual(openingVersions?.versions.map((version) => version.label), ["Opening 1", "Opening 2", "Opening 3"]);
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: versionBlock }));
+await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 3 }), /variants_required/u);
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ variants: structuredVariants.slice(0, 2) }));
 await assert.rejects(() => optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 3 }), /version_count_invalid/u);
+
+// 7c) Feedback regeneration sends previousPrompt + feedback and returns fresh structured variants.
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  variants: structuredVariants.slice(0, 2).map((variant, index) => ({
+    ...variant,
+    title: `Revised ${index + 1}`,
+    summary: `Revised process summary ${index + 1}.`
+  }))
+}));
+const feedbackResult = await optimizeWan30VideoPrompt({
+  ...baseInput,
+  sourcePrompt: cleanSourcePrompt,
+  operationSkill,
+  requestedOutputCount: 2,
+  previousPrompt: versionBlock,
+  feedback: "Make the cuts shorter and add a close-up."
+});
+assert.equal(feedbackResult.variants?.length, 2);
+assert.equal(feedbackResult.variants?.[0].title, "Revised 1");
+const feedbackPayload = JSON.parse(captured[0].messages[1].content[0].text);
+assert.equal(feedbackPayload.feedback, "Make the cuts shorter and add a close-up.");
+assert.ok(feedbackPayload.previousPrompt.includes("Make smooth, creamy foam"));
+assert.equal(feedbackPayload.requestedOutputCount, 2);
+await assert.rejects(() => optimizeWan30VideoPrompt({
+  ...baseInput,
+  sourcePrompt: cleanSourcePrompt,
+  operationSkill,
+  requestedOutputCount: 2,
+  feedback: "Make it shorter."
+}), /previous_prompt_required/u);
+
+// 7d) Feedback may explicitly change quoted dialogue; the original dialogue is not forced back.
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  variants: structuredVariants.slice(0, 2).map((variant) => ({
+    ...variant,
+    optimizedPrompt: variant.optimizedPrompt.replace(
+      "Make smooth, creamy foam for your morning latte.",
+      "Make a quick foam every morning."
+    )
+  }))
+}));
+const dialogueRevision = await optimizeWan30VideoPrompt({
+  ...baseInput,
+  sourcePrompt: cleanSourcePrompt,
+  operationSkill,
+  requestedOutputCount: 2,
+  previousPrompt: versionBlock,
+  feedback: 'Change the spoken line to "Make a quick foam every morning."'
+});
+assert.ok(dialogueRevision.variants?.[0].optimizedPrompt.includes("Make a quick foam every morning."));
 
 // 8) Unified global @imgN references: actor portrait first (@img1), product photo second (@img2).
 captured.length = 0;
@@ -246,30 +308,6 @@ assert.ok(unifiedResult.optimizedPrompt.includes("角色@img1 手持@img2"), "le
 assert.ok(!unifiedResult.optimizedPrompt.includes("@act"), "output must never contain @actN tokens");
 assert.match(captured[0].messages[0].content, /Actor\/presenter portraits and product photos share this single sequence/);
 assert.match(captured[0].messages[0].content, /never output @actN/);
-
-// 9) Follow-up revision: previous optimized prompt + user feedback, preserving
-// original optimization semantics while allowing a requested dialogue change.
-captured.length = 0;
-const previousOptimized = validPayloadFor(baseInput).optimizedPrompt;
-const revisionFeedback = "Keep the kitchen scene and structure, but change the spoken line to \"Make a quick foam every morning.\"";
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
-  optimizedPrompt: previousOptimized.replace("Make smooth, creamy foam for your morning latte.", "Make a quick foam every morning.")
-}));
-const revisionResult = await optimizeWan30VideoPrompt({
-  ...baseInput,
-  sourcePrompt: previousOptimized,
-  revisionInstruction: revisionFeedback
-});
-const revisionPayload = JSON.parse(captured[0].messages[1].content[0].text);
-assert.equal(revisionPayload.sourcePrompt, previousOptimized, "revision uses the previous optimized prompt as its source");
-assert.equal(revisionPayload.revisionInstruction, revisionFeedback, "revision feedback must reach the optimizer payload");
-assert.ok(revisionPayload.revisionRule.includes("authoritative user change request"), "revision rule must instruct targeted changes");
-assert.ok(revisionResult.optimizedPrompt.includes("Make a quick foam every morning."), "revision may change a quoted line when the user asks");
-await assert.rejects(
-  () => optimizeWan30VideoPrompt({ ...baseInput, revisionInstruction: "x".repeat(1001) }),
-  /revision_instruction_invalid/u,
-  "revision feedback must stay within the length limit"
-);
 
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");

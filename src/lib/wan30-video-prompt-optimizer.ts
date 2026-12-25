@@ -6,11 +6,11 @@ import { WAN30_OPTIMIZER_SYSTEM_PREFIX, WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKIL
 import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
+import { combinePromptVariants, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
-export const WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH = 1000;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
 /** Ride out short upstream relay overloads (CPU 503 / gateway 502) inside the job. */
@@ -41,9 +41,10 @@ export type Wan30PromptOptimizationInput = {
   operationSkill?: Wan30PromptSkillRef;
   /** Explicit structured request for N complete outputs from the UI action. */
   requestedOutputCount?: number;
-  /** Follow-up feedback from the user: apply these changes to sourcePrompt
-   * (the previous optimized prompt) while preserving everything else. */
-  revisionInstruction?: string;
+  /** User feedback for a follow-up regeneration, based on previousPrompt. */
+  feedback?: string;
+  /** Previously selected optimized prompt used as the revision base. */
+  previousPrompt?: string;
   /** Confirmed product facts from the product-links importer. When present the
    * optimizer states these facts verbatim instead of guessing, and the
    * unverified-claim validator allows the sourced price. */
@@ -57,12 +58,14 @@ export type Wan30PromptOptimizationInput = {
 
 export type Wan30PromptOptimizationResult = {
   optimizedPrompt: string;
+  variants?: PromptOptimizationVariant[];
   videoTypeId: Wan30VideoTypeId;
   sourceHash: string;
   optimizerVersion: string;
 };
 
-type OptimizationPayload = { optimizedPrompt?: unknown };
+type OptimizationPayload = { optimizedPrompt?: unknown; variants?: unknown };
+type ValidatedOptimizationPayload = { optimizedPrompt: string; variants?: PromptOptimizationVariant[] };
 
 function sourceHash(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -104,13 +107,11 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     if (!Number.isSafeInteger(count) || count < 1 || count > 5) throw new Error("wan30_prompt_optimization_requested_output_count_invalid");
     if (count > 1) requestedOutputCount = count;
   }
-  let revisionInstruction: string | undefined;
-  if (input.revisionInstruction !== undefined) {
-    if (typeof input.revisionInstruction !== "string" || input.revisionInstruction.length > WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
-      throw new Error("wan30_prompt_optimization_revision_instruction_invalid");
-    }
-    revisionInstruction = input.revisionInstruction.trim() || undefined;
-  }
+  const feedback = typeof input.feedback === "string" ? input.feedback.trim() : "";
+  if (feedback.length > 1500) throw new Error("wan30_prompt_optimization_feedback_too_long");
+  const previousPrompt = typeof input.previousPrompt === "string" ? input.previousPrompt.trim() : "";
+  if (previousPrompt.length > 20000) throw new Error("wan30_prompt_optimization_previous_prompt_too_long");
+  if (feedback && !previousPrompt) throw new Error("wan30_prompt_optimization_previous_prompt_required");
   return {
     ...input,
     sourcePrompt,
@@ -119,8 +120,9 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     aspectRatio: input.aspectRatio.trim(),
     resolution,
     referenceImages: input.referenceImages,
-    ...(revisionInstruction ? { revisionInstruction } : { revisionInstruction: undefined }),
-    ...(requestedOutputCount ? { requestedOutputCount } : { requestedOutputCount: undefined })
+    ...(requestedOutputCount ? { requestedOutputCount } : { requestedOutputCount: undefined }),
+    ...(feedback ? { feedback } : { feedback: undefined }),
+    ...(previousPrompt ? { previousPrompt } : { previousPrompt: undefined })
   };
 }
 
@@ -140,7 +142,18 @@ function mockOptimizedPrompt(input: Wan30PromptOptimizationInput): string {
 }
 
 function mockPayload(input: Wan30PromptOptimizationInput): string {
-  return JSON.stringify({ optimizedPrompt: mockOptimizedPrompt(input) });
+  const prompt = mockOptimizedPrompt(input);
+  const count = input.requestedOutputCount && input.requestedOutputCount > 1 ? input.requestedOutputCount : 1;
+  if (count > 1 || input.feedback) {
+    return JSON.stringify({
+      variants: Array.from({ length: count }, (_, index) => ({
+        title: `Mock version ${index + 1}`,
+        summary: `Mock process summary for option ${index + 1}.`,
+        optimizedPrompt: prompt
+      }))
+    });
+  }
+  return JSON.stringify({ optimizedPrompt: prompt });
 }
 
 function stripMarkdownFence(value: string): string {
@@ -188,8 +201,6 @@ function sourceDialogues(sourcePrompt: string): string[] {
 }
 
 function validatePreservedDialogues(prompt: string, input: Wan30PromptOptimizationInput): void {
-  // A follow-up revision may explicitly ask to change or remove quoted dialogue.
-  if (input.revisionInstruction) return;
   const missing = sourceDialogues(input.sourcePrompt).filter((dialogue) => dialogue?.trim() && !prompt.includes(dialogue.trim()));
   if (missing.length) throw new Error("wan30_prompt_optimization_dialogue_missing");
 }
@@ -265,23 +276,71 @@ function validateNoLegacyActorTokens(prompt: string): void {
   if (/@act\d{1,3}\b/i.test(prompt)) throw new Error("wan30_prompt_optimization_legacy_actor_token");
 }
 
-function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): string {
-  const prompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt.trim() : "";
+function cleanVariantTitle(value: unknown): string {
+  if (typeof value !== "string") throw new Error("wan30_prompt_optimization_variant_title_missing");
+  const title = value.replace(/\s+/g, " ").trim();
+  if (!title || title.length > 100) throw new Error("wan30_prompt_optimization_variant_title_missing");
+  return title;
+}
+
+function cleanVariantSummary(value: unknown): string {
+  if (typeof value !== "string") throw new Error("wan30_prompt_optimization_variant_summary_missing");
+  const summary = value.replace(/[ \t]+/g, " ").trim();
+  if (!summary || summary.length > 500) throw new Error("wan30_prompt_optimization_variant_summary_missing");
+  return summary;
+}
+
+function validateVariantCopyLanguage(title: string, summary: string): void {
+  const cjk = /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+  if (cjk.test(title) || cjk.test(summary) || !/[A-Za-z]/.test(title) || !/[A-Za-z]/.test(summary)) {
+    throw new Error("wan30_prompt_optimization_variant_copy_not_english");
+  }
+}
+
+function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInput): string {
+  const prompt = rawPrompt.trim();
   if (!prompt) throw new Error("wan30_prompt_optimization_empty_response");
   validateNoLegacyActorTokens(prompt);
   if (prompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
   if (promptMentionsWrongSettings(prompt, input)) throw new Error("wan30_prompt_optimization_setting_conflict");
-  validatePreservedDialogues(prompt, input);
+  // A follow-up revision may explicitly ask to change or remove quoted dialogue.
+  if (!input.feedback) validatePreservedDialogues(prompt, input);
   validateNoPlanningMetadata(prompt);
   validateNoInventedClaims(prompt, input);
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
   validateNoSectionLabels(prompt);
-  if (input.requestedOutputCount && input.requestedOutputCount > 1) {
-    const count = Array.from(prompt.matchAll(/^(?:Version|Opening)\s+\d{1,3}\s*:?\s*$/gmi)).length;
-    if (count !== input.requestedOutputCount) throw new Error("wan30_prompt_optimization_version_count_invalid");
-  }
   return prompt;
+}
+
+function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): ValidatedOptimizationPayload {
+  const requestedCount = input.requestedOutputCount && input.requestedOutputCount > 1 ? input.requestedOutputCount : 0;
+  if (Array.isArray(payload.variants)) {
+    if (!payload.variants.length) throw new Error("wan30_prompt_optimization_empty_response");
+    if (payload.variants.length > 5) throw new Error("wan30_prompt_optimization_version_count_invalid");
+    if (requestedCount && payload.variants.length !== requestedCount) throw new Error("wan30_prompt_optimization_version_count_invalid");
+    const variants = payload.variants.map((entry): PromptOptimizationVariant => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("wan30_prompt_optimization_variant_invalid");
+      const record = entry as Record<string, unknown>;
+      const title = cleanVariantTitle(record.title);
+      const summary = cleanVariantSummary(record.summary);
+      validateVariantCopyLanguage(title, summary);
+      validateNoSensitiveLeak(`${title}\n${summary}`);
+      const rawPrompt = typeof record.optimizedPrompt === "string"
+        ? record.optimizedPrompt
+        : typeof record.prompt === "string" ? record.prompt : "";
+      const cleanedPrompt = rawPrompt.replace(/^(?:Version|Opening)\s+\d{1,3}\s*:?\s*$/gmi, "").trim();
+      const optimizedPrompt = validatePromptText(cleanedPrompt, input);
+      return { title, summary, optimizedPrompt };
+    });
+    const combined = combinePromptVariants(variants);
+    if (combined.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
+    return { optimizedPrompt: combined, variants };
+  }
+  if (requestedCount) throw new Error("wan30_prompt_optimization_variants_required");
+  const rawPrompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt : "";
+  const prompt = validatePromptText(rawPrompt, input);
+  return { optimizedPrompt: prompt };
 }
 
 /** Platform-level rules appended after the selected skill; they override conflicting language/reference guidance inside skillMd. */
@@ -290,7 +349,9 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
   "- Reference tokens: refer to uploaded images with @img1, @img2, ... in global upload order (never 图1, 图片1, Image 1, or @act1/@actN). Actor/presenter portraits and product photos share this single sequence: @img1 is the first reference, @img2 the second, and so on. Ignore any @actN examples in the skill text above, never output @actN, and never replace tokens with names or translate them.",
-  "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). The entire optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Only when requestedOutputCount=N (N > 1) is present in the structured input, treat it as the user's explicit request and output exactly N complete prompts, each preceded by a standalone line `Version 1`, `Version 2`, ... (never inline, never a request sentence). Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks. Return strict JSON only: {\"optimizedPrompt\":\"...\"}."
+  "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). Each optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks.",
+  "- JSON response format: return strict JSON only: {\"variants\":[{\"title\":\"...\",\"summary\":\"...\",\"optimizedPrompt\":\"...\"}]}. When requestedOutputCount=N is present, return exactly N variant objects (default 1). Each title must be a short English title (max 8 words). Each summary must be 1-2 English sentences (max 260 characters) describing the concrete visual process, shots, pacing and angle of that variant so the user can compare versions without reading the full prompt. optimizedPrompt must contain only the finished prompt for that variant, with no Version label, no request-instruction sentence and no feedback text. Never copy the user's English request instruction (for example 'Create 3 different openings...') into any optimizedPrompt.",
+  "- If structured input includes previousPrompt and/or feedback: treat the selected prompt as the base to revise, apply the user's feedback faithfully, keep confirmed product facts, source dialogues, reference tokens, duration/aspect/resolution and explicit avoidance constraints consistent, and return requestedOutputCount fresh complete revised variants with new English title and summary."
 ].join("\n");
 
 /** Extra output rules applied only when an enhancer skill is combined with a base video style. */
@@ -298,7 +359,7 @@ const WAN30_OPERATION_OUTPUT_RULES = [
   "",
   "===== Combined enhancement rules (authoritative when an enhancement is selected) =====",
   "- Two skills are active: one base video style and one enhancement. Apply the enhancement's creative intent INTERNALLY to the base video style; the final optimizedPrompt must be ONLY the finished, user-ready video prompt(s) written in the base video style's native template (Style & Mood / Narrative Summary / Dynamic Description / Cut 1... / Static Description / Audio for UGC styles, time blocks for Brand Film, single-shot fields for Website Demo).",
-  "- If neither requestedOutputCount (N > 1) nor an explicit user request for multiple versions/openings is present, return exactly ONE complete clean prompt. If requestedOutputCount=N or the user explicitly asks for N versions/openings, return exactly N complete ready-to-use prompts, each written in the base style's native template, each preceded by a standalone line `Version 1`, `Version 2`, ... (or `Opening 1`, `Opening 2`, ...). Never include the request instruction itself as a line inside any prompt.",
+  "- Return exactly 1 variant by default; when requestedOutputCount=N is present, return exactly N variants in the structured JSON array (never merge or duplicate them).",
   "- NEVER output workflow or planning fields in optimizedPrompt: no Version 01 metadata blocks, Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Concept, Opening Options, Selected Opening, CTA Options, Selected CTA, On-screen Text, Missing Assets, Post-test Variables, Final Original Prompt, Original Cut Point, First Frame, Spoken Opening, Evidence, Opening Duration, Join Point, Full Prompt, or Prompt: prefixes. Those are internal reasoning only.",
   "- Every output prompt must be self-contained, preserve the base style's visual language, unified @imgN references, confirmed facts, output language rules and explicit avoidance/negative constraints. The enhancement must not invent facts or change the user's settings.",
 ].join("\n");
@@ -352,16 +413,14 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       baseVideoStyle: input.skill?.title ?? "Default video style",
       enhancement: {
         title: input.operationSkill.title,
-        rule: "Apply this enhancement internally to the base video style. Return only the finished prompt(s): one clean base-style prompt by default, or N complete base-style prompts separated by standalone Version/Opening lines only when requestedOutputCount=N or the user explicitly asks for multiple versions. Never return workflow metadata fields."
+        rule: "Apply this enhancement internally to the base video style. Return only the finished prompt(s) in the structured variants JSON; never return workflow metadata fields."
       }
     } : {}),
-    ...(input.requestedOutputCount && input.requestedOutputCount > 1 ? {
-      requestedOutputCount: input.requestedOutputCount,
-      requestedOutputRule: `The user explicitly requested exactly ${input.requestedOutputCount} complete ready-to-use prompts. Prefix each with a standalone line Version 1..${input.requestedOutputCount}. Do not put any request sentence or instruction line inside the prompts.`
-    } : {}),
-    ...(input.revisionInstruction ? {
-      revisionInstruction: input.revisionInstruction,
-      revisionRule: "Follow-up revision: sourcePrompt is the previous optimized prompt. Apply revisionInstruction as the authoritative user change request. Preserve everything the user did not ask to change, including product facts, selected video style and template, settings, reference tokens @img1..@imgN, spoken language, negative constraints and structure. Return the complete revised user-ready prompt(s), not a diff, explanation or feedback commentary; never include revisionInstruction as a line inside the prompt."
+    requestedOutputCount: input.requestedOutputCount ?? 1,
+    ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
+    ...(input.feedback ? {
+      feedback: input.feedback,
+      revisionRule: "Revise the selected previousPrompt according to feedback. Return requestedOutputCount complete revised variants; each prompt must be directly usable and must not include the feedback text or any request instruction."
     } : {})
   });
   const content: string | PlatformTextContentPart[] = input.referenceImages.length
@@ -389,12 +448,12 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"optimizedPrompt":"..."} only. Output ONLY the finished user-ready video prompt(s) in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N).${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` Return exactly ${input.requestedOutputCount} complete plausible prompts, each preceded by a standalone line Version 1..${input.requestedOutputCount}; do not include any request sentence inside the prompts.` : ""}`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must be the finished user-ready video prompt in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes, Version labels, request instructions or feedback text). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N). Provide a short English title and a 1-2 sentence English summary describing each variant's visual process.${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
     }
   ];
 }
 
-async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<string> {
+async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<ValidatedOptimizationPayload> {
   let first: Awaited<ReturnType<typeof generatePlatformText>>;
   await hooks?.onPhase?.("calling_model");
   try {
@@ -457,9 +516,24 @@ function normalizeOutputTokens(rawPrompt: string, input: Wan30PromptOptimization
   return normalizeReferenceTokens(legacyNormalized, input.referenceImages.length);
 }
 
-function validateNormalizedPayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): string {
+function normalizePayloadReferences(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): OptimizationPayload {
+  if (Array.isArray(payload.variants)) {
+    return {
+      ...payload,
+      variants: payload.variants.map((entry) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+        const record = entry as Record<string, unknown>;
+        const raw = typeof record.optimizedPrompt === "string" ? record.optimizedPrompt : typeof record.prompt === "string" ? record.prompt : "";
+        return { ...record, optimizedPrompt: normalizeOutputTokens(raw, input) };
+      })
+    };
+  }
   const raw = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt : "";
-  return validatePayload({ optimizedPrompt: normalizeOutputTokens(raw, input) }, input);
+  return { ...payload, optimizedPrompt: normalizeOutputTokens(raw, input) };
+}
+
+function validateNormalizedPayload(payload: OptimizationPayload, input: Wan30PromptOptimizationInput): ValidatedOptimizationPayload {
+  return validatePayload(normalizePayloadReferences(payload, input), input);
 }
 
 export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInput, hooks?: PromptOptimizerHooks): Promise<Wan30PromptOptimizationResult> {
@@ -470,14 +544,15 @@ export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInp
   const hash = sourceHash(normalized.sourcePrompt);
   const invocationId = crypto.randomUUID();
   const optimizerVersion = `wan30-video-prompt-optimizer-v1:${normalized.skill?.version ?? WAN30_PROMPT_SKILL_VERSION}${normalized.operationSkill ? `+${normalized.operationSkill.version}` : ""}`;
-  const optimizedPrompt = await generateAndValidate(
+  const validated = await generateAndValidate(
     normalized,
     `${optimizerVersion}:${hash}:${normalized.videoTypeId}:${invocationId}`,
     hooks
   );
   await hooks?.onPhase?.("finalizing");
   return {
-    optimizedPrompt,
+    optimizedPrompt: validated.optimizedPrompt,
+    ...(validated.variants ? { variants: validated.variants } : {}),
     videoTypeId: normalized.videoTypeId,
     sourceHash: hash,
     optimizerVersion

@@ -9,7 +9,6 @@ import {
   optimizeWan30VideoPrompt,
   WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH,
   WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES,
-  WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH,
   type Wan30PromptOptimizationInput,
   type Wan30PromptOptimizationResult
 } from "@/lib/wan30-video-prompt-optimizer";
@@ -35,18 +34,11 @@ type RequestBody = {
   referenceRoles?: unknown;
   productBrief?: unknown;
   requestedOutputCount?: unknown;
+  feedback?: unknown;
+  previousPrompt?: unknown;
   skillSlug?: unknown;
   operationSlug?: unknown;
-  revisionInstruction?: unknown;
 };
-
-function parseRevisionInstruction(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string" || value.length > WAN30_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
-    throw new WorkspaceError("wan30_prompt_optimization_revision_instruction_invalid", 400);
-  }
-  return value.trim() || undefined;
-}
 
 /** 确认过的产品简介：标题/描述/价格/规格，作为优化器的事实锚点。 */
 function parseProductBrief(value: unknown): Wan30PromptOptimizationInput["productBrief"] {
@@ -209,7 +201,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const referenceRoles = parseReferenceRoles(body.referenceRoles, references.length);
     const productBrief = parseProductBrief(body.productBrief);
-    const revisionInstruction = parseRevisionInstruction(body.revisionInstruction);
     let requestedOutputCount: number | undefined;
     if (body.requestedOutputCount !== undefined && body.requestedOutputCount !== null && body.requestedOutputCount !== "") {
       const count = Number(body.requestedOutputCount);
@@ -218,6 +209,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
       if (count > 1) requestedOutputCount = count;
     }
+    const feedback = typeof body.feedback === "string" ? body.feedback.trim() : "";
+    if (feedback.length > 1500) throw new WorkspaceError("wan30_prompt_optimization_feedback_too_long", 400);
+    const previousPrompt = typeof body.previousPrompt === "string" ? body.previousPrompt.trim() : "";
+    if (previousPrompt.length > 20000) throw new WorkspaceError("wan30_prompt_optimization_previous_prompt_too_long", 400);
+    if (feedback && !previousPrompt) throw new WorkspaceError("wan30_prompt_optimization_previous_prompt_required", 400);
     // 可选 skill：管理员维护的提示词优化技能文件；缺省走站点默认（Wan3.0）。
     const requestedSkillSlug = typeof body.skillSlug === "string" ? body.skillSlug.trim().slice(0, 100) : "";
     let skill: Awaited<ReturnType<typeof resolvePromptSkill>>;
@@ -250,10 +246,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (idempotencyKey.length > 200) throw new WorkspaceError("idempotency_key_invalid", 400);
 
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
+    const feedbackHash = feedback ? crypto.createHash("sha256").update(feedback).digest("hex") : null;
+    const previousPromptHash = previousPrompt ? crypto.createHash("sha256").update(previousPrompt).digest("hex") : null;
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
       siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief,
-      revisionInstruction: revisionInstruction ?? null,
       requestedOutputCount: requestedOutputCount ?? null,
+      feedbackHash, previousPromptHash,
       skillSlug: skill.slug, skillVersion: skill.version,
       operationSlug: operationSkill?.slug ?? "", operationVersion: operationSkill?.version ?? ""
     })).digest("hex");
@@ -290,8 +288,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceCount: referenceImages.length,
-          ...(revisionInstruction ? { revisionInstructionLength: revisionInstruction.length } : {}),
           ...(requestedOutputCount ? { requestedOutputCount } : {}),
+          ...(feedback ? { hasFeedback: true } : {}),
+          ...(previousPrompt ? { hasPreviousPrompt: true } : {}),
           skillSlug: skill.slug,
           skillTitle: skill.title,
           skillVersion: skill.version,
@@ -312,8 +311,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           productBrief,
           skill,
           operationSkill,
-          ...(revisionInstruction ? { revisionInstruction } : {}),
-          ...(requestedOutputCount ? { requestedOutputCount } : {})
+          ...(requestedOutputCount ? { requestedOutputCount } : {}),
+          ...(feedback ? { feedback } : {}),
+          ...(previousPrompt ? { previousPrompt } : {})
         }, hooks))
       });
       if (job.metadata.requestFingerprint !== requestFingerprint) {

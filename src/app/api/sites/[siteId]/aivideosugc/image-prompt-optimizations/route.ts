@@ -9,7 +9,6 @@ import {
   optimizeStaticAdImagePrompt,
   STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH,
   STATIC_AD_PROMPT_OPTIMIZATION_MAX_REFERENCES,
-  STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH,
   type StaticAdPromptOptimizationInput,
   type StaticAdPromptOptimizationResult
 } from "@/lib/static-ad-image-prompt-optimizer";
@@ -30,16 +29,10 @@ type RequestBody = {
   resolution?: unknown;
   referenceUrls?: unknown;
   productBrief?: unknown;
-  revisionInstruction?: unknown;
+  requestedOutputCount?: unknown;
+  feedback?: unknown;
+  previousPrompt?: unknown;
 };
-
-function parseRevisionInstruction(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string" || value.length > STATIC_AD_PROMPT_OPTIMIZATION_MAX_REVISION_LENGTH) {
-    throw new WorkspaceError("wan30_prompt_optimization_revision_instruction_invalid", 400);
-  }
-  return value.trim() || undefined;
-}
 
 function parseProductBrief(value: unknown): StaticAdPromptOptimizationInput["productBrief"] {
   if (value === undefined || value === null) return undefined;
@@ -172,17 +165,32 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (resolution.length > 12) throw new WorkspaceError("wan30_prompt_optimization_resolution_invalid", 400);
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const productBrief = parseProductBrief(body.productBrief);
-    const revisionInstruction = parseRevisionInstruction(body.revisionInstruction);
+    let requestedOutputCount: number | undefined;
+    if (body.requestedOutputCount !== undefined && body.requestedOutputCount !== null && body.requestedOutputCount !== "") {
+      const count = Number(body.requestedOutputCount);
+      if (!Number.isSafeInteger(count) || count < 1 || count > 5) {
+        throw new WorkspaceError("wan30_prompt_optimization_requested_output_count_invalid", 400);
+      }
+      if (count > 1) requestedOutputCount = count;
+    }
+    const feedback = typeof body.feedback === "string" ? body.feedback.trim() : "";
+    if (feedback.length > 1500) throw new WorkspaceError("wan30_prompt_optimization_feedback_too_long", 400);
+    const previousPrompt = typeof body.previousPrompt === "string" ? body.previousPrompt.trim() : "";
+    if (previousPrompt.length > 20000) throw new WorkspaceError("wan30_prompt_optimization_previous_prompt_too_long", 400);
+    if (feedback && !previousPrompt) throw new WorkspaceError("wan30_prompt_optimization_previous_prompt_required", 400);
 
     const idempotencyKey = request.headers.get("idempotency-key")?.trim();
     if (!idempotencyKey) throw new WorkspaceError("idempotency_key_required", 400);
     if (idempotencyKey.length > 200) throw new WorkspaceError("idempotency_key_invalid", 400);
 
     const promptHash = crypto.createHash("sha256").update(prompt).digest("hex");
+    const feedbackHash = feedback ? crypto.createHash("sha256").update(feedback).digest("hex") : null;
+    const previousPromptHash = previousPrompt ? crypto.createHash("sha256").update(previousPrompt).digest("hex") : null;
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
       siteId, customerId, promptHash, workflowSlug: skill.slug, workflowVersion: skill.version,
       aspectRatio, resolution, references, productBrief,
-      revisionInstruction: revisionInstruction ?? null
+      requestedOutputCount: requestedOutputCount ?? null,
+      feedbackHash, previousPromptHash
     })).digest("hex");
     const scopedIdempotencyKey = `${siteId}:${customerId}:static-ad-prompt:${idempotencyKey}`;
     const existingJob = await getAsyncJobByIdempotency({ kind: JOB_KIND, actorId: customerId, idempotencyKey: scopedIdempotencyKey });
@@ -217,7 +225,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           aspectRatio,
           resolution,
           referenceCount: referenceImages.length,
-          ...(revisionInstruction ? { revisionInstructionLength: revisionInstruction.length } : {})
+          ...(requestedOutputCount ? { requestedOutputCount } : {}),
+          ...(feedback ? { hasFeedback: true } : {}),
+          ...(previousPrompt ? { hasPreviousPrompt: true } : {})
         },
         run: (context) => runPromptOptimizerJob(context, (hooks) => optimizeStaticAdImagePrompt({
           sourcePrompt: prompt,
@@ -226,7 +236,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           resolution,
           referenceImages,
           productBrief,
-          ...(revisionInstruction ? { revisionInstruction } : {})
+          ...(requestedOutputCount ? { requestedOutputCount } : {}),
+          ...(feedback ? { feedback } : {}),
+          ...(previousPrompt ? { previousPrompt } : {})
         }, hooks))
       });
       return NextResponse.json({ ok: true, accepted: true, jobId: job.id, job: jobView(job as AsyncJobSnapshot<StaticAdPromptOptimizationResult>) }, { status: 202 });
