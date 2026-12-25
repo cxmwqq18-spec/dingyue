@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkerBaseUrls } from "@/lib/worker";
-import { getTask, saveTask, type StoredTask } from "./store";
+import { getTask, saveTask, saveTaskWithHoldRelease, saveTaskWithHoldReserve, type StoredTask } from "./store";
 import { WorkspaceError, type ShotSnapshot, type StoryboardShot, type VideoRender } from "./types";
 import { generateStoryboard, submitShotGeneration, refreshShotGeneration, submitActorProductComposite, refreshCompositeGeneration, getWorkspaceActors, quoteComposerGeneration } from "./provider";
 import { assertActorVoiceSnapshot, compileStoryboard } from "./pipeline";
@@ -9,7 +9,6 @@ import { sceneSchema } from "./catalogs";
 import { renderTaskVideo } from "./media-render";
 import { catalogForCustomer } from "./api";
 import { createQuote, verifyQuote } from "./quote";
-import { releaseWorkspaceTaskHoldRelational, reserveWorkspaceTaskHoldRelational } from "@/lib/stores/job-store";
 import { cancelMockCredits, createMockShotClip, mockShotClipUrl, refundMockCredits, reserveMockCredits, settleMockCredits } from "./mock-runtime";
 import { isWorkspaceStabilityMockMode } from "./stability";
 import { assertTaskMusicSelectionRights } from "./music-catalog";
@@ -64,24 +63,24 @@ export async function queueAction(task: StoredTask, body: Record<string, unknown
   task.error = undefined;
   const mockPaidReservation = isWorkspaceStabilityMockMode() && expectedCredits !== undefined && ["generate_shot", "compose_shot"].includes(action);
   if (mockPaidReservation) reserveMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId, credits: expectedCredits! });
-  // 确认生成（任务首次运行分镜）即冻结整个任务的预计成本：派发镜头时逐笔转入
-  // 对应 job 预留，完成/取消/删除时释放剩余额，失败由 job 预留的正常退款兜底。
-  const freshStoryboardHold = !isWorkspaceStabilityMockMode() && action === "storyboard" && !task.storyboard
-    ? await reserveFreshStoryboardTaskHold(task)
+  // 确认生成（任务首次运行分镜）即冻结整个任务的预计成本：冻结与任务状态
+  // 写入同一事务，避免进程中断后留下“有冻结、无 operation”的孤儿记录。
+  const freshStoryboardHoldCredits = !isWorkspaceStabilityMockMode() && action === "storyboard" && !task.storyboard
+    ? await quoteFreshStoryboardHoldCredits(task)
     : undefined;
-  try { return await saveTask(task, revision); }
-  catch (error) {
-    if (mockPaidReservation) refundMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId });
-    if (freshStoryboardHold) {
-      try { await releaseWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, ref: `queue:${operationId}`, amount: freshStoryboardHold.added }); }
-      catch { /* 释放失败留待终态钩子兜底，不影响保存错误本身。 */ }
+  try {
+    if (freshStoryboardHoldCredits && freshStoryboardHoldCredits > 0) {
+      return (await saveTaskWithHoldReserve(task, revision, freshStoryboardHoldCredits)).task;
     }
+    return await saveTask(task, revision);
+  } catch (error) {
+    if (mockPaidReservation) refundMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId });
     throw error;
   }
 }
 
-/** 首次运行分镜前冻结整任务预计成本：与确认弹窗同一计价（每镜头价 × ceil(duration/15)）。 */
-async function reserveFreshStoryboardTaskHold(task: StoredTask) {
+/** 首次运行分镜前的整任务预计成本：与确认弹窗同一计价（每镜头价 × ceil(duration/15)）。 */
+async function quoteFreshStoryboardHoldCredits(task: StoredTask) {
   const direct = Boolean(task.input.direct);
   const quote = await quoteComposerGeneration({
     siteId: task.siteId,
@@ -100,17 +99,7 @@ async function reserveFreshStoryboardTaskHold(task: StoredTask) {
   // Direct mode is one request and one job; do not hold two 15s units for a
   // single 30s clip.
   const shots = direct ? 1 : Math.ceil(task.input.options.duration / 15);
-  const credits = quote.credits * Math.max(1, shots);
-  let added = 0;
-  try {
-    const hold = await reserveWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, credits });
-    added = hold.added;
-  } catch (error) {
-    // 余额不足时把冻结失败转成工作台错误码，让确认弹窗立刻给出明确反馈。
-    if (error instanceof Error && error.message === "insufficient_credits") throw new WorkspaceError("insufficient_credits", 402);
-    throw error;
-  }
-  return { credits, added };
+  return quote.credits * Math.max(1, shots);
 }
 
 /** Cancel queued work, or in-flight work only while execution is strictly mock-only. */
@@ -133,13 +122,11 @@ export async function cancelTaskOperation(task: StoredTask, expectedRevision: nu
   task.operation.error = "workspace_operation_cancelled";
   task.error = "workspace_operation_cancelled";
   task.revisions = [...task.revisions, { at: task.cancelledAt, field: "status", before: previousStatus, after: "cancelled" }].slice(-100);
-  const saved = await saveTask(task, expectedRevision);
+  const saved = mockMode
+    ? await saveTask(task, expectedRevision)
+    : await saveTaskWithHoldRelease(task, expectedRevision, { ref: `cancel:${operation.id}` });
   if (mockMode && operation.expectedCredits !== undefined) {
     cancelMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId: operation.id });
-  }
-  if (!mockMode) {
-    try { await releaseWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, ref: `cancel:${operation.id}` }); }
-    catch (error) { console.error("[aivideosugc-workspace] task hold release", error); }
   }
   return saved;
 }
@@ -150,28 +137,36 @@ export async function cancelPendingMockOperation(task: StoredTask, expectedRevis
   return cancelTaskOperation(task, expectedRevision);
 }
 
+export function taskHoldFailureReleaseRef(task: StoredTask, action: string, operationId: string): string | undefined {
+  // Plan-only actions have not dispatched any shot yet; direct shots and the
+  // final render are terminal, so their remaining hold must be returned too.
+  if (["storyboard", "reroll", "rewrite"].includes(action)) return `plan-fail:${operationId}`;
+  if (action === "render" || (task.input.direct && ["generate_shot", "compose_shot"].includes(action))) return `terminal:${operationId}`;
+  return undefined;
+}
+
 // The lease and all results live in PostgreSQL. An interrupted request is retried
 // explicitly by POST resume; paid dispatch uses the same generation idempotency key.
 export async function executeAction(task: StoredTask, baseUrls: WorkerBaseUrls): Promise<StoredTask> {
   if (task.status === "cancelled" || !task.operation || ["done", "fail", "cancelled"].includes(task.operation.state)) return task;
   if (task.operation.state === "run" && Date.parse(task.operation.leaseUntil || "") > Date.now()) return task;
   if (task.operation.attempts >= 3) {
-    const interruptedAction = task.operation.action;
+    const operationId = task.operation.id;
+    const releaseRef = !isWorkspaceStabilityMockMode()
+      ? taskHoldFailureReleaseRef(task, task.operation.action, operationId)
+      : undefined;
     task.operation.state = "fail"; task.operation.error = "operation_interrupted"; task.error = "operation_interrupted";
     if (isWorkspaceStabilityMockMode() && task.operation.expectedCredits !== undefined) {
       refundMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId: task.operation.id });
     }
-    // A direct task has no later shot or render that could consume the hold.
-    // The interrupt is terminal, so return the unused reservation now.
-    if (!isWorkspaceStabilityMockMode() && (task.input.direct || interruptedAction === "render")) {
-      try { await releaseWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, ref: `interrupted:${task.operation.id}` }); }
-      catch { /* The delete/cancel hooks remain the fallback. */ }
-    }
-    return saveTask(task, task.revision);
+    return releaseRef
+      ? saveTaskWithHoldRelease(task, task.revision, { ref: releaseRef })
+      : saveTask(task, task.revision);
   }
   task.operation.state = "run"; task.operation.leaseUntil = new Date(Date.now() + 300_000).toISOString(); task.operation.attempts++;
   task = await saveTask(task, task.revision);
   const operationId = task.operation!.id;
+  let completedHoldReleaseRef: string | undefined;
   try {
     const stabilityMock = isWorkspaceStabilityMockMode();
     if (task.sourceAnalysis?.synthetic && !stabilityMock && task.operation!.action !== "restore_version") throw new WorkspaceError("workspace_clone_analysis_mock_only", 409);
@@ -258,11 +253,12 @@ export async function executeAction(task: StoredTask, baseUrls: WorkerBaseUrls):
       if (video.status !== "done") throw new WorkspaceError(video.error || "workspace_render_failed", 502);
       task.captionEdits = undefined;
       task.status = "completed";
-      try { await releaseWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, ref: `complete:${operationId}` }); }
-      catch (error) { console.error("[aivideosugc-workspace] task hold release", error); }
+      if (!stabilityMock) completedHoldReleaseRef = `complete:${operationId}`;
     }
     task.operation!.state = "done"; task.operation!.leaseUntil = undefined; task.revisions = task.revisions.slice(-100);
-    const saved = await saveTask(task, task.revision);
+    const saved = completedHoldReleaseRef
+      ? await saveTaskWithHoldRelease(task, task.revision, { ref: completedHoldReleaseRef })
+      : await saveTask(task, task.revision);
     if (stabilityMock && task.operation?.expectedCredits !== undefined) {
       settleMockCredits({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, operationId: task.operation!.id });
     }
@@ -274,21 +270,14 @@ export async function executeAction(task: StoredTask, baseUrls: WorkerBaseUrls):
     if (isWorkspaceStabilityMockMode() && current.operation.expectedCredits !== undefined) {
       try { refundMockCredits({ siteId: current.siteId, customerId: current.customerId, taskId: current.taskId, operationId: current.operation.id }); } catch { /* The operation may have been cancelled before execution. */ }
     }
-    // 分镜计划失败时还没有任何镜头派发，剩余冻结额立即退回；重试会自动补足。
-    if (!isWorkspaceStabilityMockMode() && ["storyboard", "reroll", "rewrite"].includes(current.operation.action)) {
-      try { await releaseWorkspaceTaskHoldRelational({ siteId: current.siteId, customerId: current.customerId, taskId: current.taskId, ref: `plan-fail:${operationId}` }); }
-      catch { /* 终态钩子与删除时仍会兜底释放。 */ }
-    }
-    // A failed final render is terminal for every task. A failed direct shot is
-    // terminal as well: direct tasks only have one shot, so keeping the unused
-    // hold would leave the visible balance lower until the task is deleted.
-    if (!isWorkspaceStabilityMockMode() && (current.operation.action === "render" || (current.input.direct && ["generate_shot", "compose_shot"].includes(current.operation.action)))) {
-      try { await releaseWorkspaceTaskHoldRelational({ siteId: current.siteId, customerId: current.customerId, taskId: current.taskId, ref: `terminal:${operationId}` }); }
-      catch { /* The delete/cancel hooks remain the fallback. */ }
-    }
+    const releaseRef = !isWorkspaceStabilityMockMode()
+      ? taskHoldFailureReleaseRef(current, current.operation.action, operationId)
+      : undefined;
     current.operation.state = "fail"; current.operation.error = code; current.operation.leaseUntil = undefined; current.error = code;
     if (current.status === "rendering") { current.status = "failed"; if (current.video) { current.video.status = "fail"; current.video.error = code; } }
-    return saveTask(current, current.revision);
+    return releaseRef
+      ? saveTaskWithHoldRelease(current, current.revision, { ref: releaseRef })
+      : saveTask(current, current.revision);
   }
 }
 

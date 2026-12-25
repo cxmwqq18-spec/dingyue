@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { releaseWorkspaceTaskHoldRelational } from "@/lib/stores/job-store";
+import { releaseWorkspaceTaskHoldRemainingTx, reserveWorkspaceTaskHoldTx } from "@/lib/stores/job-store";
 import { AIVIDEOSUGC_SITE_ID, WorkspaceError, type WorkspaceTask, type TaskInput, type SceneId, type ActorAsset, type ProductBriefSnapshot } from "./types";
 import { createActorVoiceSnapshot } from "./pipeline";
 import { normalizeActor } from "./actor-looks";
@@ -99,23 +99,97 @@ export async function createTask(siteId: string, customerId: string, sceneId: Sc
   }
   return read(rows[0]);
 }
-export async function saveTask(task: StoredTask, expectedRevision: number): Promise<StoredTask> {
-  assertWorkspaceSite(task.siteId);
-  assertWritable();
+const TASK_WRITE_TRANSACTION_OPTIONS = {
+  timeout: Math.max(5000, Number(process.env.AI_JOB_STORE_TIMEOUT_MS ?? "60000") || 60000),
+  maxWait: 5000
+};
+
+function assertTaskRevision(expectedRevision: number) {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw new WorkspaceError("revision_required", 428);
+}
+
+async function updateTaskRow(tx: Prisma.TransactionClient, task: StoredTask, expectedRevision: number): Promise<StoredTask> {
+  assertTaskRevision(expectedRevision);
   const next = { ...task, revision: expectedRevision + 1, updatedAt: new Date().toISOString() };
-  const rows = await prisma.$queryRaw<Row[]>`UPDATE "AidreamcapesVideoTask" SET "data" = ${JSON.stringify(next)}::jsonb, "revision" = "revision" + 1, "updatedAt" = now() WHERE "id" = ${task.taskId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID} AND "customerId" = ${task.customerId} AND "revision" = ${expectedRevision} AND (COALESCE("data"->>'status', '') <> 'cancelled' OR ${next.status} = 'cancelled') RETURNING "data", "revision", "createdAt", "updatedAt"`;
+  const rows = await tx.$queryRaw<Row[]>`UPDATE "AidreamcapesVideoTask" SET "data" = ${JSON.stringify(next)}::jsonb, "revision" = "revision" + 1, "updatedAt" = now() WHERE "id" = ${task.taskId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID} AND "customerId" = ${task.customerId} AND "revision" = ${expectedRevision} AND (COALESCE("data"->>'status', '') <> 'cancelled' OR ${next.status} = 'cancelled') RETURNING "data", "revision", "createdAt", "updatedAt"`;
   if (!rows[0]) throw new WorkspaceError("revision_conflict", 409);
   return read(rows[0]);
 }
+
+export async function saveTask(task: StoredTask, expectedRevision: number): Promise<StoredTask> {
+  assertWorkspaceSite(task.siteId);
+  assertWritable();
+  assertTaskRevision(expectedRevision);
+  return prisma.$transaction((tx) => updateTaskRow(tx, task, expectedRevision), TASK_WRITE_TRANSACTION_OPTIONS);
+}
+
+/**
+ * Atomically persist a task state and release its remaining workspace hold.
+ * A crash between the two writes used to leave frozen credits behind; both
+ * now happen in one transaction, so either both commit or both roll back.
+ */
+export async function saveTaskWithHoldRelease(
+  task: StoredTask,
+  expectedRevision: number,
+  release: { ref: string; amount?: number }
+): Promise<StoredTask> {
+  assertWorkspaceSite(task.siteId);
+  assertWritable();
+  assertTaskRevision(expectedRevision);
+  return prisma.$transaction(async (tx) => {
+    await releaseWorkspaceTaskHoldRemainingTx(tx, {
+      siteId: task.siteId,
+      customerId: task.customerId,
+      taskId: task.taskId,
+      ref: release.ref,
+      amount: release.amount
+    });
+    return updateTaskRow(tx, task, expectedRevision);
+  }, TASK_WRITE_TRANSACTION_OPTIONS);
+}
+
+/**
+ * Atomically reserve the whole-task hold and persist the queued operation.
+ * The quote/reserve and the task operation marker can never diverge on crash.
+ */
+export async function saveTaskWithHoldReserve(
+  task: StoredTask,
+  expectedRevision: number,
+  credits: number
+): Promise<{ task: StoredTask; hold: { holdCredits: number; remaining: number; added: number } }> {
+  assertWorkspaceSite(task.siteId);
+  assertWritable();
+  assertTaskRevision(expectedRevision);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const hold = await reserveWorkspaceTaskHoldTx(tx, {
+        siteId: task.siteId,
+        customerId: task.customerId,
+        taskId: task.taskId,
+        credits
+      });
+      const saved = await updateTaskRow(tx, task, expectedRevision);
+      return { task: saved, hold };
+    }, TASK_WRITE_TRANSACTION_OPTIONS);
+  } catch (error) {
+    if (error instanceof Error && error.message === "insufficient_credits") throw new WorkspaceError("insufficient_credits", 402);
+    throw error;
+  }
+}
+
 export async function deleteTask(task: StoredTask, expectedRevision: number): Promise<void> {
   assertWritable();
   if (task.operation?.state === "run" || task.operation?.state === "pending" || task.storyboard?.shots.some(s => s.genStatus === "run" || s.compositeStatus === "run")) throw new WorkspaceError("task_busy", 409);
-  // 删除前释放任务剩余积分冻结额；释放成功但删除冲突时，后续终态钩子仍可释放，最多多退不少。
-  try { await releaseWorkspaceTaskHoldRelational({ siteId: task.siteId, customerId: task.customerId, taskId: task.taskId, ref: "delete" }); }
-  catch (error) { console.error("[aivideosugc-workspace] task hold release", error); }
-  const count = await prisma.$executeRaw`DELETE FROM "AidreamcapesVideoTask" WHERE "id" = ${task.taskId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID} AND "customerId" = ${task.customerId} AND "revision" = ${expectedRevision}`;
-  if (!count) throw new WorkspaceError("revision_conflict", 409);
+  await prisma.$transaction(async (tx) => {
+    await releaseWorkspaceTaskHoldRemainingTx(tx, {
+      siteId: task.siteId,
+      customerId: task.customerId,
+      taskId: task.taskId,
+      ref: "delete"
+    });
+    const count = await tx.$executeRaw`DELETE FROM "AidreamcapesVideoTask" WHERE "id" = ${task.taskId} AND "siteId" = ${AIVIDEOSUGC_SITE_ID} AND "customerId" = ${task.customerId} AND "revision" = ${expectedRevision}`;
+    if (!count) throw new WorkspaceError("revision_conflict", 409);
+  }, TASK_WRITE_TRANSACTION_OPTIONS);
 }
 export function publicTask(task: StoredTask): WorkspaceTask & { operation?: Pick<TaskOperation, "action" | "state" | "error"> } {
   const { operation, creationHash: _creationHash, ...result } = task;

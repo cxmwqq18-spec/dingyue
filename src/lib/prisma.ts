@@ -115,6 +115,17 @@ export function isTransientPrismaConnectionError(error: unknown): boolean {
   );
 }
 
+function isRetryablePrismaWriteConflict(error: unknown): boolean {
+  const code = errorCode(error);
+  if (code === "P2034" || code === "40P01" || code === "40001") return true;
+  const message = errorMessage(error);
+  return (
+    message.includes("deadlock detected") ||
+    message.includes("could not serialize access") ||
+    message.includes("Transaction write conflict")
+  );
+}
+
 async function runReadWithTimeout<T>(task: () => Promise<T>, label: string, timeoutMs: number): Promise<T> {
   const operation = task();
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return operation;
@@ -177,10 +188,12 @@ export async function runPrismaWriteWithReconnect<T>(
     try {
       return await task();
     } catch (error) {
-      if (attempt >= retries || !isTransientPrismaConnectionError(error)) throw error;
-      console.warn(`[prisma-write] ${label} failed on attempt ${attempt + 1}; retrying after transient connection error.`);
-      if (disconnectSharedClientOnTransient) await prisma.$disconnect().catch(() => undefined);
-      if (retryDelayMs > 0) await sleep(retryDelayMs * (attempt + 1));
+      const connectionError = isTransientPrismaConnectionError(error);
+      const writeConflict = isRetryablePrismaWriteConflict(error);
+      if (attempt >= retries || (!connectionError && !writeConflict)) throw error;
+      console.warn(`[prisma-write] ${label} failed on attempt ${attempt + 1}; retrying after ${writeConflict ? "write conflict/deadlock" : "transient connection error"}.`);
+      if (connectionError && disconnectSharedClientOnTransient) await prisma.$disconnect().catch(() => undefined);
+      if (retryDelayMs > 0) await sleep(retryDelayMs * (attempt + 1) + Math.floor(Math.random() * 50));
     }
   }
 

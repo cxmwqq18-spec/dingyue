@@ -1,0 +1,49 @@
+{
+  "contract": "aidreamcapes-workspace-credit-hold-reconcile-2026-12-25-v1",
+  "siteId": "site_aidreamcapes",
+  "script": "scripts/reconcile-aidreamcapes-workspace-credit-holds-20261225.mjs",
+  "confirmation": "aidreamcapes-workspace-credit-holds-2026-12-25",
+  "dryRunPlannedCount": 1,
+  "apply": {
+    "applied": true,
+    "taskId": "ugc-05d3051ac445ff5485d9bc16051cc6e4e81759de265a8908a0cfb12784a81e5f",
+    "customerId": "cust_aidreamcapes_mqq9gas9_i1vjal",
+    "reason": "expired_operation_storyboard",
+    "operationId": "zcode53-59129a75b9d440b4b0869836",
+    "operationAction": "storyboard",
+    "releaseAmount": 60,
+    "ledger": {
+      "reserveId": "led_mvv6eg0q_107c56",
+      "reserveAmount": -60,
+      "releaseId": "led_my2tcp0q_24583f",
+      "releaseAmount": 60,
+      "releaseSourceId": "ugc-05d3051ac445ff5485d9bc16051cc6e4e81759de265a8908a0cfb12784a81e5f:plan-fail:zcode53-59129a75b9d440b4b0869836"
+    },
+    "audit": {
+      "id": "audit_reconcile_3b0ac1d16fde472c8ea3",
+      "action": "workspace_task_hold_reconciled",
+      "actorType": "system_reconciliation"
+    },
+    "before": {
+      "balance": 84404,
+      "reserved": 60,
+      "taskRevision": 3,
+      "taskStatus": "draft",
+      "operationState": "run"
+    },
+    "after": {
+      "balance": 84464,
+      "reserved": 0,
+      "taskRevision": 4,
+      "taskStatus": "draft",
+      "operationState": "fail",
+      "operationError": "operation_interrupted",
+      "taskError": "operation_interrupted"
+    },
+    "appliedAt": "2026-12-25T09:54:03.052Z"
+  },
+  "inverse": {
+    "automatic": false,
+    "note": "This release returned a two-month-old frozen hold to the customer's available balance. Reversing it would require an explicit new reservation decision and must not run automatically."
+  }
+}

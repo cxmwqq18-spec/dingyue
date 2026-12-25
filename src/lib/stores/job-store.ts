@@ -1031,15 +1031,18 @@ export async function releaseWorkspaceTaskHoldTx(tx: Tx, params: { siteId: strin
   return amount;
 }
 
-/** 任务终态后释放剩余冻结额（幂等）；失败时调用方按 best-effort 记录日志。可限制只释放本次新增的冻结额。 */
+/** 事务内释放任务剩余冻结额（幂等，自动按剩余额截断，可限制本次释放上限）。 */
+export async function releaseWorkspaceTaskHoldRemainingTx(tx: Tx, params: { siteId: string; customerId: string; taskId: string; ref: string; amount?: number }) {
+  await lockCustomerCreditBalanceForUpdate(tx, params.siteId, params.customerId);
+  const remaining = await taskHoldRemainingTx(tx, params);
+  const amount = Math.min(params.amount ?? remaining, remaining);
+  if (amount <= 0) return 0;
+  return releaseWorkspaceTaskHoldTx(tx, { siteId: params.siteId, customerId: params.customerId, taskId: params.taskId, ref: params.ref, amount });
+}
+
+/** 任务终态后释放剩余冻结额（幂等）。任务状态写入与释放应优先使用 store 内同事务版本。 */
 export async function releaseWorkspaceTaskHoldRelational(params: { siteId: string; customerId: string; taskId: string; ref: string; amount?: number }) {
-  return prisma.$transaction(async (tx) => {
-    await lockCustomerCreditBalanceForUpdate(tx, params.siteId, params.customerId);
-    const remaining = await taskHoldRemainingTx(tx, params);
-    const amount = Math.min(params.amount ?? remaining, remaining);
-    if (amount <= 0) return 0;
-    return releaseWorkspaceTaskHoldTx(tx, { siteId: params.siteId, customerId: params.customerId, taskId: params.taskId, ref: params.ref, amount });
-  }, jobStoreTransactionOptions);
+  return prisma.$transaction(async (tx) => releaseWorkspaceTaskHoldRemainingTx(tx, params), jobStoreTransactionOptions);
 }
 
 /** 确认生成时冻结整个任务的预计成本（幂等，不足时补足差额）。 */
@@ -1626,7 +1629,21 @@ async function createGenerationJobInTx(tx: Tx, params: {
   const creditsReserved = billableCredits;
   const hasPaidCreditRequest = creditsReserved > 0;
   if (!hasSubscriptionBypass && !activeSubscription && !hasPaidCreditRequest) throw new StoreError("subscription_required", 402);
-  if ((customer.balance?.balance ?? 0) < creditsReserved) throw new StoreError("insufficient_credits", 402);
+  // A workspace task hold already moved the customer's credits out of the
+  // available balance. Count the slice that this job will transfer from that
+  // hold before rejecting the submit for insufficient available credits.
+  await lockCustomerCreditBalanceForUpdate(tx, params.siteId, params.customerId);
+  const currentCustomer = await readCustomerForUpdate(tx, params.siteId, params.customerId);
+  const taskHoldAvailable = params.reserveFromTaskHold && creditsReserved > 0
+    ? await taskHoldRemainingTx(tx, {
+        siteId: params.siteId,
+        customerId: params.customerId,
+        taskId: params.reserveFromTaskHold.taskId
+      })
+    : 0;
+  const holdTransferable = Math.min(taskHoldAvailable, creditsReserved);
+  const availableBalance = Math.max(0, currentCustomer.balance?.balance ?? 0);
+  if (availableBalance + holdTransferable < creditsReserved) throw new StoreError("insufficient_credits", 402);
 
   const resolvedRequest = resolveGenerationRequest({ requestJson: params.requestJson, siteAiApp, requestedAssetIds, creativePack, videoTheme });
   const resolvedProviderSelection = await normalizeProviderSelectionForAvailability(tx, {
