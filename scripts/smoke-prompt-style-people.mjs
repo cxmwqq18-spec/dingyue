@@ -73,5 +73,8 @@ assert.equal(promptPeopleLabel("higgsfield-ugc-unboxing-local"), "On camera: Cre
 assert.equal(promptPeopleLabel("higgsfield-ugc-try-on-local"), "On camera: Creator wears and styles the product on camera (face shown)");
 assert.equal(promptPeopleLabel("higgsfield-ugc-website-local"), "On camera: Presenter talks through the website or app (face shown)");
 assert.equal(promptPeopleLabel("higgsfield-brand-film-local"), "On camera: Presenter optional (face shown when a presenter is used) · cinematic brand film");
+const composerSource = fs.readFileSync(path.join(root, "src/components/aidreamcapes-workspace/home-composer.tsx"), "utf8");
+assert.equal(composerSource.includes("AI actor selected:"), false, "no-presenter actor warning must stay hidden");
+assert.equal(composerSource.includes("optimizerPeopleWarning"), false, "no-presenter actor warning UI must stay hidden");
 Module._load = originalLoad;
 console.log("smoke-prompt-style-people: all assertions passed");
