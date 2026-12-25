@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
   // 并在预览里逐条列出，避免把隐藏的视频模型当成正式通道。
   // Only generation channels are synced: text chat and audio models stay in the
   // relay catalogue but never become platform channels.
-  // yinglingapi 目前只同步指定模型族，其他生成模型直接跳过且不进入通道目录。
+  // yinglingapi 目前只限制视频模型族，图片模型和文本模型保持原有同步行为。
   const yinglingFamilyScope = isYinglingApiBaseUrl(relay.baseUrl);
   const { hidden, visible, outOfScope } = splitRelayModelsForSync(listing.models, {
     yinglingFamilyScope
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
   });
   const responsePlan = yinglingFamilyScope ? { ...plan, outOfScope } : plan;
   const hiddenNote = hidden.length ? `，跳过 ${hidden.length} 个隐藏模型` : "";
-  const outOfScopeNote = outOfScope ? `，范围外跳过 ${outOfScope} 个模型` : "";
+  const outOfScopeNote = outOfScope ? `，范围外跳过 ${outOfScope} 个视频模型` : "";
   const preservedNote = plan.preservedNonGeneration ? `，保留 ${plan.preservedNonGeneration} 个非生成通道` : "";
   const pricingNoteText = pricing.ok
     ? `，计费元数据命中 ${plan.pricing?.matched ?? 0}/${visible.length} 个模型`

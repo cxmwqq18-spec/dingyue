@@ -61,23 +61,25 @@ assert.equal(all.hidden.length, 5);
 
 const scoped = splitRelayModelsForSync(models, { yinglingFamilyScope: true });
 assert.equal(scoped.restricted, true);
-assert.equal(scoped.visible.length, 23);
+assert.equal(scoped.visible.length, 25);
 assert.equal(scoped.hidden.length, 4);
-assert.equal(scoped.outOfScope, 11);
+assert.equal(scoped.outOfScope, 9);
 assert.deepEqual(scoped.hidden.map((model) => model.modelId).sort(), [
   "happywan-special",
   "seedance-2-0-special",
   "seedance-2-6-special",
   "wan-3-0-special"
 ]);
+assert.ok(scoped.visible.some((model) => model.modelId === "gpt-image-2"));
+assert.ok(scoped.visible.some((model) => model.modelId === "doubao-seedream-5-5"));
 for (const model of scoped.visible) {
-  assert.ok(!/gpt-image|seedream|grok|veo|magi|minimax|kling-3|wan-2|seedance-2\.7/.test(model.modelId), `unexpected model in yingling scope: ${model.modelId}`);
+  if (model.capability === "image") continue;
+  assert.ok(!/grok|veo|magi|minimax|kling-3|wan-2|seedance-2\.7/.test(model.modelId), `unexpected video model in yingling scope: ${model.modelId}`);
 }
 assert.ok(scoped.visible.some((model) => model.modelId === "happywan-1"));
 assert.ok(scoped.visible.some((model) => model.modelId === "kling-v4"));
 assert.ok(scoped.visible.some((model) => model.modelId === "kling-v4-5-preview"));
 assert.ok(scoped.visible.some((model) => model.modelId === "seedance-2.6-flash"));
-assert.ok(scoped.outOfScope >= 10);
 
 console.log(JSON.stringify({
   ok: true,

@@ -185,11 +185,11 @@ export function splitRelayModelsByVisibility(models: RelayModelClassification[])
 }
 
 /**
- * yinglingapi 当前只同步这 7 个公开模型族（以及同族的能力后缀变体）：
+ * yinglingapi 当前只限制视频同步范围到这 7 个公开模型族（以及同族的能力后缀变体）：
  * Seedance 2.0 / 2.5 / 2.6、Wan 3.0、HappyWan、Kling 4.0 / 4.5。
- * 其他模型先不进入平台通道目录；隐藏变体仍由上面的 hidden 规则跳过。
+ * 图片模型和文本模型保持原有行为；隐藏变体仍由上面的 hidden 规则跳过。
  */
-function isYinglingSyncModelFamily(modelId: string): boolean {
+function isYinglingSyncVideoFamily(modelId: string): boolean {
   const normalized = modelId
     .trim()
     .toLowerCase()
@@ -210,8 +210,8 @@ function isYinglingSyncModelFamily(modelId: string): boolean {
 }
 
 /**
- * 生成新的同步候选集：非 yingling 中转保持原有行为；yingling 中转只保留指定模型族，
- * 并单独报告被范围过滤掉的生成模型数量，方便预览与审计。
+ * 生成新的同步候选集：非 yingling 中转保持原有行为；yingling 中转只限制视频模型族，
+ * 图片模型和文本模型保持原来的同步/保留行为，并单独报告被范围过滤掉的视频模型数量。
  */
 export function splitRelayModelsForSync(
   models: RelayModelClassification[],
@@ -231,8 +231,8 @@ export function splitRelayModelsForSync(
   }
 
   const hiddenGeneration = hiddenSpecials.filter(isGeneration);
-  const visible = generationVisible.filter((model) => isYinglingSyncModelFamily(model.modelId));
-  const hidden = hiddenGeneration.filter((model) => isYinglingSyncModelFamily(model.modelId));
+  const visible = generationVisible.filter((model) => model.capability !== "video" || isYinglingSyncVideoFamily(model.modelId));
+  const hidden = hiddenGeneration.filter((model) => model.capability !== "video" || isYinglingSyncVideoFamily(model.modelId));
   const outOfScope = generationVisible.length + hiddenGeneration.length - visible.length - hidden.length;
   return { restricted: true, visible, hidden, outOfScope };
 }
