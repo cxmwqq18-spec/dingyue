@@ -207,6 +207,7 @@ try {
   assert.equal(amazonPreview.draft.title?.value, "Amazon Echo Dot (5th gen)", "Amazon productTitle wins over the generic page title");
   const amazonImages = amazonPreview.draft.detectedImages.map((image) => image.value);
   assert.equal(amazonImages[0], "https://m.media-amazon.com/images/I/61V0QJrxh7L._AC_SL1500_.jpg", "Amazon data-old-hires is the main product photo");
+  assert.equal(amazonImages.length, 1, "multiple renditions of the same Amazon landing photo must collapse into one product photo");
   assert.ok(amazonImages.every((url) => !url.includes("flyout") && !url.includes("/images/G/")), "Amazon page chrome images are skipped");
   const amazonPhoto = await productUrlModule.importImageFromUrl(amazonImages[0]);
   assert.equal(amazonPhoto.mimeType, "image/jpeg");

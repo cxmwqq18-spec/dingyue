@@ -66,7 +66,27 @@ try {
   const empty = productDetailsFromHtml("<html><head></head></html>", pageUrl);
   assert.equal(empty.title, undefined, "a page without product markers should not invent a title");
   assert.deepEqual(empty.imageUrls, [], "a page without product markers should not invent images");
-  console.log("PASS: product page parsing extracts sourced titles and images from JSON-LD and Open Graph fixtures");
+
+  const amazonHtml = `<!doctype html><html><head><title>Amazon.com: Sample</title></head><body>
+    <img id="landingImage" src="https://m.media-amazon.com/images/I/61MAIN._AC_SX300_.jpg"
+      data-old-hires="https://m.media-amazon.com/images/I/61MAIN._AC_SL1500_.jpg"
+      data-a-dynamic-image="{&quot;https://m.media-amazon.com/images/I/61MAIN._AC_SY355_.jpg&quot;:[355,355],&quot;https://m.media-amazon.com/images/I/61MAIN._AC_SY679_.jpg&quot;:[679,679]}">
+    <script>var data = {'colorImages': { 'initial': A.$.parseJSON('[{"hiRes":"https://m.media-amazon.com/images/I/61MAIN._AC_SL1500_.jpg","large":"https://m.media-amazon.com/images/I/61MAIN._AC_.jpg","variant":"MAIN"},{"hiRes":"https://m.media-amazon.com/images/I/71SECOND._AC_SL1254_.jpg","large":"https://m.media-amazon.com/images/I/71SECOND._AC_.jpg","variant":"PT01"},{"hiRes":"https://m.media-amazon.com/images/I/71THIRD._AC_SL1254_.jpg","large":"https://m.media-amazon.com/images/I/71THIRD._AC_.jpg","variant":"PT02"}]') } };</script>
+  </body></html>`;
+  const amazon = productDetailsFromHtml(amazonHtml, new URL("https://www.amazon.com/-/zh/dp/B0HBFCWCQY/"));
+  assert.deepEqual(
+    amazon.imageUrls.map((url) => url.toString()),
+    [
+      "https://m.media-amazon.com/images/I/61MAIN._AC_SL1500_.jpg",
+      "https://m.media-amazon.com/images/I/71SECOND._AC_SL1254_.jpg",
+      "https://m.media-amazon.com/images/I/71THIRD._AC_SL1254_.jpg"
+    ],
+    "Amazon gallery uses colorImages.initial and deduplicates landingImage renditions of the same photo"
+  );
+  const workspaceCss = fs.readFileSync(path.join(root, "src/components/aidreamcapes-workspace/workspace.module.css"), "utf8");
+  assert.match(workspaceCss, /\.notice \{[^}]*overflow-wrap:\s*anywhere/s, "long imported product URLs must wrap inside the decoded-brief notice");
+  assert.match(workspaceCss, /\.notice p, \.notice a \{[^}]*overflow-wrap:\s*anywhere/s, "source links inside the notice must wrap without widening the page");
+  console.log("PASS: product page parsing extracts sourced titles and images from JSON-LD, Open Graph and Amazon gallery fixtures");
 } finally {
   Module._load = originalLoad;
 }

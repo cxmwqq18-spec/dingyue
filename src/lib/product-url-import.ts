@@ -322,8 +322,19 @@ function largestSrcsetUrl(value: string): string | undefined {
 }
 
 const IMAGE_URL_SKIP = /(?:^|[/_.-])(?:logo|icon|favicon|sprite|spacer|pixel|tracking|badge|avatar|placeholder|flyout|nav|transparent|spinner|loading)(?:[_.-]|$)/i;
+const AMAZON_IMAGE_HOSTS = /(?:^|\.)(?:media-amazon\.com|images-amazon\.com|ssl-images-amazon\.com)$/i;
 
-function resolveImageCandidate(raw: unknown, pageUrl: URL): URL | undefined {
+/** Identity of the underlying photo, ignoring CDN rendition/size suffixes. */
+function imageIdentity(url: URL): string {
+  if (AMAZON_IMAGE_HOSTS.test(url.hostname)) {
+    const match = url.pathname.match(/\/images\/I\/([^/]+?)(?:\._[^/]*)?\.(?:jpe?g|png|webp|gif)$/i);
+    if (match?.[1]) return `amazon:${match[1]}`;
+  }
+  const path = url.pathname.replace(/_(?:\d+x\d*|\d*x\d+)(?:_crop_[a-z]+)?(?=(?:@\dx)?\.(?:jpe?g|png|webp)$)/i, "");
+  return `${url.hostname.toLowerCase()}${path}`;
+}
+
+function resolveImageCandidate(raw: unknown, pageUrl: URL, seen?: Set<string>): URL | undefined {
   const value = typeof raw === "string" ? raw.trim() : "";
   if (!value || /^(?:data|blob|javascript):/i.test(value)) return undefined;
   try {
@@ -332,10 +343,56 @@ function resolveImageCandidate(raw: unknown, pageUrl: URL): URL | undefined {
     if (lower.endsWith(".svg") || lower.endsWith(".ico")) return undefined;
     if (/(?:^|\/)images\/g\//i.test(url.pathname)) return undefined;
     if (IMAGE_URL_SKIP.test(url.pathname)) return undefined;
+    const identity = imageIdentity(url);
+    if (seen?.has(identity)) return undefined;
+    seen?.add(identity);
     return url;
   } catch {
     return undefined;
   }
+}
+
+function decodeJsSingleQuotedString(raw: string): string {
+  // The Amazon gallery is JSON wrapped in A.$.parseJSON('...'); unescape only
+  // the quote escape that JSON does not accept, leaving valid JSON escapes intact.
+  return raw.replace(/\\'/g, "'").replace(/\\\\'/g, "'");
+}
+
+/** Amazon embeds the full ordered gallery in `colorImages.initial`; the visible
+ * landingImage markup only contains multiple renditions of the first photo. */
+function amazonGalleryImageUrls(html: string, pageUrl: URL): URL[] {
+  const marker = html.search(/['"]colorImages['"]\s*:/i);
+  if (marker < 0) return [];
+  const region = html.slice(marker, marker + 120_000);
+  const initial = region.search(/['"]initial['"]\s*:/i);
+  if (initial < 0) return [];
+  const block = region.slice(initial, initial + 80_000);
+  const singleQuoted = block.match(/parseJSON\(\s*'((?:\\'|[^'])*)'\s*\)/);
+  const doubleQuoted = block.match(/parseJSON\(\s*"((?:\\"|[^"])*)"\s*\)/);
+  const raw = singleQuoted?.[1] !== undefined
+    ? decodeJsSingleQuotedString(singleQuoted[1])
+    : doubleQuoted?.[1]?.replace(/\\"/g, '"');
+  if (!raw) return [];
+  let entries: unknown;
+  try {
+    entries = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(entries)) return [];
+  const urls: URL[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const hiRes = typeof record.hiRes === "string" && record.hiRes.trim() ? record.hiRes : "";
+    const large = typeof record.large === "string" && record.large.trim() ? record.large : "";
+    const url = resolveImageCandidate(hiRes || large, pageUrl, seen);
+    if (!url) continue;
+    urls.push(url);
+    if (urls.length >= 8) break;
+  }
+  return urls;
 }
 
 /** Product-image markup that usually names the real gallery/hero photo even
@@ -344,9 +401,10 @@ function resolveImageCandidate(raw: unknown, pageUrl: URL): URL | undefined {
  * data-old-hires; other storefronts use data-zoom/image attributes. */
 function productImageTagCandidates(html: string, pageUrl: URL): URL[] {
   const urls: URL[] = [];
+  const seen = new Set<string>();
   const push = (raw: unknown) => {
-    const url = resolveImageCandidate(raw, pageUrl);
-    if (url && !urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
+    const url = resolveImageCandidate(raw, pageUrl, seen);
+    if (url) urls.push(url);
   };
   for (const tag of Array.from(html.matchAll(/<img\b[^>]*>/gi), (match) => tagAttributes(match[0]))) {
     push(tag["data-old-hires"]);
@@ -360,7 +418,8 @@ function productImageTagCandidates(html: string, pageUrl: URL): URL[] {
             return { url, area: (Number.isFinite(dims[0]) ? dims[0] : 0) * (Number.isFinite(dims[1]) ? dims[1] : 0) };
           })
           .sort((a, b) => b.area - a.area);
-        for (const entry of ranked.slice(0, 4)) push(entry.url);
+        // One photo may advertise many renditions; keep only its largest one.
+        if (ranked[0]) push(ranked[0].url);
       } catch {
         // Ignore malformed rendition metadata.
       }
@@ -377,6 +436,7 @@ function productImageTagCandidates(html: string, pageUrl: URL): URL[] {
  * and the import step still enforces the minimum pixel size. */
 function imageTagCandidates(html: string, pageUrl: URL): URL[] {
   const urls: URL[] = [];
+  const seen = new Set<string>();
   for (const tag of Array.from(html.matchAll(/<img\b[^>]*>/gi), (match) => tagAttributes(match[0]))) {
     const width = Number(tag.width ?? "");
     const height = Number(tag.height ?? "");
@@ -391,8 +451,8 @@ function imageTagCandidates(html: string, pageUrl: URL): URL[] {
       tag["data-srcset"] ? largestSrcsetUrl(tag["data-srcset"]) : undefined
     ];
     for (const raw of rawCandidates) {
-      const url = resolveImageCandidate(raw, pageUrl);
-      if (url && !urls.some((existing) => existing.toString() === url.toString())) urls.push(url);
+      const url = resolveImageCandidate(raw, pageUrl, seen);
+      if (url) urls.push(url);
     }
     if (urls.length >= 8) break;
   }
@@ -420,7 +480,9 @@ export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: st
     });
   const imageSrcLink = Array.from(head.matchAll(/<link\b[^>]*>/gi), (match) => tagAttributes(match[0]))
     .find((attributes) => attributes.rel?.toLowerCase() === "image_src" && attributes.href)?.href;
+  const amazonGallery = amazonGalleryImageUrls(head, pageUrl);
   const candidates = [
+    ...amazonGallery.map((url) => url.toString()),
     ...products.flatMap((product) => imageUrlsFromJsonLdValue(product.image)),
     meta("og:image:secure_url"),
     meta("og:image"),
@@ -430,10 +492,17 @@ export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: st
     imageSrcLink
   ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
   const imageUrls: URL[] = [];
+  const seenImages = new Set<string>();
+  const pushImage = (url: URL) => {
+    const identity = imageIdentity(url);
+    if (seenImages.has(identity)) return;
+    seenImages.add(identity);
+    imageUrls.push(url);
+  };
   for (const candidate of candidates) {
     try {
       const url = largerShopifyRendition(normalizeProductPageUrl(new URL(candidate.trim(), pageUrl).toString()));
-      if (!imageUrls.some((existing) => existing.toString() === url.toString())) imageUrls.push(url);
+      pushImage(url);
     } catch {
       // Skip links that are not public https images.
     }
@@ -441,9 +510,7 @@ export function productDetailsFromHtml(html: string, pageUrl: URL): { title?: st
   if (!imageUrls.length) {
     const preferred = productImageTagCandidates(head, pageUrl);
     const fallback = preferred.length ? preferred : imageTagCandidates(head, pageUrl);
-    for (const url of fallback) {
-      if (!imageUrls.some((existing) => existing.toString() === url.toString())) imageUrls.push(url);
-    }
+    for (const url of fallback) pushImage(url);
   }
   const productTitleElement = cleanTitle(head.match(/<[a-z0-9]+\b[^>]*\bid\s*=\s*["']productTitle["'][^>]*>([\s\S]*?)<\/[a-z0-9]+>/i)?.[1]);
   const title = cleanTitle(products.map((product) => product.name).find((name) => typeof name === "string"))
