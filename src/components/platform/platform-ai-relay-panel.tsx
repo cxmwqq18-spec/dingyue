@@ -74,6 +74,7 @@ type RelayPlan = {
   unchanged: number;
   removed: number;
   preservedNonGeneration?: number;
+  outOfScope?: number;
   pricing?: { ok: boolean; matched: number; total: number; message: string };
 };
 
@@ -669,7 +670,7 @@ function SyncResultCard({ result, onClose }: { result: RelaySyncResult; onClose:
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-semibold text-[#1d2939]">本次同步结果 · {result.relayLabel}</h3>
-          <p className="mt-1 text-[11px] leading-5 text-[#667085]">同步时间 {new Date(result.syncedAt).toLocaleString("zh-CN")}。新增 {applied.created} 条、更新 {applied.updated} 条、下架/移除 {applied.removed} 条、未变 {applied.unchanged} 条、自动定价启用 {applied.autoProvisioned ?? 0} 条、隐藏跳过 {hidden.length} 条。</p>
+          <p className="mt-1 text-[11px] leading-5 text-[#667085]">同步时间 {new Date(result.syncedAt).toLocaleString("zh-CN")}。新增 {applied.created} 条、更新 {applied.updated} 条、下架/移除 {applied.removed} 条、未变 {applied.unchanged} 条、自动定价启用 {applied.autoProvisioned ?? 0} 条、隐藏跳过 {hidden.length} 条{plan.outOfScope ? `、范围外跳过 ${plan.outOfScope} 条` : ""}。</p>
         </div>
         <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={onClose} type="button">关闭</button>
       </div>
@@ -679,6 +680,7 @@ function SyncResultCard({ result, onClose }: { result: RelaySyncResult; onClose:
         <StatusPill label={`下架 ${applied.removed}`} tone={applied.removed ? "warn" : "neutral"} />
         <StatusPill label={`未变 ${applied.unchanged}`} tone="neutral" />
         <StatusPill label={`隐藏跳过 ${hidden.length}`} tone={hidden.length ? "warn" : "neutral"} />
+        {plan.outOfScope ? <StatusPill label={`范围外跳过 ${plan.outOfScope}`} tone="neutral" /> : null}
         {applied.autoProvisioned ? <StatusPill label={`自动定价启用 ${applied.autoProvisioned}`} tone="good" /> : null}
         {applied.capabilityUpdated ? <StatusPill label={`能力更新 ${applied.capabilityUpdated}`} tone="good" /> : null}
         {applied.imageCapabilityUpdated ? <StatusPill label={`生图档位更新 ${applied.imageCapabilityUpdated}`} tone="good" /> : null}

@@ -6,6 +6,8 @@
  * 未识别的模型一律落到 "text"，并且在同步结果里标记为需要人工确认。
  */
 
+import { modelFamilyFor } from "./ai-model-family";
+
 export type RelayModelCapability = "image" | "video" | "audio" | "text";
 
 export type RelayModelClassification = {
@@ -180,6 +182,59 @@ export function splitRelayModelsByVisibility(models: RelayModelClassification[])
     else visible.push(model);
   }
   return { visible, hidden };
+}
+
+/**
+ * yinglingapi 当前只同步这 7 个公开模型族（以及同族的能力后缀变体）：
+ * Seedance 2.0 / 2.5 / 2.6、Wan 3.0、HappyWan、Kling 4.0 / 4.5。
+ * 其他模型先不进入平台通道目录；隐藏变体仍由上面的 hidden 规则跳过。
+ */
+function isYinglingSyncModelFamily(modelId: string): boolean {
+  const normalized = modelId
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/^keling(?=$|[-_.])/, "kling");
+  if (!normalized) return false;
+
+  const familyKey = modelFamilyFor({ modelType: normalized }).key.toLowerCase();
+  if (/^seedance-2\.0(?:$|-)/.test(familyKey)) return true;
+  if (/^seedance-2\.5(?:$|-)/.test(familyKey)) return true;
+  if (/^seedance-2\.6(?:$|-)/.test(familyKey)) return true;
+  if (/^wan-3(?:\.0)?(?:$|-)/.test(familyKey)) return true;
+  if (/^happywan(?:$|-)/.test(familyKey)) return true;
+
+  // Kling 4.0 / 4.5：kling-v4、kling-omni-4.0、kling-4.5-preview、kling-v4-5-preview。
+  const klingVersion = /^kling(?:[-_.]?omni)?[-_.]?v?4(?:[.\-](\d+))?(?=$|[-_.])/.exec(normalized);
+  return Boolean(klingVersion && (klingVersion[1] === undefined || klingVersion[1] === "0" || klingVersion[1] === "5"));
+}
+
+/**
+ * 生成新的同步候选集：非 yingling 中转保持原有行为；yingling 中转只保留指定模型族，
+ * 并单独报告被范围过滤掉的生成模型数量，方便预览与审计。
+ */
+export function splitRelayModelsForSync(
+  models: RelayModelClassification[],
+  options: { yinglingFamilyScope?: boolean } = {}
+): {
+  restricted: boolean;
+  visible: RelayModelClassification[];
+  hidden: Array<RelayModelClassification & { hiddenReason: string }>;
+  outOfScope: number;
+} {
+  const { visible: publicVisible, hidden: hiddenSpecials } = splitRelayModelsByVisibility(models);
+  const isGeneration = (model: RelayModelClassification) => model.capability === "image" || model.capability === "video";
+  const generationVisible = publicVisible.filter(isGeneration);
+
+  if (!options.yinglingFamilyScope) {
+    return { restricted: false, visible: generationVisible, hidden: hiddenSpecials, outOfScope: 0 };
+  }
+
+  const hiddenGeneration = hiddenSpecials.filter(isGeneration);
+  const visible = generationVisible.filter((model) => isYinglingSyncModelFamily(model.modelId));
+  const hidden = hiddenGeneration.filter((model) => isYinglingSyncModelFamily(model.modelId));
+  const outOfScope = generationVisible.length + hiddenGeneration.length - visible.length - hidden.length;
+  return { restricted: true, visible, hidden, outOfScope };
 }
 
 /**
