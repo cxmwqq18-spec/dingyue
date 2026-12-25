@@ -11,6 +11,7 @@ import type { WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import type { WorkspaceImageTool } from "./image-tool-picker";
 import { IMAGE_PRESET_CHIPS, IMAGE_TOOL_INSTRUCTIONS } from "@/lib/aidreamcapes-workspace/image-tools";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
+import { durationChoiceSeconds } from "@/lib/aidreamcapes-workspace/duration-options";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
 import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
@@ -310,13 +311,11 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
 }
 
 /**
- * One duration control for every family. A per-second family walks whole
- * seconds inside its vendor window; a tier family walks its published tier
- * list in order (5 → 10 → 15, then stops) and snaps a typed value to the
- * nearest tier. Typed input is buffered so a two-digit value can be entered
- * before it is committed on blur or Enter.
+ * One duration dropdown for every family. A per-second family lists each
+ * whole second inside its vendor window; a tier family lists only its
+ * published durations. Customers pick a valid length instead of typing one.
  */
-function DurationStepper({ value, min, max, tiers, disabled = false, onChange, ariaLabel }: {
+function DurationSelect({ value, min, max, tiers, disabled = false, onChange, ariaLabel }: {
   value: number;
   min: number;
   max: number;
@@ -326,61 +325,21 @@ function DurationStepper({ value, min, max, tiers, disabled = false, onChange, a
   onChange: (seconds: number) => void;
   ariaLabel: string;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const steps = tiers && tiers.length ? tiers : null;
-  const lower = steps ? steps[0] : min;
-  const upper = steps ? steps[steps.length - 1] : max;
-  const nearestTier = (seconds: number) => steps!.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, steps![0]);
-  const index = steps ? steps.findIndex((item) => item === value) : -1;
-  const canDecrease = steps ? index > 0 : value > lower;
-  const canIncrease = steps ? (index >= 0 ? index < steps.length - 1 : value < upper) : value < upper;
-  const commit = (seconds: number) => {
-    setDraft(null);
-    if (!Number.isFinite(seconds)) return;
-    const rounded = Math.round(seconds);
-    const next = steps ? nearestTier(rounded) : Math.min(upper, Math.max(lower, rounded));
-    if (next !== value) onChange(next);
-  };
-  const step = (direction: -1 | 1) => {
-    if (steps) {
-      const target = steps[steps.indexOf(nearestTier(value)) + direction];
-      if (target != null) commit(target);
-      return;
-    }
-    commit(value + direction);
-  };
-  return <div className={styles.durationStepper} role="group" aria-label={ariaLabel}>
-    <button type="button" className={styles.durationStep} disabled={disabled || !canDecrease} onClick={() => step(-1)} aria-label="Shorter video">−</button>
-    <input
-      className={styles.durationInput}
-      type="number"
-      inputMode="numeric"
-      min={lower}
-      max={upper}
-      step={1}
-      value={draft ?? String(value)}
-      disabled={disabled}
-      aria-label={steps ? `${ariaLabel}, ${steps.join(", ")} seconds` : `${ariaLabel}, ${lower} to ${upper}`}
-      onChange={(event) => {
-        const raw = event.target.value;
-        setDraft(raw);
-        // A per-second family commits while typing (as before); a tier family
-        // waits for blur so "7" is not snapped away on the first keystroke.
-        if (steps) return;
-        const typed = Number(raw);
-        if (raw.trim() !== "" && Number.isFinite(typed)) commit(typed);
-      }}
-      onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
-      onBlur={(event) => {
-        const raw = event.target.value;
-        const typed = Number(raw);
-        if (raw.trim() === "" || !Number.isFinite(typed)) { setDraft(null); return; }
-        commit(typed);
-      }}
-    />
-    <span className={styles.durationUnit}>s</span>
-    <button type="button" className={styles.durationStep} disabled={disabled || !canIncrease} onClick={() => step(1)} aria-label="Longer video">+</button>
-  </div>;
+  const options = durationChoiceSeconds({ min, max, tiers }).map((seconds) => ({
+    value: String(seconds),
+    label: `${seconds} s`
+  }));
+  const selected = options.some((option) => option.value === String(value)) ? String(value) : options[0]?.value ?? "";
+  return <WorkspaceSelect
+    ariaLabel={ariaLabel}
+    disabled={disabled || !options.length}
+    value={selected}
+    options={options}
+    onChange={(next) => onChange(Number(next))}
+    bare
+    buttonClassName={styles.settingSelect}
+    placeholder="Unavailable"
+  />;
 }
 
 export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, promptOperationSlug = "", onPromptOperationChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
@@ -1042,9 +1001,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             buttonClassName={styles.settingSelect}
             placeholder="Unavailable"
           /></div>
-          {/* One duration control everywhere: per-second families walk whole
-              seconds, tier families walk their published tiers. */}
-          <div className={`${styles.setting} ${styles.durationSetting}`}><Timer size={15} aria-hidden="true" /><DurationStepper
+          {/* One duration dropdown everywhere: per-second families list their
+              whole seconds, tier families list their published tiers. */}
+          <div className={`${styles.setting} ${styles.durationSetting}`}><Timer size={15} aria-hidden="true" /><DurationSelect
             value={selectedDuration ?? durationLower}
             min={durationLower}
             max={durationUpper}

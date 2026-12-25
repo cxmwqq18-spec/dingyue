@@ -7,6 +7,7 @@ import type { ActorAsset, ActorLook, RefKind, SceneField, SceneSchema, Storyboar
 import { actorDefaultLook, actorLooks, actorSearchText, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
+import { durationChoiceSeconds } from "@/lib/aidreamcapes-workspace/duration-options";
 import { creditLabel } from "@/lib/format-credits";
 import { WORKSPACE_THEME_STORAGE_KEY } from "@/lib/aidreamcapes-workspace/login";
 import { customerJsonHeaders, csrfHeader, customerFetch } from "@/lib/client-csrf";
@@ -5441,11 +5442,6 @@ function upstreamProviderMessage(code: string): string {
     return message.replace(/\s+/g, " ").trim().slice(0, 180);
   } catch { return ""; }
 }
-/**
- * Continuous length control: a per-second channel renders any whole second in
- * its vendor window, so the customer gets a stepper + number field instead of a
- * fixed list. Clamped to the channel's own window on every change.
- */
 /** Nearest published tier for a stored duration, so a channel switch never
  * shows a length the channel does not sell. */
 function nearestTierValue(seconds: number, tiers: number[]): number {
@@ -5453,62 +5449,28 @@ function nearestTierValue(seconds: number, tiers: number[]): number {
   return tiers.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, tiers[0]);
 }
 
+/**
+ * Duration dropdown for task forms and actor settings: per-second channels
+ * list every whole second in their window; tier channels list only the
+ * published lengths. Matches the home composer's selector.
+ */
 function DurationInput({ value, min, max, tiers, disabled, onChange, ariaLabel, className }: {
   value: number; min: number; max: number; tiers?: number[]; disabled?: boolean; onChange: (seconds: number) => void; ariaLabel: string; className?: string;
 }) {
-  const steps = tiers && tiers.length ? tiers : null;
-  const lower = steps ? steps[0] : min;
-  const upper = steps ? steps[steps.length - 1] : max;
-  const [draft, setDraft] = useState<string | null>(null);
-  const nearestTier = (seconds: number) => steps!.reduce((best, item) => Math.abs(item - seconds) < Math.abs(best - seconds) ? item : best, steps![0]);
-  const index = steps ? steps.indexOf(nearestTier(value)) : -1;
-  const canDecrease = steps ? index > 0 : value > lower;
-  const canIncrease = steps ? (index >= 0 ? index < steps.length - 1 : value < upper) : value < upper;
-  const commit = (seconds: number) => {
-    setDraft(null);
-    if (!Number.isFinite(seconds)) return;
-    const rounded = Math.round(seconds);
-    const next = steps ? nearestTier(rounded) : Math.min(upper, Math.max(lower, rounded));
-    if (next !== value) onChange(next);
-  };
-  const move = (direction: -1 | 1) => {
-    if (steps) {
-      const target = steps[index + direction];
-      if (target != null) commit(target);
-      return;
-    }
-    commit(value + direction);
-  };
-  return <div className={`${styles.durationStepper} ${className ?? ""}`} role="group" aria-label={ariaLabel}>
-    <button type="button" className={styles.durationStep} disabled={disabled || !canDecrease} aria-label="Shorter video" onClick={() => move(-1)}>−</button>
-    <input
-      className={styles.durationNumber}
-      type="number"
-      inputMode="numeric"
-      min={lower}
-      max={upper}
-      step={1}
-      value={draft ?? String(value)}
-      disabled={disabled}
-      aria-label={steps ? `${ariaLabel}, ${steps.join(", ")}` : `${ariaLabel}, ${lower} to ${upper}`}
-      onChange={(event) => {
-        const raw = event.target.value;
-        setDraft(raw);
-        if (steps) return;
-        const typed = Number(raw);
-        if (raw.trim() !== "" && Number.isFinite(typed)) commit(typed);
-      }}
-      onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
-      onBlur={(event) => {
-        const raw = event.target.value;
-        const typed = Number(raw);
-        if (raw.trim() === "" || !Number.isFinite(typed)) { setDraft(null); return; }
-        commit(typed);
-      }}
-    />
-    <span className={styles.durationUnit}>s</span>
-    <button type="button" className={styles.durationStep} disabled={disabled || !canIncrease} aria-label="Longer video" onClick={() => move(1)}>+</button>
-  </div>;
+  const options = durationChoiceSeconds({ min, max, tiers }).map((seconds) => ({
+    value: String(seconds),
+    label: `${seconds} s`
+  }));
+  const selected = options.some((option) => option.value === String(value)) ? String(value) : options[0]?.value ?? "";
+  return <WorkspaceSelect
+    ariaLabel={ariaLabel}
+    className={className}
+    disabled={disabled || !options.length}
+    value={selected}
+    options={options}
+    onChange={(next) => onChange(Number(next))}
+    placeholder="Unavailable"
+  />;
 }
 
 function humanError(code?: string) {

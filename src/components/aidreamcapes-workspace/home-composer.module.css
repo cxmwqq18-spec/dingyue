@@ -82,17 +82,8 @@
 .controlThumbnail { width: 25px; height: 25px; border-radius: 5px; object-fit: cover; }
 .setting > span { white-space: nowrap; }
 .settingSelect { min-width: 0; max-width: 230px; font-weight: 500; font-size: 12px; }
-/* One duration control for every family: same chip as the other settings with
-   a stepper inside it. Trimmed a few pixels so the 1280px footer keeps one row. */
+/* Duration uses the same dropdown chip as aspect ratio and resolution. */
 .durationSetting { padding-right: 5px; }
-.durationStepper { display: inline-flex; align-items: center; gap: 1px; }
-.durationStep { display: inline-grid; width: 18px; height: 22px; place-items: center; padding: 0; border: 0; border-radius: 5px; color: var(--ink, #101623); background: transparent; font-size: 14px; line-height: 1; cursor: pointer; }
-.durationStep:hover:not(:disabled) { background: color-mix(in srgb, var(--composer-accent) 12%, transparent); }
-.durationStep:disabled { color: var(--muted, #73777d); opacity: .45; cursor: not-allowed; }
-.durationInput { width: 26px; padding: 0; border: 0; color: var(--ink, #101623); background: transparent; font-size: 12px; font-weight: 500; text-align: center; -moz-appearance: textfield; appearance: textfield; }
-.durationInput::-webkit-outer-spin-button, .durationInput::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; appearance: none; }
-.durationInput:focus { outline: none; }
-.durationUnit { color: var(--muted, #73777d); font-size: 12px; }
 .modelSelect { max-width: 360px; }
 .modelDot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #18a46d; }
 .unavailable { background: #a3a8b2; }
@@ -475,10 +466,6 @@
   .composer .settingSelect, .composer .modelSelect { flex: 1 1 auto; max-width: none; min-width: 0; min-height: 40px; padding: 8px 2px; font-size: 12px; justify-content: space-between; }
   .composer .setting > span { overflow: hidden; text-overflow: ellipsis; }
   .composer .durationSetting { padding: 2px 4px 2px 9px; }
-  .composer .durationStepper { flex: 1 1 auto; justify-content: space-between; gap: 2px; }
-  .composer .durationStep { width: 40px; height: 40px; border-radius: 8px; font-size: 20px; }
-  .composer .durationInput { width: 38px; font-size: 16px; }
-  .durationUnit { font-size: 12px; }
   .footerActions { width: 100%; flex-wrap: wrap; justify-content: stretch; gap: 8px; }
   .footerNote, .loginLink { flex: 1 1 100%; max-width: none; font-size: 11px; }
   /* Persistent mobile CTA: always reachable without scrolling, with safe-area inset. */
