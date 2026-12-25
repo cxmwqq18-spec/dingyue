@@ -58,7 +58,28 @@ export const DETAIL_PILOT_SLUGS: ReadonlySet<string> = new Set([
   "night-serum-order-packing",
   "silver-magnetic-ring-snap-on-demo",
   "headphone-creator-review",
-  "folded-trousers-detail"
+  "folded-trousers-detail",
+  // video detail expansion 3 2026-12-25
+  "white-laceup-sneaker-styling",
+  "phone-stand-speaker-desk",
+  "canvas-tote-product-detail",
+  "tinted-balm-detail",
+  "protein-pouch-gym-detail",
+  "cufflink-detail-demo",
+  "yoga-mat-stretch-ugc",
+  "green-notebook-desk-ritual",
+  "package-reveal-unboxing-ugc",
+  "speaker-feature-detail",
+  "yogurt-demo-spoonful-tasted",
+  "skincare-order-packing-reel",
+  "360-showcase-linen-shirt",
+  "mirror-selfie-denim",
+  "pump-moisturizer-routine-reel",
+  "pet-brush-living-room-demo",
+  "cinematic-watch-detail",
+  "sage-overshirt-unboxing",
+  "interview-street-interview-answer",
+  "kettlebell-powder-reveal-reel"
 ]);
 
 export const ACTOR_PILOT_NAMES: ReadonlySet<string> = new Set([
