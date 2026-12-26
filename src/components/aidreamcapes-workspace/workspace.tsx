@@ -128,6 +128,15 @@ function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerB
   });
 }
 
+function optimizerHistoryMatchIndex(batches: OptimizerBatch[], source: string): number {
+  const normalized = source.trim();
+  if (!normalized) return -1;
+  for (let index = batches.length - 1; index >= 0; index -= 1) {
+    if (batches[index]?.variants.some((variant) => variant.prompt.trim() === normalized)) return index;
+  }
+  return -1;
+}
+
 function parseStoredOptimizerBatch(value: unknown, index: number): OptimizerBatch | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -2689,6 +2698,32 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const followUp = Boolean(options?.previousPrompt || options?.feedback);
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
+    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("video");
+    if (!followUp) {
+      const matchedIndex = optimizerHistoryMatchIndex(existingBatches, source);
+      if (matchedIndex >= 0) {
+        const matchedBatch = existingBatches[matchedIndex];
+        const matchedVariant = matchedBatch?.variants[0];
+        if (matchedBatch && matchedVariant) {
+          setPromptBeforeOptimize(null);
+          setOptimizerFeedback("");
+          setOptimizerVariantIndex(0);
+          setCopiedOptimizedPrompt(false);
+          setPromptOptimizer({
+            status: "succeeded",
+            sourcePrompt: matchedBatch.sourcePrompt ?? source,
+            optimizedPrompt: matchedVariant.prompt,
+            variants: matchedBatch.variants,
+            batches: existingBatches,
+            activeBatchIndex: matchedIndex,
+            refs: optimizationReferences().map((reference) => reference.url),
+            medium: "video"
+          });
+          setModal("promptOptimizer");
+          return;
+        }
+      }
+    }
     const outputCount = OPTIMIZER_SINGLE_OUTPUT_COUNT;
     const basedOn = options?.basedOn;
     const lastRequest: OptimizerLastRequest = {
@@ -2698,7 +2733,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       outputCount,
       ...(basedOn ? { basedOn } : {})
     };
-    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("video");
     const existingActiveBatchIndex = existingBatches.length
       ? (followUp ? (promptOptimizer?.activeBatchIndex ?? existingBatches.length - 1) : existingBatches.length - 1)
       : 0;
@@ -2869,6 +2903,34 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const followUp = Boolean(options?.previousPrompt || options?.feedback);
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
+    const workflow = findStaticAdWorkflow(imageAdWorkflowSlug);
+    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("image");
+    if (!followUp) {
+      const matchedIndex = optimizerHistoryMatchIndex(existingBatches, source);
+      if (matchedIndex >= 0) {
+        const matchedBatch = existingBatches[matchedIndex];
+        const matchedVariant = matchedBatch?.variants[0];
+        if (matchedBatch && matchedVariant) {
+          setPromptBeforeOptimize(null);
+          setOptimizerFeedback("");
+          setOptimizerVariantIndex(0);
+          setCopiedOptimizedPrompt(false);
+          setPromptOptimizer({
+            status: "succeeded",
+            sourcePrompt: matchedBatch.sourcePrompt ?? source,
+            optimizedPrompt: matchedVariant.prompt,
+            variants: matchedBatch.variants,
+            batches: existingBatches,
+            activeBatchIndex: matchedIndex,
+            refs: imageInput.assetUrls.slice(0, 4),
+            medium: "image",
+            skillTitle: workflow.title
+          });
+          setModal("promptOptimizer");
+          return;
+        }
+      }
+    }
     const outputCount = OPTIMIZER_SINGLE_OUTPUT_COUNT;
     const basedOn = options?.basedOn;
     const lastRequest: OptimizerLastRequest = {
@@ -2878,14 +2940,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       outputCount,
       ...(basedOn ? { basedOn } : {})
     };
-    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("image");
     const existingActiveBatchIndex = existingBatches.length
       ? (followUp ? (promptOptimizer?.activeBatchIndex ?? existingBatches.length - 1) : existingBatches.length - 1)
       : 0;
     const clampedActiveBatchIndex = Math.max(0, Math.min(existingActiveBatchIndex, Math.max(0, existingBatches.length - 1)));
     const activeExistingBatch = existingBatches[clampedActiveBatchIndex];
     const activeExistingVariant = activeExistingBatch?.variants[0];
-    const workflow = findStaticAdWorkflow(imageAdWorkflowSlug);
     const refsForOptimization = imageInput.assetUrls.slice(0, 4);
     const startedAt = Date.now();
     const runSerial = ++optimizerRunSerial.current;

@@ -8,7 +8,7 @@ import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 import { combinePromptVariants, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 
-export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
+export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */

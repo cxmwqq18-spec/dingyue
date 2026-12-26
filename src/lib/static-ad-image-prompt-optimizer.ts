@@ -6,7 +6,7 @@ import { findStaticAdPromptSkill, STATIC_AD_PROMPT_SKILL_VERSION } from "@/lib/s
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 import { combinePromptVariants, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 
-export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
+export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 
