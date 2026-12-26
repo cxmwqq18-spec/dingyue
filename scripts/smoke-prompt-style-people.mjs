@@ -26,6 +26,7 @@ const jiti = createJiti(import.meta.url, {
 
 const {
   UNIFIED_PROMPT_STYLES,
+  promptPeopleBadge,
   promptPeopleLabel,
   promptStyleKind,
   isPromptStyleOperation
@@ -80,7 +81,16 @@ assert.equal(promptPeopleLabel("higgsfield-ugc-unboxing-local"), "On camera: Cre
 assert.equal(promptPeopleLabel("higgsfield-ugc-try-on-local"), "On camera: Creator wears and styles the product on camera (face shown)");
 assert.equal(promptPeopleLabel("higgsfield-ugc-website-local"), "On camera: Presenter talks through the website or app (face shown)");
 assert.equal(promptPeopleLabel("higgsfield-brand-film-local"), "On camera: Presenter optional (face shown when a presenter is used) · cinematic brand film");
+assert.equal(promptPeopleBadge("higgsfield-ugc-review-local"), "On camera");
+assert.equal(promptPeopleBadge("higgsfield-ugc-tutorial-local"), "On camera");
+assert.equal(promptPeopleBadge("higgsfield-ugc-unboxing-local"), "On camera");
+assert.equal(promptPeopleBadge("higgsfield-ugc-try-on-local"), "On camera");
+assert.equal(promptPeopleBadge("higgsfield-ugc-website-local"), "On camera");
+assert.equal(promptPeopleBadge("higgsfield-brand-film-local"), "Presenter optional");
+assert.equal(promptPeopleBadge("higgsfield-ugc-product-local"), "Voiceover only");
 const composerSource = fs.readFileSync(path.join(root, "src/components/aidreamcapes-workspace/home-composer.tsx"), "utf8");
+assert.ok(composerSource.includes("badge: promptPeopleBadge(skill.slug)"), "style picker must pass short on-camera badges");
+assert.ok(composerSource.includes("card: true"), "style picker must render roomy choice-card rows");
 assert.equal(composerSource.includes("AI actor selected:"), false, "no-presenter actor warning must stay hidden");
 assert.equal(composerSource.includes("optimizerPeopleWarning"), false, "no-presenter actor warning UI must stay hidden");
 assert.ok(composerSource.includes("PROMPT_SKILL_GUIDES"), "video style dropdown must use full guide descriptions");

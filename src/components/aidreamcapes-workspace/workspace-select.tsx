@@ -10,6 +10,10 @@ export type WorkspaceSelectOption = {
   label: string;
   disabled?: boolean;
   hint?: string;
+  /** Short pill shown beside the label (for example "On camera"). */
+  badge?: string;
+  /** Render a roomier choice-card row instead of a compact menu line. */
+  card?: boolean;
   /** Optional brand mark or thumbnail rendered before the label. */
   icon?: ReactNode;
 };
@@ -290,7 +294,7 @@ export function WorkspaceSelect({
             role="option"
             aria-selected={isSelected}
             aria-disabled={option.disabled ? "true" : undefined}
-            className={`${styles.option} ${isActive ? styles.optionActive : ""} ${isSelected ? styles.optionSelected : ""} ${option.disabled ? styles.optionDisabled : ""}`}
+            className={`${styles.option} ${option.card ? styles.optionCard : ""} ${isActive ? styles.optionActive : ""} ${isSelected ? styles.optionSelected : ""} ${option.disabled ? styles.optionDisabled : ""}`}
             onMouseEnter={() => { if (!option.disabled) setActiveIndex(index); }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => commit(index)}
@@ -300,6 +304,7 @@ export function WorkspaceSelect({
               <span className={styles.optionLine}>
                 {/* The menu is sized to this text, so the name never shortens. */}
                 <span className={styles.optionLabel} data-select-label="" title={option.label}>{option.label}</span>
+                {option.badge ? <span className={styles.optionBadge}>{option.badge}</span> : null}
               </span>
               {/* Hints (price, subtitle) always get their own line and wrap, so
                   "From N credits" is never cut in half by the model name. */}

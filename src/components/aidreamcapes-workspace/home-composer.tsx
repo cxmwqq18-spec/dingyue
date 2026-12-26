@@ -14,7 +14,7 @@ import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
 import { durationChoiceSeconds } from "@/lib/aidreamcapes-workspace/duration-options";
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
-import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
+import { normalizePromptStyleSlug, promptPeopleBadge, promptPeopleLabel } from "@/lib/prompt-style-aliases";
 import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
@@ -356,8 +356,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     ? normalizedPromptSkillSlug
     : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
   const styleOptionHint = (slug: string, fallback?: string) => {
-    const description = PROMPT_SKILL_GUIDES[slug]?.description ?? fallback ?? "";
-    return [description, promptPeopleLabel(slug)].filter(Boolean).join("\n");
+    return fallback?.trim() || PROMPT_SKILL_GUIDES[slug]?.description || "";
   };
   const selectedPeopleHint = selectedPromptStyleSlug ? promptPeopleLabel(selectedPromptStyleSlug) : "";
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
@@ -910,7 +909,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               options={basePromptStyles.map((skill) => ({
                 value: skill.slug,
                 label: skill.title,
-                hint: styleOptionHint(skill.slug, skill.summary)
+                hint: styleOptionHint(skill.slug, skill.summary),
+                badge: promptPeopleBadge(skill.slug),
+                card: true
               }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare

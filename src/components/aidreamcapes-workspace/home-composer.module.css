@@ -387,7 +387,7 @@
 .optimizerLabel { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--muted, #73777d); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .optimizerSkill { max-width: 190px; font-size: 12px; }
 .optimizerSkillStatic { min-width: 0; overflow: hidden; color: var(--ink, #101623); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.optimizerStyleMenu { min-width: min(380px, calc(100vw - 16px)); }
+.optimizerStyleMenu { min-width: min(400px, calc(100vw - 16px)); }
 .optimizerGuideButton { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 34%, var(--line, #e3e6ec)); border-radius: 7px; background: color-mix(in srgb, var(--composer-accent, #6b4dff) 8%, var(--surface, #fff)); color: var(--ink, #101623); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .optimizerGuideButton:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); background: color-mix(in srgb, var(--composer-accent, #6b4dff) 13%, var(--surface, #fff)); }
 .optimizerGuideButton:focus-visible { outline: 2px solid var(--composer-accent, #6b4dff); outline-offset: 2px; }

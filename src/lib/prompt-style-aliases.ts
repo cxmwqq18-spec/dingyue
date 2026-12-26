@@ -43,6 +43,19 @@ export const UNIFIED_PROMPT_STYLES: readonly UnifiedPromptStyle[] = [
 
 export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEntries(UNIFIED_PROMPT_STYLES.map((style, index) => [style.slug, index]));
 
+/** Short badge for the compact style picker. */
+export function promptPeopleBadge(baseSlug?: string | null): string {
+  const normalizedBase = normalizePromptStyleSlug(baseSlug);
+  const base = UNIFIED_PROMPT_STYLES.find((style) => style.slug === normalizedBase && style.kind === "style")
+    ?? UNIFIED_PROMPT_STYLES.find((style) => style.kind === "style" && style.isDefault)
+    ?? UNIFIED_PROMPT_STYLES.find((style) => style.kind === "style")
+    ?? UNIFIED_PROMPT_STYLES[0];
+  if (base.people === "no-presenter-hands-optional") return "Voiceover only";
+  if (base.people === "presenter-optional") return "Presenter optional";
+  if (base.people === "inherit") return "";
+  return "On camera";
+}
+
 /** Visible one-line explanation for the selected base style and optional enhancement. */
 export function promptPeopleLabel(baseSlug?: string | null): string {
   const normalizedBase = normalizePromptStyleSlug(baseSlug);
