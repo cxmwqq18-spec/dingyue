@@ -336,11 +336,11 @@ const reviewPrompt = [
   'Cut 1 (0-4s) — Medium close-up selfie POV: The creator walks toward the camera and lifts @img2 into frame. She says: "Mornings can feel nonstop when you are trying to balance everything at once." Hard cut to.',
   'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Hard cut to.',
   'Cut 3 (8-12s) — Tight product close-up: A slow wrist turn presents the bottle clearly. She says: "The label shows a white bottle with 60 speckled tablets and a clear front panel." Hard cut to.',
-  "Cut 4 (12-16s) — Macro detail on the tablets and open bottle cap: A quiet product-focused beat with natural ambience and no spoken line. Hard cut to.",
-  'Cut 5 (16-20s) — Medium close-up selfie POV: She gestures toward the label while holding the bottle steady. She says: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Hard cut to.',
-  'Cut 6 (20-24s) — Static bench POV: She points beside the daily-formula line without covering it. She says: "It also describes a complete daily formula for men and women." Hard cut to.',
-  'Cut 7 (24-28s) — Medium-wide promenade POV: She relaxes her shoulders and looks into the lens. She says: "So if you are comparing daily options, read the label and see whether it fits your routine." Hard cut to.',
-  'Cut 8 (28-30s) — Clean close-up ending: She holds the bottle square to camera and gives a small nod. She says: "Phenylmine is on Amazon.com if you want to check the listing."',
+  "Cut 4 (12-14s) — Macro detail on the tablets and open bottle cap: A quiet product-focused beat with natural ambience and no spoken line. Hard cut to.",
+  'Cut 5 (14-18s) — Medium close-up selfie POV: She gestures toward the label while holding the bottle steady. She says: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Hard cut to.',
+  'Cut 6 (18-22s) — Static bench POV: She points beside the daily-formula line without covering it. She says: "It also describes a complete daily formula for men and women." Hard cut to.',
+  'Cut 7 (22-26s) — Medium-wide promenade POV: She relaxes her shoulders and looks into the lens. She says: "So if you are comparing daily options, read the label and see whether it fits your routine." Hard cut to.',
+  'Cut 8 (26-30s) — Clean close-up ending: She holds the bottle square to camera and gives a small nod. She says: "Phenylmine is on Amazon.com if you want to check the listing."',
   "Static Description: Sunny waterfront promenade with a bench, clear water, green trees and warm natural daylight from camera-left.",
   'Audio: The same creator speaks to camera with natural outdoor ambience; Cut 4 is a silent detail beat. Lines by cut: Cut 1: "Mornings can feel nonstop when you are trying to balance everything at once." Cut 2: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Cut 3: "The label shows a white bottle with 60 speckled tablets and a clear front panel." Cut 5: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Cut 6: "It also describes a complete daily formula for men and women." Cut 7: "So if you are comparing daily options, read the label and see whether it fits your routine." Cut 8: "Phenylmine is on Amazon.com if you want to check the listing."',
   "Facial features clear and undistorted; consistent clothing and product appearance. Shot on iPhone with natural light. Avoid medical or weight-loss outcome claims, fake personal results, invented prices or discounts, label distortion, extra people, on-screen text and background music."
@@ -376,6 +376,46 @@ await assert.rejects(
   /label_recitation|unverified_claim/u,
   "a review script made mostly of label-reading sentences must be rejected"
 );
+
+
+// 10) Dynamic suggestions are accepted, validated, capped, and dropped when invalid.
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  variants: structuredVariants.slice(0, 1),
+  suggestions: [
+    { label: "Stronger opening hook", feedback: "Rewrite the first two seconds with a more natural attention-grabbing hook." },
+    { label: "Shorten the silent beat", feedback: "Reduce the silent macro beat to two seconds or add a short voiceover." },
+    { label: "Bad suggestion", feedback: "包含中文的无效建议" },
+    { label: "Shorten the CTA", feedback: "Make the closing line shorter and more natural." },
+    { label: "Extra suggestion", feedback: "This fifth valid suggestion should be ignored because the cap is three." }
+  ]
+}));
+const suggestionResult = await optimizeWan30VideoPrompt({ ...baseInput, sourcePrompt: cleanSourcePrompt, operationSkill, requestedOutputCount: 1 });
+assert.equal(suggestionResult.suggestions?.length, 3);
+assert.equal(suggestionResult.suggestions?.[0].label, "Stronger opening hook");
+assert.ok(suggestionResult.suggestions?.[1].feedback.includes("Reduce the silent macro beat"));
+assert.equal(suggestionResult.suggestions?.[2].label, "Shorten the CTA");
+assert.match(captured[0].messages[0].content, /"suggestions":\[\{"label":/);
+
+// 11) Repeated sections and overlong silent beats are rejected.
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt + "\n\nStatic Description: " + reviewPrompt.split("Static Description:")[1] }));
+await assert.rejects(() => optimizeWan30VideoPrompt(reviewInput), /repeated_sections/u);
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt.replace("Cut 4 (12-14s)", "Cut 4 (12-16s)") }));
+await assert.rejects(() => optimizeWan30VideoPrompt(reviewInput), /pacing_silent_too_long/u);
+
+// 12) A revision may reuse a fact that already survived validation in previousPrompt.
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  variants: [{ ...structuredVariants[0], optimizedPrompt: structuredVariants[0].optimizedPrompt.replace("真实商品摄影", "真实商品摄影，经临床验证") }]
+}));
+const previousFact = await optimizeWan30VideoPrompt({
+  ...baseInput,
+  sourcePrompt: cleanSourcePrompt,
+  operationSkill,
+  requestedOutputCount: 1,
+  previousPrompt: "Style & Mood: 经临床验证的展示风格。",
+  feedback: "Keep the same approach."
+});
+assert.ok(previousFact.variants?.[0].optimizedPrompt.includes("经临床验证"));
 
 delete (globalThis).__dingyuePlatformTextProviderTestHook;
 console.log("smoke-wan30-video-prompt-optimization: all assertions passed");

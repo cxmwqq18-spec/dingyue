@@ -68,9 +68,18 @@ const structuredVariants = [1, 2, 3].map((index) => ({
   summary: `Image process summary ${index} describing composition, lighting and purpose.`,
   optimizedPrompt: validPrompt()
 }));
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ variants: structuredVariants }));
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  variants: structuredVariants,
+  suggestions: [
+    { label: "Cleaner background", feedback: "Simplify the background and keep the product as the clear hero." },
+    { label: "Stronger rim light", feedback: "Add a subtle rim light to separate the mug from the table." },
+    { label: "Bad suggestion", feedback: "中文建议无效" }
+  ]
+}));
 const multi = await optimizeStaticAdImagePrompt({ ...baseInput, requestedOutputCount: 3 });
 assert.equal(multi.variants?.length, 3);
+assert.equal(multi.suggestions?.length, 2);
+assert.equal(multi.suggestions?.[0].label, "Cleaner background");
 assert.deepEqual(multi.variants?.map((variant) => variant.title), ["Option 1", "Option 2", "Option 3"]);
 assert.ok(multi.variants?.every((variant) => variant.summary.includes("Image process summary")));
 assert.ok(multi.variants?.every((variant) => variant.optimizedPrompt.includes("@img1") && !variant.optimizedPrompt.includes("图1")));

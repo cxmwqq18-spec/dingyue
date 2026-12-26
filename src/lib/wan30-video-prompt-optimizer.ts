@@ -6,7 +6,7 @@ import { WAN30_OPTIMIZER_SYSTEM_PREFIX, WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKIL
 import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
-import { combinePromptVariants, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
+import { combinePromptVariants, type PromptOptimizationSuggestion, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -59,13 +59,14 @@ export type Wan30PromptOptimizationInput = {
 export type Wan30PromptOptimizationResult = {
   optimizedPrompt: string;
   variants?: PromptOptimizationVariant[];
+  suggestions?: PromptOptimizationSuggestion[];
   videoTypeId: Wan30VideoTypeId;
   sourceHash: string;
   optimizerVersion: string;
 };
 
-type OptimizationPayload = { optimizedPrompt?: unknown; variants?: unknown };
-type ValidatedOptimizationPayload = { optimizedPrompt: string; variants?: PromptOptimizationVariant[] };
+type OptimizationPayload = { optimizedPrompt?: unknown; variants?: unknown; suggestions?: unknown };
+type ValidatedOptimizationPayload = { optimizedPrompt: string; variants?: PromptOptimizationVariant[]; suggestions?: PromptOptimizationSuggestion[] };
 
 function sourceHash(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -150,7 +151,11 @@ function mockPayload(input: Wan30PromptOptimizationInput): string {
         title: `Mock version ${index + 1}`,
         summary: `Mock process summary for option ${index + 1}.`,
         optimizedPrompt: prompt
-      }))
+      })),
+      suggestions: [
+        { label: "Tighten pacing", feedback: "Tighten the pacing and keep every product fact and spoken line unchanged." },
+        { label: "More product detail", feedback: "Add one clear product close-up while keeping the same flow and duration." }
+      ]
     });
   }
   return JSON.stringify({ optimizedPrompt: prompt });
@@ -232,8 +237,15 @@ function validateReviewNarrative(prompt: string, input: Wan30PromptOptimizationI
   const inlineDialogue = cutLines.flat().join(" ");
   const minSpoken = input.durationSeconds >= 25 ? 50 : input.durationSeconds >= 12 ? 24 : 10;
   if (spokenWeight(inlineDialogue) < minSpoken) throw new Error("wan30_prompt_optimization_dialogue_too_thin");
-  const labelLike = cutLines.flat().filter((line) => /^(?:this is|the label\b|the front label\b|the bottle (?:holds|is labeled)|it(?:'|’)s (?:described|labeled))\b/i.test(line));
+  const labelLike = cutLines.flat().filter((line) => /^(?:this is|the label\b|the front label\b|the title (?:describes|calls)|the bottle (?:holds|is labeled)|it(?:'|’)s (?:described|labeled))\b/i.test(line));
   if (labelLike.length >= Math.ceil(speakingCuts * 0.6)) throw new Error("wan30_prompt_optimization_label_recitation");
+  // A silent detail beat is fine, but a long dead-air segment hurts short-form retention.
+  for (const block of cuts) {
+    if (quotedLines(block).length > 0) continue;
+    const timing = /^\s*Cut\s+\d+\s*\(\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*s\s*\)/im.exec(block);
+    const seconds = timing ? Number(timing[2]) - Number(timing[1]) : 0;
+    if (seconds > 3) throw new Error("wan30_prompt_optimization_pacing_silent_too_long");
+  }
 }
 
 const UNSUPPORTED_CLAIM_PATTERNS: Array<{ pattern: RegExp; /** A confirmed product brief turns the price into a sourced fact. */ briefAllowsPrice?: boolean }> = [
@@ -266,6 +278,9 @@ function validateNoInventedClaims(prompt: string, input: Wan30PromptOptimization
   for (const { pattern, briefAllowsPrice } of UNSUPPORTED_CLAIM_PATTERNS) {
     if (!hasPositiveClaim(prompt, pattern)) continue;
     if (hasPositiveClaim(input.sourcePrompt, pattern)) continue;
+    // A revision may restate a fact that already survived validation in the
+    // selected previous prompt; it must never introduce a new unsupported claim.
+    if (input.previousPrompt && hasPositiveClaim(input.previousPrompt, pattern)) continue;
     if (briefAllowsPrice && input.productBrief?.price && !/discount|sale|limited|free shipping|buy now/i.test(prompt)) continue;
     throw new Error("wan30_prompt_optimization_unverified_claim");
   }
@@ -328,6 +343,50 @@ function validateVariantCopyLanguage(title: string, summary: string): void {
   }
 }
 
+const OPTIMIZER_MAX_SUGGESTIONS = 3;
+
+function normalizeOptimizerSuggestions(value: unknown): PromptOptimizationSuggestion[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const cjk = /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+  const suggestions: PromptOptimizationSuggestion[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (suggestions.length >= OPTIMIZER_MAX_SUGGESTIONS) break;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const label = typeof record.label === "string" ? record.label.replace(/\s+/g, " ").trim() : "";
+    const feedback = typeof record.feedback === "string" ? record.feedback.replace(/[ \t]+/g, " ").trim() : "";
+    if (!label || !feedback || label.length > 40 || feedback.length > 240) continue;
+    if (cjk.test(label) || cjk.test(feedback) || !/[A-Za-z]/.test(label) || !/[A-Za-z]/.test(feedback)) continue;
+    try { validateNoSensitiveLeak(`${label}\n${feedback}`); } catch { continue; }
+    const key = `${label.toLowerCase()}::${feedback.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    suggestions.push({ label, feedback });
+  }
+  return suggestions.length ? suggestions : undefined;
+}
+
+/** Generated sections must appear once each. Repeated Static Description /
+ * Audio / cut blocks bloat the prompt and confuse the video model. */
+function validateNoRepeatedSections(prompt: string): void {
+  const sectionPatterns = [
+    /^\s*Style\s*&\s*Mood\s*:/gmi,
+    /^\s*Narrative Summary\s*:/gmi,
+    /^\s*Dynamic Description\s*:?\s*$/gmi,
+    /^\s*Static Description\s*:/gmi,
+    /^\s*Audio\s*:/gmi
+  ];
+  for (const pattern of sectionPatterns) {
+    if ((prompt.match(pattern)?.length ?? 0) > 1) throw new Error("wan30_prompt_optimization_repeated_sections");
+  }
+  const seenParagraphs = new Set<string>();
+  for (const paragraph of prompt.split(/\n\s*\n/).map((part) => part.trim()).filter((part) => part.length >= 160)) {
+    if (seenParagraphs.has(paragraph)) throw new Error("wan30_prompt_optimization_repeated_sections");
+    seenParagraphs.add(paragraph);
+  }
+}
+
 function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInput): string {
   const prompt = rawPrompt.trim();
   if (!prompt) throw new Error("wan30_prompt_optimization_empty_response");
@@ -341,6 +400,7 @@ function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInp
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
   validateNoSectionLabels(prompt);
+  validateNoRepeatedSections(prompt);
   validateReviewNarrative(prompt, input);
   return prompt;
 }
@@ -367,12 +427,14 @@ function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimiz
     });
     const combined = combinePromptVariants(variants);
     if (combined.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
-    return { optimizedPrompt: combined, variants };
+    const suggestions = normalizeOptimizerSuggestions(payload.suggestions);
+    return { optimizedPrompt: combined, variants, ...(suggestions ? { suggestions } : {}) };
   }
   if (requestedCount) throw new Error("wan30_prompt_optimization_variants_required");
   const rawPrompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt : "";
   const prompt = validatePromptText(rawPrompt, input);
-  return { optimizedPrompt: prompt };
+  const suggestions = normalizeOptimizerSuggestions(payload.suggestions);
+  return { optimizedPrompt: prompt, ...(suggestions ? { suggestions } : {}) };
 }
 
 /** Platform-level rules appended after the selected skill; they override conflicting language/reference guidance inside skillMd. */
@@ -382,8 +444,9 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
   "- Output language: write optimizedPrompt in English by default, even when sourcePrompt is Chinese or another language. Use another output language only when sourcePrompt explicitly requires or forces that language (for example Chinese or French); then write optimizedPrompt in that requested language. Keep quoted dialogue, proper nouns, brand names and product names exactly as written without translating them.",
   "- Reference tokens: refer to uploaded images with @img1, @img2, ... in global upload order (never 图1, 图片1, Image 1, or @act1/@actN). Actor/presenter portraits and product photos share this single sequence: @img1 is the first reference, @img2 the second, and so on. Ignore any @actN examples in the skill text above, never output @actN, and never replace tokens with names or translate them.",
   "- Output format: FOLLOW THE SELECTED BASE VIDEO STYLE'S NATIVE PROMPT TEMPLATE. Use its exact section labels, line breaks, cut headers and ordering (for example Style & Mood / Narrative Summary / Dynamic Description / Cut 1 (0-Xs) / Static Description / Audio for UGC skills; the time-block and field template for Brand Film; the single-shot fields for Website Demo). Each optimizedPrompt must be the finished prompt itself — directly readable and ready for the user to paste and generate. Do not output planning metadata, change logs, target-language fields, acceptance criteria, reference analysis, option lists, missing-asset checklists, post-test variables, labels such as Prompt: / Full Prompt:, markdown headings/bullets not in the template, internal B1-B7 codes or rule commentary. Never add Markdown code fences. Include explicit avoidance/negative constraints for real risks.",
-  "- JSON response format: return strict JSON only: {\"variants\":[{\"title\":\"...\",\"summary\":\"...\",\"optimizedPrompt\":\"...\"}]}. When requestedOutputCount=N is present, return exactly N variant objects (default 1). Each title must be a short English title (max 8 words). Each summary must be 1-2 English sentences (max 260 characters) describing the concrete visual process, shots, pacing and angle of that variant so the user can compare versions without reading the full prompt. optimizedPrompt must contain only the finished prompt for that variant, with no Version label, no request-instruction sentence and no feedback text. Never copy the user's English request instruction (for example 'Create 3 different openings...') into any optimizedPrompt.",
-  "- If structured input includes previousPrompt and/or feedback: treat the selected prompt as the base to revise, apply the user's feedback faithfully, keep confirmed product facts, source dialogues, reference tokens, duration/aspect/resolution and explicit avoidance constraints consistent, and return requestedOutputCount fresh complete revised variants with new English title and summary."
+  "- JSON response format: return strict JSON only: {\"variants\":[{\"title\":\"...\",\"summary\":\"...\",\"optimizedPrompt\":\"...\"}],\"suggestions\":[{\"label\":\"...\",\"feedback\":\"...\"}]}. When requestedOutputCount=N is present, return exactly N variant objects (default 1). Each title must be a short English title (max 8 words). Each summary must be 1-2 English sentences (max 260 characters) describing the concrete visual process, shots, pacing and angle of that variant so the user can compare versions without reading the full prompt. optimizedPrompt must contain only the finished prompt for that variant, with no Version label, no request-instruction sentence and no feedback text. Never copy the user's English request instruction (for example 'Create 3 different openings...') into any optimizedPrompt.",
+  "- Suggestions: always include 2-3 context-specific next-step suggestions for the finished optimizedPrompt: {\"label\":\"short English chip label (max 4 words / 40 chars)\",\"feedback\":\"complete English feedback sentence (max 180 chars)\"}. Base them on concrete weaknesses or opportunities in THIS prompt (opening hook, pacing, dialogue naturalness, label recitation, silent length, shot variety, CTA) — never generic boilerplate. Suggestion feedback is a user request for the next revision, not a product claim; it must preserve confirmed facts and avoid adding new claims.",
+  "- If structured input includes previousPrompt and/or feedback: treat the selected prompt as the base to revise, apply the user's feedback faithfully, keep confirmed product facts, source dialogues, reference tokens, duration/aspect/resolution and explicit avoidance constraints consistent, and return requestedOutputCount fresh complete revised variants with new English title, summary and suggestions. NEVER introduce a new claim that is not already present in sourcePrompt, confirmed productBrief, or the validated previousPrompt."
 ].join("\n");
 
 /** Authoritative narrative rules for every video prompt style. A short user
@@ -395,8 +458,9 @@ export const WAN30_NARRATIVE_QUALITY_RULES = [
   "===== Narrative quality & creative expansion rules (authoritative; override conflicting guidance above) =====",
   "- Treat a short sourcePrompt as a creative brief, NOT as permission to return a thin, literal or label-reading prompt. Even when the user writes only a product name, a category or one sentence, expand it into a complete, watchable short-form ecommerce ad in the selected style using the product category, confirmed productBrief facts, references and videoType as raw material.",
   "- Required story arc in the visual/dynamic description: (1) a concrete hook in the first 1–3 seconds that stops the scroll; (2) a relatable audience situation, everyday moment, desire or tension; (3) a natural product reveal; (4) a demonstration/proof beat grounded in confirmed product facts; (5) a clear payoff or closing orientation/CTA appropriate to the style. Make the scenes, presenter intention, camera moments and transitions specific and filmable. Never output a checklist of label text or generic 'show the product' lines.",
-  "- Dialogue quality: write natural, conversational, vivid spoken lines with a hook, narrative progression and a clear close. Avoid label recitation — do NOT produce chains of 'This is...', 'The label says...', 'The bottle holds...', 'It is described as...' as the whole script. For on-camera presenter/review styles, put each speaking Cut's exact quoted line INSIDE that Cut's Dynamic Description (for example: `She says: \"...\"`), and ALSO keep the consolidated script under `Audio:`. Never write only 'she speaks the line' without the actual quote in that Cut.",
-  "- Length and pacing: fill the requested duration with purposeful beats. For English speech, target about 2–2.5 words per spoken second (roughly 30–40 words for 15s and 60–75 words for 30s after allowing for any deliberate silent detail beat); match natural spoken pacing in other languages. Keep at least one visual/detail pause in longer presenter videos; avoid dead air and do not rush unreadably.",
+  "- Dialogue quality: write natural, conversational, vivid spoken lines with a hook, narrative progression and a clear close. NEVER write a label-recitation script or a chain where most lines start with 'This is...', 'The label says...', 'The front label...', 'The bottle holds...', 'The bottle is labeled...', 'It is described as...' or 'The title describes...'. At least half the speaking cuts must use natural conversational audience framing (a question, everyday tension, a surprising observation, a relatable scenario or a clean CTA) while still stating only confirmed product facts. For on-camera presenter/review styles, put each speaking Cut's exact quoted line INSIDE that Cut's Dynamic Description (for example: `She says: \"...\"`), and ALSO keep the consolidated script under `Audio:`. Never write only 'she speaks the line' without the actual quote in that Cut.",
+  "- Length and pacing: fill the requested duration with purposeful beats and keep a natural short-form rhythm. For English speech, target about 2–2.5 words per spoken second (roughly 30–40 words for 15s and 60–75 words for 30s after allowing for a deliberate silent detail beat); keep every single speaking cut between roughly 1.5 and 2.8 words per second and never cram a long sentence into a 2-second closing cut. A silent detail beat is allowed once if it lasts 1–2 seconds (never 4 seconds of dead air); if a silent beat runs longer than 2 seconds, add voiceover or shorten the cut. Keep at least one small visual/detail pause in longer presenter videos; avoid dead air and do not rush unreadably.",
+  "- Structure discipline: output exactly ONE Style & Mood section, ONE Narrative Summary, ONE Dynamic Description with each Cut listed once in order, ONE Static Description, ONE Audio section (including the per-cut lines) and ONE negative-constraint block. Never repeat, splice, append multiple attempts, duplicate sections, duplicate cuts or repeat the negative list.",
   "- Creative expansion vs. product truth: you MAY invent non-deceptive creative framing — a relatable scene, an audience situation, an emotional hook, a presenter persona/intent, camera business and a host-style introduction — derived from the product category and confirmed facts. You MUST NOT invent product specifications, ingredients, prices, discounts, availability, clinical/medical or weight-loss outcomes, guarantees, awards, reviews, sales numbers, or fake first-person experience/results. When the user provides no personal experience, use a host/introduction framing (e.g. 'If you're looking for...', 'The label describes...', 'Here is what this product is for...') and present confirmed facts clearly while still making the story engaging through situation, pacing, visual proof and a meaningful close.",
   "- Keep all style-specific templates, reference tokens, settings, output language, JSON/schema rules and negative constraints. For silent/visual styles apply the story arc visually; use voiceover only when the selected style allows it."
 ].join("\n");
@@ -468,6 +532,8 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       expandShortBrief: true,
       arc: "hook (first 1-3s) -> relatable situation/desire -> product reveal -> demo/proof from confirmed facts -> payoff/closing orientation",
       dialogueRule: "Write natural conversational dialogue, never a label-reading chain; for on-camera review styles embed each speaking Cut's exact quoted line inside that Cut AND keep Audio:.",
+      silentBeatRule: "At most one short silent visual beat, 1-2 seconds; never a 4-second silent cut.",
+      suggestionsRule: "Return 2-3 English next-step suggestions specific to this finished prompt's real weaknesses or opportunities.",
       creativeVsFacts: "Creative scene/audience hook/presenter intent may be invented; product specs, medical/weight-loss outcomes, prices, reviews and fake personal results may not."
     },
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
@@ -496,17 +562,35 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
   ];
 }
 
+function repairReasonRule(reason: string): string {
+  if (reason.includes("unverified_claim")) {
+    return " Do NOT introduce any unsupported claim: never use clinically proven, doctor approved, guaranteed, certified, award-winning, best-selling, waterproof, cure, recommended/endorsed by, price/cost, discount, sale, limited-time offer, free shipping, buy now, #1, number one, or any medical/weight-loss outcome not explicitly present in sourcePrompt, productBrief or previousPrompt. Keep every claim to confirmed facts only.";
+  }
+  if (reason.includes("label_recitation")) {
+    return " Rewrite the spoken script so it is NOT label recitation: at least half the speaking cuts must use natural conversational framing (a hook question, relatable scenario, audience tension, product reveal, proof, natural CTA); do not start most lines with 'This is', 'The label', 'The front label', 'The bottle holds', 'The bottle is labeled', 'It is described as' or 'The title describes'.";
+  }
+  if (reason.includes("repeated_sections")) {
+    return " Remove every duplicate section or repeated block: exactly one Style & Mood, one Narrative Summary, one Dynamic Description with each Cut once, one Static Description, one Audio section and one negative block.";
+  }
+  if (reason.includes("pacing")) {
+    return " Fix pacing: keep any silent visual beat to 1-2 seconds (never 4 seconds), keep speaking cuts around 1.5-2.8 words per second, and do not cram a long line into the 2-second closing cut.";
+  }
+  if (reason.includes("dialogue") || reason.includes("story_cuts")) {
+    return " Make the script natural, conversational, within the requested duration and fully timed with one quote per speaking Cut inside the Cut description.";
+  }
+  return "";
+}
+
 function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string, reason: string): PlatformTextMessage[] {
   return [
     ...generationMessages(input),
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must be the finished user-ready video prompt in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes, Version labels, request instructions or feedback text). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N). Provide a short English title and a 1-2 sentence English summary describing each variant's visual process.${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}],"suggestions":[{"label":"...","feedback":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must be the finished user-ready video prompt in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes, Version labels, request instructions or feedback text). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N). Provide a short English title, a 1-2 sentence English summary, and 2-3 context-specific English suggestions for each variant. Include exactly one of each required prompt section and do not repeat blocks.${repairReasonRule(reason)}${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
     }
   ];
 }
-
 async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<ValidatedOptimizationPayload> {
   let first: Awaited<ReturnType<typeof generatePlatformText>>;
   await hooks?.onPhase?.("calling_model");
@@ -524,22 +608,34 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     first = { text: "", providerId: "unknown", providerLabel: "Unknown text provider" };
   }
   await hooks?.onPhase?.("checking_result");
+  let lastReason = "wan30_prompt_optimization_invalid_response";
   try {
     return validateNormalizedPayload(parsePayload(first.text), input);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "wan30_prompt_optimization_invalid_response";
+    lastReason = error instanceof Error ? error.message : lastReason;
+  }
+  // Quality/claim mistakes often need one more targeted rewrite; keep the
+  // repair bounded so a job cannot loop indefinitely.
+  let previousText = first.text;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
     await hooks?.onPhase?.("repairing");
     const repaired = await generatePlatformText({
-      messages: repairMessages(input, first.text, reason),
+      messages: repairMessages(input, previousText, lastReason),
       temperature: 0.2,
-      idempotencyKey: `${idempotencyKey}:repair`,
+      idempotencyKey: attempt === 1 ? `${idempotencyKey}:repair` : `${idempotencyKey}:repair2`,
       mockText: mockPayload(input),
       timeoutMs: WAN30_OPTIMIZER_TIMEOUT_MS,
       retryDelaysMs: WAN30_OPTIMIZER_RETRY_DELAYS_MS
     });
     await hooks?.onPhase?.("checking_result");
-    return validateNormalizedPayload(parsePayload(repaired.text), input);
+    try {
+      return validateNormalizedPayload(parsePayload(repaired.text), input);
+    } catch (error) {
+      lastReason = error instanceof Error ? error.message : lastReason;
+      previousText = repaired.text;
+    }
   }
+  throw new Error(lastReason);
 }
 
 /** Convert legacy kind-scoped tokens (@actN + product @imgN) to the unified
@@ -607,6 +703,7 @@ export async function optimizeWan30VideoPrompt(input: Wan30PromptOptimizationInp
   return {
     optimizedPrompt: validated.optimizedPrompt,
     ...(validated.variants ? { variants: validated.variants } : {}),
+    ...(validated.suggestions ? { suggestions: validated.suggestions } : {}),
     videoTypeId: normalized.videoTypeId,
     sourceHash: hash,
     optimizerVersion
