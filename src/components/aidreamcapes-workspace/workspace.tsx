@@ -98,8 +98,17 @@ type OptimizerBatch = {
   sourcePrompt?: string;
   createdAt: number;
 };
-type OptimizerHistoryStore = { video: OptimizerBatch[]; image: OptimizerBatch[] };
+type OptimizerConversation = {
+  id: string;
+  sourcePrompt: string;
+  batches: OptimizerBatch[];
+  createdAt: number;
+  updatedAt: number;
+};
+type OptimizerHistoryStore = { version: 2; video: OptimizerConversation[]; image: OptimizerConversation[] };
 const OPTIMIZER_HISTORY_STORAGE_PREFIX = "aidreamcapes:prompt-optimizer-history:";
+const OPTIMIZER_HISTORY_STORAGE_VERSION = 2 as const;
+const OPTIMIZER_HISTORY_MAX_CONVERSATIONS = 5;
 const OPTIMIZER_HISTORY_MAX_BATCHES = 10;
 const OPTIMIZER_SINGLE_OUTPUT_COUNT = 1;
 
@@ -108,7 +117,7 @@ function optimizerHistoryStorageKey(siteId: string, customerId?: string): string
 }
 
 function emptyOptimizerHistory(): OptimizerHistoryStore {
-  return { video: [], image: [] };
+  return { version: OPTIMIZER_HISTORY_STORAGE_VERSION, video: [], image: [] };
 }
 
 function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerBatch[] {
@@ -128,13 +137,53 @@ function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerB
   });
 }
 
-function optimizerHistoryMatchIndex(batches: OptimizerBatch[], source: string): number {
+function optimizerConversationTitle(sourcePrompt: string): string {
+  const normalized = sourcePrompt.replace(/\s+/g, " ").trim();
+  if (!normalized) return "Untitled brief";
+  return normalized.length > 72 ? `${normalized.slice(0, 69)}...` : normalized;
+}
+
+function newOptimizerConversationId(): string {
+  return `conv-${crypto.randomUUID()}`;
+}
+
+function normalizeOptimizerConversation(conversation: OptimizerConversation): OptimizerConversation | null {
+  const batches = normalizeOptimizerHistoryBatches(conversation.batches);
+  if (!batches.length) return null;
+  const now = Date.now();
+  const fallbackSource = batches.find((batch) => batch.sourcePrompt)?.sourcePrompt ?? batches[batches.length - 1]?.sourcePrompt ?? "";
+  const createdAt = Number.isFinite(conversation.createdAt) ? Math.trunc(conversation.createdAt) : batches[0]?.createdAt ?? now;
+  const updatedAt = Number.isFinite(conversation.updatedAt) ? Math.trunc(conversation.updatedAt) : batches[batches.length - 1]?.createdAt ?? createdAt;
+  return {
+    id: conversation.id.trim() || newOptimizerConversationId(),
+    sourcePrompt: conversation.sourcePrompt.trim().slice(0, 10000) || fallbackSource.slice(0, 10000),
+    batches,
+    createdAt,
+    updatedAt
+  };
+}
+
+function normalizeOptimizerHistoryConversations(conversations: OptimizerConversation[]): OptimizerConversation[] {
+  const seen = new Set<string>();
+  return conversations.flatMap((conversation) => {
+    const normalized = normalizeOptimizerConversation(conversation);
+    if (!normalized || seen.has(normalized.id)) return [];
+    seen.add(normalized.id);
+    return [normalized];
+  }).sort((left, right) => right.updatedAt - left.updatedAt).slice(0, OPTIMIZER_HISTORY_MAX_CONVERSATIONS);
+}
+
+function findOptimizerConversationByPrompt(conversations: OptimizerConversation[], source: string): { conversation: OptimizerConversation; batchIndex: number } | null {
   const normalized = source.trim();
-  if (!normalized) return -1;
-  for (let index = batches.length - 1; index >= 0; index -= 1) {
-    if (batches[index]?.variants.some((variant) => variant.prompt.trim() === normalized)) return index;
+  if (!normalized) return null;
+  for (const conversation of conversations) {
+    for (let batchIndex = conversation.batches.length - 1; batchIndex >= 0; batchIndex -= 1) {
+      if (conversation.batches[batchIndex]?.variants.some((variant) => variant.prompt.trim() === normalized)) {
+        return { conversation, batchIndex };
+      }
+    }
   }
-  return -1;
+  return null;
 }
 
 function parseStoredOptimizerBatch(value: unknown, index: number): OptimizerBatch | null {
@@ -165,9 +214,31 @@ function parseStoredOptimizerBatch(value: unknown, index: number): OptimizerBatc
     }],
     ...(typeof record.feedback === "string" && record.feedback.trim() ? { feedback: record.feedback.trim().slice(0, 1500) } : {}),
     ...(typeof record.basedOn === "string" && record.basedOn.trim() ? { basedOn: record.basedOn.trim().slice(0, 200) } : {}),
-    ...(typeof record.sourcePrompt === "string" && record.sourcePrompt.trim() ? { sourcePrompt: record.sourcePrompt.slice(0, 5000) } : {}),
+    ...(typeof record.sourcePrompt === "string" && record.sourcePrompt.trim() ? { sourcePrompt: record.sourcePrompt.slice(0, 10000) } : {}),
     createdAt: typeof record.createdAt === "number" && Number.isFinite(record.createdAt) ? Math.trunc(record.createdAt) : Date.now()
   };
+}
+
+function parseStoredOptimizerConversation(value: unknown, index: number): OptimizerConversation | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const rawBatches = Array.isArray(record.batches) ? record.batches.slice(-OPTIMIZER_HISTORY_MAX_BATCHES) : [];
+  const batches = normalizeOptimizerHistoryBatches(
+    rawBatches
+      .map((entry, batchIndex) => parseStoredOptimizerBatch(entry, batchIndex))
+      .filter((entry): entry is OptimizerBatch => Boolean(entry))
+  );
+  if (!batches.length) return null;
+  const now = Date.now();
+  const createdAt = typeof record.createdAt === "number" && Number.isFinite(record.createdAt) ? Math.trunc(record.createdAt) : batches[0]?.createdAt ?? now;
+  const updatedAt = typeof record.updatedAt === "number" && Number.isFinite(record.updatedAt) ? Math.trunc(record.updatedAt) : batches[batches.length - 1]?.createdAt ?? createdAt;
+  return normalizeOptimizerConversation({
+    id: typeof record.id === "string" && record.id.trim() ? record.id.trim().slice(0, 120) : `conv-legacy-${index + 1}`,
+    sourcePrompt: typeof record.sourcePrompt === "string" ? record.sourcePrompt : (batches.find((batch) => batch.sourcePrompt)?.sourcePrompt ?? ""),
+    batches,
+    createdAt,
+    updatedAt
+  });
 }
 
 function readOptimizerHistory(key: string): OptimizerHistoryStore {
@@ -176,12 +247,39 @@ function readOptimizerHistory(key: string): OptimizerHistoryStore {
     const parsed = JSON.parse(window.localStorage.getItem(key) ?? "null") as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return emptyOptimizerHistory();
     const record = parsed as Record<string, unknown>;
-    const readMedium = (value: unknown) => normalizeOptimizerHistoryBatches(
-      (Array.isArray(value) ? value.slice(-OPTIMIZER_HISTORY_MAX_BATCHES) : [])
-        .map((entry, index) => parseStoredOptimizerBatch(entry, index))
-        .filter((entry): entry is OptimizerBatch => Boolean(entry))
-    );
-    return { video: readMedium(record.video), image: readMedium(record.image) };
+    const isConversationStore = Number(record.version) === OPTIMIZER_HISTORY_STORAGE_VERSION;
+    const readMedium = (medium: "video" | "image", value: unknown): OptimizerConversation[] => {
+      if (!Array.isArray(value)) return [];
+      if (isConversationStore) {
+        const conversations = value
+          .slice(0, OPTIMIZER_HISTORY_MAX_CONVERSATIONS)
+          .map((entry, index) => parseStoredOptimizerConversation(entry, index))
+          .filter((entry): entry is OptimizerConversation => Boolean(entry));
+        return normalizeOptimizerHistoryConversations(conversations);
+      }
+      // Migrate the previous flat batch list into one history conversation.
+      const batches = normalizeOptimizerHistoryBatches(
+        value
+          .slice(-OPTIMIZER_HISTORY_MAX_BATCHES)
+          .map((entry, index) => parseStoredOptimizerBatch(entry, index))
+          .filter((entry): entry is OptimizerBatch => Boolean(entry))
+      );
+      if (!batches.length) return [];
+      const latest = batches[batches.length - 1];
+      const createdAt = batches[0]?.createdAt ?? Date.now();
+      return [{
+        id: `conv-legacy-${medium}`,
+        sourcePrompt: (batches.find((batch) => batch.sourcePrompt)?.sourcePrompt ?? latest?.sourcePrompt ?? "").slice(0, 10000),
+        batches,
+        createdAt,
+        updatedAt: latest?.createdAt ?? createdAt
+      }];
+    };
+    return {
+      version: OPTIMIZER_HISTORY_STORAGE_VERSION,
+      video: readMedium("video", record.video),
+      image: readMedium("image", record.image)
+    };
   } catch {
     return emptyOptimizerHistory();
   }
@@ -207,6 +305,8 @@ type PromptOptimizerState = {
   variantCutPoint?: string;
   batches?: OptimizerBatch[];
   activeBatchIndex?: number;
+  conversationId?: string;
+  viewingPreviousBrief?: boolean;
   lastRequest?: OptimizerLastRequest;
   error?: string;
   errorCode?: string;
@@ -2656,7 +2756,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return references.slice(0, 4);
   }
 
-  function loadOptimizerHistory(medium: "video" | "image"): OptimizerBatch[] {
+  function loadOptimizerConversations(medium: "video" | "image"): OptimizerConversation[] {
     const key = siteId ? optimizerHistoryStorageKey(siteId, customerId) : "";
     if (key && optimizerHistoryKeyRef.current !== key) {
       optimizerHistoryRef.current = readOptimizerHistory(key);
@@ -2665,16 +2765,65 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     return optimizerHistoryRef.current[medium];
   }
 
-  function appendOptimizerHistory(medium: "video" | "image", existingBatches: OptimizerBatch[], batch: OptimizerBatch): OptimizerBatch[] {
-    const nextBatches = normalizeOptimizerHistoryBatches([...existingBatches, batch]);
-    const nextStore = { ...optimizerHistoryRef.current, [medium]: nextBatches };
+  function persistOptimizerHistory(store: OptimizerHistoryStore) {
+    const nextStore = {
+      ...store,
+      version: OPTIMIZER_HISTORY_STORAGE_VERSION
+    };
     optimizerHistoryRef.current = nextStore;
     const key = siteId ? optimizerHistoryStorageKey(siteId, customerId) : "";
     if (key) {
       optimizerHistoryKeyRef.current = key;
       try { window.localStorage.setItem(key, JSON.stringify(nextStore)); } catch { /* browser storage may be unavailable */ }
     }
-    return nextBatches;
+  }
+
+  function upsertOptimizerConversation(medium: "video" | "image", conversation: OptimizerConversation): OptimizerConversation {
+    const existing = optimizerHistoryRef.current[medium].find((item) => item.id === conversation.id);
+    const now = Date.now();
+    const candidate: OptimizerConversation = {
+      ...conversation,
+      createdAt: existing?.createdAt ?? conversation.createdAt,
+      updatedAt: now
+    };
+    const conversations = normalizeOptimizerHistoryConversations([
+      candidate,
+      ...optimizerHistoryRef.current[medium].filter((item) => item.id !== candidate.id)
+    ]);
+    persistOptimizerHistory({
+      ...optimizerHistoryRef.current,
+      [medium]: conversations
+    });
+    return conversations.find((item) => item.id === candidate.id) ?? candidate;
+  }
+
+  function openOptimizerConversation(
+    conversation: OptimizerConversation,
+    medium: "video" | "image",
+    options: { batchIndex?: number; viewingPreviousBrief?: boolean } = {}
+  ) {
+    const batchIndex = Math.max(0, Math.min(options.batchIndex ?? conversation.batches.length - 1, conversation.batches.length - 1));
+    const activeBatch = conversation.batches[batchIndex];
+    const activeVariant = activeBatch?.variants[0];
+    if (!activeBatch || !activeVariant) return;
+    setPromptBeforeOptimize(null);
+    setOptimizerFeedback("");
+    setOptimizerVariantIndex(0);
+    setCopiedOptimizedPrompt(false);
+    setPromptOptimizer({
+      status: "succeeded",
+      sourcePrompt: conversation.sourcePrompt,
+      optimizedPrompt: activeVariant.prompt,
+      variants: activeBatch.variants,
+      batches: conversation.batches,
+      activeBatchIndex: batchIndex,
+      conversationId: conversation.id,
+      viewingPreviousBrief: Boolean(options.viewingPreviousBrief),
+      refs: medium === "image" ? imageInput.assetUrls.slice(0, 4) : optimizationReferences().map((reference) => reference.url),
+      medium,
+      ...(medium === "image" ? { skillTitle: findStaticAdWorkflow(imageAdWorkflowSlug).title } : {})
+    });
+    setModal("promptOptimizer");
   }
 
   // Keep the composer's stored prompt style/enhancement aligned with the
@@ -2698,31 +2847,23 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const followUp = Boolean(options?.previousPrompt || options?.feedback);
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
-    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("video");
-    if (!followUp) {
-      const matchedIndex = optimizerHistoryMatchIndex(existingBatches, source);
-      if (matchedIndex >= 0) {
-        const matchedBatch = existingBatches[matchedIndex];
-        const matchedVariant = matchedBatch?.variants[0];
-        if (matchedBatch && matchedVariant) {
-          setPromptBeforeOptimize(null);
-          setOptimizerFeedback("");
-          setOptimizerVariantIndex(0);
-          setCopiedOptimizedPrompt(false);
-          setPromptOptimizer({
-            status: "succeeded",
-            sourcePrompt: matchedBatch.sourcePrompt ?? source,
-            optimizedPrompt: matchedVariant.prompt,
-            variants: matchedBatch.variants,
-            batches: existingBatches,
-            activeBatchIndex: matchedIndex,
-            refs: optimizationReferences().map((reference) => reference.url),
-            medium: "video"
-          });
-          setModal("promptOptimizer");
-          return;
-        }
+    let conversationId: string;
+    let conversationSourcePrompt: string;
+    let existingBatches: OptimizerBatch[];
+    if (followUp) {
+      conversationId = promptOptimizer?.conversationId ?? newOptimizerConversationId();
+      conversationSourcePrompt = promptOptimizer?.sourcePrompt ?? source;
+      existingBatches = promptOptimizer?.batches ?? [];
+    } else {
+      const conversations = loadOptimizerConversations("video");
+      const matched = findOptimizerConversationByPrompt(conversations, source);
+      if (matched) {
+        openOptimizerConversation(matched.conversation, "video", { batchIndex: matched.batchIndex, viewingPreviousBrief: false });
+        return;
       }
+      conversationId = newOptimizerConversationId();
+      conversationSourcePrompt = source;
+      existingBatches = [];
     }
     const outputCount = OPTIMIZER_SINGLE_OUTPUT_COUNT;
     const basedOn = options?.basedOn;
@@ -2754,9 +2895,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setPromptBeforeOptimize(null);
     setPromptOptimizer({
       status: "submitting",
-      sourcePrompt: source,
+      sourcePrompt: conversationSourcePrompt,
       medium: "video",
       startedAt,
+      conversationId,
+      viewingPreviousBrief: false,
       ...(activeExistingBatch && activeExistingVariant ? {
         optimizedPrompt: activeExistingVariant.prompt,
         variants: activeExistingBatch.variants
@@ -2844,20 +2987,30 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             }],
             ...(feedback ? { feedback } : {}),
             ...(basedOn ? { basedOn } : {}),
-            sourcePrompt: source,
+            sourcePrompt: conversationSourcePrompt,
             createdAt: Date.now()
           };
-          const nextBatches = appendOptimizerHistory("video", existingBatches, batch);
+          const now = Date.now();
+          const conversation = upsertOptimizerConversation("video", {
+            id: conversationId,
+            sourcePrompt: conversationSourcePrompt,
+            batches: [...existingBatches, batch],
+            createdAt: now,
+            updatedAt: now
+          });
+          const nextBatches = conversation.batches;
           const nextActiveBatchIndex = nextBatches.length - 1;
           const activeVariant = nextBatches[nextActiveBatchIndex]?.variants[0];
           setPromptOptimizer({
             status: "succeeded",
-            sourcePrompt: source,
+            sourcePrompt: conversationSourcePrompt,
             optimizedPrompt: activeVariant?.prompt ?? job.result.optimizedPrompt,
             variants: activeVariant ? [activeVariant] : undefined,
             ...(cutPoint ? { variantCutPoint: cutPoint } : {}),
             batches: nextBatches,
             activeBatchIndex: nextActiveBatchIndex,
+            conversationId: conversation.id,
+            viewingPreviousBrief: false,
             refs: refsForOptimization,
             medium: "video",
             jobId: accepted.jobId,
@@ -2904,32 +3057,23 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
     const workflow = findStaticAdWorkflow(imageAdWorkflowSlug);
-    const existingBatches = followUp ? (promptOptimizer?.batches ?? []) : loadOptimizerHistory("image");
-    if (!followUp) {
-      const matchedIndex = optimizerHistoryMatchIndex(existingBatches, source);
-      if (matchedIndex >= 0) {
-        const matchedBatch = existingBatches[matchedIndex];
-        const matchedVariant = matchedBatch?.variants[0];
-        if (matchedBatch && matchedVariant) {
-          setPromptBeforeOptimize(null);
-          setOptimizerFeedback("");
-          setOptimizerVariantIndex(0);
-          setCopiedOptimizedPrompt(false);
-          setPromptOptimizer({
-            status: "succeeded",
-            sourcePrompt: matchedBatch.sourcePrompt ?? source,
-            optimizedPrompt: matchedVariant.prompt,
-            variants: matchedBatch.variants,
-            batches: existingBatches,
-            activeBatchIndex: matchedIndex,
-            refs: imageInput.assetUrls.slice(0, 4),
-            medium: "image",
-            skillTitle: workflow.title
-          });
-          setModal("promptOptimizer");
-          return;
-        }
+    let conversationId: string;
+    let conversationSourcePrompt: string;
+    let existingBatches: OptimizerBatch[];
+    if (followUp) {
+      conversationId = promptOptimizer?.conversationId ?? newOptimizerConversationId();
+      conversationSourcePrompt = promptOptimizer?.sourcePrompt ?? source;
+      existingBatches = promptOptimizer?.batches ?? [];
+    } else {
+      const conversations = loadOptimizerConversations("image");
+      const matched = findOptimizerConversationByPrompt(conversations, source);
+      if (matched) {
+        openOptimizerConversation(matched.conversation, "image", { batchIndex: matched.batchIndex, viewingPreviousBrief: false });
+        return;
       }
+      conversationId = newOptimizerConversationId();
+      conversationSourcePrompt = source;
+      existingBatches = [];
     }
     const outputCount = OPTIMIZER_SINGLE_OUTPUT_COUNT;
     const basedOn = options?.basedOn;
@@ -2953,10 +3097,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setPromptBeforeOptimize(null);
     setPromptOptimizer({
       status: "submitting",
-      sourcePrompt: source,
+      sourcePrompt: conversationSourcePrompt,
       medium: "image",
       skillTitle: workflow.title,
       startedAt,
+      conversationId,
+      viewingPreviousBrief: false,
       ...(activeExistingBatch && activeExistingVariant ? {
         optimizedPrompt: activeExistingVariant.prompt,
         variants: activeExistingBatch.variants
@@ -3037,20 +3183,30 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             }],
             ...(feedback ? { feedback } : {}),
             ...(basedOn ? { basedOn } : {}),
-            sourcePrompt: source,
+            sourcePrompt: conversationSourcePrompt,
             createdAt: Date.now()
           };
-          const nextBatches = appendOptimizerHistory("image", existingBatches, batch);
+          const now = Date.now();
+          const conversation = upsertOptimizerConversation("image", {
+            id: conversationId,
+            sourcePrompt: conversationSourcePrompt,
+            batches: [...existingBatches, batch],
+            createdAt: now,
+            updatedAt: now
+          });
+          const nextBatches = conversation.batches;
           const nextActiveBatchIndex = nextBatches.length - 1;
           const activeVariant = nextBatches[nextActiveBatchIndex]?.variants[0];
           setPromptOptimizer({
             status: "succeeded",
-            sourcePrompt: source,
+            sourcePrompt: conversationSourcePrompt,
             optimizedPrompt: activeVariant?.prompt ?? job.result.optimizedPrompt,
             variants: activeVariant ? [activeVariant] : undefined,
             ...(cutPoint ? { variantCutPoint: cutPoint } : {}),
             batches: nextBatches,
             activeBatchIndex: nextActiveBatchIndex,
+            conversationId: conversation.id,
+            viewingPreviousBrief: false,
             refs: refsForOptimization,
             medium: "image",
             skillTitle: workflow.title,
@@ -3161,7 +3317,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     else void optimizeCurrentPrompt(source);
   }
 
-  /** 从原文重新生成一条新的提示词，保留之前生成的提示词历史。 */
+  /** 从当前原始提示词开始新的优化对话，旧对话保留在 Previous briefs。 */
   function restartPromptOptimization() {
     const current = promptOptimizer;
     const source = current?.sourcePrompt ?? "";
@@ -4969,11 +5125,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const selectedVariant = optimizerVariants[optimizerVariantIndex] ?? optimizerVariants[0];
       const displayedPrompt = selectedVariant?.prompt ?? promptOptimizer?.optimizedPrompt ?? "";
       const hasResult = Boolean(displayedPrompt) && (promptOptimizer?.status === "succeeded" || batches.length > 0);
+      const activeConversationId = promptOptimizer?.conversationId ?? "";
+      const optimizerConversations = loadOptimizerConversations(imageOptimization ? "image" : "video");
+      const previousConversations = optimizerConversations.filter((conversation) => conversation.id !== activeConversationId);
       const activePromptNumber = hasResult ? activeBatchIndex + 1 : 0;
       const activePromptLabel = `Prompt ${activePromptNumber}`;
       const nextPromptNumber = batches.length + 1;
       const isViewingPrevious = batches.length > 1 && activeBatchIndex < batches.length - 1;
-      const promptPositionLabel = `${activePromptLabel}${batches.length > 1 ? (isViewingPrevious ? " · earlier" : " · latest") : ""}`;
+      const promptPositionLabel = `${activePromptLabel}${promptOptimizer?.viewingPreviousBrief ? " · previous brief" : batches.length > 1 ? (isViewingPrevious ? " · earlier" : " · latest") : ""}`;
       const activeSourcePrompt = activeBatch?.sourcePrompt ?? promptOptimizer?.sourcePrompt ?? "";
       const feedbackSuggestions = imageOptimization ? OPTIMIZER_IMAGE_FEEDBACK_SUGGESTIONS : OPTIMIZER_VIDEO_FEEDBACK_SUGGESTIONS;
       const canRegenerate = Boolean(selectedVariant?.prompt) && !promptOptimizing;
@@ -5000,6 +5159,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {optimizerElapsedSeconds >= OPTIMIZER_SLOW_HINT_SECONDS && <p className={styles.optimizerSlowHint}>Still working — the model is taking longer than usual.</p>}
           </div>}
           {promptOptimizer.status === "failed" && <div className={`${styles.notice} ${styles.error}`} role="alert" style={{ margin: 0 }}>{promptOptimizer.error || "Prompt optimization failed."}</div>}
+          {promptOptimizer.viewingPreviousBrief && <div className={styles.notice} style={{ margin: 0 }}>Viewing a previous brief. Import a saved prompt, or click New conversation to start fresh.</div>}
           <div className={styles.optimizerWorkspace}>
             <div className={styles.optimizerMain}>
               <details className={styles.optimizerOriginal}>
@@ -5061,8 +5221,23 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                       </span>
                     </button>;
                   })}
-                </div> : <p className={styles.optimizerRefineHelp}>{promptOptimizing ? "Your first prompt will appear here when it's ready." : "Generated prompts will appear here so you can revisit them."}</p>}
+                </div> : <p className={styles.optimizerRefineHelp}>{promptOptimizing ? "Your first prompt will appear here when it's ready." : "Generated prompts for this brief will appear here."}</p>}
               </div>
+              {previousConversations.length ? <div className={styles.optimizerSideSection}>
+                <div className={styles.optimizerSideHead}><span>Previous briefs</span><span>{previousConversations.length} saved</span></div>
+                <div className={styles.optimizerHistoryList}>
+                  {previousConversations.map((conversation) => <button
+                    key={conversation.id}
+                    type="button"
+                    className={styles.optimizerHistoryItem}
+                    disabled={promptOptimizing}
+                    onClick={() => openOptimizerConversation(conversation, imageOptimization ? "image" : "video", { viewingPreviousBrief: true })}
+                  >
+                    <strong title={conversation.sourcePrompt}>{optimizerConversationTitle(conversation.sourcePrompt)}</strong>
+                    <span>{`${conversation.batches.length} prompt${conversation.batches.length === 1 ? "" : "s"} · ${shortDate(new Date(conversation.updatedAt).toISOString())}`}</span>
+                  </button>)}
+                </div>
+              </div> : null}
               <div className={styles.optimizerRefine}>
                 <div className={styles.optimizerSideHead}><span>Refine this prompt</span></div>
                 <p className={styles.optimizerRefineHelp}>Describe what to change, then generate a new prompt. Product facts, references and dialogue stay locked.</p>
@@ -5093,7 +5268,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             <div className={styles.optimizerFooterMeta}>{hasResult ? `${activePromptLabel} of ${batches.length}${promptOptimizing ? ` · generating Prompt ${nextPromptNumber}…` : ""}` : promptOptimizing ? `Generating Prompt ${nextPromptNumber}…` : ""}</div>
             <div className={styles.optimizerFooterActions}>
               {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
-              {hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={restartPromptOptimization}>Start over</button>}
+              {hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={restartPromptOptimization}>New conversation</button>}
               {promptOptimizer.status === "failed" && hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>Try again</button>}
               {promptOptimizer.status === "failed" && !hasResult && <button type="button" className={styles.linkButton} onClick={closeModal}>Close</button>}
               <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing || !primaryAction} onClick={() => primaryAction?.()}>
