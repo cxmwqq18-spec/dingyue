@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
@@ -114,7 +114,7 @@ export interface HomeComposerProps {
   imageAdWorkflowSlug?: string;
   onImageAdWorkflowChange?: (slug: string) => void;
   promptOptimizing?: boolean;
-  /** Photos changed after the adopted prompt was optimized: ask for a re-optimize. */
+  /** Kept for future use; the reference-mismatch banner is temporarily hidden. */
   referenceMismatch?: boolean;
   onReoptimize?: () => void;
   /** True when the current prompt came from an optimization that can be undone. */
@@ -343,7 +343,7 @@ function DurationSelect({ value, min, max, tiers, disabled = false, onChange, ar
   />;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -895,11 +895,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             </button>}
           </div>
         ) : <>
-        {referenceMismatch && <div className={styles.referenceMismatch} role="status">
-          <TriangleAlert size={14} aria-hidden="true" />
-          <span>The photos changed after this prompt was optimized. Optimize again so the prompt matches your images.</span>
-          {onReoptimize && <button type="button" className={styles.referenceMismatchAction} disabled={disabled} onClick={onReoptimize}>Optimize again</button>}
-        </div>}
+        {/* Reference-mismatch banner temporarily hidden: the copy confused users. */}
         {(onVideoTypeChange || onOptimizePrompt) && <>
         {onVideoTypeChange && <button type="button" className={`${styles.setting} ${styles.templateButton}`} disabled={disabled} onClick={() => setTemplatePickerOpen(true)} aria-haspopup="dialog" title="Choose a video template with a ready prompt">
           <Film size={15} aria-hidden="true" /><span>Templates</span><LayoutGrid size={13} aria-hidden="true" />
