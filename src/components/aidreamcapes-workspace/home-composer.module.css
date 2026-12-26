@@ -387,6 +387,11 @@
 .optimizerLabel { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--muted, #73777d); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .optimizerSkill { max-width: 190px; font-size: 12px; }
 .optimizerSkillStatic { min-width: 0; overflow: hidden; color: var(--ink, #101623); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.optimizerStyleMenu { min-width: min(380px, calc(100vw - 16px)); }
+.optimizerGuideButton { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 34%, var(--line, #e3e6ec)); border-radius: 7px; background: color-mix(in srgb, var(--composer-accent, #6b4dff) 8%, var(--surface, #fff)); color: var(--ink, #101623); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.optimizerGuideButton:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); background: color-mix(in srgb, var(--composer-accent, #6b4dff) 13%, var(--surface, #fff)); }
+.optimizerGuideButton:focus-visible { outline: 2px solid var(--composer-accent, #6b4dff); outline-offset: 2px; }
+.optimizerGuideButton:disabled { opacity: .5; cursor: not-allowed; }
 .optimizerRun { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 45%, var(--line, #e3e6ec)); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font-size: 12px; font-weight: 600; cursor: pointer; }
 .optimizerRun:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); }
 .optimizerRun:disabled { opacity: .5; cursor: not-allowed; }
@@ -453,6 +458,7 @@
   .optimizerStyleControl > :global(div) { min-width: 0; flex: 1 1 auto; }
   .composer .optimizerSkill { max-width: none; min-width: 0; font-size: 12px; }
   .optimizerSkillName { overflow: hidden; text-overflow: ellipsis; }
+  .composer .optimizerGuideButton { min-height: 40px; padding: 0 12px; }
   .composer .optimizerRun { flex: 1 1 100%; justify-content: center; min-height: 40px; padding: 0 12px; }
 
   .templateConfirm { align-items: stretch; flex-direction: column; }
@@ -489,7 +495,3 @@
 .optimizerPeopleHint { display: flex; flex: 1 0 100%; min-width: 0; align-items: flex-start; gap: 5px; margin: 0; color: var(--muted, #73777d); font-size: 11px; line-height: 1.4; }
 .optimizerPeopleHint > span { flex: 1 1 auto; min-width: 0; }
 .optimizerPeopleHint svg { flex: none; margin-top: 2px; }
-.optimizerDetailsLink { display: inline-flex; flex: none; align-items: center; align-self: flex-start; gap: 3px; margin: 0; padding: 0; border: 0; background: none; color: var(--composer-accent, #6b4dff); font: inherit; font-size: 11px; font-weight: 650; line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
-.optimizerDetailsLink:hover { color: color-mix(in srgb, var(--composer-accent, #6b4dff) 78%, #000); }
-.optimizerDetailsLink:focus-visible { outline: 2px solid var(--composer-accent, #6b4dff); outline-offset: 2px; border-radius: 4px; }
-.optimizerDetailsLink svg { margin-top: 0; }

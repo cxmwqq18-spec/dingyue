@@ -83,5 +83,12 @@ assert.equal(promptPeopleLabel("higgsfield-brand-film-local"), "On camera: Prese
 const composerSource = fs.readFileSync(path.join(root, "src/components/aidreamcapes-workspace/home-composer.tsx"), "utf8");
 assert.equal(composerSource.includes("AI actor selected:"), false, "no-presenter actor warning must stay hidden");
 assert.equal(composerSource.includes("optimizerPeopleWarning"), false, "no-presenter actor warning UI must stay hidden");
+assert.ok(composerSource.includes("PROMPT_SKILL_GUIDES"), "video style dropdown must use full guide descriptions");
+assert.ok(composerSource.includes("styleOptionHint"), "video style options must combine description and on-camera rule");
+assert.ok(composerSource.includes("Style guide"), "style guide must have a visible entry in the optimizer panel");
+assert.ok(composerSource.includes("skills={basePromptStyles}"), "style guide dialog must only receive base styles");
+assert.equal(composerSource.includes("Enhance:"), false, "Enhance dropdown must stay hidden from the composer");
+assert.equal(composerSource.includes('ariaLabel="Enhancement"'), false, "Enhancement picker must stay hidden from the composer");
+assert.equal(composerSource.includes("optimizerDetailsLink"), false, "old tiny Details link must stay removed");
 Module._load = originalLoad;
 console.log("smoke-prompt-style-people: all assertions passed");

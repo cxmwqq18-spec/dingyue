@@ -83,6 +83,7 @@ export function PromptSkillGuideDialog({ skills, initialSlug, onClose }: PromptS
   if (!selected) return null;
 
   const isEnhancement = selected.kind === "operation";
+  const hasEnhancements = enhancements.length > 0;
   const description = guide?.description ?? selected.summary ?? "";
   const peopleRule = selected.peopleHint
     || (isEnhancement ? "Works on top of your selected video style (same on-camera rule)." : promptPeopleLabel(selected.slug).replace(/^On camera:\s*/, ""));
@@ -122,15 +123,15 @@ export function PromptSkillGuideDialog({ skills, initialSlug, onClose }: PromptS
       >
         <header className={styles.header}>
           <div>
-            <h2 id={titleId} className={styles.title}>Styles & enhancements</h2>
-            <p className={styles.subtitle}>See what each option does, who appears on camera, and a sample prompt.</p>
+            <h2 id={titleId} className={styles.title}>{hasEnhancements ? "Styles & enhancements" : "Video styles"}</h2>
+            <p className={styles.subtitle}>{hasEnhancements ? "See what each option does, who appears on camera, and a sample prompt." : "See what each video style does, who appears on camera, and a sample prompt."}</p>
           </div>
           <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close style guide">
             <X size={18} aria-hidden="true" />
           </button>
         </header>
         <div className={styles.body}>
-          <nav className={styles.nav} aria-label="Video styles and enhancements">
+          <nav className={styles.nav} aria-label={hasEnhancements ? "Video styles and enhancements" : "Video styles"}>
             {navGroup("Video styles", baseStyles)}
             {navGroup("Enhancements", enhancements)}
           </nav>

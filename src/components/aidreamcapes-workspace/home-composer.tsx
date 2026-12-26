@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, Info, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, TriangleAlert, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
@@ -15,6 +15,7 @@ import { durationChoiceSeconds } from "@/lib/aidreamcapes-workspace/duration-opt
 import { fileKind, reorderHandlers, takePasteFiles, useFileDropZone, type FileKind } from "./file-dnd";
 import { pickDefaultWorkspaceImageModel } from "@/lib/aidreamcapes-workspace/image-model-defaults";
 import { normalizePromptStyleSlug, promptPeopleLabel } from "@/lib/prompt-style-aliases";
+import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, STATIC_AD_WORKFLOWS, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { WorkspaceSelect } from "./workspace-select";
 import { PromptSkillGuideDialog } from "./prompt-skill-guide-dialog";
@@ -342,21 +343,22 @@ function DurationSelect({ value, min, max, tiers, disabled = false, onChange, ar
   />;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, promptOperationSlug = "", onPromptOperationChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, referenceMismatch = false, onReoptimize, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
   const draftMode = activeTab === "AI Video Agent";
   const selectedImageAdWorkflow = findStaticAdWorkflow(imageAdWorkflowSlug);
   const visiblePromptStyles = promptSkills.filter((skill) => skill.kind !== "operation");
-  const promptOperations = promptSkills.filter((skill) => skill.kind === "operation");
   const basePromptStyles = visiblePromptStyles.length ? visiblePromptStyles : promptSkills;
   const normalizedPromptSkillSlug = normalizePromptStyleSlug(promptSkillSlug);
   const selectedPromptStyleSlug = basePromptStyles.some((skill) => skill.slug === normalizedPromptSkillSlug)
     ? normalizedPromptSkillSlug
     : basePromptStyles.find((skill) => skill.isDefault)?.slug ?? basePromptStyles[0]?.slug ?? "";
-  const normalizedOperationSlug = normalizePromptStyleSlug(promptOperationSlug);
-  const selectedOperationSlug = promptOperations.some((skill) => skill.slug === normalizedOperationSlug) ? normalizedOperationSlug : "";
+  const styleOptionHint = (slug: string, fallback?: string) => {
+    const description = PROMPT_SKILL_GUIDES[slug]?.description ?? fallback ?? "";
+    return [description, promptPeopleLabel(slug)].filter(Boolean).join("\n");
+  };
   const selectedPeopleHint = selectedPromptStyleSlug ? promptPeopleLabel(selectedPromptStyleSlug) : "";
   const { model, family, aspects, durations, resolutions, selectedAspect, selectedDuration, selectedResolution, durationMode, durationRange } = homeComposerVideoOptions(catalog, modelId, aspect, duration, resolution);
   const referenceLimit = model?.referenceImageMax ?? (model?.multiReference ? 4 : 1);
@@ -912,31 +914,23 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               options={basePromptStyles.map((skill) => ({
                 value: skill.slug,
                 label: skill.title,
-                hint: skill.summary || undefined
+                hint: styleOptionHint(skill.slug, skill.summary)
               }))}
               onChange={(value) => onPromptSkillChange(value)}
               bare
               buttonClassName={styles.optimizerSkill}
+              menuClassName={styles.optimizerStyleMenu}
             /> : <span className={styles.optimizerSkillName}>{basePromptStyles[0].title}</span>}
           </span>}
-          {onPromptOperationChange && promptOperations.length > 0 && <span className={styles.optimizerStyleControl}>
-            <span className={styles.optimizerSkillLabel}>Enhance:</span>
-            <WorkspaceSelect
-              ariaLabel="Enhancement"
-              disabled={disabled}
-              value={selectedOperationSlug}
-              options={[{ value: "", label: "None" }, ...promptOperations.map((skill) => ({ value: skill.slug, label: skill.title, hint: skill.summary || undefined }))]}
-              onChange={(value) => onPromptOperationChange(value)}
-              bare
-              buttonClassName={styles.optimizerSkill}
-            />
-          </span>}
-          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected video style and optional enhancement" aria-label="Optimize prompt">
+          {basePromptStyles.length > 0 && <button type="button" className={styles.optimizerGuideButton} disabled={disabled} onClick={() => setSkillGuideOpen(true)} aria-haspopup="dialog" aria-label="Open video style guide" title="Compare video styles, best uses and example prompts">
+            <BookOpen size={14} aria-hidden="true" /><span>Style guide</span>
+          </button>}
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected video style" aria-label="Optimize prompt">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
           </button>
         </div>}
-        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span><button type="button" className={styles.optimizerDetailsLink} onClick={() => setSkillGuideOpen(true)} aria-label="View video style details"><Info size={12} aria-hidden="true" /><span>Details</span></button></p>}
+        {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
         </>}
         </>}
       </div>}
@@ -1100,9 +1094,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         onClose={() => setTemplatePickerOpen(false)}
         onSelect={(template) => { applyVideoTemplate(template); setTemplatePickerOpen(false); }}
       />
-      {skillGuideOpen && promptSkills.length > 0 && (
+      {skillGuideOpen && basePromptStyles.length > 0 && (
         <PromptSkillGuideDialog
-          skills={promptSkills}
+          skills={basePromptStyles}
           initialSlug={selectedPromptStyleSlug}
           onClose={closeSkillGuide}
         />
