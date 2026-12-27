@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { providerCreditsForRequest } from "@/lib/ai-provider-billing";
-import { sortProvidersForSelection } from "@/lib/provider-selection-strategy";
+import { getCachedChannelStats, getCachedProviderSelectionStrategy, sortProvidersForSelection } from "@/lib/provider-selection-strategy";
 import type { PlatformAiProvider } from "@/lib/types";
 import { WORKSPACE_ASPECTS } from "./catalogs";
 import type { VideoAspect, WorkspaceImageModelFamily } from "./types";
@@ -101,7 +101,9 @@ export function isUsableImageChannel(provider: PlatformAiProvider, now = Date.no
 }
 
 function familyChannels(providers: PlatformAiProvider[], groupId: string): PlatformAiProvider[] {
-  return sortProvidersForSelection(providers.filter((provider) => provider.groupId === groupId));
+  return sortProvidersForSelection(providers.filter((provider) => provider.groupId === groupId), undefined, {
+    stats: getCachedChannelStats()
+  });
 }
 
 /**
@@ -260,6 +262,39 @@ export async function imageModelFamilies(args: {
  * No `modelId` at all is not handled here: that path keeps the platform's
  * auto-selection so every existing caller behaves exactly as before.
  */
+/** Ordered same-family image attempts for worker fallback (price / speed / P0–P99). */
+export function resolveImageFamilyAttempts(args: {
+  providers: PlatformAiProvider[];
+  providerId: string;
+  aspect?: string | null;
+  resolution?: string | null;
+  quality?: string | null;
+  now?: number;
+}): PlatformAiProvider[] {
+  const now = args.now ?? Date.now();
+  const selected = args.providers.find((provider) => provider.id === args.providerId);
+  if (!selected) return [];
+  if (!selected.groupId) return [selected];
+  const fitting = familyChannels(args.providers, selected.groupId)
+    .filter((provider) => isUsableImageChannel(provider, now))
+    .filter((provider) => imageChannelSupportsAspect(provider, args.aspect)
+      && imageChannelSupportsResolution(provider, args.resolution)
+      && imageChannelSupportsQuality(provider, args.quality));
+  const ordered = sortProvidersForSelection(fitting, getCachedProviderSelectionStrategy(), {
+    stats: getCachedChannelStats(),
+    creditsOf: (provider) => {
+      const row = provider as PlatformAiProvider;
+      return providerCreditsForRequest(row, {
+        capabilityType: "image",
+        resolution: args.resolution ?? null,
+        quality: args.quality ?? null,
+        imageInputCount: 1
+      })?.unitCredits ?? null;
+    }
+  });
+  return [selected, ...ordered.filter((provider) => provider.id !== selected.id)];
+}
+
 export async function resolveImageModelProvider(args: {
   modelId: string;
   aspect?: string | null;

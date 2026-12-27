@@ -17,6 +17,7 @@ import {
   listPlatformAiProvidersRelational,
   setCurrentPlatformAiProviderRelational,
   setPlatformAiProviderEnabledRelational,
+  setPlatformAiProviderPriorityRelational,
   upsertPlatformAiProviderRelational
 } from "@/lib/stores/platform-store";
 import type { PlatformAiProvider } from "@/lib/types";
@@ -263,7 +264,7 @@ export async function PUT(request: NextRequest) {
   if (body.videoNativeSpeech !== undefined && body.videoNativeSpeech !== null && typeof body.videoNativeSpeech !== "boolean") return NextResponse.json({ error: "invalid_ai_provider_native_speech" }, { status: 400 });
   if (body.priority !== undefined) {
     const priority = Number(body.priority);
-    if (!Number.isFinite(priority) || !Number.isInteger(priority) || priority < 0) {
+    if (!Number.isFinite(priority) || !Number.isInteger(priority) || priority < 0 || priority > 99) {
       return NextResponse.json({ error: "invalid_ai_provider_priority" }, { status: 400 });
     }
   }
@@ -328,7 +329,7 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy" | "set_smart_policy";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy" | "set_smart_policy" | "set_priority";
     providerId?: string;
     enabled?: boolean;
     id?: string;
@@ -339,6 +340,7 @@ export async function POST(request: NextRequest) {
     apiProtocol?: string;
     successorProviderId?: string;
     strategy?: string;
+    priority?: unknown;
   };
   try {
     if (body.action === "reveal") {
@@ -430,6 +432,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, draft });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
+    if (body.action === "set_priority") {
+      const priority = Number(body.priority);
+      if (!Number.isInteger(priority) || priority < 0 || priority > 99) {
+        return NextResponse.json({ error: "invalid_ai_provider_priority" }, { status: 400 });
+      }
+      await setPlatformAiProviderPriorityRelational({
+        providerId: body.providerId,
+        priority,
+        actor: permission.current.platformAdmin.id
+      });
+      return NextResponse.json(await payload());
+    }
     if (body.action === "replace") {
       const successorId = body.successorProviderId?.trim();
       if (!successorId) return NextResponse.json({ error: "missing_successor_provider" }, { status: 400 });

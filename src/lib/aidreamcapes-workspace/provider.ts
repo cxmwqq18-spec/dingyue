@@ -228,6 +228,7 @@ export function resolveWorkspaceChannel(args: {
     {
       durationSeconds: duration,
       policy: getCachedSmartPolicy(),
+      stats: getCachedChannelStats(),
       creditsOf: (provider) => {
         const model = provider.id ? capabilityById.get(provider.id) : undefined;
         const tier = model?.durationCredits?.[String(duration)];
@@ -235,13 +236,68 @@ export function resolveWorkspaceChannel(args: {
       }
     }
   );
-  // Smart ranks by duration-aware success/speed/price already; billing-mode
-  // preference is only a price-shaping rule for the older strategies.
-  const ordered = strategy === "smart" ? sorted : orderChannelsByBillingPreference(sorted, duration);
+  // price / speed / manual priority decide the family order directly; legacy
+  // strategies keep the billing-mode preference shaping.
+  const ordered = strategy === "smart" || strategy === "price" || strategy === "speed" || strategy === "priority"
+    ? sorted
+    : orderChannelsByBillingPreference(sorted, duration);
   const provider = ordered[0];
   if (!provider) return { reason: "workspace_video_provider_unavailable" };
   const capability = candidates.find((model) => model.id === provider.id);
   return capability ? { provider, capability } : { reason: "workspace_video_provider_unavailable" };
+}
+
+/** Ordered same-family attempts for dispatch: selected channel first, then the
+ * rest of the family in the active strategy order (price / speed / P0–P99). */
+export function resolveWorkspaceFamilyAttempts(args: {
+  providers: PlatformAiProvider[];
+  models: ModelCapability[];
+  providerId: string;
+  duration: number;
+  aspect: string;
+  resolution?: string | null;
+  requireCapability?: (model: ModelCapability) => boolean;
+}): PlatformAiProvider[] {
+  const selected = args.providers.find((provider) => provider.id === args.providerId);
+  if (!selected) return [];
+  if (!selected.groupId) return [selected];
+  const capabilityById = new Map(args.models.map((model) => [model.id, model] as const));
+  const now = Date.now();
+  const familyCandidates = args.models.filter((model) => {
+    if (!model.available) return false;
+    const provider = args.providers.find((item) => item.id === model.id);
+    if (!provider || provider.groupId !== selected.groupId) return false;
+    if (provider.id !== selected.id && (provider.healthState === "down" || provider.healthState === "degraded")) {
+      const until = provider.cooldownUntil ? new Date(provider.cooldownUntil).getTime() : Number.POSITIVE_INFINITY;
+      if (!Number.isFinite(until) || until > now) return false;
+    }
+    if (args.requireCapability && !args.requireCapability(model)) return false;
+    if (!model.aspects.includes(args.aspect as VideoAspect)) return false;
+    if (!modelSupportsDurationSeconds(model, args.duration)) return false;
+    if (args.resolution && !model.resolutions.includes(args.resolution)) return false;
+    return true;
+  });
+  if (!familyCandidates.length) return [selected];
+  const candidateIds = new Set(familyCandidates.map((model) => model.id));
+  const strategy = getCachedProviderSelectionStrategy();
+  const sorted = sortProvidersForSelection(
+    args.providers.filter((provider) => candidateIds.has(provider.id)),
+    strategy,
+    {
+      durationSeconds: args.duration,
+      policy: getCachedSmartPolicy(),
+      stats: getCachedChannelStats(),
+      creditsOf: (provider) => {
+        const model = provider.id ? capabilityById.get(provider.id) : undefined;
+        const tier = model?.durationCredits?.[String(args.duration)];
+        return typeof tier === "number" ? tier : provider.priceCredits;
+      }
+    }
+  );
+  const ordered = strategy === "smart" || strategy === "price" || strategy === "speed" || strategy === "priority"
+    ? sorted
+    : orderChannelsByBillingPreference(sorted, args.duration);
+  return [selected, ...ordered.filter((provider) => provider.id !== selected.id)];
 }
 
 /**
@@ -337,6 +393,7 @@ async function aidreamcapesModelFamilies(
     // stability-first, switched by AI_PROVIDER_SELECTION_STRATEGY.
     const channels = sortProvidersForSelection(providers.filter((provider) => provider.groupId === group.id), strategy, {
       policy: smartPolicy,
+      stats: getCachedChannelStats(),
       creditsOf: (provider) => {
         const model = models.find((candidate) => candidate.id === provider.id);
         const tiers = model?.durationCredits ? Object.values(model.durationCredits) : [];
@@ -828,6 +885,24 @@ export async function submitShotGeneration(args: {
     audioInputCount: audioAssetIds.length
   });
   if (args.expectedCredits === undefined || args.expectedCredits !== billedCredits) throw new WorkspaceError("workspace_price_quote_changed", 409);
+  // Ordered same-family channels for worker fallback (price / speed / P0-P99).
+  const familyAttempts = resolveWorkspaceFamilyAttempts({
+    providers,
+    models: modelCapabilities,
+    providerId: provider.id,
+    duration: args.input.options.duration,
+    aspect: args.input.options.aspect,
+    resolution: args.input.options.resolution ?? null,
+    requireCapability: sceneSchema(sceneId).needsActor
+      ? (model) => model.nativeSpeech && model.audioReference && model.referenceImageMax > 0
+      : undefined
+  });
+  const providerSelection = {
+    mode: "fixed_provider" as const,
+    providerId: provider.id,
+    fallbackEnabled: familyAttempts.length > 1,
+    providerIds: familyAttempts.map((item) => item.id)
+  };
   const created = await submitGenerationJob({ siteId: args.siteId, customerId: args.customerId, aiAppSlug: args.aiAppSlug,
     entryPoint: "customer_workspace", authContext: { kind: "customer", actorId: args.customerId }, baseUrls: args.baseUrls, idempotencyKey: args.idempotencyKey,
     skipWorkerDispatch: true, includeWorkerPayload: true, reserveFromTaskHold: args.holdTaskId ? { taskId: args.holdTaskId } : undefined, firstVideoTrial,
@@ -838,7 +913,7 @@ export async function submitShotGeneration(args: {
       // Billing must resolve the exact provider the shot was quoted on — the
       // modelType override alone re-resolves by priority and can land on a
       // different row with a different rate card (quote/charge mismatch 409).
-      providerSelection: { mode: "fixed_provider", providerId: provider.id, fallbackEnabled: false },
+      providerSelection,
       fields: { videoThemeId: theme.id, promptNote: prompt, durationSeconds: providerDuration, aspectRatio: args.input.options.aspect, resolution, modelOverride: provider.modelType, videoModelFamily: modelFamily },
       workspace: { taskId: args.taskId, shotId: args.shot.shotId, plannedDuration: args.shot.duration, providerDuration, providerId: provider.id,
         // The job's own duration normalizer must pass this exact length through
@@ -850,7 +925,7 @@ export async function submitShotGeneration(args: {
     await settleGenerationJobRelational({ siteId: args.siteId, jobId: created.job.id, requestId: `req_${created.job.id}`, status: "failed", error: "workspace_price_quote_changed" });
     throw new WorkspaceError("workspace_price_quote_changed", 409);
   }
-  const requestJson: Record<string, unknown> = { ...created.job.requestJson, prompt: { rendered: prompt }, providerSelection: { mode: "fixed_provider", providerId: provider.id, fallbackEnabled: false } };
+  const requestJson: Record<string, unknown> = { ...created.job.requestJson, prompt: { rendered: prompt }, providerSelection };
   const dispatched = await dispatchWorkspaceJob({ siteId: args.siteId, customerId: args.customerId, job: created.job, siteAiApp: created.siteAiApp,
     baseUrls: args.baseUrls, requestJson, failureCode: "workspace_worker_dispatch_failed" });
   return { ...created, ...dispatched, ok: true };

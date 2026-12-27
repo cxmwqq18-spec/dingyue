@@ -6,7 +6,7 @@
  * channel a customer sees is the channel that is quoted and charged.
  */
 
-export type ProviderSelectionStrategy = "priority" | "price" | "stability" | "smart";
+export type ProviderSelectionStrategy = "priority" | "price" | "speed" | "stability" | "smart";
 
 export const CHANNEL_DURATION_BANDS = ["le6", "7to15", "gt15", "all"] as const;
 export type ChannelDurationBand = (typeof CHANNEL_DURATION_BANDS)[number];

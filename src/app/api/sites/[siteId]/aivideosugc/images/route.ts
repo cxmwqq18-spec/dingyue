@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { publicUrlForRequest } from "@/lib/session";
 import { resolveWorkerBaseUrls } from "@/lib/worker";
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
+import { resolveImageFamilyAttempts } from "@/lib/aidreamcapes-workspace/image-models";
+import { listPlatformAiProvidersRelational } from "@/lib/stores/platform-store";
 import { dispatchWorkspaceJob } from "@/lib/aidreamcapes-workspace/dispatch";
 import { workspaceAssetHasMedia } from "@/lib/aidreamcapes-workspace/asset-contracts";
 import { listTwinImageResult } from "@/lib/aidreamcapes-workspace/twin-images";
@@ -56,10 +58,22 @@ export async function POST(request: NextRequest, { params }: Context) {
       Object.values(task.input.images).flat().map((url) => assetIdForReference({ siteId, customerId, url }))
     );
     const baseUrls = resolveWorkerBaseUrls(publicUrlForRequest(request, "/").origin);
-    // The quoted channel is the channel that runs the image: job creation prices
-    // it, and the dispatch payload pins the same provider so the worker cannot
-    // resolve a different one by priority.
-    const providerSelection = { mode: "fixed_provider" as const, providerId: pricing.providerId, fallbackEnabled: false };
+    // The quoted channel runs first; if it fails before success, the worker
+    // walks the rest of the same model family in the active order.
+    const imageProviders = await listPlatformAiProvidersRelational({ providerType: "image" });
+    const familyAttempts = resolveImageFamilyAttempts({
+      providers: imageProviders,
+      providerId: pricing.providerId ?? "",
+      aspect: task.input.options.aspect,
+      resolution: task.input.options.resolution ?? null,
+      quality: task.input.options.quality ?? null
+    });
+    const providerSelection = {
+      mode: "fixed_provider" as const,
+      providerId: pricing.providerId,
+      fallbackEnabled: familyAttempts.length > 1,
+      providerIds: familyAttempts.map((provider) => provider.id)
+    };
     const result = await submitGenerationJob({ siteId, customerId, aiAppSlug: "image_generator", entryPoint: "customer_workspace", authContext: { kind: "customer", actorId: customerId },
       idempotencyKey: `ugc-image:${key}`, baseUrls, skipWorkerDispatch: true, includeWorkerPayload: true,
       params: { assetIds, ...(task.input.options.resolution ? { resolution: task.input.options.resolution } : {}), ...(task.input.options.quality ? { quality: task.input.options.quality } : {}), fields: { userDirection: task.input.fields.detail, aspectRatio: task.input.options.aspect, ...(task.input.options.resolution ? { resolution: task.input.options.resolution } : {}), ...(task.input.options.quality ? { quality: task.input.options.quality } : {}) }, providerSelection, workspace: { kind: "image", expectedCredits, ...(task.input.modelId ? { modelId: task.input.modelId } : {}), ...(task.input.options.resolution ? { resolution: task.input.options.resolution } : {}), ...(task.input.options.quality ? { quality: task.input.options.quality } : {}), ...(priceAppSlug ? { priceApp: priceAppSlug } : {}) } } });

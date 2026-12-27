@@ -2027,6 +2027,34 @@ export async function setPlatformAiProviderEnabledRelational(params: {
   return toPlatformAiProvider(provider);
 }
 
+export async function setPlatformAiProviderPriorityRelational(params: {
+  providerId: string;
+  priority: number;
+  actor?: string;
+}): Promise<PlatformAiProvider> {
+  if (!Number.isInteger(params.priority) || params.priority < 0 || params.priority > 99) {
+    throw new RelationalStoreError("invalid_ai_provider_priority", 400);
+  }
+  const provider = await prisma.$transaction(async (tx) => {
+    const existing = await tx.platformAiProvider.findUnique({ where: { id: params.providerId } });
+    if (!existing) throw new RelationalStoreError("ai_provider_not_found", 404);
+    return tx.platformAiProvider.update({
+      where: { id: existing.id },
+      data: { priority: params.priority, updatedBy: params.actor }
+    });
+  }, platformAiProviderTransactionOptions);
+  await addAuditLogRelational(prisma, {
+    actorType: "platform_admin",
+    actorId: params.actor ?? "platform",
+    action: "platform_ai_provider_priority_updated",
+    targetType: "platform_ai_provider",
+    targetId: provider.id,
+    metadata: { label: provider.label, modelType: provider.modelType, providerType: provider.providerType, priority: provider.priority }
+  });
+  clearPlatformReadCache();
+  return toPlatformAiProvider(provider);
+}
+
 export async function deletePlatformAiProviderRelational(params: {
   providerId: string;
   actor?: string;

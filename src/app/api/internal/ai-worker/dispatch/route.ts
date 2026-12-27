@@ -595,6 +595,14 @@ function orderedImageProviders(payload: WorkerPayload): WorkerImageProvider[] {
   const forcedSelectedProvider = selectedProviderId
     ? imageProviders.find((provider) => provider.id === selectedProviderId)
     : undefined;
+  const explicitProviderIds = Array.isArray(selection.providerIds)
+    ? selection.providerIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+    : [];
+  if (explicitProviderIds.length > 1) {
+    const byId = new Map(imageProviders.map((provider) => [provider.id, provider]));
+    const explicitOrdered = [...new Set(explicitProviderIds)].map((id) => byId.get(id)).filter((provider): provider is WorkerImageProvider => Boolean(provider));
+    if (explicitOrdered.length) return explicitOrdered;
+  }
 
   if (selection?.mode === "fixed_provider") return forcedSelectedProvider ? [forcedSelectedProvider] : [];
   if (selection?.mode === "preferred_provider" && selection.fallbackEnabled === false && forcedSelectedProvider) return [forcedSelectedProvider];
@@ -623,16 +631,26 @@ function videoProviderSupportsCurrentRequest(provider: WorkerImageProvider, refe
 function orderedVideoProviders(payload: WorkerPayload): WorkerImageProvider[] {
   const selectedModelPreference = requestedVideoModelPreference(payload);
   const referenceAssetCount = videoFrameAssets(payload).length;
-  const videoProviders = payload.aiProviderFallback.providers.filter((provider) =>
+  const selection = recordValue(payload.providerSelection) ?? {};
+  const explicitProviderIds = Array.isArray(selection.providerIds)
+    ? selection.providerIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+    : [];
+  const allVideoProviders = payload.aiProviderFallback.providers.filter((provider) =>
     provider.id &&
     provider.enabled !== false &&
     provider.providerType !== "image" &&
     (provider.providerType === "video" || isVideoGenerationModel(provider.modelType)) &&
-    videoProviderMatchesModelPreference(provider, selectedModelPreference) &&
     videoProviderSupportsCurrentRequest(provider, referenceAssetCount)
   );
+  if (explicitProviderIds.length > 1) {
+    const byId = new Map(allVideoProviders.map((provider) => [provider.id, provider]));
+    const explicitOrdered = [...new Set(explicitProviderIds)].map((id) => byId.get(id)).filter((provider): provider is WorkerImageProvider => Boolean(provider));
+    if (explicitOrdered.length) return explicitOrdered;
+  }
+  const videoProviders = allVideoProviders.filter((provider) =>
+    videoProviderMatchesModelPreference(provider, selectedModelPreference)
+  );
   const ordered = orderSelectableAiProviderFallbackCandidates(videoProviders, payload.providerSelection);
-  const selection = recordValue(payload.providerSelection) ?? {};
   if (selection.mode === "fixed_provider" || selection.mode === "preferred_provider") return ordered;
   if (selectedModelPreference === "auto") return ordered;
   const hasAtMostOneReference = referenceAssetCount <= 1;
@@ -3951,13 +3969,15 @@ async function runLocalVideoWorker(payload: WorkerPayload, signal?: AbortSignal)
   let lastError = "";
   let lastProviderFailure: VideoProviderFailure | undefined;
   let lastProviderTiming: Record<string, string> | undefined;
+  const familySelection = recordValue(payload.providerSelection) ?? {};
+  const familyFallback = Array.isArray(familySelection.providerIds) && familySelection.providerIds.length > 1;
 
   for (const provider of providers) {
     throwIfLocalWorkerAborted(signal);
     const trace = { provider: provider.label || provider.id, attempts: 0 };
     providerTrace.push(trace);
     const failureContext = videoProviderFailureContext(provider);
-    const maxAttempts = videoProviderAttempts();
+    const maxAttempts = familyFallback ? 1 : videoProviderAttempts();
     try {
       for (const attempt of Array.from({ length: maxAttempts }, (_, attemptIndex) => attemptIndex + 1)) {
         throwIfLocalWorkerAborted(signal);
@@ -4010,6 +4030,10 @@ async function runLocalVideoWorker(payload: WorkerPayload, signal?: AbortSignal)
         ...(lastProviderFailure ? { providerFailure: lastProviderFailure } : {}),
         updatedAt: new Date().toISOString()
       }, lastProviderTiming ? { timing: lastProviderTiming } : {});
+      if (familyFallback) {
+        throwIfLocalWorkerAborted(signal);
+        continue;
+      }
       if (!shouldTryNextPaidVideoProvider(error, lastProviderTiming)) break;
     }
   }
@@ -4094,7 +4118,9 @@ async function runLocalImageWorker(payload: WorkerPayload, signal?: AbortSignal)
     } catch (error) {
       lastError = errorMessage(error);
       providerErrors.push({ provider: provider.label || provider.id, error: lastError });
-      if (isTokengoImageProvider(provider) && process.env.LOCAL_AI_WORKER_ALLOW_PAID_TOKENGO_IMAGE_FALLBACK !== "1") break;
+      const imageFamilySelection = recordValue(payload.providerSelection) ?? {};
+      const explicitImageFamily = Array.isArray(imageFamilySelection.providerIds) && imageFamilySelection.providerIds.length > 1;
+      if (!explicitImageFamily && isTokengoImageProvider(provider) && process.env.LOCAL_AI_WORKER_ALLOW_PAID_TOKENGO_IMAGE_FALLBACK !== "1") break;
     }
   }
 

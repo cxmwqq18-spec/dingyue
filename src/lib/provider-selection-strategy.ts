@@ -16,7 +16,7 @@
  * customer sees is the channel that is quoted and dispatched.
  */
 
-export type ProviderSelectionStrategy = "priority" | "price" | "stability" | "smart";
+export type ProviderSelectionStrategy = "priority" | "price" | "speed" | "stability" | "smart";
 
 import { DEFAULT_SMART_POLICY, normalizeSmartPolicy, resolveBandPoint, sortProvidersSmart, type ChannelSmartStats, type SmartPolicy } from "@/lib/ai-channel-smart-core";
 
@@ -35,7 +35,7 @@ export type RankableProvider = {
 /** Key of the PlatformSetting row that stores the admin-selected strategy. */
 export const PROVIDER_SELECTION_SETTING_KEY = "ai_provider_selection_strategy";
 
-const STRATEGIES: readonly ProviderSelectionStrategy[] = ["priority", "price", "stability", "smart"];
+const STRATEGIES: readonly ProviderSelectionStrategy[] = ["priority", "price", "speed", "stability", "smart"];
 
 export function isProviderSelectionStrategy(value: unknown): value is ProviderSelectionStrategy {
   return typeof value === "string" && (STRATEGIES as readonly string[]).includes(value);
@@ -44,7 +44,7 @@ export function isProviderSelectionStrategy(value: unknown): value is ProviderSe
 /** Env fallback, used before the database value is read. */
 export function providerSelectionStrategy(env: Record<string, string | undefined> = process.env): ProviderSelectionStrategy {
   const value = (env.AI_PROVIDER_SELECTION_STRATEGY ?? "").trim().toLowerCase();
-  return isProviderSelectionStrategy(value) ? value : "priority";
+  return isProviderSelectionStrategy(value) ? value : "price";
 }
 
 /**
@@ -92,8 +92,11 @@ function cooling(provider: RankableProvider, now = Date.now()): boolean {
   return Number.isFinite(until) ? until > now : true;
 }
 
-/** Sort key for price: unpriced channels go last, then cheapest first. */
-function priceRank(provider: RankableProvider): number {
+/** Sort key for price: exact request price first, then configured base price;
+ * unpriced channels go last. */
+function priceRank(provider: RankableProvider, context?: ProviderSortContext): number {
+  const exact = context?.creditsOf?.(provider);
+  if (typeof exact === "number" && Number.isFinite(exact) && exact > 0) return exact;
   if (!provider.priceEnabled) return Number.MAX_SAFE_INTEGER;
   const credits = Number(provider.priceCredits);
   return Number.isFinite(credits) && credits > 0 ? credits : Number.MAX_SAFE_INTEGER;
@@ -103,21 +106,62 @@ function labelOf(provider: RankableProvider): string {
   return typeof provider.label === "string" ? provider.label : "";
 }
 
+function speedPoint(provider: RankableProvider, context?: ProviderSortContext) {
+  const stats = context?.stats ?? cachedChannelStats;
+  const policy = context?.policy ?? cachedSmartPolicy;
+  const providerStats = stats[provider.id ?? ""];
+  if (!providerStats) return null;
+  const seconds = context?.durationSeconds;
+  const band = !seconds ? "all" : seconds <= 6 ? "le6" : seconds <= 15 ? "7to15" : "gt15";
+  return resolveBandPoint(providerStats, band, policy) ?? providerStats.all ?? null;
+}
+
+function speedTieBreak(left: RankableProvider, right: RankableProvider, context?: ProviderSortContext): number {
+  const preferred = Number(Boolean(right.preferred)) - Number(Boolean(left.preferred));
+  if (preferred) return preferred;
+  const defaultVariant = Number(Boolean(right.isDefaultVariant)) - Number(Boolean(left.isDefaultVariant));
+  if (defaultVariant) return defaultVariant;
+  const price = priceRank(left, context) - priceRank(right, context);
+  if (price) return price;
+  const priority = numericPriority(left.priority) - numericPriority(right.priority);
+  if (priority) return priority;
+  return labelOf(left).localeCompare(labelOf(right));
+}
+
 export function compareProvidersForSelection(
   left: RankableProvider,
   right: RankableProvider,
   strategy: ProviderSelectionStrategy = getCachedProviderSelectionStrategy(),
-  now = Date.now()
+  now = Date.now(),
+  context?: ProviderSortContext
 ): number {
   const preferred = Number(Boolean(right.preferred)) - Number(Boolean(left.preferred));
   const priority = numericPriority(left.priority) - numericPriority(right.priority);
 
   if (strategy === "price") {
-    const delta = priceRank(left) - priceRank(right);
+    const delta = priceRank(left, context) - priceRank(right, context);
     if (delta) return delta;
     if (preferred) return preferred;
     if (priority) return priority;
     return labelOf(left).localeCompare(labelOf(right));
+  }
+
+  if (strategy === "speed") {
+    const coolDelta = Number(cooling(left, now)) - Number(cooling(right, now));
+    if (coolDelta) return coolDelta;
+    const leftPoint = speedPoint(left, context);
+    const rightPoint = speedPoint(right, context);
+    const leftTested = Boolean(leftPoint && leftPoint.samples > 0);
+    const rightTested = Boolean(rightPoint && rightPoint.samples > 0);
+    if (leftTested !== rightTested) return leftTested ? -1 : 1;
+    if (leftTested && rightTested) {
+      const leftP50 = leftPoint?.p50Ms ?? Number.MAX_SAFE_INTEGER;
+      const rightP50 = rightPoint?.p50Ms ?? Number.MAX_SAFE_INTEGER;
+      if (leftP50 !== rightP50) return leftP50 - rightP50;
+      const rate = (rightPoint?.successRate ?? 0) - (leftPoint?.successRate ?? 0);
+      if (Math.abs(rate) > 1e-9) return rate;
+    }
+    return speedTieBreak(left, right, context);
   }
 
   if (strategy === "stability") {
@@ -125,16 +169,16 @@ export function compareProvidersForSelection(
     if (delta) return delta;
     if (preferred) return preferred;
     if (priority) return priority;
-    const price = priceRank(left) - priceRank(right);
+    const price = priceRank(left, context) - priceRank(right, context);
     if (price) return price;
     return labelOf(left).localeCompare(labelOf(right));
   }
 
-  // priority (default)
+  // manual priority order: P0 → P99 is authoritative; badges/labels only break ties.
+  if (priority) return priority;
   if (preferred) return preferred;
   const delta = Number(Boolean(right.isDefaultVariant)) - Number(Boolean(left.isDefaultVariant));
   if (delta) return delta;
-  if (priority) return priority;
   return labelOf(left).localeCompare(labelOf(right));
 }
 
@@ -205,5 +249,5 @@ export function sortProvidersForSelection<T extends RankableProvider>(
       creditsOf: context?.creditsOf
     });
   }
-  return [...providers].sort((left, right) => compareProvidersForSelection(left, right, strategy));
+  return [...providers].sort((left, right) => compareProvidersForSelection(left, right, strategy, Date.now(), context));
 }
