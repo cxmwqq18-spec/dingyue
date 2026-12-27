@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, FileVideo, Gift, Headphones, Home, ImageIcon, Images, Layers3, Library, Lightbulb, Loader2, LockKeyhole, Menu, MessageSquare, Moon, PanelLeftClose, PhoneCall, Play, Plus, RotateCcw, Search, Sparkles, Sun, Trash2, UnlockKeyhole, Upload, UserRound, Video, WandSparkles, X, UserPlus } from "lucide-react";
-import type { ActorAsset, ActorLook, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
+import type { ActorAsset, ActorLook, ModelCapability, RefKind, SceneField, SceneSchema, StoryboardShot, TaskInput, WorkspaceCatalog, WorkspaceModelFamily, WorkspaceTask as BaseWorkspaceTask } from "@/lib/aidreamcapes-workspace/types";
 import { actorDefaultLook, actorLooks, actorSearchText, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
@@ -71,7 +71,7 @@ import { fallbackPromptOptimizationSuggestions } from "@/lib/prompt-optimization
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
-import { modelSupportsDurationSeconds, modelSupportsWorkspaceDuration } from "@/lib/aidreamcapes-workspace/capabilities";
+import { modelSupportsDurationSeconds } from "@/lib/aidreamcapes-workspace/capabilities";
 import { subtitleOpErrorText, subtitleOpLabel } from "@/lib/aidreamcapes-workspace/subtitle-ops";
 import { WorkspaceTools, ProductVideoPage, UrlToVideoPage, BatchDraftPage, workspaceModuleIcons, type ProductImportRecord, type ProductInlineRun } from "./module-pages";
 import { useImageDraft } from "./use-image-draft";
@@ -1146,14 +1146,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const avatarModels = catalog?.models.filter((item) => item.available && item.nativeSpeech && item.audioReference && item.referenceImageMax > 0) ?? [];
   const avatarImageFieldMax = catalog?.scenes.find((item) => item.id === "presenter_showcase")?.sections.flatMap((section) => section.fields).find((field) => field.id === "productImages")?.max ?? 4;
   const avatarUserImageMax = Math.max(0, avatarImageFieldMax - 1);
-  const avatarModel = avatarModels.find((item) => item.id === avatarModelId) ?? avatarModels[0];
-  const avatarModelUnavailable = Boolean(catalog?.models.some((item) => item.available) && !avatarModels.length);
-  const avatarAspects = avatarModel?.aspects ?? [...WORKSPACE_ASPECTS];
-  const avatarDurationRange = avatarModel?.durationMode === "range"
-    ? { min: avatarModel.minDuration, max: avatarModel.maxDuration }
+  const avatarFamilies = catalog?.familyPickerEnabled && (catalog.families?.length ?? 0)
+    ? catalog.families!.map((family) => refineAvatarModelFamily(family, avatarModels)).filter((family): family is WorkspaceModelFamily => Boolean(family))
+    : [];
+  const avatarFamilyPickerActive = avatarFamilies.length > 0;
+  const avatarSelectedFamily = avatarFamilyPickerActive
+    ? avatarFamilies.find((family) => family.channels.includes(avatarModelId)) ?? avatarFamilies[0]
     : undefined;
-  const avatarDurations = avatarModel
-    ? (catalog?.durations.filter((item) => modelSupportsWorkspaceDuration(avatarModel, item.value)).map((item) => item.value) ?? [])
+  const fallbackAvatarModel = avatarModels.find((item) => item.id === avatarModelId) ?? avatarModels[0];
+  const avatarCapabilitySource = avatarSelectedFamily ?? fallbackAvatarModel;
+  const avatarModelUnavailable = Boolean(catalog?.models.some((item) => item.available) && !avatarModels.length);
+  const avatarAspects = avatarCapabilitySource?.aspects ?? [...WORKSPACE_ASPECTS];
+  const avatarDurationRange = avatarCapabilitySource?.durationMode === "range"
+    ? { min: avatarCapabilitySource.minDuration, max: avatarCapabilitySource.maxDuration }
+    : undefined;
+  const avatarDurations = avatarCapabilitySource
+    ? (catalog?.durations.filter((item) => modelSupportsDurationSeconds(avatarCapabilitySource, item.value)).map((item) => item.value) ?? [])
     : catalog?.durations.map((item) => item.value) ?? [6, 10, 15, 30];
   const avatarDurationAvailable = Boolean(avatarDurationRange) || avatarDurations.length > 0;
   const avatarLanguageOptions = catalog?.languages.filter((language) => (avatarSelection?.voice.languages ?? [avatarSelection?.voice.language]).includes(language.value)) ?? [];
@@ -1161,8 +1169,28 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const selectedAvatarDuration = avatarDurationRange
     ? Math.min(avatarDurationRange.max, Math.max(avatarDurationRange.min, avatarDuration))
     : avatarDurations.includes(avatarDuration) ? avatarDuration : avatarDurations[0] ?? 15;
-  const avatarResolutions = avatarModel?.resolutions ?? [];
+  const avatarResolutions = avatarCapabilitySource?.resolutions ?? [];
   const selectedAvatarResolution = avatarResolutions.includes(avatarResolution) ? avatarResolution : avatarResolutions[0] ?? "";
+  const resolvedAvatarModelId = avatarFamilyPickerActive
+    ? resolveFamilyChannel(avatarModels, avatarSelectedFamily, { aspect: selectedAvatarAspect, duration: selectedAvatarDuration, resolution: selectedAvatarResolution }, avatarModelId)
+    : fallbackAvatarModel?.id;
+  const avatarModel = avatarModels.find((item) => item.id === resolvedAvatarModelId) ?? fallbackAvatarModel;
+  const avatarModelOptions = avatarFamilyPickerActive
+    ? avatarFamilies.flatMap((family) => {
+        const resolvedId = resolveFamilyChannel(avatarModels, family, { aspect: selectedAvatarAspect, duration: selectedAvatarDuration, resolution: selectedAvatarResolution }, avatarModelId);
+        if (!resolvedId) return [];
+        return [{ value: resolvedId, label: family.displayName, ...(family.subtitle ? { hint: family.subtitle } : {}) }];
+      })
+    : (() => {
+        const genericLabels = avatarModels.map((item) => displayModel(item.model));
+        const labelCounts = genericLabels.reduce((counts, label) => counts.set(label, (counts.get(label) ?? 0) + 1), new Map<string, number>());
+        return avatarModels.map((model, index) => ({
+          value: model.id,
+          label: (labelCounts.get(genericLabels[index]) ?? 0) > 1 ? model.label : genericLabels[index]
+        }));
+      })();
+  const selectedAvatarModelLabel = avatarModelOptions.find((option) => option.value === avatarModel?.id)?.label
+    ?? (avatarModel ? avatarModel.label || displayModel(avatarModel.model) : "");
   const selectedAvatarLanguage = avatarLanguageOptions.some((item) => item.value === avatarLanguage) ? avatarLanguage : avatarLanguageOptions[0]?.value ?? avatarSelection?.voice.language ?? "en";
   const operationActive = task?.operation?.state === "pending" || task?.operation?.state === "run";
   const clipsProcessing = task?.storyboard?.shots.some((shot) => shot.genStatus === "run" || shot.compositeStatus === "run");
@@ -4868,7 +4896,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                   className={styles.selectControl}
                   disabled={working || !avatarModels.length}
                   value={avatarModel?.id ?? ""}
-                  options={avatarModels.map((model) => ({ value: model.id, label: displayModel(model.model) }))}
+                  options={avatarModelOptions}
                   onChange={(value) => setAvatarModelId(value)}
                   placeholder="Unavailable"
                 /></label>
@@ -5107,7 +5135,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     {pendingAvatarSubmit && (() => {
       const quote = pendingAvatarSubmit.quote;
       const credits = quote.available && quote.credits != null ? quote.credits : undefined;
-      const options = [avatarModel?.label, `${selectedAvatarDuration}s`, selectedAvatarAspect, selectedAvatarResolution].filter(Boolean).join(" · ");
+      const options = [selectedAvatarModelLabel, `${selectedAvatarDuration}s`, selectedAvatarAspect, selectedAvatarResolution].filter(Boolean).join(" · ");
       return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) setPendingAvatarSubmit(null); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-label="Confirm video submission" style={{ maxWidth: 470 }}>
         <div className={styles.modalHeader}><h2>Confirm video submission</h2><button className={styles.iconButton} onClick={() => setPendingAvatarSubmit(null)} aria-label="Close dialog"><X size={23} /></button></div>
         <p className={styles.help} style={{ marginTop: 0 }}>{avatarSelection ? `${avatarSelection.name} · Presenter video` : "Presenter video"}</p>
@@ -5993,6 +6021,35 @@ function humanError(code?: string) {
     quote_secret_required: "Generation pricing is temporarily unavailable. Please try again shortly."
   };
   return messages[code] ?? messages[code.replace(/^workspace_/, "")] ?? (code.includes("_") ? "This request couldn't be completed with the current settings. Review your details and try again." : code);
+}
+
+/** Limit a workspace model family to the channels that are actually eligible
+ * for AI Avatar (available, on-camera speech, audio reference and image input).
+ * Capabilities shown in the avatar picker are recomputed from those channels so
+ * a hidden/incompatible sibling can never leak into the options. */
+function refineAvatarModelFamily(family: WorkspaceModelFamily, avatarModels: ReadonlyArray<ModelCapability>): WorkspaceModelFamily | null {
+  const models = family.channels
+    .map((id) => avatarModels.find((model) => model.id === id))
+    .filter((model): model is ModelCapability => Boolean(model));
+  if (!models.length) return null;
+  const union = <T,>(values: T[][]): T[] => [...new Set(values.flat())];
+  const durationValues = models.flatMap((model) => model.durationMode === "range" ? [model.minDuration, model.maxDuration] : model.durations);
+  const hasRange = models.some((model) => model.durationMode === "range");
+  return {
+    ...family,
+    available: models.some((model) => model.available),
+    durations: union(models.map((model) => model.durations)).sort((left, right) => left - right),
+    durationMode: hasRange ? "range" : "tiers",
+    minDuration: durationValues.length ? Math.min(...durationValues) : family.minDuration,
+    maxDuration: durationValues.length ? Math.max(...durationValues) : family.maxDuration,
+    aspects: union(models.map((model) => model.aspects)),
+    resolutions: union(models.map((model) => model.resolutions)),
+    nativeSpeech: models.some((model) => model.nativeSpeech),
+    referenceImageMax: Math.max(...models.map((model) => model.referenceImageMax)),
+    videoReferenceMax: Math.max(...models.map((model) => model.videoReferenceMax)),
+    audioReferenceMax: Math.max(...models.map((model) => model.audioReferenceMax)),
+    channels: models.map((model) => model.id)
+  };
 }
 
 function displayModel(model: string) {
