@@ -1,14 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Eye, EyeOff, PlugZap, Power, PowerOff, Plus, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
-import {
-  WorkbenchActionButton,
-  WorkbenchTableHeader,
-  WorkbenchTableRow,
-  WorkbenchTableShell
-} from "@/components/admin/design-workbench";
+import { Bot, ChevronDown, ChevronRight, Eye, EyeOff, PlugZap, Power, PowerOff, Plus, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   ErpCheckboxRow,
   ErpField,
@@ -873,8 +867,8 @@ function ProviderEditor({
                 <ErpField label="模型 ID" hint="优先从已同步的中转模型中选择，也可直接填写供应商要求的 model 值。"><ErpSelect onChange={(event) => update("modelType", event.target.value)} value={modelTypes.includes(form.modelType) ? form.modelType : "__custom__"}>{modelTypes.map((model) => <option key={model} value={model}>{model}</option>)}<option value="__custom__">其他模型（手动填写）</option></ErpSelect></ErpField>
                 {modelTypes.includes(form.modelType) ? null : <ErpField label="自定义模型 ID" hint="填写供应商 API 要求的 model 值，例如 grok-imagine-video-1.5。"><ErpInput autoComplete="off" onChange={(event) => update("modelType", event.target.value)} placeholder={form.providerType === "video" ? "例如：grok-imagine-video-1.5" : form.providerType === "image" ? "例如：gpt-image-2" : form.providerType === "audio" ? "填写供应商音频模型 ID" : "例如：gpt-5.5"} value={form.modelType} /></ErpField>}
                 <ErpField label="接口协议" hint="自动模式保留旧通道的域名与模型识别规则。"><ErpSelect onChange={(event) => update("apiProtocol", event.target.value as AiProviderProtocolSetting)} value={form.apiProtocol}>{protocolOptions.map(([protocol, label]) => <option key={protocol} value={protocol}>{label}</option>)}</ErpSelect></ErpField>
-                <ErpField label="所属模型组" hint="客户只会看到模型组；通道留在组内，能力与价格仍按本行生效。"><ErpSelect onChange={(event) => update("groupId", event.target.value || null)} value={form.groupId ?? ""}><option value="">未归组（客户不可见）</option>{modelGroups.filter((group) => group.providerType === form.providerType).map((group) => <option key={group.id} value={group.id}>{group.displayName}</option>)}</ErpSelect></ErpField>
-                <ErpField label="变体名" hint="仅后台可见，例如 720p / fast / bukalian；客户看到的是模型组名。"><ErpInput autoComplete="off" onChange={(event) => update("variantLabel", event.target.value)} placeholder="720p" value={form.variantLabel} /></ErpField>
+                <ErpField label="所属模型族" hint="客户只会看到模型族；通道留在组内，能力与价格仍按本行生效。"><ErpSelect onChange={(event) => update("groupId", event.target.value || null)} value={form.groupId ?? ""}><option value="">未归组（客户不可见）</option>{modelGroups.filter((group) => group.providerType === form.providerType).map((group) => <option key={group.id} value={group.id}>{group.displayName}</option>)}</ErpSelect></ErpField>
+                <ErpField label="变体名" hint="仅后台可见，例如 720p / fast / bukalian；客户看到的是模型族名。"><ErpInput autoComplete="off" onChange={(event) => update("variantLabel", event.target.value)} placeholder="720p" value={form.variantLabel} /></ErpField>
                 <ErpField label="API Base URL" hint="填写供应商的 API 根地址；适配器会负责拼接任务端点。" span="full"><ErpInput autoComplete="url" className="erp-input font-mono" onChange={(event) => update("aiUrl", event.target.value)} placeholder="https://api.example.com/v1" value={form.aiUrl} /></ErpField>
                 <ErpField label="API Key" hint={mode === "edit" ? "留空保留已保存的密钥；可通过显示按钮读取当前密钥。" : "密钥仅保存于服务端，列表只显示掩码。"} span="full">
                   <div className="flex gap-2"><ErpInput autoComplete="new-password" className="erp-input min-w-0 flex-1 font-mono" onChange={(event) => update("apiKey", event.target.value)} placeholder={mode === "edit" ? "留空保留当前 key" : "粘贴供应商 API Key"} type={keyVisible ? "text" : "password"} value={form.apiKey} /><button aria-label={keyVisible ? "隐藏 API Key" : "显示 API Key"} className="admin_btn inline-flex h-[38px] shrink-0 items-center gap-1 px-3" disabled={revealingKey || saving} onClick={onReveal} type="button">{keyVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{revealingKey ? "读取中" : keyVisible ? "隐藏" : "显示"}</button></div>
@@ -1059,7 +1053,7 @@ function ProviderEditor({
                 <ErpField label="调用优先级" hint="数字越小越先调用；同类型通道按此值 fallback。"><ErpInput min={0} onChange={(event) => update("priority", normalizeProviderPriority(event.target.value))} type="number" value={form.priority} /></ErpField>
                 <ErpField label="通道状态" hint="禁用后保留配置，但不会派发给后续新任务。"><ErpSelect onChange={(event) => { const enabled = event.target.value === "enabled"; update("enabled", enabled); if (!enabled) update("makeCurrent", false); }} value={form.enabled ? "enabled" : "disabled"}><option value="enabled">{form.providerType === "audio" ? "启用配置" : "启用，加入生成队列"}</option><option value="disabled">禁用，保留配置</option></ErpSelect></ErpField>
               </ErpFormGrid>
-              <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型组的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.familyOverride} label="锁定归组（按规则重新归组时不移动本通道）" onChange={(value) => update("familyOverride", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
+              <div className="mt-4 grid gap-2"><ErpCheckboxRow checked={form.isDefaultVariant} label="设为该模型族的默认通道（同规格并列时优先）" onChange={(value) => update("isDefaultVariant", value)} /><ErpCheckboxRow checked={form.familyOverride} label="锁定归组（按规则重新归组时不移动本通道）" onChange={(value) => update("familyOverride", value)} /><ErpCheckboxRow checked={form.makeCurrent} label="保存后设为该类型优先供应商" onChange={(value) => setForm((current) => current ? { ...current, makeCurrent: value, enabled: value || current.enabled, priority: value ? 0 : current.priority } : current)} /></div>
             </section>
           </div>
         </div>
@@ -1075,6 +1069,83 @@ function ProviderEditor({
   );
 }
 
+type ProviderRowActions = {
+  onEdit: () => void;
+  onProbe: () => void;
+  onMakeCurrent: () => void;
+  onToggleEnabled: () => void;
+  onReplace?: () => void;
+  onDelete: () => void;
+};
+
+/** Compact channel summary row: decision info stays visible, technical details
+ * and secondary actions stay one click away. Used by both the all-channels view
+ * and the inline family expansion so the two views behave identically. */
+function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting }: {
+  provider: AiProviderRow;
+  actions: ProviderRowActions;
+  deleteDisabled: boolean;
+  deleting: boolean;
+}) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const closeMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const details = event.currentTarget.closest("details");
+    if (details) details.removeAttribute("open");
+  };
+  const menuButtonClass = "w-full rounded-md px-2.5 py-1.5 text-left text-[12px] text-[#344054] transition hover:bg-[#f5f7fb] disabled:cursor-not-allowed disabled:opacity-45";
+  const samples = provider.channelStats?.all?.samples ?? 0;
+  return <div className="border-b border-[#edf1f6] bg-white transition last:border-b-0 hover:bg-[#fbfcfe]">
+    <div className="grid gap-2 px-4 py-2.5 md:grid-cols-[minmax(220px,1.5fr)_minmax(115px,.55fr)_minmax(150px,.75fr)_minmax(120px,.6fr)_auto] md:items-center">
+      <button aria-expanded={detailsOpen} className="flex min-w-0 items-center gap-1.5 text-left" onClick={() => setDetailsOpen((current) => !current)} type="button">
+        {detailsOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-[#98a2b3]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[#98a2b3]" aria-hidden="true" />}
+        <span className="min-w-0">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="truncate text-[13.5px] font-semibold text-[#18212f]">{provider.label}</span>
+            {provider.variantLabel ? <span className="rounded-full border border-[#e5eaf1] bg-[#f8fafc] px-2 py-0.5 text-[10px] font-medium text-[#667085]">{provider.variantLabel}</span> : null}
+            {provider.isDefaultVariant ? <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">默认</span> : null}
+          </span>
+          {provider.modelType && provider.modelType !== provider.label ? <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[#98a2b3]">{provider.modelType}</span> : null}
+        </span>
+      </button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} />
+        <span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} />
+        {provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}
+        <StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />
+        {provider.status.configured ? null : <StatusPill label="配置缺失" tone="warn" />}
+        {provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}
+      </div>
+      <div className="text-[11.5px] leading-4 text-[#667085]">{providerPriceText(provider)}</div>
+      <div className="flex items-center justify-end gap-2">
+        <button className="admin_btn inline-flex h-[30px] items-center px-3 text-[12px]" onClick={actions.onEdit} type="button">编辑配置</button>
+        <details className="relative">
+          <summary className="admin_btn inline-flex h-[30px] cursor-pointer list-none items-center gap-1 px-2.5 text-[12px] [&::-webkit-details-marker]:hidden">更多<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></summary>
+          <div className="absolute right-0 z-30 mt-1 grid w-[156px] gap-0.5 rounded-lg border border-[#e5eaf1] bg-white p-1.5 shadow-[0_16px_34px_-18px_rgba(15,23,42,0.45)]">
+            <button className={menuButtonClass} onClick={(event) => { closeMenu(event); actions.onProbe(); }} type="button">检测</button>
+            <button className={menuButtonClass} disabled={provider.isCurrent} onClick={(event) => { closeMenu(event); actions.onMakeCurrent(); }} type="button">设为优先</button>
+            <button className={menuButtonClass} onClick={(event) => { closeMenu(event); actions.onToggleEnabled(); }} type="button">{provider.enabled ? "禁用" : "启用"}</button>
+            {actions.onReplace ? <button className={menuButtonClass} onClick={(event) => { closeMenu(event); actions.onReplace?.(); }} type="button">接替</button> : null}
+            <div className="my-1 border-t border-[#edf1f6]" />
+            <button className={`${menuButtonClass} text-[#b42318]`} disabled={deleteDisabled || deleting} onClick={(event) => { closeMenu(event); actions.onDelete(); }} type="button">{deleting ? "删除中…" : "删除"}</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    {detailsOpen ? <div className="grid gap-3 border-t border-[#edf1f6] bg-[#fafbfd] px-4 py-3 text-[11.5px] leading-5 text-[#475467] md:grid-cols-2 xl:grid-cols-3">
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">模型 ID</span><span className="break-all font-mono text-[11px]">{provider.modelType || "未填写"}</span></div>
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">API Base URL</span><span className="break-all font-mono text-[11px]">{provider.aiUrl || "未配置"}</span></div>
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">协议与能力</span><span>{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</span></div>
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">API Key</span><span className="font-mono text-[10.5px]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "未配置"}</span></div>
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">近 7 天调用</span><span>{samples ? `${Math.round((provider.channelStats?.all?.successRate ?? 0) * 100)}%（${samples} 单）${provider.channelStats?.all?.p50Ms ? ` · P50 ${Math.round(provider.channelStats.all.p50Ms / 1000)}s` : ""}${provider.channelStats?.all?.fallbackIn ? ` · 兜底 ${provider.channelStats.all.fallbackIn}` : ""}` : "暂无样本"}</span></div>
+      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">上游同步</span><span>{provider.upstreamPricingSyncedAt ? new Date(provider.upstreamPricingSyncedAt).toLocaleString("zh-CN", { hour12: false }) : "未同步计费信息"}</span></div>
+      {provider.billingExpr ? <div className="min-w-0 md:col-span-2 xl:col-span-3"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">上游计费公式</span><div className="mt-1 flex flex-wrap items-start gap-1.5"><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">{billingModeLabel(provider.billingMode)}</span><code className="min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-[#e5eaf1] bg-white px-2 py-1 font-mono text-[10px] leading-4 text-[#667085]">{provider.billingExpr}</code></div></div> : null}
+    </div> : null}
+  </div>;
+}
+
 export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiProviderPayload }) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -1084,6 +1155,12 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [viewMode, setViewMode] = useState<"families" | "all">("families");
   /** 同步不会删除通道：上游下线的通道留作停用行，默认折叠起来避免列表看起来"没同步"。 */
   const [showUpstreamRemoved, setShowUpstreamRemoved] = useState(false);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [expandedFamilyKeys, setExpandedFamilyKeys] = useState<Set<string>>(new Set());
+  const [listPage, setListPage] = useState(1);
+  const [listPageSize, setListPageSize] = useState(20);
+  const [urlHydrated, setUrlHydrated] = useState(false);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
   const [groups, setGroups] = useState<ModelGroupRow[]>([]);
   const [ungroupedProviders, setUngroupedProviders] = useState<NonNullable<ModelGroupsPayload["ungrouped"]>>([]);
   const [replaceFor, setReplaceFor] = useState<AiProviderRow | null>(null);
@@ -1132,11 +1209,16 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     }).sort((left, right) => left.sortOrder - right.sortOrder || left.displayName.localeCompare(right.displayName));
   }, [groups, query, status.providers, typeFilter]);
 
-  // 筛选与分页分开：先过滤再切片，默认 10 条/页，可切换每页条数；换筛选条件回到第 1 页。
-  const listResetKey = `${query}|${typeFilter}|${viewMode}|${showUpstreamRemoved ? "1" : "0"}`;
-  const channelPager = usePlatformListPagination(filtered, listResetKey);
-  const groupPager = usePlatformListPagination(visibleGroups, listResetKey);
-  const familyPager = usePlatformListPagination(families, listResetKey);
+  // 网关主列表统一分页：默认 20 条/页；状态同步到 URL，模块往返后仍保持。
+  const pagedFamilySource = groups.length ? visibleGroups : families;
+  const listTotal = viewMode === "families" ? (groupsLoaded ? pagedFamilySource.length : 0) : filtered.length;
+  const listPageCount = Math.max(1, Math.ceil(listTotal / Math.max(listPageSize, 1)));
+  const safeListPage = Math.min(Math.max(1, listPage), listPageCount);
+  const pageStart = (safeListPage - 1) * listPageSize;
+  const pageEnd = pageStart + listPageSize;
+  const pagedGroups = visibleGroups.slice(pageStart, pageEnd);
+  const pagedFamilies = families.slice(pageStart, pageEnd);
+  const pagedChannels = filtered.slice(pageStart, pageEnd);
   const channelEventPager = usePlatformListPagination(channelEvents, `${channelEvents.length}`);
   const replaceCandidates = useMemo(
     () => replaceFor
@@ -1216,6 +1298,8 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       }
     } catch {
       // 读取失败时保留上一次结果；分组只是展示层，不影响通道配置。
+    } finally {
+      setGroupsLoaded(true);
     }
   }
 
@@ -1237,6 +1321,52 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   }, []);
 
   useEffect(() => { void loadGroups(); }, []);
+
+  // URL 状态：类型/视图/搜索/分页/已下线开关写入 gw_* 参数，刷新或模块往返后恢复。
+  useEffect(() => {
+    const applyUrlState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const typeParam = params.get("gw_type") ?? "";
+      const viewParam = params.get("gw_view");
+      const pageParam = Number(params.get("gw_page"));
+      const sizeParam = Number(params.get("gw_size"));
+      setQuery(params.get("gw_q") ?? "");
+      setTypeFilter((platformAiProviderTypes as readonly string[]).includes(typeParam) ? (typeParam as PlatformAiProviderType) : "all");
+      setViewMode(viewParam === "all" ? "all" : "families");
+      setShowUpstreamRemoved(params.get("gw_removed") === "1");
+      setListPage(Number.isFinite(pageParam) && pageParam >= 1 ? Math.trunc(pageParam) : 1);
+      setListPageSize([10, 20, 50, 100].includes(sizeParam) ? sizeParam : 20);
+    };
+    applyUrlState();
+    setUrlHydrated(true);
+    const onPopState = () => applyUrlState();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (!urlHydrated) return;
+    const params = new URLSearchParams(window.location.search);
+    const setOrDelete = (key: string, value: string, defaultValue: string) => {
+      if (!value || value === defaultValue) params.delete(key);
+      else params.set(key, value);
+    };
+    setOrDelete("gw_type", typeFilter === "all" ? "" : typeFilter, "");
+    setOrDelete("gw_view", viewMode === "families" ? "" : viewMode, "");
+    setOrDelete("gw_q", query.trim(), "");
+    setOrDelete("gw_removed", showUpstreamRemoved ? "1" : "", "");
+    setOrDelete("gw_page", listPage > 1 ? String(listPage) : "", "");
+    setOrDelete("gw_size", listPageSize !== 20 ? String(listPageSize) : "", "");
+    const queryString = params.toString();
+    const next = `${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(window.history.state, "", next);
+  }, [urlHydrated, query, typeFilter, viewMode, showUpstreamRemoved, listPage, listPageSize]);
+
+  useEffect(() => {
+    if (!urlHydrated) return;
+    if ((viewMode === "all" || groupsLoaded) && listPage > listPageCount) setListPage(listPageCount);
+  }, [urlHydrated, viewMode, groupsLoaded, listPage, listPageCount]);
 
   async function applyStandardPrices() {
     if (!window.confirm("为所有未定价的已启用视频通道套用标准价（15 秒 = 20 积分，30 秒 = 40 积分）？")) return;
@@ -1262,7 +1392,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       setUngroupedProviders(result.ungrouped ?? []);
       const fresh = await request("/api/platform/ai-providers", {});
       setStatus(fresh);
-      setGroupMessage(`归组完成：新建 ${result.createdGroups ?? 0} 个模型组，归入 ${result.assignedChannels ?? 0} 条通道${result.skippedLocked ? `，跳过 ${result.skippedLocked} 条人工锁定` : ""}。`);
+      setGroupMessage(`归组完成：新建 ${result.createdGroups ?? 0} 个模型族，归入 ${result.assignedChannels ?? 0} 条通道${result.skippedLocked ? `，跳过 ${result.skippedLocked} 条人工锁定` : ""}。`);
     } catch (error) {
       setGroupMessage(`归组失败：${error instanceof Error ? error.message : "unknown error"}`);
     } finally {
@@ -1278,7 +1408,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
 
   async function saveGroup() {
     if (!groupEditor) return;
-    if (groupEditor.displayName.trim().length < 2) { setGroupMessage("模型组展示名至少 2 个字符。"); return; }
+    if (groupEditor.displayName.trim().length < 2) { setGroupMessage("模型族展示名至少 2 个字符。"); return; }
     setGroupBusy(true);
     try {
       const result = await request("/api/platform/ai-model-groups", {
@@ -1300,7 +1430,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       }) as ModelGroupsPayload;
       setGroups(result.groups ?? []);
       setUngroupedProviders(result.ungrouped ?? []);
-      setGroupMessage(`模型组「${groupEditor.displayName.trim()}」已保存。`);
+      setGroupMessage(`模型族「${groupEditor.displayName.trim()}」已保存。`);
       setGroupEditor(null);
     } catch (error) {
       setGroupMessage(`保存失败：${error instanceof Error ? error.message : "unknown error"}`);
@@ -1317,7 +1447,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
         body: JSON.stringify({ action: "create", id: group.id, providerType: group.providerType, key: group.key, displayName: group.displayName, enabled })
       }) as ModelGroupsPayload;
       setGroups(result.groups ?? []);
-      setGroupMessage(`模型组「${group.displayName}」已${enabled ? "启用" : "停用"}。`);
+      setGroupMessage(`模型族「${group.displayName}」已${enabled ? "启用" : "停用"}。`);
     } catch (error) {
       setGroupMessage(`${enabled ? "启用" : "停用"}失败：${error instanceof Error ? error.message : "unknown error"}`);
     } finally {
@@ -1350,7 +1480,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
         setEditorMessage("未找到该通道的最新配置，请刷新页面后再编辑。");
       }
     } catch {
-      setEditorMessage("读取最新配置失败，请刷新页面后再编辑，避免覆盖模型组与价格。");
+      setEditorMessage("读取最新配置失败，请刷新页面后再编辑，避免覆盖模型族与价格。");
     }
   }
 
@@ -1501,6 +1631,53 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const currentImageProvider = status.providers.find((provider) => provider.id === currentProviderIds.image);
   const currentVideoProvider = status.providers.find((provider) => provider.id === currentProviderIds.video);
   const counts = { all: status.providers.length, image: status.providers.filter((item) => item.providerType === "image").length, video: status.providers.filter((item) => item.providerType === "video").length, text: status.providers.filter((item) => item.providerType === "text").length, audio: status.providers.filter((item) => item.providerType === "audio").length };
+  const activeFilterChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (typeFilter !== "all") activeFilterChips.push({ key: "type", label: `类型：${platformAiProviderTypeLabel(typeFilter)}`, clear: () => { setTypeFilter("all"); setListPage(1); } });
+  if (query.trim()) activeFilterChips.push({ key: "query", label: `搜索：${query.trim()}`, clear: () => { setQuery(""); setListPage(1); } });
+  if (showUpstreamRemoved) activeFilterChips.push({ key: "removed", label: `含上游已下线${upstreamRemovedCount ? `（${upstreamRemovedCount}）` : ""}`, clear: () => { setShowUpstreamRemoved(false); setListPage(1); } });
+  const resultSummary = viewMode === "families"
+    ? !groupsLoaded
+      ? "正在加载模型族…"
+      : groups.length
+        ? `${visibleGroups.length} 个模型族 · ${filtered.length} 条匹配通道${ungroupedProviders.length ? ` · ${ungroupedProviders.length} 条未归组` : ""}`
+        : `预览 ${families.length} 个模型族${families.some((family) => !family.recognized) ? "（含未识别命名）" : ""}`
+    : `显示 ${filtered.length} / ${status.providers.length} 条通道`;
+  const strategyDescriptions: Record<"priority" | "price" | "stability" | "smart", string> = {
+    priority: "优先标记 → 默认变体 → 优先级",
+    price: "同族里最便宜的已定价通道优先",
+    stability: "先避开冷却中的通道，再按优先级",
+    smart: "近 7 天成功率优先；样本不足时回落到优先级；再比 P50 耗时与本次请求价格"
+  };
+  const toggleFamilyExpanded = (key: string) => {
+    setExpandedFamilyKeys((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const changeListPage = (page: number) => {
+    setListPage(Math.min(Math.max(1, page), listPageCount));
+    requestAnimationFrame(() => listTopRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
+  const changeListPageSize = (size: number) => {
+    setListPageSize([10, 20, 50, 100].includes(size) ? size : 20);
+    setListPage(1);
+  };
+  const clearAllFilters = () => {
+    setQuery("");
+    setTypeFilter("all");
+    setShowUpstreamRemoved(false);
+    setListPage(1);
+  };
+  const rowActionsFor = (provider: AiProviderRow): ProviderRowActions => ({
+    onEdit: () => edit(provider),
+    onProbe: () => void probeProvider(provider),
+    onMakeCurrent: () => void makeCurrent(provider.id),
+    onToggleEnabled: () => void setProviderEnabled(provider, !provider.enabled),
+    onReplace: provider.syncState === "upstream_removed" || provider.healthState === "down" ? () => setReplaceFor(provider) : undefined,
+    onDelete: () => void deleteProvider(provider)
+  });
 
   return (
     <div className="grid gap-4">
@@ -1518,32 +1695,44 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       ]} />
 
       <ErpSection description="新增和编辑使用同一套配置流程。自动协议保持旧通道识别逻辑；明确选择协议后会按该适配器提交、轮询和恢复任务。" eyebrow="AI Gateway" title="模型与供应商">
-        <div className="mb-4 flex flex-col gap-3 border-b border-[#edf1f6] pb-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{(["all", ...platformAiProviderTypes] as const).map((type) => <button aria-pressed={typeFilter === type} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${typeFilter === type ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={type} onClick={() => setTypeFilter(type)} type="button">{type === "all" ? "全部" : platformAiProviderTypeLabel(type)} <span className="ml-1 font-mono text-[10px] text-[#98a2b3]">{counts[type]}</span></button>)}</div>
-            <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{([["families", "按模型分组"], ["all", "全部通道"]] as const).map(([mode, label]) => <button aria-pressed={viewMode === mode} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${viewMode === mode ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={mode} onClick={() => setViewMode(mode)} type="button">{label}</button>)}</div>
-            <ErpCheckboxRow checked={showUpstreamRemoved} label={`包含上游已下线 (${upstreamRemovedCount})`} onChange={setShowUpstreamRemoved} />
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#98a2b3]">多渠道策略</span>
-              <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1" role="group" aria-label="多渠道选择策略">
-                {([["priority", "优先级"], ["price", "价格最低"], ["stability", "稳定性"], ["smart", "智能"] ] as const).map(([value, label]) => <button aria-pressed={selectedStrategy === value} className={`rounded-md px-2.5 py-2 text-[12px] font-medium transition disabled:opacity-60 ${selectedStrategy === value ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} disabled={strategyBusy} key={value} onClick={() => void saveSelectionStrategy(value)} title={value === "priority" ? "优先标记 → 默认变体 → 优先级" : value === "price" ? "同族里最便宜的已定价通道优先" : value === "smart" ? "近 7 天成功率优先；样本不足时回落到优先级；再比 P50 耗时与本次请求价格" : "先避开冷却中的通道，再按优先级"} type="button">{label}</button>)}
-              </div>
+        <div className="mb-4 grid gap-3 border-b border-[#edf1f6] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{(["all", ...platformAiProviderTypes] as const).map((type) => <button aria-pressed={typeFilter === type} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${typeFilter === type ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={type} onClick={() => { setTypeFilter(type); setListPage(1); }} type="button">{type === "all" ? "全部" : platformAiProviderTypeLabel(type)} <span className="ml-1 font-mono text-[10px] text-[#98a2b3]">{counts[type]}</span></button>)}</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1">{([["families", "按模型族"], ["all", "全部通道"]] as const).map(([mode, label]) => <button aria-pressed={viewMode === mode} className={`rounded-md px-3 py-2 text-[12px] font-medium transition ${viewMode === mode ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} key={mode} onClick={() => { setViewMode(mode); setListPage(1); }} type="button">{label}</button>)}</div>
+              {upstreamRemovedCount > 0 || showUpstreamRemoved ? <ErpCheckboxRow checked={showUpstreamRemoved} label={`包含上游已下线 (${upstreamRemovedCount})`} onChange={(checked) => { setShowUpstreamRemoved(checked); setListPage(1); }} /> : null}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2"><label className="relative min-w-[240px] flex-1 lg:max-w-[380px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商、模型 ID、协议或 URL" value={query} /></label><WorkbenchActionButton label="清除" onClick={() => { setQuery(""); setTypeFilter("all"); }} quiet /></div>
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <label className="relative min-w-[240px] flex-1 lg:max-w-[420px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a2b3]" /><input className="erp-input pl-9" onChange={(event) => { setQuery(event.target.value); setListPage(1); }} placeholder="搜索模型族、模型 ID、供应商或 URL" value={query} /></label>
+              {activeFilterChips.map((chip) => <button className="inline-flex h-[28px] items-center gap-1 rounded-full border border-[#d7e3f7] bg-[#f6f9ff] px-2.5 text-[11px] font-medium text-[#245bd3] transition hover:border-[#b9cff5]" key={chip.key} onClick={chip.clear} type="button"><span>{chip.label}</span><X aria-hidden="true" className="h-3 w-3" /></button>)}
+              {activeFilterChips.length ? <button className="inline-flex h-[28px] items-center px-2 text-[11px] font-medium text-[#667085] underline-offset-2 hover:text-[#18212f] hover:underline" onClick={clearAllFilters} type="button">清除全部</button> : null}
+            </div>
+            <p className="whitespace-nowrap text-[12px] leading-5 text-[#667085]">{resultSummary}</p>
+          </div>
         </div>
-        {selectedStrategy === "smart" ? <div className="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-[#dbe7ff] bg-[#f5f8ff] px-3 py-2 text-[12px] text-[#475467]">
-          <span className="font-semibold text-[#245bd3]">智能策略参数</span>
-          {([["windowDays", "统计窗口(天)", 1, 90], ["minSamples", "最小样本", 1, 500], ["priorWeight", "先验权重", 0, 500], ["latencyTolerancePct", "耗时容差(%)", 0, 100]] as const).map(([key, label, min, max]) => <label className="flex items-center gap-1.5" key={key}>{label}<input className="erp-input w-16" min={min} max={max} onChange={(event) => setSmartPolicy((current) => ({ ...current, [key]: Number(event.target.value) || 0 }))} type="number" value={smartPolicy[key]} /></label>)}
-          <button className="admin_btn inline-flex h-[30px] items-center px-3 text-[12px] disabled:opacity-55" disabled={smartBusy} onClick={() => void saveSmartPolicy()} type="button">{smartBusy ? "保存中" : "保存参数"}</button>
-        </div> : null}
+
+        <div className="mb-3 rounded-lg border border-[#e5eaf1] bg-white px-3 py-2.5">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 text-[12px] leading-5 text-[#667085]"><span className="font-semibold text-[#18212f]">多渠道策略</span><span className="ml-2">{strategyDescriptions[selectedStrategy]}</span></div>
+            <div aria-label="多渠道选择策略" className="flex shrink-0 gap-1 rounded-lg border border-[#e5eaf1] bg-[#f7f9fc] p-1" role="group">
+              {([["priority", "优先级"], ["price", "价格最低"], ["stability", "稳定性"], ["smart", "智能"] ] as const).map(([value, label]) => <button aria-pressed={selectedStrategy === value} className={`rounded-md px-2.5 py-1.5 text-[12px] font-medium transition disabled:opacity-60 ${selectedStrategy === value ? "bg-white text-[#245bd3] shadow-sm" : "text-[#667085] hover:text-[#1d2939]"}`} disabled={strategyBusy} key={value} onClick={() => void saveSelectionStrategy(value)} type="button">{label}</button>)}
+            </div>
+          </div>
+          {selectedStrategy === "smart" ? <div className="mt-2 flex flex-wrap items-end gap-3 border-t border-[#edf1f6] pt-2 text-[12px] text-[#475467]">
+            <span className="font-semibold text-[#245bd3]">智能策略参数</span>
+            {([["windowDays", "统计窗口(天)", 1, 90], ["minSamples", "最小样本", 1, 500], ["priorWeight", "先验权重", 0, 500], ["latencyTolerancePct", "耗时容差(%)", 0, 100]] as const).map(([key, label, min, max]) => <label className="flex items-center gap-1.5" key={key}>{label}<input className="erp-input w-16" max={max} min={min} onChange={(event) => setSmartPolicy((current) => ({ ...current, [key]: Number(event.target.value) || 0 }))} type="number" value={smartPolicy[key]} /></label>)}
+            <button className="admin_btn inline-flex h-[30px] items-center px-3 text-[12px] disabled:opacity-55" disabled={smartBusy} onClick={() => void saveSmartPolicy()} type="button">{smartBusy ? "保存中" : "保存参数"}</button>
+          </div> : null}
+        </div>
+
+        <div className="scroll-mt-4" ref={listTopRef}>
         {viewMode === "families" ? <div className="grid gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[12px] leading-5 text-[#667085]">{groups.length
-              ? `${visibleGroups.length} 个模型组 · ${filtered.length} 条通道${ungroupedProviders.length ? ` · ${ungroupedProviders.length} 条未归组` : ""}`
-              : `模型组尚未写入数据库（预览 ${families.length} 个族${families.some((family) => !family.recognized) ? "，含未识别命名" : ""}，客户仍看到全部通道）`}</p>
-            <div className="flex flex-wrap gap-2">
-              <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => openGroupEditor()} type="button">新建模型组</button>
+            {!groupsLoaded ? <p className="text-[12px] leading-5 text-[#667085]">正在读取模型族配置…</p> : groups.length ? <span /> : <p className="text-[12px] leading-5 text-[#667085]">{`模型族尚未写入数据库（预览 ${families.length} 个族${families.some((family) => !family.recognized) ? "，含未识别命名" : ""}，客户仍看到全部通道）`}</p>}
+            <div className="ml-auto flex flex-wrap gap-2">
+              <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => openGroupEditor()} type="button">新建模型族</button>
               <button className="input_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => void reassignGroups()} type="button">{groupBusy ? "归组中…" : "按规则重新归组"}</button>
               <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={groupBusy} onClick={() => void applyStandardPrices()} type="button">为未定价视频通道套用标准价</button>
             </div>
@@ -1566,13 +1755,18 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
               <PlatformListPager compact onPageChange={channelEventPager.setPage} onPageSizeChange={channelEventPager.setPageSize} page={channelEventPager.page} pageCount={channelEventPager.pageCount} pageSize={channelEventPager.pageSize} total={channelEventPager.total} unit="条变化" />
             </div>
           </details> : null}
-          {groups.length ? groupPager.pageItems.map((group) => {
+          {!groupsLoaded ? <div className="grid gap-2">
+            {[0, 1, 2].map((item) => <div className="animate-pulse rounded-xl border border-[#e5eaf1] bg-white px-4 py-3" key={item}><div className="h-4 w-40 rounded bg-[#eef2f6]" /><div className="mt-2 h-3 w-72 max-w-full rounded bg-[#f1f4f8]" /></div>)}
+          </div> : groups.length ? (pagedGroups.length ? pagedGroups.map((group) => {
             // 组卡片本身保留；组内的上游下线通道跟随折叠开关显示。
             const groupChannels = status.providers.filter((provider) => provider.groupId === group.id);
             const channels = showUpstreamRemoved ? groupChannels : groupChannels.filter((provider) => provider.syncState !== "upstream_removed");
             const hiddenChannels = groupChannels.length - channels.length;
-            return <article className="rounded-xl border border-[#e5eaf1] bg-white" key={group.id}>
-              <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            const expanded = expandedFamilyKeys.has(group.id);
+            const samples = channels.reduce((n, c) => n + (c.channelStats?.all?.samples ?? 0), 0);
+            const ok = channels.reduce((n, c) => n + (c.channelStats?.all?.ok ?? 0), 0);
+            return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white" key={group.id}>
+              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#f2f4f7] text-[#18212f]"><ModelLogo name={group.logo} size={18} /></span>
@@ -1582,57 +1776,57 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
                     {group.enabled && group.enabledChannels === 0 ? <StatusPill label="客户不可见：无启用通道" tone="warn" /> : null}
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${(() => { const samples = channels.reduce((n, c) => n + (c.channelStats?.all?.samples ?? 0), 0); const ok = channels.reduce((n, c) => n + (c.channelStats?.all?.ok ?? 0), 0); return samples ? `近7天成功率 ${Math.round((ok / samples) * 100)}%（${samples} 单）` : "暂无样本"; })()} · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${samples ? `近7天成功率 ${Math.round((ok / samples) * 100)}%（${samples} 单）` : "暂无样本"} · ${group.enabledChannels} 个启用 / 共 ${group.channels} 条通道`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}{hiddenChannels ? ` · 隐藏 ${hiddenChannels} 条已下线` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => openGroupEditor(group)} type="button">编辑组</button>
+                  <button aria-expanded={expanded} className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => toggleFamilyExpanded(group.id)} type="button">{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{expanded ? "收起通道" : `展开通道（${channels.length}）`}</button>
+                  <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => openGroupEditor(group)} type="button">编辑模型族</button>
                   <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setGroupEnabled(group, !group.enabled)} type="button">{group.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{group.enabled ? "停用" : "启用"}</button>
-                  <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => { setTypeFilter(group.providerType); setQuery(channels[0]?.modelType ?? group.key); setViewMode("all"); }} type="button">查看通道</button>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5 px-4 py-3">
-                {channels.length ? channels.map((channel) => <button className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${channel.enabled ? "border-[#d7e3f7] bg-[#f6f9ff] text-[#245bd3]" : "border-[#e5eaf1] bg-[#fafbfc] text-[#98a2b3]"}`} key={channel.id} onClick={() => { setQuery(channel.modelType); setViewMode("all"); }} title={`${channel.modelType} · ${channel.label}`} type="button"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${channel.enabled ? "bg-[#245bd3]" : "bg-[#cbd5e1]"}`} />{channel.variantLabel || "标准"}{channel.priceEnabled && typeof channel.priceCredits === "number" ? ` · ${channel.priceCredits} 分` : ""}{channel.isDefaultVariant ? " · 默认" : ""}</button>) : hiddenChannels ? <span className="text-[11px] text-[#98a2b3]">{`隐藏了 ${hiddenChannels} 条上游已下线通道，勾选「包含上游已下线」可查看。`}</span> : <span className="text-[11px] text-[#98a2b3]">该组还没有通道，点「全部通道」里编辑通道并选择本组。</span>}
-              </div>
+              {expanded ? <div className="border-t border-[#edf1f6] bg-[#fbfcfe]">
+                {channels.length ? <div className="divide-y divide-[#edf1f6]">{channels.map((provider) => <ProviderSummaryRow actions={rowActionsFor(provider)} deleteDisabled={status.providers.length <= 1} deleting={deletingId === provider.id} key={provider.id} provider={provider} />)}</div> : <p className="px-4 py-4 text-[12px] text-[#98a2b3]">该模型族还没有通道，点「全部通道」里编辑通道并选择所属模型族。</p>}
+                {hiddenChannels > 0 && !showUpstreamRemoved ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1f6] px-4 py-2.5 text-[11px] text-[#98a2b3]"><span>{`隐藏了 ${hiddenChannels} 条上游已下线通道`}</span><button className="font-medium text-[#245bd3] hover:underline" onClick={() => { setShowUpstreamRemoved(true); setListPage(1); }} type="button">显示已下线通道</button></div> : null}
+              </div> : null}
             </article>;
-          }) : families.length ? familyPager.pageItems.map((family) => <article className="rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
-            <div className="flex flex-col gap-2 border-b border-[#edf1f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{family.displayName}</h4>
-                  {family.vendor ? <StatusPill label={family.vendor} tone="neutral" /> : null}
-                  {family.recognized ? null : <StatusPill label="未识别" tone="warn" />}
-                  <span className="font-mono text-[10px] text-[#98a2b3]">{family.key}</span>
+          }) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>) : (pagedFamilies.length ? pagedFamilies.map((family) => {
+            const expanded = expandedFamilyKeys.has(family.key);
+            const familyProviders = family.channels.map((channel) => status.providers.find((provider) => provider.id === channel.id)).filter((provider): provider is AiProviderRow => Boolean(provider));
+            return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
+              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{family.displayName}</h4>
+                    {family.vendor ? <StatusPill label={family.vendor} tone="neutral" /> : null}
+                    {family.recognized ? null : <StatusPill label="未识别" tone="warn" />}
+                    <span className="font-mono text-[10px] text-[#98a2b3]">{family.key}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${family.enabledChannels} 个启用 / 共 ${family.totalChannels} 条通道`}{typeof family.fromCredits === "number" ? ` · 起 ${family.fromCredits} 分${family.toCredits !== family.fromCredits ? `（最高 ${family.toCredits} 分）` : ""}` : " · 未定价"}</p>
                 </div>
-                <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${family.enabledChannels} 个启用 / 共 ${family.totalChannels} 条通道`}{typeof family.fromCredits === "number" ? ` · 起 ${family.fromCredits} 分${family.toCredits !== family.fromCredits ? `（最高 ${family.toCredits} 分）` : ""}` : " · 未定价"}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button aria-expanded={expanded} className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => toggleFamilyExpanded(family.key)} type="button">{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{expanded ? "收起通道" : `展开通道（${family.channels.length}）`}</button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => { setTypeFilter((family.providerType ?? "all") as "all" | PlatformAiProviderType); setQuery(family.channels[0]?.modelType ?? family.key); setViewMode("all"); }} type="button">查看通道</button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5 px-4 py-3">
-              {family.channels.map((channel) => <button className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${channel.enabled ? "border-[#d7e3f7] bg-[#f6f9ff] text-[#245bd3]" : "border-[#e5eaf1] bg-[#fafbfc] text-[#98a2b3]"}`} key={channel.id} onClick={() => { setQuery(channel.modelType ?? family.key); setViewMode("all"); }} title={channel.modelType ?? channel.label ?? ""} type="button"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${channel.enabled ? "bg-[#245bd3]" : "bg-[#cbd5e1]"}`} />{channel.variantLabel ?? "标准"}{channel.priceEnabled && typeof channel.priceCredits === "number" ? ` · ${channel.priceCredits} 分` : ""}</button>)}
-            </div>
-          </article>) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>}
-          {groups.length
-            ? visibleGroups.length ? <PlatformListPager onPageChange={groupPager.setPage} onPageSizeChange={groupPager.setPageSize} page={groupPager.page} pageCount={groupPager.pageCount} pageSize={groupPager.pageSize} total={groupPager.total} unit="个模型组" /> : null
-            : families.length ? <PlatformListPager onPageChange={familyPager.setPage} onPageSizeChange={familyPager.setPageSize} page={familyPager.page} pageCount={familyPager.pageCount} pageSize={familyPager.pageSize} total={familyPager.total} unit="个模型族" /> : null}
+              {expanded ? <div className="border-t border-[#edf1f6] bg-[#fbfcfe]">
+                {familyProviders.length ? <div className="divide-y divide-[#edf1f6]">{familyProviders.map((provider) => <ProviderSummaryRow actions={rowActionsFor(provider)} deleteDisabled={status.providers.length <= 1} deleting={deletingId === provider.id} key={provider.id} provider={provider} />)}</div> : <div className="grid gap-1.5 px-4 py-3">{family.channels.map((channel) => <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#475467]" key={channel.id}><span className="font-mono text-[11px] text-[#667085]">{channel.modelType ?? channel.label}</span><span>{channel.variantLabel ?? "标准"}</span></div>)}</div>}
+              </div> : null}
+            </article>;
+          }) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>)}
+          {groupsLoaded && listTotal > 0 ? <PlatformListPager onPageChange={changeListPage} onPageSizeChange={changeListPageSize} page={safeListPage} pageCount={listPageCount} pageSize={listPageSize} total={listTotal} unit="个模型族" /> : null}
           {ungroupedProviders.length ? <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-[12px] font-semibold text-amber-900">{`${ungroupedProviders.length} 条通道尚未归组（客户不会看到）`}</p>
-            <p className="mt-1 text-[11px] leading-5 text-amber-800">点「按规则重新归组」，或在「全部通道」里编辑通道并选择所属模型组。未归组：{ungroupedProviders.map((provider) => provider.modelType || provider.label).join("、")}</p>
+            <p className="mt-1 text-[11px] leading-5 text-amber-800">点「按规则重新归组」，或在「全部通道」里编辑通道并选择所属模型族。未归组：{ungroupedProviders.map((provider) => provider.modelType || provider.label).join("、")}</p>
           </div> : null}
         </div> : <>
-          <WorkbenchTableShell>
-            <WorkbenchTableHeader className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" columns={["模型 / 供应商", "类型 / 优先级", "API Base URL", "状态", "操作"]} />
-            {channelPager.pageItems.length ? channelPager.pageItems.map((provider) => <WorkbenchTableRow className="md:grid-cols-[minmax(210px,0.9fr)_minmax(150px,0.6fr)_minmax(240px,1fr)_minmax(165px,0.6fr)_minmax(330px,1.2fr)]" key={provider.id}>
-            <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[#18212f]">{provider.label}</div><div className="mt-1 truncate font-mono text-[11px] text-[#667085]">{provider.modelType}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div><div className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{providerPriceText(provider)}</div>{provider.upstreamPricingSyncedAt || provider.billingExpr ? <div className="mt-1 text-[11px] leading-5"><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={provider.billingExpr ?? undefined}>{billingModeLabel(provider.billingMode)}</span>{provider.billingExpr ? <span className="ml-1.5 break-all font-mono text-[10px] text-[#98a2b3]">{provider.billingExpr}</span> : null}</div> : null}</div>
-            <div className="flex flex-wrap items-center gap-2"><StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} /><span className="font-mono text-[11px] text-[#98a2b3]">P{provider.priority}</span></div>
-            <div className="truncate font-mono text-[12px] text-[#667085]" title={provider.aiUrl}>{provider.aiUrl || "未配置"}</div>
-            <div className="flex flex-wrap gap-2"><StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} /><StatusPill label={provider.status.configured ? "已配置" : "缺失"} tone={provider.status.configured ? "good" : "warn"} /><StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />{provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}{provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}<span className="w-full truncate font-mono text-[10px] text-[#98a2b3]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "no API key"}</span>{provider.channelStats?.all?.samples ? <span className="w-full text-[10px] leading-4 text-[#8a94a6]">{`近7天 ${Math.round(provider.channelStats.all.successRate * 100)}%（${provider.channelStats.all.samples} 单）${provider.channelStats.all.p50Ms ? ` · P50 ${Math.round(provider.channelStats.all.p50Ms / 1000)}s` : ""}${provider.channelStats.all.fallbackIn ? ` · 兜底 ${provider.channelStats.all.fallbackIn}` : ""}`}</span> : null}</div>
-            <div className="flex flex-wrap gap-2"><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => edit(provider)} type="button">编辑配置</button><button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => void probeProvider(provider)} type="button">检测</button>{provider.syncState === "upstream_removed" || provider.healthState === "down" ? <button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" onClick={() => setReplaceFor(provider)} type="button">接替</button> : null}<button className="admin_btn inline-flex h-[32px] items-center px-3 text-[12px]" disabled={provider.isCurrent} onClick={() => void makeCurrent(provider.id)} type="button">设为优先</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => void setProviderEnabled(provider, !provider.enabled)} type="button">{provider.enabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}{provider.enabled ? "禁用" : "启用"}</button><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318] disabled:opacity-55" disabled={status.providers.length <= 1 || deletingId === provider.id} onClick={() => void deleteProvider(provider)} type="button"><Trash2 className="h-3.5 w-3.5" />{deletingId === provider.id ? "删除中" : "删除"}</button></div>
-          </WorkbenchTableRow>) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
-          </WorkbenchTableShell>
-          {filtered.length ? <PlatformListPager onPageChange={channelPager.setPage} onPageSizeChange={channelPager.setPageSize} page={channelPager.page} pageCount={channelPager.pageCount} pageSize={channelPager.pageSize} total={channelPager.total} unit="条通道" /> : null}
+          <div className="overflow-hidden rounded-[18px] border border-[#e6ebf2] bg-white">
+            <div className="grid gap-2 border-b border-[#edf2f7] px-4 py-2.5 text-[11px] uppercase tracking-[0.14em] text-[#98a2b3] md:grid-cols-[minmax(220px,1.5fr)_minmax(115px,.55fr)_minmax(150px,.75fr)_minmax(120px,.6fr)_auto] md:items-center">
+              <span>模型 / 通道</span><span>类型 / 优先级</span><span>状态</span><span>价格</span><span className="text-right">操作</span>
+            </div>
+            {pagedChannels.length ? pagedChannels.map((provider) => <ProviderSummaryRow actions={rowActionsFor(provider)} deleteDisabled={status.providers.length <= 1} deleting={deletingId === provider.id} key={provider.id} provider={provider} />) : <div className="px-5 py-12 text-center text-[13px] text-[#98a2b3]">没有匹配的 AI 供应商。检查筛选条件，或新增一个模型通道。</div>}
+          </div>
+          {filtered.length ? <PlatformListPager onPageChange={changeListPage} onPageSizeChange={changeListPageSize} page={safeListPage} pageCount={listPageCount} pageSize={listPageSize} total={listTotal} unit="条通道" /> : null}
         </>}
+        </div>
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
       </ErpSection>
 
@@ -1641,7 +1835,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
           <header className="border-b border-[#e8edf4] px-5 py-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway</p>
             <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">为「{replaceFor.label}」选择接替通道</h3>
-            <p className="mt-1 text-[11px] leading-5 text-[#667085]">接替通道会继承模型组、变体名与优先级；价格保持各自的设置，不会静默改价。旧通道会被停用并保留记录。</p>
+            <p className="mt-1 text-[11px] leading-5 text-[#667085]">接替通道会继承模型族、变体名与优先级；价格保持各自的设置，不会静默改价。旧通道会被停用并保留记录。</p>
           </header>
           <div className="grid gap-2 px-5 py-4">
             {replacePager.pageItems.map((provider) => <button className="flex items-center justify-between rounded-lg border border-[#e5eaf1] px-3 py-2 text-left text-[12px] hover:border-[#245bd3]" disabled={replaceBusy} key={provider.id} onClick={() => void replaceProvider(provider.id)} type="button"><span className="font-mono text-[11px] text-[#475467]">{provider.modelType}</span><span className="text-[11px] text-[#667085]">{provider.priceEnabled ? `${provider.priceCredits} 分` : "沿用主题价"} · {provider.healthState === "healthy" ? "健康" : "未验证"}</span></button>)}
@@ -1655,11 +1849,11 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       </div> : null}
 
       {groupEditor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !groupBusy) setGroupEditor(null); }}>
-        <section aria-label="模型组设置" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
+        <section aria-label="模型族设置" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
           <header className="flex items-start justify-between gap-4 border-b border-[#e8edf4] px-5 py-4">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway</p>
-              <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">{groupEditor.mode === "create" ? "新建模型组" : "编辑模型组"}</h3>
+              <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">{groupEditor.mode === "create" ? "新建模型族" : "编辑模型族"}</h3>
               <p className="mt-1 text-[11px] leading-5 text-[#667085]">客户只会看到这里的展示名；能力与价格仍按组内通道生效。</p>
             </div>
             <button aria-label="关闭" className="admin_btn inline-flex h-8 w-8 items-center justify-center p-0" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button"><X className="h-4 w-4" /></button>
@@ -1678,26 +1872,26 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             <ErpCheckboxRow checked={groupEditor.enabled} label="启用（客户可在工作台看到该模型）" onChange={(value) => setGroupEditor((current) => current ? { ...current, enabled: value } : current)} />
             {groupEditor.mode === "edit" && groupEditor.id ? <div className="flex justify-end"><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318]" disabled={groupBusy} onClick={() => void (async () => {
               if (!groupEditor.id) return;
-              if (!window.confirm(`删除模型组「${groupEditor.displayName}」？组内通道只会被解绑，不会被删除。`)) return;
+              if (!window.confirm(`删除模型族「${groupEditor.displayName}」？组内通道只会被解绑，不会被删除。`)) return;
               setGroupBusy(true);
               try {
                 const result = await request("/api/platform/ai-model-groups", { method: "DELETE", body: JSON.stringify({ id: groupEditor.id }) }) as ModelGroupsPayload;
                 setGroups(result.groups ?? []);
                 setUngroupedProviders(result.ungrouped ?? []);
-                setGroupMessage("模型组已删除，组内通道已解绑。");
+                setGroupMessage("模型族已删除，组内通道已解绑。");
                 setGroupEditor(null);
               } catch (error) {
                 setGroupMessage(`删除失败：${error instanceof Error ? error.message : "unknown error"}`);
               } finally {
                 setGroupBusy(false);
               }
-            })()} type="button"><Trash2 className="h-3.5 w-3.5" />删除模型组</button></div> : null}
+            })()} type="button"><Trash2 className="h-3.5 w-3.5" />删除模型族</button></div> : null}
           </div>
           <footer className="flex items-center justify-between gap-3 border-t border-[#e8edf4] bg-[#fbfcfe] px-5 py-3">
             <p className="text-[11px] leading-5 text-[#667085]">{groupMessage}</p>
             <div className="flex gap-2">
               <button className="admin_btn inline-flex h-[34px] items-center px-3" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button">取消</button>
-              <button className="input_btn inline-flex h-[34px] items-center gap-1 px-4" disabled={groupBusy} onClick={() => void saveGroup()} type="button"><Save className="h-3.5 w-3.5" />{groupBusy ? "保存中" : "保存模型组"}</button>
+              <button className="input_btn inline-flex h-[34px] items-center gap-1 px-4" disabled={groupBusy} onClick={() => void saveGroup()} type="button"><Save className="h-3.5 w-3.5" />{groupBusy ? "保存中" : "保存模型族"}</button>
             </div>
           </footer>
         </section>
