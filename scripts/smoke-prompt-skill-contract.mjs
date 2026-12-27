@@ -288,6 +288,45 @@ assert.equal(platformCalls.length, 1, "malformed critic JSON does not regenerate
 assert.equal(criticCalls.length, 2, "malformed critic JSON is retried once");
 assert.equal(criticRetryResult.optimizedPrompt, validPrompt.trim());
 
+// 4) Advisory scale/template observations are non-blocking; only hard
+// contradiction categories trigger repair/failure.
+platformCalls = [];
+criticCalls = [];
+globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
+  platformCalls.push(input);
+  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
+};
+globalThis.__dingyuePromptCriticTestHook = async (input) => {
+  criticCalls.push(input);
+  return {
+    text: JSON.stringify({
+      violations: [{
+        ruleId: "semantic_framing_scale_conflict",
+        severity: "high",
+        candidate: 1,
+        cut: 3,
+        evidence: "MACRO ...",
+        message: "Advisory framing-tension observation.",
+        fix: "Advisory only.",
+      }],
+    }),
+    providerId: "critic",
+    providerLabel: "Critic",
+  };
+};
+const advisoryResult = await optimizeWan30VideoPrompt({
+  sourcePrompt: baseContext.sourcePrompt,
+  videoTypeId: "ugc_review",
+  durationSeconds: 15,
+  aspectRatio: "9:16",
+  resolution: "1080p",
+  referenceImages: [],
+  skill: fullSkill,
+});
+assert.equal(platformCalls.length, 1, "advisory semantic observation must not trigger repair");
+assert.equal(criticCalls.length, 1);
+assert.equal(advisoryResult.optimizedPrompt, validPrompt.trim());
+
 delete globalThis.__dingyuePromptCriticTestHook;
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 console.log("smoke-prompt-skill-contract: all assertions passed");

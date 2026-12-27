@@ -82,6 +82,18 @@ class PromptSkillContractError extends Error {
 
 const WAN30_CRITIC_TIMEOUT_MS = 120_000;
 const WAN30_CRITIC_RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
+/** Semantic critic categories that contradict a hard physical/continuity rule.
+ * Stylistic scale/template tensions are advisory only and must not fail a
+ * prompt that deterministic skill checks already accepted. */
+const BLOCKING_SEMANTIC_RULES = new Set([
+  "semantic_physical_impossible",
+  "semantic_pov_hand_conflict",
+  "semantic_action_overload",
+  "semantic_prop_continuity",
+  "semantic_cap_lid_conflict",
+  "semantic_voiceover_mismatch",
+  "semantic_claim_ungrounded",
+]);
 
 type PromptCriticTestHook = (input: {
   messages: PlatformTextMessage[];
@@ -724,7 +736,7 @@ function semanticCriticMessages(input: Wan30PromptOptimizationInput, candidates:
   return [
     {
       role: "system",
-      content: "You are an independent semantic compliance auditor for short-form ecommerce video prompts. Audit the candidate prompt text against the supplied rubric and confirmed facts. Be strict about physical feasibility, hand count, POV semantics, prop/product continuity and ungrounded claims; do not invent aesthetic preferences. Return strict JSON only.",
+      content: "You are an independent semantic compliance auditor for short-form ecommerce video prompts. Audit the candidate prompt text against the supplied rubric and confirmed facts. Be strict about internal contradictions and physical impossibility: hand count, POV semantics, prop/product continuity, cap/lid state and ungrounded claims. Do not invent aesthetic preferences. Do not flag wording mandated by the selected skill template itself (for example the standard negative tail saying 'casual handheld framing' when every shot is explicitly static), and do not infer a framing conflict unless the same shot explicitly demands incompatible scales at once. Resolve ambiguity in favor of no violation. Return strict JSON only.",
     },
     { role: "user", content: JSON.stringify(payload) },
   ];
@@ -768,6 +780,7 @@ function parseSemanticCriticViolations(raw: string, candidateCount: number): Pro
     const fix = typeof record.fix === "string" && record.fix.trim()
       ? record.fix.replace(/\s+/g, " ").trim().slice(0, 400)
       : "Rewrite the affected shot so the action is physically possible and obeys the selected skill.";
+    if (!BLOCKING_SEMANTIC_RULES.has(ruleId)) continue;
     violations.push({
       ruleId,
       severity,
