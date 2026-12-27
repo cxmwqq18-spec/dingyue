@@ -3,7 +3,7 @@ name: higgsfield-ugc-product-local
 title: Product Showcase Video
 slug: higgsfield-ugc-product-local
 summary: Put your product front and center with a clear voiceover and a simple hands-on demo.
-version: hf-native-2026-12-26-v3
+version: hf-native-2026-12-27-v4
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -46,7 +46,7 @@ Cut 4 (11-15s) — [收束构图不同于 Cut 1]: [PRODUCT-RESULT：演示后的
 
 Static Description: [1–2 句：台面/室内环境、道具、光向与材质]。
 
-Audio: Off-screen [female | male] UGC creator voiceover, iPhone microphone audio with natural room tone, NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement: "[四句短口播，15 秒英文约 28–35 词，按四拍自然分配]" [仅用户明确要求时追加 Music: ...]。
+Audio: Off-screen [female | male] UGC creator voiceover, iPhone microphone audio with natural room tone, NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement: "[四句短口播，15 秒英文约 30–40 词，按四拍自然分配]" [仅用户明确要求时追加 Music: ...]。
 
 Facial features clear and undistorted on any auxiliary person, mouth closed throughout. Shot on iPhone, casual handheld framing, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss — authentic UGC creator phone capture, NOT editorial product photography, NOT studio shoot, NOT magazine commercial. [与 POV 匹配的相机稳定性描述]. No on-screen text, no subtitles, no captions, no watermarks. [产品一致性、手部、物理、事实及本次风险的 Avoid / No 负向约束]。
 ```
@@ -59,14 +59,7 @@ Facial features clear and undistorted on any auxiliary person, mouth closed thro
 4. **产品锁定**：按 `@img1` 等锁定可见正面、比例、配色、材质、标签布局和握持方式；不展示未给出的背面、内部结构或配件；产品始终为画面主角。
 5. **场景与动作**：从品类推导真实使用环境，放 2–3 个合理道具作氛围（不当赠品）；自然光、真实居家场景；每 Cut 写 4–10 句具体动作/力学/微动作，Cut 间末尾保留 `Hard cut to.`（Cut 4 后不加）。
 6. **模板标签**：必须保留 `Style & Mood:`、`Narrative Summary:`、`Dynamic Description:`、`Cut 1–4`、`Hard cut to.`、`Static Description:`、`Audio:` 及质量/负向尾部。
-
-### 短输入创意补全与叙事质量（强制）
-
-1. **短输入不能省掉广告结构**：用户只写产品名、品类或一句话时，必须根据品类、已确认产品信息、参考图和时长，扩展成完整产品广告；不能只读包装标签。
-2. **完整叙事弧线**：Hook 钩子（Cut 1）→ 使用处境/需求（Cut 2）→ 产品展示与演示（Cut 3）→ 可见结果/证据与收尾引导（Cut 4；长视频延伸到 Cut 5–8）。画面动作要有递进，不只是把产品摆在桌上。
-3. **画外音脚本要有用**：`Audio:` 中的画外音不能是标签罗列，要自然、口语化、有开场钩子、递进和收尾；15 秒英文约 30–40 词，30 秒约 60–75 词，长视频按比例扩展。
-4. **禁止念标签**：避免整条脚本都是 `This is... / The label says... / The bottle holds... / It is described as...`；把已确认的产品事实自然融入演示和叙事。
-5. **创意补全边界**：可以创造非欺骗性的日常场景、用户处境、情绪钩子和镜头故事；不能编造成分、规格、价格、折扣、医疗/减肥结果、保证、奖项、评价、销量或假亲历体验。没有真实体验资料时用主持人介绍口吻，但必须有完整广告叙事。
+7. **四拍叙事**：短输入也按 PRODUCT-INTRO → PRODUCT-DEMO-A → PRODUCT-DEMO-B → PRODUCT-RESULT 四拍补全完整广告弧线（Hook→使用处境/需求→演示→可见结果与收尾引导），不能逐条念包装标签；同一包装事实最多在 1–2 处口头提及。
 
 ## 四、硬纪律
 
@@ -74,7 +67,7 @@ Facial features clear and undistorted on any auxiliary person, mouth closed thro
 2. **卖点不扩大**：一个核心卖点贯穿画面和旁白；用户给“滋润”不写医学功效，给“舒适”不写适合所有人体质。
 3. **结构不输出**（内部推演不输出，但必须输出上面的原 Higgsfield 模板）：四拍检查表和规则说明留在内部；最终只包含完整模板正文，不含 Markdown `#` 标题、额外解释或生成说明。
 4. **模板固定**：保留原模板的 Style & Mood / Narrative Summary / Dynamic Description / Cut headers / Hard cut to. / Static Description / Audio / 质量与负向段。
-5. **口播与语言**：遵循平台语言规则（默认英文；用户原文明确强制其他语言时才用该语言）；15 秒英文约 28–35 词、分四个短句；用户逐字台词原样保留。
+5. **口播与语言**：遵循平台语言规则（默认英文；用户原文明确强制其他语言时才用该语言）；15 秒英文约 30–40 词、分四个短句；用户逐字台词原样保留。
 6. **风格与物理**：真实手机 UGC 质感，不用影棚/杂志大片；接触、重量、膏体/液体、布料和产品状态连续可信；无第三只手、多指、产品漂移或口型穿帮。
 
 ## 五、负向约束

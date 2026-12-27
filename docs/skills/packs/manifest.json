@@ -5,15 +5,15 @@
     {
       "slug": "higgsfield-ugc-product-local",
       "file": "higgsfield-ugc-product-local.md",
-      "version": "hf-native-2026-12-26-v3",
-      "sha256": "1c5acc49b1a78f399ae2c697c1e53934adf8dc626ee62d91dae19d19af935df6",
+      "version": "hf-native-2026-12-27-v4",
+      "sha256": "b4fc0cec2cf47f8c05deb527968c642eb82a125dd59a30985ebff22964fa8250",
       "isDefault": false
     },
     {
       "slug": "higgsfield-ugc-review-local",
       "file": "higgsfield-ugc-review-local.md",
-      "version": "hf-native-2026-12-26-v3",
-      "sha256": "3adea1873e5582e9b13669ae3dddc3d7be956ab06de66226fe044764812bc3c4",
+      "version": "hf-native-2026-12-27-v4",
+      "sha256": "5e0c87c1293e466c3ef80e318c33a06d5ebf9e473a4336d58291675bf9725fbe",
       "isDefault": false
     },
     {

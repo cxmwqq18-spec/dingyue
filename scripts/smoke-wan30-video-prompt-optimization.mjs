@@ -84,6 +84,9 @@ assert.ok(systemMessage.content.startsWith(WAN30_OPTIMIZER_SYSTEM_PREFIX), "syst
 assert.ok(systemMessage.content.includes(WAN30_PROMPT_SKILL_MD), "system 必须包含 skill 全文");
 assert.ok(systemMessage.content.includes("write optimizedPrompt in English by default"), "system 必须包含默认英文输出规则");
 assert.ok(systemMessage.content.includes("refer to uploaded images with @img1"), "system 必须包含 @imgN 参考图引用规则");
+assert.equal((systemMessage.content.match(/Treat a short sourcePrompt/g) ?? []).length, 1, "narrative quality rules must appear exactly once");
+assert.ok(!systemMessage.content.includes("The label describes"), "must not model label-recitation phrasing");
+assert.equal((systemMessage.content.match(/Return strict JSON only/g) ?? []).length, 0, "legacy single-output JSON prefix must not contradict the structured JSON rule");
 const userMessage = captured[0].messages[1];
 assert.ok(Array.isArray(userMessage.content), "带参考图时 user 必须是多模态 parts");
 assert.equal(userMessage.content.filter((part) => part.type === "image_url").length, 1);
@@ -316,7 +319,7 @@ const reviewSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ugc-review-l
 const reviewSkill = {
   slug: "higgsfield-ugc-review-local",
   title: "Product Review Video",
-  version: "hf-native-2026-12-26-v3",
+  version: "hf-native-2026-12-27-v4",
   skillMd: reviewSkillMd
 };
 const reviewInput = {
@@ -353,8 +356,9 @@ assert.ok(reviewResult.optimizedPrompt.includes("She says:"));
 assert.ok(captured[0].messages[0].content.includes("Narrative quality & creative expansion rules"), "system must instruct story expansion for short briefs");
 assert.ok(captured[0].messages[0].content.includes("short sourcePrompt"), "system must state that short briefs still need full ad structure");
 const reviewPayload = JSON.parse(captured[0].messages[1].content[0].text);
-assert.equal(reviewPayload.narrativeQuality?.expandShortBrief, true);
-assert.match(reviewPayload.narrativeQuality?.arc ?? "", /hook.*situation.*product reveal/i);
+assert.equal(reviewPayload.narrativeQuality, undefined, "narrative rules must not be duplicated in the user payload");
+assert.ok(captured[0].messages[0].content.includes("Do not repeat the same fact, label sentence or selling point"), "system must carry the anti-repetition rule");
+assert.equal((captured[0].messages[0].content.match(/Narrative quality & creative expansion rules/g) ?? []).length, 1, "narrative quality section must be unique");
 
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
   optimizedPrompt: reviewPrompt
@@ -376,6 +380,18 @@ await assert.rejects(
   () => optimizeWan30VideoPrompt(reviewInput),
   /label_recitation|unverified_claim/u,
   "a review script made mostly of label-reading sentences must be rejected"
+);
+
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  optimizedPrompt: reviewPrompt.replace(
+    'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Hard cut to.',
+    'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "Mornings can feel nonstop when you are trying to balance everything at once." Hard cut to.'
+  )
+}));
+await assert.rejects(
+  () => optimizeWan30VideoPrompt(reviewInput),
+  /repeated_sections/u,
+  "the same spoken line repeated across two cuts must be rejected"
 );
 
 

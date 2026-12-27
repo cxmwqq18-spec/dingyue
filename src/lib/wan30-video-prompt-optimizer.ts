@@ -388,6 +388,29 @@ function validateNoRepeatedSections(prompt: string): void {
     if (seenParagraphs.has(paragraph)) throw new Error("wan30_prompt_optimization_repeated_sections");
     seenParagraphs.add(paragraph);
   }
+  // Repeated dialogue/selling points: the template repeats each spoken line
+  // once inline and once in Audio, so compare only quotes inside the cut list
+  // and repeated non-quoted sentences across the whole prompt.
+  const dynamicMatch = /Dynamic Description\s*:([\s\S]*?)(?=\n\s*Static Description\s*:|$)/i.exec(prompt);
+  if (dynamicMatch) {
+    const normalized = new Map<string, number>();
+    for (const line of quotedLines(dynamicMatch[1])) {
+      const key = line.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
+      if (key.length < 12) continue;
+      const count = (normalized.get(key) ?? 0) + 1;
+      if (count > 1) throw new Error("wan30_prompt_optimization_repeated_sections");
+      normalized.set(key, count);
+    }
+  }
+  const prose = prompt
+    .replace(/"[^"\n]{2,400}"/g, " ")
+    .replace(/“[^”\n]{2,400}”/g, " ")
+    .replace(/「[^」\n]{2,400}」/g, " ");
+  const seenSentences = new Set<string>();
+  for (const sentence of prose.split(/(?<=[.!?。！？])\s*|\n+/).map((part) => part.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim()).filter((part) => part.length >= 50)) {
+    if (seenSentences.has(sentence)) throw new Error("wan30_prompt_optimization_repeated_sections");
+    seenSentences.add(sentence);
+  }
 }
 
 function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInput): string {
@@ -403,8 +426,8 @@ function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInp
   validateNoSensitiveLeak(prompt);
   validateHasNegativeConstraints(prompt);
   validateNoSectionLabels(prompt);
-  validateNoRepeatedSections(prompt);
   validateReviewNarrative(prompt, input);
+  validateNoRepeatedSections(prompt);
   return prompt;
 }
 
@@ -458,14 +481,15 @@ const WAN30_PLATFORM_OUTPUT_RULES = [
  * "do not invent anything" readings without weakening product-claim safety. */
 export const WAN30_NARRATIVE_QUALITY_RULES = [
   "",
-  "===== Narrative quality & creative expansion rules (authoritative; override conflicting guidance above) =====",
+  "===== Narrative quality & creative expansion rules (single authoritative copy) =====",
   "- Treat a short sourcePrompt as a creative brief, NOT as permission to return a thin, literal or label-reading prompt. Even when the user writes only a product name, a category or one sentence, expand it into a complete, watchable short-form ecommerce ad in the selected style using the product category, confirmed productBrief facts, references and videoType as raw material.",
-  "- Required story arc in the visual/dynamic description: (1) a concrete hook in the first 1–3 seconds that stops the scroll; (2) a relatable audience situation, everyday moment, desire or tension; (3) a natural product reveal; (4) a demonstration/proof beat grounded in confirmed product facts; (5) a clear payoff or closing orientation/CTA appropriate to the style. Make the scenes, presenter intention, camera moments and transitions specific and filmable. Never output a checklist of label text or generic 'show the product' lines.",
-  "- Dialogue quality: write natural, conversational, vivid spoken lines with a hook, narrative progression and a clear close. NEVER write a label-recitation script or a chain where most lines start with 'This is...', 'The label says...', 'The front label...', 'The bottle holds...', 'The bottle is labeled...', 'It is described as...' or 'The title describes...'. At least half the speaking cuts must use natural conversational audience framing (a question, everyday tension, a surprising observation, a relatable scenario or a clean CTA) while still stating only confirmed product facts. For on-camera presenter/review styles, put each speaking Cut's exact quoted line INSIDE that Cut's Dynamic Description (for example: `She says: \"...\"`), and ALSO keep the consolidated script under `Audio:`. Never write only 'she speaks the line' without the actual quote in that Cut.",
-  "- Length and pacing: fill the requested duration with purposeful beats and keep a natural short-form rhythm. For English speech, target about 2–2.5 words per spoken second (roughly 30–40 words for 15s and 60–75 words for 30s after allowing for a deliberate silent detail beat); keep every single speaking cut between roughly 1.5 and 2.8 words per second and never cram a long sentence into a 2-second closing cut. A silent detail beat is allowed once if it lasts 1–2 seconds (never 4 seconds of dead air); if a silent beat runs longer than 2 seconds, add voiceover or shorten the cut. Keep at least one small visual/detail pause in longer presenter videos; avoid dead air and do not rush unreadably.",
-  "- Structure discipline: output exactly ONE Style & Mood section, ONE Narrative Summary, ONE Dynamic Description with each Cut listed once in order, ONE Static Description, ONE Audio section (including the per-cut lines) and ONE negative-constraint block. Never repeat, splice, append multiple attempts, duplicate sections, duplicate cuts or repeat the negative list.",
+  "- Story arc: (1) a concrete hook in the first 1–3 seconds; (2) a relatable audience situation, everyday moment, desire or tension; (3) a natural product reveal; (4) a demonstration/proof beat grounded in confirmed product facts; (5) a clear payoff or closing orientation/CTA appropriate to the style. Make the scenes, presenter intention, camera moments and transitions specific and filmable; never return a checklist of label text or generic 'show the product' lines.",
+  "- Dialogue quality: write natural, conversational lines with a hook, progression and clear close. NEVER write a label-recitation script or a chain where most lines start with 'This is...', 'The label says...', 'The front label...', 'The bottle holds...', 'The bottle is labeled...', 'It is described as...' or 'The title describes...'. At least half the speaking cuts must use natural audience framing (a question, everyday tension, a surprising observation, a relatable scenario or a clean CTA) while stating only confirmed facts. Do not repeat the same fact, label sentence or selling point across multiple cuts in different words: keep packaging/label facts to at most 1–2 brief spoken mentions in the whole script, and let the remaining lines carry the scene, need, use context and CTA.",
+  "- On-camera review/presenter styles: each speaking Cut must include its exact quoted line inside Dynamic Description (for example `She says: \"...\"`) AND the consolidated script under `Audio:`; never write only 'she speaks the line' without the quote. Keep at least one short silent/detail beat (1–2 seconds; never longer than 3 seconds); 30s needs at least 5 speaking cuts, 15s at least 4.",
+  "- Length and pacing: for English speech target about 2–2.5 words per spoken second (roughly 30–40 words for 15s and 60–75 words for 30s after allowing for the silent detail beat); keep each speaking cut around 1.5–2.8 words per second and never cram a long line into a 2-second closing cut. A silent detail beat is allowed once if it lasts 1–2 seconds (never 4 seconds of dead air).",
+  "- Structure discipline: output exactly ONE Style & Mood, ONE Narrative Summary, ONE Dynamic Description with each Cut once in order, ONE Static Description, ONE Audio section (including the per-cut lines when the style uses on-camera dialogue) and ONE negative-constraint block. Never repeat, splice, append multiple attempts, duplicate sections, duplicate cuts or repeat the negative list.",
   "- Skill precedence: when the selected local skill defines its own cut count, timing, POV cadence, hand-count, action budget or template labels, follow those exact skill rules over the generic story arc above; never add extra beats or actions just to satisfy a generic stage.",
-  "- Creative expansion vs. product truth: you MAY invent non-deceptive creative framing — a relatable scene, an audience situation, an emotional hook, a presenter persona/intent, camera business and a host-style introduction — derived from the product category and confirmed facts. You MUST NOT invent product specifications, ingredients, prices, discounts, availability, clinical/medical or weight-loss outcomes, guarantees, awards, reviews, sales numbers, or fake first-person experience/results. When the user provides no personal experience, use a host/introduction framing (e.g. 'If you're looking for...', 'The label describes...', 'Here is what this product is for...') and present confirmed facts clearly while still making the story engaging through situation, pacing, visual proof and a meaningful close.",
+  "- Creative expansion vs. product truth: you MAY invent non-deceptive creative framing — a relatable scene, an audience situation, an emotional hook, a presenter persona/intent, camera business and a host-style introduction — derived from the product category and confirmed facts. You MUST NOT invent product specifications, ingredients, prices, discounts, availability, clinical/medical or weight-loss outcomes, guarantees, awards, reviews, sales numbers, or fake first-person experience/results. Without personal experience use host/introduction framing (e.g. 'If you're looking for...', 'Here's what this product is for...', 'If you're comparing options...') and keep confirmed facts clear while making the story engaging through situation, pacing, visual proof and a meaningful close.",
   "- Keep all style-specific templates, reference tokens, settings, output language, JSON/schema rules and negative constraints. For silent/visual styles apply the story arc visually; use voiceover only when the selected style allows it."
 ].join("\n");
 
@@ -549,14 +573,7 @@ function generationMessages(input: Wan30PromptOptimizationInput): PlatformTextMe
       }
     } : {}),
     requestedOutputCount: input.requestedOutputCount ?? 1,
-    narrativeQuality: {
-      expandShortBrief: true,
-      arc: "hook (first 1-3s) -> relatable situation/desire -> product reveal -> demo/proof from confirmed facts -> payoff/closing orientation",
-      dialogueRule: "Write natural conversational dialogue, never a label-reading chain; for on-camera review styles embed each speaking Cut's exact quoted line inside that Cut AND keep Audio:.",
-      silentBeatRule: "At most one short silent visual beat, 1-2 seconds; never a 4-second silent cut.",
-      suggestionsRule: "Return 2-3 plain-English, non-expert-friendly suggestions for this finished prompt's real weaknesses. Use 2-4 simple words per label; never suggest changing duration/aspect/resolution/language or adding dosage, claims, prices, shipping or offers.",
-      creativeVsFacts: "Creative scene/audience hook/presenter intent may be invented; product specs, medical/weight-loss outcomes, prices, reviews and fake personal results may not."
-    },
+
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
     ...(input.feedback ? {
       feedback: input.feedback,
@@ -594,7 +611,7 @@ function repairReasonRule(reason: string): string {
     return " Rewrite the spoken script so it is NOT label recitation: at least half the speaking cuts must use natural conversational framing (a hook question, relatable scenario, audience tension, product reveal, proof, natural CTA); do not start most lines with 'This is', 'The label', 'The front label', 'The bottle holds', 'The bottle is labeled', 'It is described as' or 'The title describes'.";
   }
   if (reason.includes("repeated_sections")) {
-    return " Remove every duplicate section or repeated block: exactly one Style & Mood, one Narrative Summary, one Dynamic Description with each Cut once, one Static Description, one Audio section and one negative block.";
+    return " Remove every duplicate section, repeated sentence or repeated dialogue line: exactly one Style & Mood, one Narrative Summary, one Dynamic Description with each Cut once, one Static Description, one Audio section and one negative block; do not repeat the same fact, label sentence or selling point across cuts.";
   }
   if (reason.includes("pacing")) {
     return " Fix pacing: keep any silent visual beat to 1-2 seconds (never 4 seconds), keep speaking cuts around 1.5-2.8 words per second, and do not cram a long line into the 2-second closing cut.";

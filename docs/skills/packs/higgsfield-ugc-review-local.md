@@ -3,7 +3,7 @@ name: higgsfield-ugc-review-local
 title: Product Review Video
 slug: higgsfield-ugc-review-local
 summary: A creator reviews and demonstrates your product on camera in a real-life setting.
-version: hf-native-2026-12-26-v3
+version: hf-native-2026-12-27-v4
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -64,14 +64,11 @@ Facial features clear and undistorted, consistent clothing throughout. Shot on i
 5. **Cut 标记**：Cut 1→2 到 7→8 每条末尾写 `Hard cut to.`（共 7 处；Cut 8 后不加）；保留 `Style & Mood:`、`Narrative Summary:`、`Dynamic Description:`、`Static Description:`、`Audio:` 与尾部质量段。
 6. **表达**：默认自然参与感；只有用户明确要求“高能/夸张”才提高能量；未要求时禁止夸张表演。
 
-### 短输入创意补全与叙事质量（强制）
+### 口播与台词（Product Review 专属）
 
-1. **短输入不能省掉广告结构**：用户只写产品名、品类或一两句话时，必须根据商品品类、已确认产品信息、参考图和时长，把它扩展成完整可看的短视频广告；不能只把标签文字逐条读出来。
-2. **完整叙事弧线**：必须设计 Hook 钩子（Cut 1，开头 1–3 秒）→ 观众处境/需求/日常瞬间（Cut 2）→ 产品出现（Cut 3）→ 展示/证据（Cut 4–6）→ 收尾/下一步引导（Cut 7–8）。每个 Cut 的动作、镜头和情绪递进要服务这条弧线。
-3. **台词内嵌到每个 Cut**：每个开口的 Cut 必须在 `Dynamic Description` 里写出逐字台词（例如 `She says: "..."`），同时在 `Audio:` 保留完整口播脚本；不能只写 `she speaks the line` 却没有具体台词。静音/细节 Cut 可保留，但 30 秒至少要有 5 个开口 Cut，15 秒至少 4 个。
-4. **禁止念标签**：不能整条脚本都是 `This is... / The label says... / The bottle holds... / It is described as...` 的包装文字罗列。台词要有钩子、对话感、递进和收尾；同时把已确认的产品事实自然融入，不要生硬念规格。
-5. **口播量与节奏**：英文口播按每秒约 2–2.5 个词控制，15 秒约 30–40 词，30 秒约 60–75 词（扣除有意设计的静音细节节拍）；中文等语言按自然语速匹配。不要留大段无意义空白，也不要赶得听不清。
-6. **创意补全边界**：可以依据产品品类和确认事实，创造非欺骗性的日常场景、目标人群处境、情绪钩子、主持人身份/意图和镜头故事；不能编造产品成分、规格、价格、折扣、疗效、减肥/医疗结果、保证、奖项、评价、销量或假的亲历体验。没有真实体验资料时，用主持人介绍口吻（如 `If you're looking for...`、`The label describes...`、`Here is what this product is for...`），但依然要有场景、钩子和完整叙事，不能退化成读标签。
+1. **台词内嵌到每个 Cut**：每个开口的 Cut 必须在 `Dynamic Description` 里写出 `She says: "..."` 逐字台词，同时在 `Audio:` 保留完整口播脚本；不能只写 `she speaks the line` 却没有具体台词。
+2. **开口 Cut 数量**：允许保留 1 个 1–2 秒的静音细节 Cut；30 秒至少 5 个开口 Cut，15 秒至少 4 个。
+3. **逐字台词**：用户提供的引号台词按原样分配和保留，不改写、不翻译、不删改。
 
 ## 四、硬纪律
 
