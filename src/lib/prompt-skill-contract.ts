@@ -10,6 +10,7 @@
 export type PromptSkillViolation = {
   ruleId: string;
   severity: "high" | "medium";
+  candidate?: number;
   cut?: number;
   excerpt?: string;
   message: string;
@@ -92,10 +93,6 @@ function positiveMatches(text: string, pattern: RegExp): RegExpExecArray[] {
   const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
   const globalPattern = new RegExp(pattern.source, flags);
   return Array.from(text.matchAll(globalPattern)).filter((match) => !isNegatedAt(text, match.index ?? 0)) as RegExpExecArray[];
-}
-
-function hasPositiveMatch(text: string, pattern: RegExp): RegExpExecArray | undefined {
-  return positiveMatches(text, pattern)[0];
 }
 
 function excerpt(value: string, index = 0, radius = 90): string {
@@ -409,8 +406,9 @@ export function validatePromptSkillContract(prompt: string, context: PromptSkill
 export function formatSkillContractViolations(violations: PromptSkillViolation[]): string {
   const high = violations.filter((violation) => violation.severity === "high");
   return high.map((violation, index) => {
+    const candidate = violation.candidate ? ` Candidate ${violation.candidate}` : "";
     const location = violation.cut ? ` Cut ${violation.cut}` : "";
     const quote = violation.excerpt ? ` Evidence: "${violation.excerpt}".` : "";
-    return `${index + 1}. [${violation.ruleId}]${location}: ${violation.message}${quote} Fix: ${violation.fix}`;
+    return `${index + 1}. [${violation.ruleId}]${candidate}${location}: ${violation.message}${quote} Fix: ${violation.fix}`;
   }).join("\n");
 }

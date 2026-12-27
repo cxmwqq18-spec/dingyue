@@ -73,12 +73,24 @@ type ValidatedOptimizationPayload = { optimizedPrompt: string; variants?: Prompt
 
 class PromptSkillContractError extends Error {
   readonly violations: PromptSkillViolation[];
-  constructor(violations: PromptSkillViolation[]) {
-    super("wan30_prompt_optimization_skill_contract");
+  constructor(violations: PromptSkillViolation[], code = "wan30_prompt_optimization_skill_contract") {
+    super(code);
     this.name = "PromptSkillContractError";
     this.violations = violations;
   }
 }
+
+const WAN30_CRITIC_TIMEOUT_MS = 120_000;
+const WAN30_CRITIC_RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
+
+type PromptCriticTestHook = (input: {
+  messages: PlatformTextMessage[];
+  temperature: number;
+  idempotencyKey: string;
+  mockText: string;
+  timeoutMs?: number;
+  retryDelaysMs?: readonly number[];
+}) => Promise<{ text: string; providerId: string; providerLabel: string }> | { text: string; providerId: string; providerLabel: string };
 
 function sourceHash(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -653,6 +665,178 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
     }
   ];
 }
+function semanticCriticRubric(skillSlug: string): string[] {
+  const common = [
+    "semantic_physical_impossible — the described hand/finger/object action cannot be performed physically or in the available Cut time",
+    "semantic_pov_hand_conflict — camera POV contradicts visible hands/body: FIRST-PERSON-POV has only one visible hand and no own face/shoulder/hair/body as background subject; STATIC/MACRO stays frozen; no phone object visible",
+    "semantic_action_overload — a Cut packs more discrete product actions than one short beat can execute; one primary action per Cut",
+    "semantic_prop_continuity — product, cap/lid, tablet/pill, glass, packaging, tool or prop state jumps or disappears between Cuts without being accounted for",
+    "semantic_framing_scale_conflict — framing distance cannot show the required detail, or product scale/hand-relative size is unrealistic",
+    "semantic_cap_lid_conflict — a removed cap/lid is placed, retained, reattached or reappears after removal",
+    "semantic_voiceover_mismatch — spoken line is too dense for its Cut duration or does not match the visual action",
+    "semantic_claim_ungrounded — an efficacy, dosage, medical, price, discount, shipping, ranking or other claim is not grounded in the confirmed facts/source",
+    "semantic_template_mismatch — prompt contradicts the selected skill's native template, beat count or mandatory negative constraints",
+  ];
+  if (skillSlug === "higgsfield-ugc-try-on-local") {
+    common.push("semantic_tryon_continuity — Cut 1 pre-wear outfit/bag must not show the product; Cut 2 onward is wearing the product with bag gone; Cuts 4/6 are hand-free macros; no on-camera costume change");
+  } else if (skillSlug === "higgsfield-ugc-tutorial-local") {
+    common.push("semantic_tutorial_order — each Cut is one completable step in chronological order with stable step caption and continuous product state");
+  } else if (skillSlug === "higgsfield-ugc-unboxing-local") {
+    common.push("semantic_unboxing_state — Cut 1 sealed package with product hidden; Cut 2 reveal; packaging gone from Cut 3 onward; no packaging reappearing");
+  } else if (skillSlug === "higgsfield-ugc-review-local") {
+    common.push("semantic_review_truth — same fixed creator, on-camera lip-sync matches quoted lines, no fake personal experience or unconfirmed claims");
+  } else if (skillSlug === "higgsfield-ugc-website-local") {
+    common.push("semantic_website_truth — single-shot host presentation; only real uploaded screenshots may appear; no invented UI or fake screen content");
+  } else if (skillSlug === "higgsfield-brand-film-local") {
+    common.push("semantic_brand_continuity — time blocks cover the requested duration; camera, light, product state and action remain physically continuous between blocks");
+  }
+  return common;
+}
+
+function semanticCriticMessages(input: Wan30PromptOptimizationInput, candidates: Array<{ title: string; optimizedPrompt: string }>): PlatformTextMessage[] {
+  const payload = {
+    task: "Independently audit the generated video prompt candidate(s) for semantic execution violations. Do not rewrite the prompt; report only concrete, high-confidence violations that would likely cause the video model to render a wrong or physically impossible shot.",
+    skill: {
+      slug: input.skill?.slug ?? "wan30-video-prompt",
+      title: input.skill?.title ?? "Wan3.0 ecommerce video",
+    },
+    durationSeconds: input.durationSeconds,
+    aspectRatio: input.aspectRatio,
+    resolution: input.resolution.toUpperCase(),
+    referenceCount: input.referenceImages.length,
+    confirmedFacts: input.productBrief
+      ? {
+          title: input.productBrief.title,
+          description: input.productBrief.description,
+          price: input.productBrief.price,
+          variants: input.productBrief.variants,
+        }
+      : null,
+    sourcePrompt: input.sourcePrompt,
+    candidates: candidates.map((candidate, index) => ({
+      candidate: index + 1,
+      title: candidate.title,
+      optimizedPrompt: candidate.optimizedPrompt,
+    })),
+    rubric: semanticCriticRubric(input.skill?.slug ?? ""),
+    outputRule: "Return strict JSON only: {\"violations\":[{\"ruleId\":\"...\",\"severity\":\"high|medium\",\"candidate\":1,\"cut\":2,\"evidence\":\"short quote\",\"message\":\"what is violated\",\"fix\":\"specific rewrite instruction\"}]}. If no high-confidence violation exists, return {\"violations\":[]}.",
+  };
+  return [
+    {
+      role: "system",
+      content: "You are an independent semantic compliance auditor for short-form ecommerce video prompts. Audit the candidate prompt text against the supplied rubric and confirmed facts. Be strict about physical feasibility, hand count, POV semantics, prop/product continuity and ungrounded claims; do not invent aesthetic preferences. Return strict JSON only.",
+    },
+    { role: "user", content: JSON.stringify(payload) },
+  ];
+}
+
+function parseSemanticCriticViolations(raw: string, candidateCount: number): PromptSkillViolation[] {
+  let parsed: unknown;
+  const cleaned = stripMarkdownFence(raw);
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("wan30_prompt_optimization_critic_invalid");
+    try {
+      parsed = JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      throw new Error("wan30_prompt_optimization_critic_invalid");
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray((parsed as { violations?: unknown }).violations)) {
+    throw new Error("wan30_prompt_optimization_critic_invalid");
+  }
+  const violations: PromptSkillViolation[] = [];
+  for (const entry of (parsed as { violations: unknown[] }).violations.slice(0, 12)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const rawRuleId = typeof record.ruleId === "string" ? record.ruleId.trim() : "";
+    const ruleId = /^[a-z][a-z0-9_]{2,79}$/i.test(rawRuleId) ? rawRuleId : "semantic_critic_violation";
+    const rawSeverity = typeof record.severity === "string" ? record.severity.toLowerCase() : "high";
+    if (rawSeverity === "low") continue;
+    const severity = rawSeverity === "medium" ? "medium" : "high";
+    const candidateRaw = Number(record.candidate);
+    const candidate = Number.isInteger(candidateRaw)
+      ? Math.min(Math.max(candidateRaw, 1), Math.max(candidateCount, 1))
+      : undefined;
+    const cutRaw = Number(record.cut);
+    const cut = Number.isInteger(cutRaw) && cutRaw > 0 ? cutRaw : undefined;
+    const evidence = typeof record.evidence === "string" ? record.evidence.replace(/\s+/g, " ").trim().slice(0, 240) : "";
+    const message = typeof record.message === "string" ? record.message.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    const fix = typeof record.fix === "string" && record.fix.trim()
+      ? record.fix.replace(/\s+/g, " ").trim().slice(0, 400)
+      : "Rewrite the affected shot so the action is physically possible and obeys the selected skill.";
+    violations.push({
+      ruleId,
+      severity,
+      ...(candidate ? { candidate } : {}),
+      ...(cut ? { cut } : {}),
+      ...(evidence ? { excerpt: evidence } : {}),
+      message: message || `Semantic violation: ${ruleId}`,
+      fix,
+    });
+  }
+  return violations.filter((violation) => violation.severity === "high");
+}
+
+async function generatePromptCriticText(params: {
+  messages: PlatformTextMessage[];
+  temperature: number;
+  idempotencyKey: string;
+  mockText: string;
+  timeoutMs?: number;
+  retryDelaysMs?: readonly number[];
+}) {
+  const criticHook = (globalThis as typeof globalThis & { __dingyuePromptCriticTestHook?: PromptCriticTestHook }).__dingyuePromptCriticTestHook;
+  if (process.env.NODE_ENV === "test" && criticHook) return criticHook(params);
+  // Existing optimizer unit tests use the generic provider hook; they do not
+  // exercise the extra critic call unless they opt in via the dedicated hook.
+  if (process.env.NODE_ENV === "test" && (globalThis as typeof globalThis & { __dingyuePlatformTextProviderTestHook?: unknown }).__dingyuePlatformTextProviderTestHook) {
+    return { text: JSON.stringify({ violations: [] }), providerId: "hook", providerLabel: "Hook" };
+  }
+  return generatePlatformText(params);
+}
+
+async function runSemanticCritic(
+  input: Wan30PromptOptimizationInput,
+  validated: ValidatedOptimizationPayload,
+  idempotencyKey: string,
+): Promise<PromptSkillViolation[]> {
+  if (!input.skill?.slug.startsWith("higgsfield-")) return [];
+  const candidates = validated.variants?.length
+    ? validated.variants.map((variant) => ({ title: variant.title, optimizedPrompt: variant.optimizedPrompt }))
+    : [{ title: "", optimizedPrompt: validated.optimizedPrompt }];
+  const messages = semanticCriticMessages(input, candidates);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await generatePromptCriticText({
+      messages,
+      temperature: 0.1,
+      idempotencyKey: `${idempotencyKey}:critic${attempt === 0 ? "" : "2"}`,
+      mockText: JSON.stringify({ violations: [] }),
+      timeoutMs: WAN30_CRITIC_TIMEOUT_MS,
+      retryDelaysMs: WAN30_CRITIC_RETRY_DELAYS_MS,
+    });
+    try {
+      return parseSemanticCriticViolations(response.text, candidates.length);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("wan30_prompt_optimization_critic_invalid");
+}
+
+async function validateCandidateText(text: string, input: Wan30PromptOptimizationInput, criticKey: string): Promise<ValidatedOptimizationPayload> {
+  const validated = validateNormalizedPayload(parsePayload(text), input);
+  const semanticViolations = await runSemanticCritic(input, validated, criticKey);
+  if (semanticViolations.length) {
+    throw new PromptSkillContractError(semanticViolations, "wan30_prompt_optimization_semantic_review");
+  }
+  return validated;
+}
+
 async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<ValidatedOptimizationPayload> {
   let first: Awaited<ReturnType<typeof generatePlatformText>>;
   await hooks?.onPhase?.("calling_model");
@@ -673,7 +857,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
   let lastReason = "wan30_prompt_optimization_invalid_response";
   let lastViolations: PromptSkillViolation[] | undefined;
   try {
-    return validateNormalizedPayload(parsePayload(first.text), input);
+    return await validateCandidateText(first.text, input, `${idempotencyKey}:candidate1`);
   } catch (error) {
     lastReason = error instanceof Error ? error.message : lastReason;
     if (error instanceof PromptSkillContractError) lastViolations = error.violations;
@@ -693,7 +877,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     });
     await hooks?.onPhase?.("checking_result");
     try {
-      return validateNormalizedPayload(parsePayload(repaired.text), input);
+      return await validateCandidateText(repaired.text, input, `${idempotencyKey}:repair${attempt}`);
     } catch (error) {
       lastReason = error instanceof Error ? error.message : lastReason;
       lastViolations = error instanceof PromptSkillContractError ? error.violations : undefined;
