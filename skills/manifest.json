@@ -259,7 +259,7 @@
     {
       "slug": "higgsfield-ugc-product-local",
       "activeInWorkspace": true,
-      "packVersion": "hf-native-2026-12-26-v3",
+      "packVersion": "hf-native-2026-12-27-v4",
       "hasSkillMd": true,
       "hasCraftReference": true,
       "totalChars": 122323,
@@ -268,7 +268,7 @@
         {
           "path": "SKILL.md",
           "bytes": 2080,
-          "sha256": "dff94c5dd2908a1155714d01e245ffa4bcc8be4db16f58abf7f128eeea06fad7"
+          "sha256": "0189d1c8ffbd7bc7348d110a622a7efc37669a987adbdf2566b4e0bbd79d4748"
         },
         {
           "path": "references/craft.md",
@@ -280,7 +280,7 @@
     {
       "slug": "higgsfield-ugc-review-local",
       "activeInWorkspace": true,
-      "packVersion": "hf-native-2026-12-26-v3",
+      "packVersion": "hf-native-2026-12-27-v4",
       "hasSkillMd": true,
       "hasCraftReference": true,
       "totalChars": 59494,
