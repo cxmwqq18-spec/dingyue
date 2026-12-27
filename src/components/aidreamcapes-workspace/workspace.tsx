@@ -868,6 +868,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // Prompt text before an adopted optimization, so the composer can offer "Undo original".
   const [promptBeforeOptimize, setPromptBeforeOptimize] = useState<string | null>(null);
   const promptOptimizing = Boolean(promptOptimizer && (promptOptimizer.status === "submitting" || promptOptimizer.status === "polling"));
+  // Warm the AI Twin chunk after the workspace settles so opening the module
+  // does not wait for a cold dynamic-import round trip.
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void import("./twin-workbench"); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!promptOptimizing) return;
     setOptimizerClock(Date.now());

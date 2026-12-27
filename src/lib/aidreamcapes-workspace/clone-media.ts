@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createAssetUploadRelational, getCustomerAssetsRelational, getCustomerAssetRelational, readCustomerAssetFileByStorageKey, toThemeRuntimeAssetRelational } from "@/lib/stores/asset-store";
+import { toAssetUploadRelational } from "@/lib/stores/prisma-mappers";
+import { prisma } from "@/lib/prisma";
 import { customerAssetStorageKey, deleteCustomerAssetFileShared, writeCustomerAssetFileShared } from "@/lib/customer-asset-storage";
 import { AIVIDEOSUGC_SITE_ID, WorkspaceError } from "./types";
 import { assertWorkspaceSite } from "./catalogs";
@@ -91,14 +93,39 @@ function writable() {
   if ([process.env.DATABASE_TARGET, process.env.DINGYUE_ENV].some((value) => value?.trim().toLowerCase() === "remote-readonly")) throw new WorkspaceError("workspace_database_readonly", 403);
 }
 
-export async function listCloneSourceAssets(siteId: string, customerId: string) {
+function cloneSourceAssetView(asset: Parameters<typeof toThemeRuntimeAssetRelational>[0]) {
+  const view = toThemeRuntimeAssetRelational(asset);
+  return { id: asset.id, label: asset.label, mimeType: asset.mimeType, role: asset.role, subjectRole: asset.subjectRole, previewStatus: view.previewStatus, previewUrl: view.previewUrl, kind: asset.mimeType.startsWith("audio/") ? "audio" as const : asset.mimeType.startsWith("video/") ? "video" as const : "image" as const };
+}
+
+export async function listCloneSourceAssets(siteId: string, customerId: string, scope: "all" | "twin" = "all") {
   assertWorkspaceSite(siteId);
+  // AI Twin only renders portraits/scenes uploaded for the twin flow (plus its
+  // voice recordings). Filtering in PostgreSQL avoids shipping up to 200
+  // unrelated library assets to the twin workbench on every open.
+  if (scope === "twin") {
+    const rows = await prisma.assetUpload.findMany({
+      where: {
+        siteId, customerId, deletedAt: null,
+        OR: [
+          { role: { in: ["input", "training_input"] }, subjectRole: { in: ["twin_portrait", "twin_scene"] }, mimeType: { startsWith: "image/" } },
+          { role: { in: ["input", "training_input"] }, mimeType: { startsWith: "audio/" } }
+        ]
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 200
+    });
+    return rows
+      .map((row) => toAssetUploadRelational(row as unknown as Record<string, unknown>))
+      .filter((asset) => asset.siteId === AIVIDEOSUGC_SITE_ID && asset.customerId === customerId && !asset.deletedAt && /^(audio\/|image\/|video\/mp4$)/.test(asset.mimeType))
+      .map(cloneSourceAssetView);
+  }
   // Cover the customer's whole upload history (not just the 100 newest rows):
   // portrait tagging and picker filters must see older uploads even when many
   // recent video/audio assets push them out of a small window.
   const { assets } = await getCustomerAssetsRelational({ siteId, customerId, take: 400, roles: ["input", "training_input", "output"] });
   return assets.filter((asset) => asset.siteId === AIVIDEOSUGC_SITE_ID && asset.customerId === customerId && !asset.deletedAt && /^(audio\/|image\/|video\/mp4$)/.test(asset.mimeType))
-    .map((asset) => { const view = toThemeRuntimeAssetRelational(asset); return { id: asset.id, label: asset.label, mimeType: asset.mimeType, role: asset.role, subjectRole: asset.subjectRole, previewStatus: view.previewStatus, previewUrl: view.previewUrl, kind: asset.mimeType.startsWith("audio/") ? "audio" as const : asset.mimeType.startsWith("video/") ? "video" as const : "image" as const }; });
+    .map(cloneSourceAssetView);
 }
 
 export async function uploadCloneSourceAsset(siteId: string, customerId: string, workflow: Workflow, bytes: Buffer, filename: string) {

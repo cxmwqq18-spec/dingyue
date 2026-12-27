@@ -12,6 +12,7 @@ import { resolveWorkerBaseUrls } from "@/lib/worker";
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
 import { dispatchWorkspaceJob } from "@/lib/aidreamcapes-workspace/dispatch";
 import { workspaceAssetHasMedia } from "@/lib/aidreamcapes-workspace/asset-contracts";
+import { listTwinImageResult } from "@/lib/aidreamcapes-workspace/twin-images";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ siteId: string }> };
 export async function GET(request: NextRequest, { params }: Context) {
@@ -23,11 +24,12 @@ export async function GET(request: NextRequest, { params }: Context) {
     // back only by the twin workbench (`?app=twin_generator`), so AI Image
     // output is unchanged for existing customers.
     const twin = request.nextUrl.searchParams.get("app") === "twin_generator";
+    if (twin) return workspaceResponse(await listTwinImageResult(siteId, customerId));
     const twinJobs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "GenerationJob" WHERE "siteId" = ${siteId} AND "customerId" = ${customerId} AND "requestJson"->'workspace'->>'priceApp' = 'twin_generator'`;
     const twinJobIds = twinJobs.map(job => job.id);
     const twinJobIdSet = new Set(twinJobIds);
     const [rawJobs, { assets }] = await Promise.all([
-      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" }, ...(twin ? { id: { in: twinJobIds } } : { id: { notIn: twinJobIds } }) }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true, resultJson: true } }),
+      prisma.generationJob.findMany({ where: { siteId, customerId, aiApp: { slug: "image_generator" }, id: { notIn: twinJobIds } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, creditsReserved: true, createdAt: true, updatedAt: true, resultJson: true } }),
       getCustomerAssetsRelational({ siteId, customerId, roles: ["output"], take: 100 })
     ]);
     const jobs = rawJobs.map(({ resultJson, ...job }) => {
@@ -36,7 +38,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       return error ? { ...job, error: error.slice(0, 500) } : job;
     });
     const scoped = assets.filter(asset => workspaceAssetHasMedia(asset, { siteId, customerId, kind: "image" })
-      && (twin ? Boolean(asset.jobId && twinJobIdSet.has(asset.jobId)) : !(asset.jobId && twinJobIdSet.has(asset.jobId))));
+      && !(asset.jobId && twinJobIdSet.has(asset.jobId)));
     return workspaceResponse({ jobs, assets: scoped.map(toThemeRuntimeAssetRelational) });
   } catch (error) { return workspaceFailure(error); }
 }

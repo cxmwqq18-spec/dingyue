@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, Download, ImagePlus, Loader2, RefreshCw, Upload, X } from "lucide-react";
 import { csrfHeader } from "@/lib/client-csrf";
-import { activeTwinConsent, compressTwinImage, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, type TwinActor, type TwinAsset, type TwinCapabilities, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult } from "./twin-client";
+import { activeTwinConsent, compressTwinImage, ownedTwinAssets, preferredTwinPortraits, twinError, twinImageBody, twinImageError, twinImageStatus, type TwinActor, type TwinAsset, type TwinConsent, type TwinImageAsset, type TwinImageJob, type TwinImageQuote, type TwinImageResult } from "./twin-client";
 import { WorkspaceSelect } from "./workspace-select";
 import styles from "./twin-workbench.module.css";
 
@@ -14,6 +14,7 @@ export function TwinWorkbench(props: TwinWorkbenchProps) {
 }
 
 type TwinDraft = { name?: string; portrait?: string; scene?: string; audio?: string; gender?: string; ageRange?: string };
+type TwinBootstrap = { actors: TwinActor[]; assets: TwinAsset[]; consents: TwinConsent[]; image: TwinImageResult };
 function twinDraftStorageKey(siteId: string, customerId?: string): string {
   return `aivideosugc:twin-draft:${siteId}:${customerId ?? "guest"}`;
 }
@@ -31,6 +32,7 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
   const [consents, setConsents] = useState<TwinConsent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
@@ -84,18 +86,32 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
     const current = ++generation.current;
     if (!silent) { setLoading(true); setMessage(""); }
     try {
-      const [cap, actorData, assetData, consentData] = await Promise.all([
-        request<TwinCapabilities>(`${base}/clones`), request<{ actors: TwinActor[] }>(`${base}/actors`),
-        request<{ assets: TwinAsset[] }>(`${base}/clones/assets`),
-        request<{ consents: TwinConsent[] }>(`${base}/clones/consents`),
-      ]);
+      const data = await request<TwinBootstrap>(`${base}/twin/bootstrap`);
       if (!mounted.current || current !== generation.current) return;
-      if ((cap.components?.database ?? cap.database)?.available === false) throw new Error(twinError("database_unavailable"));
-      setActors(actorData.actors.filter(actor => actor.actorId.startsWith("custom-")));
-      setAssets(assetData.assets); setBrokenPortraits(new Set());
-      setConsents(consentData.consents.filter(consent => consent.workflow === "voice_twin")); setLoaded(true);
+      setActors(data.actors.filter(actor => actor.actorId.startsWith("custom-")));
+      // Keep any upload that finished while this bootstrap request was in flight.
+      setAssets(previous => {
+        const incoming = new Set(data.assets.map(asset => asset.id));
+        return [...previous.filter(asset => !incoming.has(asset.id)), ...data.assets];
+      });
+      setBrokenPortraits(new Set());
+      setConsents(data.consents.filter(consent => consent.workflow === "voice_twin"));
+      if (!restoredResult.current) {
+        restoredResult.current = true;
+        const latest = data.image.jobs[0];
+        if (latest) {
+          setImageJob(latest);
+          setImageAsset(data.image.assets.find(asset => asset.jobId === latest.id) ?? null);
+        }
+        setHistoryLoaded(true);
+      }
+      setLoaded(true);
     } catch (error) {
-      if (mounted.current && current === generation.current) { setMessage((error as Error).message); setLoaded(false); }
+      if (mounted.current && current === generation.current) {
+        setMessage((error as Error).message);
+        setLoaded(false);
+        setHistoryLoaded(true);
+      }
     } finally { if (mounted.current && current === generation.current) setLoading(false); }
   }, [allowed, base, request]);
 
@@ -227,18 +243,8 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [allowed, base, loaded, portraitUrl, sceneUrl, request]);
 
-  // Restore this customer's latest twin result once so the panel survives a reload.
-  useEffect(() => {
-    if (!allowed || !loaded || restoredResult.current) return;
-    restoredResult.current = true;
-    void request<TwinImageResult>(`${base}/images?app=twin_generator`).then(result => {
-      const latest = result.jobs[0];
-      if (!latest || !mounted.current) return;
-      setImageJob(latest);
-      setImageAsset(result.assets.find(asset => asset.jobId === latest.id) ?? null);
-    }).catch(() => null);
-  }, [allowed, base, loaded, request]);
-
+  // This customer's latest twin result is included in the bootstrap payload,
+  // so the result panel renders in the same round trip as the editable form.
   async function registerPortrait(jobId: string): Promise<string | null> {
     if (registered.current === jobId) return registeredActorId || null;
     registered.current = jobId;
@@ -329,9 +335,10 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
     {!allowed ? <div className={styles.guest}><h2><span>Build your personal actor</span></h2><p><span>Choose your own portrait and recording to create a personal actor. Your uploads and actors require an account.</span></p><a className={styles.primary} href={loginHref}><span>Log in to continue</span></a></div> : <>
       {message ? <div role="alert" className={styles.error}><span>{message}</span><a href={loginHref}><span>Log in again</span></a></div> : null}
       {notice ? <p role="status" className={styles.notice}><span>{notice}</span></p> : null}
+      {loading && !loaded ? <p role="status" className={styles.help}><Loader2 className={styles.spinner} size={14} aria-hidden="true" style={{ display: "inline", verticalAlign: "middle", marginRight: 6 }} /><span>Loading your saved media… You can start typing now.</span></p> : null}
       <div className={styles.columns}>
         <form className={styles.panel} onSubmit={event => event.preventDefault()}><div className={styles.sectionTitle}><span className={styles.step}>01</span><h2><span>Create a request</span></h2></div>
-          <fieldset disabled={!loaded || busy}>
+          <fieldset disabled={busy}>
             <label className={styles.field}><span>Actor name</span><input value={name} maxLength={80} required onChange={event => setName(event.target.value)} placeholder="Your actor name" /></label>
             <div className={styles.mediaField}>
               <div className={styles.mediaHeading}><span>Portrait photo</span><span>{selectedPortrait ? "1 photo" : "0 uploaded"}</span></div>
@@ -407,7 +414,8 @@ function TwinWorkspace({ siteId, customerId, csrfToken, loginHref, onUseActor }:
         <div className={styles.library}>
           <div className={styles.sectionTitle}><span className={styles.step}>02</span><h2><span>Your result</span></h2>{imageJob ? <span className={styles.count}>{twinImageStatus(imageJob)}</span> : null}</div>
           <div className={styles.result}>
-            {!imageJob ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>No portrait yet</span></h3><p><span>Generate an actor portrait and it will appear here with download and actor options.</span></p></div>
+            {!historyLoaded && !imageJob ? <div className={styles.empty} role="status"><Loader2 className={styles.spinner} size={24} aria-hidden="true" /><p><span>Checking your saved portraits…</span></p></div>
+              : !imageJob ? <div className={styles.empty}><span className={styles.emptyMark} aria-hidden="true">◎</span><h3><span>No portrait yet</span></h3><p><span>Generate an actor portrait and it will appear here with download and actor options.</span></p></div>
               : imagePending ? <div className={styles.generating} role="status" aria-live="polite">
                 {generatingPreview ? <div className={styles.generatingPreview}>
                   {/* Private, authenticated customer assets cannot use the public image optimizer. */}
