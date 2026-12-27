@@ -941,8 +941,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // The home composer creates one direct clip. Its quote already covers the
   // selected duration, so do not multiply a 30s quote by two 15s units.
   const composerCreditsNote = composerQuote?.available && composerQuote.credits != null ? `Est. ${creditLabel(composerQuote.credits)}` : undefined;
-  const [composerActorId, setComposerActorId] = useState("");
-  const [composerActorLookId, setComposerActorLookId] = useState("");
+  // Actor detail entries land on Home with the actor (and chosen scene) already
+  // attached to the composer, exactly as if the customer picked them here.
+  const [composerActorId, setComposerActorId] = useState(initialActorId ?? "");
+  const [composerActorLookId, setComposerActorLookId] = useState(initialActorLookId ?? "");
   const [composerProducts, setComposerProducts] = useState<ComposerProduct[]>([]);
   const [confirmedProductBriefs, setConfirmedProductBriefs] = useState<ConfirmedProductBrief[]>([]);
   // Product Links: persisted import history plus the inline generation run
@@ -1054,13 +1056,17 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           if (validArray(draft.videoReferenceUrls, 9)) setVideoReferenceUrls(draft.videoReferenceUrls as string[]);
           if (validArray(draft.videoReferenceFiles, 4)) setVideoReferenceFiles(draft.videoReferenceFiles as string[]);
           if (validArray(draft.audioReferenceFiles, 4)) setAudioReferenceFiles(draft.audioReferenceFiles as string[]);
-          if (typeof draft.composerActorId === "string" && draft.composerActorId.length <= 128) setComposerActorId(draft.composerActorId);
-          if (typeof draft.composerActorLookId === "string" && draft.composerActorLookId.length <= 128) setComposerActorLookId(draft.composerActorLookId);
+          // A Home entry that already names an actor keeps that actor; a saved
+          // draft must not replace the presenter the customer just chose.
+          if (!initialActorId) {
+            if (typeof draft.composerActorId === "string" && draft.composerActorId.length <= 128) setComposerActorId(draft.composerActorId);
+            if (typeof draft.composerActorLookId === "string" && draft.composerActorLookId.length <= 128) setComposerActorLookId(draft.composerActorLookId);
+          }
         }
       }
     } catch { /* The composer stays usable when browser storage is unavailable. */ }
     setHomeDraftReady(true);
-  }, [homeDraftKey, customerId, hasExplicitHomeEntry]);
+  }, [homeDraftKey, customerId, hasExplicitHomeEntry, initialActorId]);
   useEffect(() => {
     if (!homeDraftReady || view !== "home") return;
     try {

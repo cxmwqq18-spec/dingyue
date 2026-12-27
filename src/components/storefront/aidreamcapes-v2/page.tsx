@@ -887,7 +887,7 @@ function IndexPage({ data, r }: Props) {
 type V2ActorScene = { lookId?: string; id?: string; label?: string; scene?: string; image?: V2Image; isDefault?: boolean; order?: number };
 type V2ActorCard = { id: string; name: string; style: string; scene: string; age: string; gender: string; use: string; category: string; image: V2Image; href: string; scenes?: V2ActorScene[]; goodAt?: string[]; bio?: string };
 type V2ActorDetail = V2ActorCard & { talent: string; line: string };
-const actorWorkspaceEntry = (actor: Pick<V2ActorCard, "id">, lookId?: string) => ({ view: "actors" as const, query: { actor: actor.id, ...(lookId ? { actorLook: lookId } : {}) }, expires: 0 });
+const actorWorkspaceEntry = (actor: Pick<V2ActorCard, "id">, lookId?: string) => ({ view: "home" as const, query: { actor: actor.id, ...(lookId ? { actorLook: lookId } : {}) }, expires: 0 });
 type V2ActorSceneView = { lookId: string; label: string; scene: string; image: V2Image; isDefault: boolean; order: number };
 function actorSceneViews(actor: V2ActorCard): V2ActorSceneView[] {
   const raw = Array.isArray(actor.scenes) ? actor.scenes.filter((item): item is V2ActorScene => Boolean(item?.image?.src)) : [];
@@ -1312,7 +1312,7 @@ function ActorDetailPage({ data, r }: Props) {
             </dl>
             <blockquote className="actor-detail-line"><b>Sample line</b>“{actor.line}”</blockquote>
             <div className="actor-detail-actions">
-              <WorkspaceEntryLink className="btn btn-grad" href={r.href("/app/create/ai-actors")} entry={actorWorkspaceEntry(actor)} data-actor-workspace-entry="true">Put {actor.name} in your next ad →</WorkspaceEntryLink>
+              <WorkspaceEntryLink className="btn btn-grad" href={r.href("/app/create/home")} entry={actorWorkspaceEntry(actor)} data-actor-workspace-entry="true">Put {actor.name} in your next ad →</WorkspaceEntryLink>
               <StartNote note={text(data.startNote)} r={r} />
             </div>
           </div>

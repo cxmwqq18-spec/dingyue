@@ -244,7 +244,7 @@ function referenceMediaName(url: string, fallback: string): string {
 /** A file that is still uploading: shown immediately so the tile never looks dead. */
 export type PendingReference = { id: string; kind: "image" | "video" | "audio"; localUrl: string; name: string; status: "working" | "failed"; message?: string };
 
-function References({ urls, pending = [], max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos", cites, onOpenPicker, extra }: {
+function References({ urls, pending = [], max, disabled, canUpload, onUpload, onRemove, onMove, kind, accept = "image/*", addLabel = "Add photo", limitLabel = "Photo limit", countNoun = "photos", cites, onOpenPicker, onPreview, extra }: {
   urls: string[]; pending?: PendingReference[]; max: number; disabled: boolean; canUpload: boolean;
   onUpload: (file: File) => void; onRemove: (index: number) => void; onMove?: (from: number, to: number) => void; kind: "video" | "image" | "audio";
   accept?: string; addLabel?: string; limitLabel?: string; countNoun?: string;
@@ -252,6 +252,8 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
   cites?: Record<number, number>;
   /** When set, the upload tile opens the shared media picker instead of the file dialog. */
   onOpenPicker?: () => void;
+  /** Opens a large preview for an attached image reference. */
+  onPreview?: (image: { src: string; alt: string }) => void;
   /** Extra first-class entry tiles rendered in the same strip (presenter, URL import). */
   extra?: React.ReactNode;
 }) {
@@ -292,8 +294,15 @@ function References({ urls, pending = [], max, disabled, canUpload, onUpload, on
           <video src={url} poster={`${url}${url.includes("?") ? "&" : "?"}poster=1`} preload="metadata" muted playsInline tabIndex={-1} aria-label={`${kindLabel} reference ${index + 1}`} />
         </> : <>
           {/* Customer assets may use private authenticated URLs. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={`${kindLabel} reference ${index + 1}`} decoding="async" loading="lazy" />
+          {onPreview
+            ? <button type="button" className={styles.referencePreview} onClick={() => onPreview({ src: url, alt: `${kindLabel} reference ${index + 1}` })} aria-label={`Preview ${kindLabel.toLowerCase()} reference ${index + 1}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={`${kindLabel} reference ${index + 1}`} decoding="async" loading="lazy" />
+            </button>
+            : <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={`${kindLabel} reference ${index + 1}`} decoding="async" loading="lazy" />
+            </>}
         </>}
         <button type="button" className={styles.remove} disabled={disabled} onClick={() => onRemove(index)} aria-label={`Remove ${kind} reference ${index + 1}`}><X size={13} /></button>
         {kind === "image" && cites?.[index + 1] ? <span className={styles.citeBadge} title={`Referenced ${cites[index + 1]} times in the prompt`}>{`×${cites[index + 1]}`}</span> : null}
@@ -396,8 +405,38 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   // the composer keeps a single "Add media" tile.
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [presenterPickerOpen, setPresenterPickerOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ src: string; alt: string } | null>(null);
   const presenterLook = presenter ? resolveActorLook(presenter, presenterLookId) : undefined;
   const presenterLookImage = presenter ? resolveActorLookFallbackImage(presenter, presenterLookId) : "";
+  const presenterImage = presenter ? presenterLookImage || presenter.portraitFallbackUrl || presenter.imageUrl : "";
+  const presenterLabel = presenter
+    ? `${presenter.name}${presenterLook && presenterLook.label && !presenterLook.isDefault ? ` · ${presenterLook.label}` : ""}`
+    : "Choose AI actor";
+  useEffect(() => {
+    if (!imagePreview) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setImagePreview(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [imagePreview]);
+  const openPresenterPreview = () => {
+    if (!presenter || !presenterImage) return;
+    setImagePreview({ src: presenterImage, alt: `${presenter.name}${presenterLook && !presenterLook.isDefault ? ` — ${presenterLook.label}` : ""}` });
+  };
+  const renderPresenterPickerTile = (ariaLabel: string) => presenter ? (
+    <div className={`${styles.upload} ${styles.presenterTile}`}>
+      <button type="button" className={styles.presenterPreviewButton} onClick={openPresenterPreview} aria-label={`Preview ${presenter.name}`}>
+        <img className={styles.presenterThumb} src={presenterImage} alt="" width={34} height={34} loading="lazy" decoding="async" />
+      </button>
+      <button type="button" className={styles.presenterSelectButton} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label={ariaLabel}>
+        <span>{presenterLabel}</span>
+      </button>
+    </div>
+  ) : (
+    <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label={ariaLabel}>
+      <UserRound size={19} aria-hidden="true" />
+      <span>Choose AI actor</span>
+    </button>
+  );
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [skillGuideOpen, setSkillGuideOpen] = useState(false);
   const closeSkillGuide = useCallback(() => setSkillGuideOpen(false), []);
@@ -755,7 +794,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   }, [importEnabled, imageMode, videoMode, videoFileMax, audioFileMax, imageRefMax, referenceLimit, onVideoReferenceUpload, onVideoFileUpload, onAudioFileUpload, onImageReferenceUpload, videoReferenceFiles.length, audioReferenceFiles.length, imageInput.assetUrls.length, videoReferenceUrls.length]);
   const { active: promptDropActive, dropProps: promptDropProps } = useFileDropZone(importComposerFiles, !importEnabled);
 
-  return <section className={styles.composer} aria-label="Create your next project">
+  return <>
+  <section className={styles.composer} aria-label="Create your next project">
     {showTabs && <div className={styles.tabs} role="tablist" aria-label="Creation tools">
       {tabs.map(({ id, icon: Icon }, index) => <button type="button" key={id} id={`home-tab-${index}`} role="tab" aria-selected={activeTab === id} aria-controls="home-composer-panel" tabIndex={activeTab === id ? 0 : -1} className={`${styles.tab} ${activeTab === id ? styles.activeTab : ""}`} onClick={() => onTabChange(id)} onKeyDown={(event) => {
         const offset = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -783,14 +823,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       )}
       <div className={`${styles.promptField} ${imageMode ? styles.imagePromptField : ""} ${promptDropActive ? styles.dropActive : ""}`} {...promptDropProps}>
         <div className={styles.referenceRow}>
-          {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} extra={<>
+          {videoMode && <References kind="image" urls={videoReferenceUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={referenceLimit} disabled={disabled} canUpload={canUpload} onUpload={onVideoReferenceUpload} onRemove={handleVideoReferenceRemove} onMove={onVideoReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} onPreview={setImagePreview} extra={<>
             {hidePresenterButton ? null : <div className={styles.referenceUploadColumn}>
-              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI actor">
-                {presenter
-                  ? <img className={styles.presenterThumb} src={presenterLookImage || presenter.portraitFallbackUrl || presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
-                  : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? `${presenter.name}${presenterLook && presenterLook.label && !presenterLook.isDefault ? ` · ${presenterLook.label}` : ""}` : "Choose AI actor"}</span>
-              </button>
+              {renderPresenterPickerTile("Choose an AI actor")}
               <span className={styles.referenceCount}>{presenter ? "On camera + voice" : "Optional"}</span>
               {presenter && onPresenterChange && <button type="button" className={styles.referenceRemoveLink} style={{ minHeight: 0, height: "auto", padding: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => onPresenterChange(null, null)}>Remove</button>}
             </div>}
@@ -802,14 +837,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
               <span className={styles.referenceCount}>Product page</span>
             </div>
           </>} />}
-          {imageMode && <References kind="image" urls={imageInput.assetUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={catalog?.imageReferenceMax ?? 4} disabled={disabled} canUpload={canUpload} onUpload={onImageReferenceUpload} onRemove={handleImageReferenceRemove} onMove={onImageReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} extra={<>
+          {imageMode && <References kind="image" urls={imageInput.assetUrls} pending={pendingReferences.filter((item) => item.kind === "image")} max={catalog?.imageReferenceMax ?? 4} disabled={disabled} canUpload={canUpload} onUpload={onImageReferenceUpload} onRemove={handleImageReferenceRemove} onMove={onImageReferenceMove} cites={citeCounts} addLabel="Add media" limitLabel="Photo limit" onOpenPicker={openMediaPicker} onPreview={setImagePreview} extra={<>
             <div className={styles.referenceUploadColumn}>
-              <button type="button" className={`${styles.upload} ${!canUpload || disabled ? styles.uploadDisabled : ""}`} disabled={disabled || !canUpload} onClick={() => setPresenterPickerOpen(true)} aria-haspopup="dialog" aria-label="Choose an AI presenter for this image">
-                {presenter
-                  ? <img className={styles.presenterThumb} src={presenterLookImage || presenter.portraitFallbackUrl || presenter.imageUrl} alt="" width={34} height={34} loading="lazy" decoding="async" />
-                  : <UserRound size={19} aria-hidden="true" />}
-                <span>{presenter ? `${presenter.name}${presenterLook && presenterLook.label && !presenterLook.isDefault ? ` · ${presenterLook.label}` : ""}` : "Choose AI actor"}</span>
-              </button>
+              {renderPresenterPickerTile("Choose an AI presenter for this image")}
               <span className={styles.referenceCount}>{presenter ? "Added as reference" : "Optional"}</span>
             </div>
           </>} />}
@@ -1098,5 +1128,14 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           onClose={closeSkillGuide}
         />
       )}
-    </section>;
+    </section>
+    {imagePreview && <div className={styles.imagePreviewOverlay} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setImagePreview(null); }}>
+      <div className={styles.imagePreviewDialog} role="dialog" aria-modal="true" aria-label={imagePreview.alt || "Image preview"}>
+        <button type="button" className={styles.imagePreviewClose} onClick={() => setImagePreview(null)} aria-label="Close image preview" autoFocus><X size={20} /></button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.imagePreviewImage} src={imagePreview.src} alt={imagePreview.alt} />
+        {imagePreview.alt ? <p className={styles.imagePreviewCaption}>{imagePreview.alt}</p> : null}
+      </div>
+    </div>}
+  </>;
   }

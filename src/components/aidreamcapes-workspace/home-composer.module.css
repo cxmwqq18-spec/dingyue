@@ -55,6 +55,9 @@
 .upload { width: 76px; height: auto; min-height: 76px; border-radius: 9px; position: relative; }
 .thumbnail { border: 1px solid var(--line, #e3e6ec); overflow: hidden; background: var(--surface, #fff); }
 .thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.referencePreview { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.referencePreview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.referencePreview:focus-visible { outline: 2px solid var(--composer-accent); outline-offset: -2px; }
 .thumbnail video { width: 100%; height: 100%; object-fit: cover; display: block; background: #141414; }
 .audioThumb { width: 210px; height: 58px; display: flex; align-items: center; }
 .audioBody { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; padding: 5px 8px; min-width: 0; }
@@ -405,8 +408,27 @@
 .optimizerRow .modeButton, .optimizerRow .modeChip { min-height: 28px; }
 
 /* Presenter entry inside the reference strip. */
-.presenterThumb { border-radius: 7px; object-fit: cover; width: 34px; height: 34px; }
+.presenterThumb { border-radius: 7px; object-fit: cover; width: 34px; height: 34px; display: block; }
+.presenterTile { cursor: default; }
+.presenterPreviewButton { display: inline-flex; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: zoom-in; }
+.presenterPreviewButton:focus-visible { outline: 2px solid var(--composer-accent); outline-offset: 2px; }
+.presenterSelectButton { max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 10px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
+.presenterSelectButton span { display: block; overflow-wrap: anywhere; }
+.presenterSelectButton:disabled { cursor: not-allowed; }
 .referenceRemoveLink { border: none; background: none; padding: 0; color: var(--muted, #73777d); font: inherit; font-size: 10.5px; text-decoration: underline; cursor: pointer; }
+
+/* Click any attached image (actor portrait or product reference) to inspect it large. */
+.imagePreviewOverlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(8, 8, 16, .84); backdrop-filter: blur(6px); }
+.imagePreviewDialog { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: min(92vw, 900px); max-height: 92vh; }
+.imagePreviewImage { display: block; max-width: 100%; max-height: calc(92vh - 60px); object-fit: contain; border-radius: 14px; background: #0b0b12; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+.imagePreviewClose { position: absolute; top: -14px; right: -14px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; background: #1b1b24; color: #fff; cursor: pointer; }
+.imagePreviewClose:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.imagePreviewCaption { margin: 0; color: #e9e6f5; font-size: 12px; text-align: center; }
+@media (max-width: 760px) {
+  .imagePreviewOverlay { padding: 14px; }
+  .imagePreviewClose { top: -10px; right: -6px; }
+  .presenterSelectButton { font-size: 9.5px; }
+}
 
 /* 2026-12-17 video composer redesign: template replace confirmation, optimize undo, style control */
 .optimizerStyleControl { display: inline-flex; min-width: 0; align-items: center; gap: 4px; }
