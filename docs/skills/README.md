@@ -1,4 +1,6 @@
-> **2026-12-19 更新**：工作台已切换到 10 个 Higgsfield 本地技能，默认 `higgsfield-ugc-product-local`，旧 6 套技能行已标记 `retired` 隐藏。当前清单、格式与导入命令见 `docs/skills/packs/README.md` 与 `docs/skills/packs/manifest.json`；下方历史段落保留作为旧 6 套技能时期的记录。
+> **2026-12-28 更新（Full Skill 读取）**：工作台当前 10 个 active 技能运行时读取仓库 `skills/<slug>/` 下的完整 `SKILL.md` + `references/craft.md`，由 `src/lib/prompt-skill-files.ts` 按白名单加载并由 `src/lib/prompt-skills.ts` 注入；数据库 `PromptSkill` 行只负责激活状态、默认选择、排序与展示文案。`docs/skills/packs/*.md` 保留为历史压缩包/元数据来源，不再作为 Higgsfield 运行态正文。
+>
+> **2026-12-19**：工作台已切换到 10 个 Higgsfield 本地技能，默认 `higgsfield-ugc-product-local`，旧 6 套技能行已标记 `retired` 隐藏。下方历史段落保留作为旧 6 套技能时期的记录。
 
 # 本站视频提示词技能库（Skill Library）
 

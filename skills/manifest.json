@@ -1,0 +1,386 @@
+{
+  "version": "full-skills-2026-12-28-v1",
+  "source": "~/.agents/skills/higgsfield-*",
+  "skillCount": 17,
+  "activeSkillCount": 10,
+  "craftReferenceCount": 7,
+  "skills": [
+    {
+      "slug": "higgsfield-ad-multiplier-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-clean-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 664,
+      "totalBytes": 1736,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1736,
+          "sha256": "268eea9df74b64b4396f1aed7a037d26f9d2ec3342ff9813179043cadfbce057"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-brand-film-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 5846,
+      "totalBytes": 7130,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 2058,
+          "sha256": "1c63afcf69cb6615055832de87aabb28b156030e8584716c79a9206892ed9020"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 5072,
+          "sha256": "84ce827c1027e454bc825509db81c79b78605895c1752e3b1806d5d385ef12b5"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-adapt-video-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-clean-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2414,
+      "totalBytes": 3510,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1658,
+          "sha256": "e28bb200ca1e62c1920f568a267258cfa46b2b3efc980ab7392359beaab122dc"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1717,
+          "sha256": "8eacb535da1515689d2354bf3114c07fad469c2eb0b3b64dfd6b4164168a6c9e"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-campaign-manager-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 479,
+      "totalBytes": 1269,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1269,
+          "sha256": "054bec15126dba802a0cab3c30d9cd8911aa2287be4f2998311efe07f76d0ef2"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-feedback-to-ads-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2421,
+      "totalBytes": 3463,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1760,
+          "sha256": "958392edd293fe9ed43984fee6e54bff263a355f6d182908d4e835d56ce7833b"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1568,
+          "sha256": "6fa74b7d8020a3f0a3d4cdb937d8a262d0b96b804a134d6d29d5bd24c0384fb9"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-headline-variants-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2441,
+      "totalBytes": 3511,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1808,
+          "sha256": "068df9292aa90d9f8c6066e6927d4eb14ff90adf885e8ad2fe1ae904a4ed4f12"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1568,
+          "sha256": "6fa74b7d8020a3f0a3d4cdb937d8a262d0b96b804a134d6d29d5bd24c0384fb9"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-hook-variants-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-clean-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2410,
+      "totalBytes": 3470,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1618,
+          "sha256": "db900e0d4eb2064d3b7fdca3e0471ddba98e9161d02aec14fc254ab260e1897d"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1717,
+          "sha256": "8eacb535da1515689d2354bf3114c07fad469c2eb0b3b64dfd6b4164168a6c9e"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 862,
+      "totalBytes": 1500,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1500,
+          "sha256": "ca9504bc955de2704945a14889919f4112a06b659ac6ea8949afcea8fdf0a602"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-localize-ads-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2445,
+      "totalBytes": 3541,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1838,
+          "sha256": "482f2e87444f7dd32e8213a9a562f82350d1559ed8756c3a29ab4cf1ce19bd02"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1568,
+          "sha256": "6fa74b7d8020a3f0a3d4cdb937d8a262d0b96b804a134d6d29d5bd24c0384fb9"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-research-to-ads-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2457,
+      "totalBytes": 3547,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1844,
+          "sha256": "998ee7548831aa4f8953610cad9bfd789359aa399af9b3466d03d49f868b8b56"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1568,
+          "sha256": "6fa74b7d8020a3f0a3d4cdb937d8a262d0b96b804a134d6d29d5bd24c0384fb9"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-marketing-resize-ads-local",
+      "activeInWorkspace": false,
+      "packVersion": null,
+      "hasSkillMd": true,
+      "hasCraftReference": false,
+      "totalChars": 2443,
+      "totalBytes": 3539,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1836,
+          "sha256": "2083faefb9d6ac1a2f45fec38b7f06f7c991664142d443d9157b536623d4d4c6"
+        },
+        {
+          "path": "scripts/local.py",
+          "bytes": 1568,
+          "sha256": "6fa74b7d8020a3f0a3d4cdb937d8a262d0b96b804a134d6d29d5bd24c0384fb9"
+        },
+        {
+          "path": "scripts/run.sh",
+          "bytes": 135,
+          "sha256": "eb556a7884d2c32958c52e7f91b764b4b8f823608b4f49e091d800aeaecde244"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-product-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-26-v3",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 122323,
+      "totalBytes": 124547,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 2080,
+          "sha256": "dff94c5dd2908a1155714d01e245ffa4bcc8be4db16f58abf7f128eeea06fad7"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 122467,
+          "sha256": "f51db83b94d5d5e9b0b9996226c4bfe3e89ec80c88ef1d4523892696337e254b"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-review-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-26-v3",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 59494,
+      "totalBytes": 61231,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1734,
+          "sha256": "66c894583f987475f563f67df115f96a8903b25e758be995dfb64467869c8a21"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 59497,
+          "sha256": "9a6dbc99ed5d0d260a0d398be84f18f15cb03e4c52255815baaf524e34bf7397"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-try-on-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 98899,
+      "totalBytes": 100853,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1659,
+          "sha256": "7511c121df1e89429ae4c23c090b60a826b9b1d7761cbd724782d2d2eb9e87d7"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 99194,
+          "sha256": "64043c92e1df90db40b88bc89a7ca14e749f39e0f163b300aa337e878c6db2cb"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-tutorial-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 48866,
+      "totalBytes": 50436,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1712,
+          "sha256": "b5b4d935ec85b36a16c0dfc4ac9ff09ee753c7e5187e8a0b773e68ef4efeaa84"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 48724,
+          "sha256": "b8776fff71888946c1c4f1ec0fd2a03dd55429b1d1d64efb1da6d689a14c56f8"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-unboxing-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 68518,
+      "totalBytes": 70203,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1607,
+          "sha256": "b9d081bcb4a7084fc672de41c54d4c2221cf928eec1a2da3aa754a4eb6c4da7c"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 68596,
+          "sha256": "f2263f1c366b18f2cb1989e62c6949148e502d5774251840d2049224a47844a7"
+        }
+      ]
+    },
+    {
+      "slug": "higgsfield-ugc-website-local",
+      "activeInWorkspace": true,
+      "packVersion": "hf-native-2026-12-20-v2",
+      "hasSkillMd": true,
+      "hasCraftReference": true,
+      "totalChars": 4963,
+      "totalBytes": 6110,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 1771,
+          "sha256": "aa35ed66865e3bc2a4b90487057b2fa0183c4fc2f7fe0ff7f13325cbcb1f397e"
+        },
+        {
+          "path": "references/craft.md",
+          "bytes": 4339,
+          "sha256": "0ccd77fc595213c12f83b6791b2dbba377712a098eb541bd530334977949f4d5"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
+import { loadFullPromptSkillFile } from "@/lib/prompt-skill-files";
 import { WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import type { Wan30PromptSkillRef } from "@/lib/wan30-video-prompt-optimizer";
 import { normalizePromptStyleSlug, promptStyleKind, UNIFIED_PROMPT_STYLES, UNIFIED_PROMPT_STYLE_ORDER, type PromptPeopleMode, type PromptStyleKind } from "@/lib/prompt-style-aliases";
@@ -57,6 +58,32 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
 }
 
 /**
+ * Replace the legacy compressed DB `skillMd` with the complete local skill
+ * package (SKILL.md + references/craft.md) bundled with the release. The DB
+ * row still controls activation, ordering, default selection and display copy.
+ */
+async function resolveFullSkillContent(row: {
+  slug: string;
+  title: string;
+  skillMd: string;
+  version: string;
+}): Promise<Wan30PromptSkillRef> {
+  const slug = normalizePromptStyleSlug(row.slug) || row.slug;
+  const full = await loadFullPromptSkillFile(slug);
+  if (!full) {
+    if (slug.startsWith("higgsfield-")) throw new Error("prompt_skill_file_missing");
+    return { slug, title: row.title, skillMd: row.skillMd, version: row.version };
+  }
+  const baseVersion = row.version.slice(0, 70);
+  return {
+    slug,
+    title: row.title,
+    skillMd: full.content,
+    version: `${baseVersion}+full-${full.sha256.slice(0, 12)}`,
+  };
+}
+
+/**
  * Resolve the skill the optimizer should read: the chosen active row, else the
  * site's default active row, else the built-in Wan3.0 skill. Throws
  * "prompt_skill_not_found" when the caller names a skill that is missing or
@@ -69,12 +96,12 @@ export async function resolvePromptSkill(siteId: string, slug?: string): Promise
     // migrated to the 6 unified slugs (legacy draft slugs still resolve).
     const rows = await prisma.promptSkill.findMany({ where: { siteId, status: "active" }, select: { slug: true, title: true, skillMd: true, version: true, status: true } });
     const row = rows.find((candidate) => candidate.slug === normalized || normalizePromptStyleSlug(candidate.slug) === normalized);
-    if (row) return { slug: normalizePromptStyleSlug(row.slug), title: row.title, skillMd: row.skillMd, version: row.version };
+    if (row) return resolveFullSkillContent({ slug: normalizePromptStyleSlug(row.slug), title: row.title, skillMd: row.skillMd, version: row.version });
     throw new Error("prompt_skill_not_found");
   }
   const row = await prisma.promptSkill.findFirst({ where: { siteId, status: "active", isDefault: true }, select: { slug: true, title: true, skillMd: true, version: true } })
     ?? await prisma.promptSkill.findFirst({ where: { siteId, status: "active" }, orderBy: { createdAt: "asc" }, select: { slug: true, title: true, skillMd: true, version: true } });
-  if (row) return { slug: row.slug, title: row.title, skillMd: row.skillMd, version: row.version };
+  if (row) return resolveFullSkillContent(row);
   const builtIn = builtInPromptSkill();
   return { slug: builtIn.slug, title: builtIn.title, skillMd: builtIn.skillMd, version: builtIn.version };
 }

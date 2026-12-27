@@ -1,6 +1,8 @@
 # SkillPack v1 · 提示词技能包格式规范
 
-本目录是提示词技能的**源文件目录**。这里的 `.md` 不会在运行时被读取——它们只由校验脚本和导入脚本使用，最终写进数据库 `PromptSkill.skillMd` 列。
+> **2026-12-28 更新**：Higgsfield 本地技能运行时已切换为读取 `skills/<slug>/` 下的完整 `SKILL.md` 与 `references/craft.md`（见 `skills/README.md`）。本目录的压缩 pack 保留给历史导入、DB 元数据/兜底和校验脚本使用，不再是 Higgsfield active 技能的最终运行态正文。
+
+本目录是提示词技能的**压缩包/元数据源文件目录**。这里的 `.md` 不会在运行时作为 Higgsfield 完整规范被读取——它们由校验脚本和导入脚本使用，最终写进数据库 `PromptSkill.skillMd` 列；运行态会优先用 `skills/<slug>/` 的完整文件覆盖。
 
 ## 一、为什么源文件在仓库、运行态在数据库
 

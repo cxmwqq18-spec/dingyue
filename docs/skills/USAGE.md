@@ -119,7 +119,7 @@
 | 优化失败怎么办？ | 系统会自动带原因重试一次；仍失败会提示错误。常见原因是上游通道波动 |
 | 会扣额度吗？ | 不扣，但有频率限制：24 小时最多 10 次 |
 | 想重跑怎么办？ | 弹窗里点 `Optimize again`；或用同一个技能重新点 Optimize prompt |
-| 技能正文能自己改吗？ | 源文件在 `docs/skills/packs/*.md`，改完跑 `validate-prompt-skills.mjs` + `import-prompt-skills.mjs` |
+| 技能正文能自己改吗？ | 完整运行态源文件在 `skills/<slug>/SKILL.md` 与 `references/craft.md`；修改后随发布包上线即可，`PromptSkill` 数据库行只控制启用与默认项 |
 
 ## 六、相关文档
 
