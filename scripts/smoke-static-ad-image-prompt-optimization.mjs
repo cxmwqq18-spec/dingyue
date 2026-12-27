@@ -58,6 +58,7 @@ const single = await optimizeStaticAdImagePrompt(baseInput);
 assert.ok(single.optimizedPrompt.includes("@img1"));
 assert.ok(!single.optimizedPrompt.includes("图1"));
 assert.equal(single.variants, undefined);
+assert.equal(single.suggestions?.length, 3, "legacy image response without suggestions receives fallback options");
 assert.match(captured[0].messages[0].content, /"variants":\[\{"title"/);
 assert.match(captured[0].messages[0].content, /short English title/);
 

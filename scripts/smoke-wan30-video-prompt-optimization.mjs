@@ -125,6 +125,7 @@ captured.length = 0;
 const englishRefResult = await optimizeWan30VideoPrompt(baseInput);
 assert.ok(englishRefResult.optimizedPrompt.includes("@img1"));
 assert.ok(!englishRefResult.optimizedPrompt.includes("Image 1"));
+assert.equal(englishRefResult.suggestions?.length, 3, "legacy response without suggestions receives context-aware fallback options");
 
 // 1c) 默认英文输出的长否定清单不得被 unverified_claim 误杀；句子中的正向声明仍须拦截。
 captured.length = 0;

@@ -7,6 +7,7 @@ import { isWan30VideoTypeId, wan30VideoType, type Wan30VideoTypeId } from "@/lib
 import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 import { combinePromptVariants, type PromptOptimizationSuggestion, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
+import { ensurePromptOptimizationSuggestions } from "@/lib/prompt-optimization-suggestions";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -427,14 +428,14 @@ function validatePayload(payload: OptimizationPayload, input: Wan30PromptOptimiz
     });
     const combined = combinePromptVariants(variants);
     if (combined.length > WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH) throw new Error("wan30_prompt_optimization_response_too_long");
-    const suggestions = normalizeOptimizerSuggestions(payload.suggestions);
-    return { optimizedPrompt: combined, variants, ...(suggestions ? { suggestions } : {}) };
+    const suggestions = ensurePromptOptimizationSuggestions("video", combined, normalizeOptimizerSuggestions(payload.suggestions));
+    return { optimizedPrompt: combined, variants, suggestions };
   }
   if (requestedCount) throw new Error("wan30_prompt_optimization_variants_required");
   const rawPrompt = typeof payload.optimizedPrompt === "string" ? payload.optimizedPrompt : "";
   const prompt = validatePromptText(rawPrompt, input);
-  const suggestions = normalizeOptimizerSuggestions(payload.suggestions);
-  return { optimizedPrompt: prompt, ...(suggestions ? { suggestions } : {}) };
+  const suggestions = ensurePromptOptimizationSuggestions("video", prompt, normalizeOptimizerSuggestions(payload.suggestions));
+  return { optimizedPrompt: prompt, suggestions };
 }
 
 /** Platform-level rules appended after the selected skill; they override conflicting language/reference guidance inside skillMd. */
