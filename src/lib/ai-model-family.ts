@@ -56,6 +56,7 @@ const VENDOR_PREFIXES: ReadonlyArray<[RegExp, string]> = [
 /** Suffixes that describe a delivery option, not a different model. */
 const VARIANT_SUFFIXES: ReadonlyArray<RegExp> = [
   /-?(480|540|720|768|1080|1440|2160)p$/i,
+  /-?fixed(480|540|720|768|1080|1440|2160)p?$/i, // fixed720 = forced 720p delivery tier
   /-?\d{3,4}p\d+$/i, // p10 / p20 preview renditions
   // `fast` and `mini` are sold as their own models in the market, so they stay
   // part of the family name instead of collapsing into a variant label.
@@ -63,6 +64,9 @@ const VARIANT_SUFFIXES: ReadonlyArray<RegExp> = [
   /-(快速|极速|高速)$/i,
   /-(bukalian|manju|special|official|stable)$/i,
   /-(特殊|特价|官方)$/i,
+  // Internal/relay delivery lanes for the same public model. They must share
+  // the official model family; the suffix stays as an admin-only variant label.
+  /-(sl|qc|welfare|promo|福利)$/i,
   /-\d{1,3}s$/i, // duration tiers such as -15s / -30s
   /-workflow$/i, // relay workflow wrappers, e.g. seedance-2.5-workflow
   /-v\d+$/i // reseller revision tags such as -v2
