@@ -109,7 +109,7 @@ export async function listCloneSourceAssets(siteId: string, customerId: string, 
         siteId, customerId, deletedAt: null,
         OR: [
           { role: { in: ["input", "training_input"] }, subjectRole: { in: ["twin_portrait", "twin_scene"] }, mimeType: { startsWith: "image/" } },
-          { role: { in: ["input", "training_input"] }, mimeType: { startsWith: "audio/" } }
+          { role: { in: ["input", "training_input"] }, subjectRole: "clone_voice_source", mimeType: { startsWith: "audio/" } }
         ]
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
