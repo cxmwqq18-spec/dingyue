@@ -36,12 +36,38 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const label = typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 120) : "Product photo";
 
+  // Downloads dominate the import time. Fetch and normalize a few photos in
+  // parallel, then persist in selection order so tiles stay deterministic.
+  const IMPORT_CONCURRENCY = 4;
+  type DownloadedImage = { ok: true; image: Awaited<ReturnType<typeof importImageFromUrl>> } | { ok: false; error: unknown };
+  const downloaded: DownloadedImage[] = new Array(urls.length);
+  let nextUrlIndex = 0;
+  async function downloadWorker() {
+    while (true) {
+      const index = nextUrlIndex++;
+      if (index >= urls.length) return;
+      try {
+        downloaded[index] = { ok: true, image: await importImageFromUrl(urls[index]) };
+      } catch (error) {
+        downloaded[index] = { ok: false, error };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(IMPORT_CONCURRENCY, urls.length) }, () => downloadWorker()));
+
   const assets: ReturnType<typeof toThemeRuntimeAssetRelational>[] = [];
   const failed: Array<{ url: string; error: string }> = [];
-  for (const url of urls) {
+  for (let index = 0; index < urls.length; index += 1) {
+    const url = urls[index];
+    const item = downloaded[index];
+    if (!item?.ok) {
+      const error = item?.error;
+      failed.push({ url, error: error instanceof ProductUrlImportError ? error.code : "product_url_import_failed" });
+      continue;
+    }
     let writtenStorageKey: string | undefined;
     try {
-      const image = await importImageFromUrl(url);
+      const image = item.image;
       const extension = image.mimeType === "image/png" ? "png" : "jpg";
       const storageKey = customerAssetStorageKey({ siteId, customerId, fileName: `${crypto.randomUUID()}-product-link.${extension}` });
       await writeCustomerAssetFileShared({ storageKey, bytes: image.bytes, mimeType: image.mimeType, purpose: "input" });

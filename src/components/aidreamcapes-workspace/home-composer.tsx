@@ -596,8 +596,8 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     const next = urls.filter((url) => !current.includes(url)).slice(0, Math.max(referenceRemaining, 0));
     if (!next.length) return;
     if (onAddImageReferenceUrl) onAddImageReferenceUrl(next, imageMode ? "image" : "video");
-    else if (imageMode) onImageInputChange({ ...imageInput, assetUrls: [...imageInput.assetUrls, ...next].slice(0, 4) });
-  }, [imageInput, imageMode, onAddImageReferenceUrl, onImageInputChange, referenceRemaining, videoReferenceUrls]);
+    else if (imageMode) onImageInputChange({ ...imageInput, assetUrls: [...imageInput.assetUrls, ...next].slice(0, referenceMax) });
+  }, [imageInput, imageMode, onAddImageReferenceUrl, onImageInputChange, referenceMax, referenceRemaining, videoReferenceUrls]);
   const applySpec = (next: { aspect?: Aspect; duration?: Duration; resolution?: string }) => {
     const aspectNext = next.aspect ?? selectedAspect;
     const durationNext = next.duration ?? selectedDuration;

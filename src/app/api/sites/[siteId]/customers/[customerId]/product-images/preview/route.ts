@@ -45,7 +45,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (hit) return imageResponse(hit);
 
   try {
-    const image = await importImageFromUrl(url);
+    // Previews are small grid/summary tiles; normalize to a lightweight
+    // thumbnail instead of the full 2000px asset JPEG.
+    const image = await importImageFromUrl(url, { maxSide: 480, quality: 76, mozjpeg: false });
     const entry: CachedImage = { bytes: image.bytes, mimeType: image.mimeType, expiresAt: Date.now() + CACHE_TTL_MS };
     remember(url, entry);
     return imageResponse(entry);
@@ -60,7 +62,7 @@ function imageResponse(image: CachedImage) {
     headers: {
       "content-type": image.mimeType,
       "content-length": String(image.bytes.length),
-      "cache-control": "private, max-age=600",
+      "cache-control": "private, max-age=3600",
       "x-content-type-options": "nosniff"
     }
   });

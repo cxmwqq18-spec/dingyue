@@ -530,7 +530,16 @@ function sniffImageType(bytes: Buffer): "jpeg" | "png" | "webp" | "gif" | "avif"
   return undefined;
 }
 
-async function prepareProductImage(bytes: Buffer): Promise<{ bytes: Buffer; mimeType: "image/jpeg" | "image/png"; width?: number; height?: number }> {
+type PrepareProductImageOptions = {
+  /** Longest output side; previews only need a small thumbnail. */
+  maxSide?: number;
+  /** JPEG quality for the normalized output. */
+  quality?: number;
+  /** Slower trellis encoding; off for throwaway preview renditions. */
+  mozjpeg?: boolean;
+};
+
+async function prepareProductImage(bytes: Buffer, options: PrepareProductImageOptions = {}): Promise<{ bytes: Buffer; mimeType: "image/jpeg" | "image/png"; width?: number; height?: number }> {
   const type = sniffImageType(bytes);
   if (!type) throw new ProductUrlImportError("product_image_unsupported");
   const sharp = await loadSharp();
@@ -542,11 +551,13 @@ async function prepareProductImage(bytes: Buffer): Promise<{ bytes: Buffer; mime
   try {
     const metadata = await sharp(bytes, { limitInputPixels: 60_000_000 }).metadata();
     if ((metadata.width ?? 0) < MIN_IMAGE_SIDE || (metadata.height ?? 0) < MIN_IMAGE_SIDE) throw new ProductUrlImportError("product_image_unsupported");
+    const maxSide = Math.max(MIN_IMAGE_SIDE, Math.min(OUTPUT_MAX_SIDE, Math.round(options.maxSide ?? OUTPUT_MAX_SIDE)));
+    const quality = Math.max(45, Math.min(95, Math.round(options.quality ?? 88)));
     const output = await sharp(bytes, { animated: false, limitInputPixels: 60_000_000 })
       .rotate()
       .flatten({ background: "#ffffff" })
-      .resize({ width: OUTPUT_MAX_SIDE, height: OUTPUT_MAX_SIDE, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 88, mozjpeg: true })
+      .resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality, mozjpeg: options.mozjpeg ?? true })
       .toBuffer();
     return { bytes: output, mimeType: "image/jpeg", width: metadata.width, height: metadata.height };
   } catch (error) {
@@ -561,7 +572,7 @@ async function prepareProductImage(bytes: Buffer): Promise<{ bytes: Buffer; mime
  * The URL comes from the product page preview, so it is a public HTTPS image;
  * the same SSRF-safe fetch and byte ceiling as the page importer apply here.
  */
-export async function importImageFromUrl(value: unknown): Promise<{ bytes: Buffer; mimeType: "image/jpeg" | "image/png"; sourceUrl: string }> {
+export async function importImageFromUrl(value: unknown, options: PrepareProductImageOptions = {}): Promise<{ bytes: Buffer; mimeType: "image/jpeg" | "image/png"; sourceUrl: string }> {
   let url: URL;
   try {
     url = new URL(String(value ?? "").trim());
@@ -573,7 +584,7 @@ export async function importImageFromUrl(value: unknown): Promise<{ bytes: Buffe
   if (!response.body.length) throw new ProductUrlImportError("product_image_not_found");
   // Sniff the bytes and normalize WebP / AVIF / GIF (common on storefronts and
   // our own pages) to JPEG instead of rejecting every non-JPEG/PNG response.
-  const prepared = await prepareProductImage(response.body);
+  const prepared = await prepareProductImage(response.body, options);
   return { bytes: prepared.bytes, mimeType: prepared.mimeType, sourceUrl: response.url.toString() };
 }
 

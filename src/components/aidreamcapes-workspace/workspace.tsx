@@ -413,7 +413,7 @@ function formatOptimizerElapsed(totalSeconds: number): string {
 }
 
 function optimizerStageLabel(state: Pick<PromptOptimizerState, "status" | "phase" | "jobStatus" | "connectionIssue">): string {
-  if (state.status === "submitting") return "Submitting…";
+  if (state.status === "submitting") return "Running…";
   if (state.connectionIssue) return "Connection interrupted — retrying…";
   if (state.phase === "queued" || state.jobStatus === "queued") return "Queued…";
   if (state.phase === "starting") return "Starting the optimizer…";
@@ -2608,15 +2608,19 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     await runReferenceUpload("image", file, () => upload(file), (url) => setImageInput((current) => current.assetUrls.includes(url) ? current : { ...current, assetUrls: [...current.assetUrls, url].slice(0, 4) }));
   }
 
+  function composerVideoReferenceLimit(): number {
+    return homeComposerVideoOptions(catalog, composerModel, composerAspect, composerDuration, composerResolution).model?.referenceImageMax ?? 4;
+  }
+
   async function uploadVideoReference(file: File) {
-    await runReferenceUpload("image", file, () => upload(file), (url) => setVideoReferenceUrls((current) => current.includes(url) ? current : [...current, url].slice(0, 4)));
+    await runReferenceUpload("image", file, () => upload(file), (url) => setVideoReferenceUrls((current) => current.includes(url) ? current : [...current, url].slice(0, composerVideoReferenceLimit())));
   }
 
   /** Adds existing customer asset URLs to the composer without uploading them again. */
   function addComposerReferenceUrl(urls: string[], mode: "video" | "image") {
     if (!urls.length) return;
-    if (mode === "image") setImageInput((current) => ({ ...current, assetUrls: [...current.assetUrls, ...urls.filter((url) => !current.assetUrls.includes(url))].slice(0, 4) }));
-    else setVideoReferenceUrls((current) => [...current, ...urls.filter((url) => !current.includes(url))].slice(0, 4));
+    if (mode === "image") setImageInput((current) => ({ ...current, assetUrls: [...current.assetUrls, ...urls.filter((url) => !current.assetUrls.includes(url))].slice(0, catalog?.imageReferenceMax ?? 4) }));
+    else setVideoReferenceUrls((current) => [...current, ...urls.filter((url) => !current.includes(url))].slice(0, composerVideoReferenceLimit()));
   }
 
   /** Assets page: reuse a stored upload in a fresh video or image. */
@@ -3740,7 +3744,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         };
       });
     } else if (view === "images" || (view === "home" && composerTab === "AI Image")) {
-      setImageInput((current) => ({ ...current, assetUrls: [...current.assetUrls, ...assets.map((asset) => asset.previewUrl)].slice(0, 4) }));
+      setImageInput((current) => ({ ...current, assetUrls: [...current.assetUrls, ...assets.map((asset) => asset.previewUrl)].slice(0, catalog?.imageReferenceMax ?? 4) }));
     } else {
       // Confirming a preview REPLACES the previous product selection: the
       // composer works on one product at a time and the library keeps the
@@ -3749,10 +3753,15 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setComposerProducts(assets.map((asset, index) => (index === 0 && brief ? { ...asset, confirmedBrief: brief } : asset)));
       if (selectedSceneId || view === "product" || view === "videoLink") setDraftReferenceUrls(assets.map((asset) => asset.previewUrl));
       // The compact Home composer takes the imported product photos straight
-      // into its reference row so a pasted link is immediately usable.
+      // into its reference row so a pasted link is immediately usable. Respect
+      // the selected model's reference limit instead of the legacy 4-photo cap.
       if (!selectedSceneId && composerTab === "AI Video") {
         const importedUrls = assets.map((asset) => asset.previewUrl);
-        setVideoReferenceUrls((current) => [...current, ...importedUrls.filter((url) => !current.includes(url))].slice(0, 4));
+        const limit = composerVideoReferenceLimit();
+        setVideoReferenceUrls((current) => [
+          ...importedUrls,
+          ...current.filter((url) => !importedUrls.includes(url))
+        ].slice(0, limit));
       }
       if (title) setComposerTitle(title.slice(0, 120));
       if (brief) {

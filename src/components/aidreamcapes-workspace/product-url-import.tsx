@@ -210,6 +210,28 @@ function loginHrefForProduct(loginHref: string, sourceUrl: string): string {
   return `${login.pathname}${login.search}${login.hash}`;
 }
 
+/**
+ * Product photos come from public HTTPS CDNs, so let the browser load them
+ * directly and avoid a full server download + transcode before the grid paints.
+ * Only hosts that block hotlinking fall back to our same-origin thumbnail proxy.
+ */
+function ProductPreviewImage({ src, fallbackSrc, alt, eager = false }: { src: string; fallbackSrc: string; alt: string; eager?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img
+    src={src}
+    alt={alt}
+    loading={eager ? "eager" : "lazy"}
+    decoding="async"
+    referrerPolicy="no-referrer"
+    onError={(event) => {
+      const image = event.currentTarget;
+      if (!fallbackSrc || image.dataset.previewFallback === "1" || image.src === fallbackSrc) return;
+      image.dataset.previewFallback = "1";
+      image.src = fallbackSrc;
+    }}
+  />;
+}
+
 export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, initialUrl, onImported, onImportedMany }: ProductUrlImportProps) {
   const [url, setUrl] = useState(initialUrl ?? "");
   const [busy, setBusy] = useState<"preview" | "import" | "">("");
@@ -410,8 +432,7 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
     }
   }
 
-  // Shop photos often block hotlinking; preview them through our own origin so
-  // the grid shows the same image the importer will fetch.
+  // Fallback proxy used only when a shop photo host rejects direct hotlinking.
   function previewSrc(url: string) {
     if (!customerId) return url;
     return `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customerId)}/product-images/preview?url=${encodeURIComponent(url)}`;
@@ -430,9 +451,7 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
             <p className={styles.previewSource}><span>Page source: </span><a href={preview.fetchedPageUrl} target="_blank" rel="noreferrer">{preview.fetchedPageUrl}</a></p>
             <div className={styles.productSummary}>
               {preview.draft.detectedImages[0] ? (
-                // Product image hosts vary, so render this already validated HTTPS URL directly.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={previewSrc(preview.draft.detectedImages[0].value)} alt={preview.draft.title?.value || "Product from this page"} />
+                <ProductPreviewImage src={preview.draft.detectedImages[0].value} fallbackSrc={previewSrc(preview.draft.detectedImages[0].value)} alt={preview.draft.title?.value || "Product from this page"} eager />
               ) : <div className={styles.noProductImage}>No product photo found</div>}
               <div className={styles.productSummaryCopy}>
                 <span className={styles.summaryEyebrow}>Product found</span>
@@ -455,9 +474,7 @@ export function ProductUrlImport({ siteId, customerId, csrfToken, loginHref, ini
                   const order = selectedImages.indexOf(image.value);
                   return (
                     <label key={image.value} className={`${styles.imageOption} ${checked ? styles.imageOptionSelected : ""}`}>
-                      {/* Product image hosts vary, so render this validated HTTPS URL directly. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={previewSrc(image.value)} alt={preview.draft.title?.value || "Product photo"} loading="lazy" />
+                      <ProductPreviewImage src={image.value} fallbackSrc={previewSrc(image.value)} alt={preview.draft.title?.value || "Product photo"} />
                       <input
                         type="checkbox"
                         checked={checked}
