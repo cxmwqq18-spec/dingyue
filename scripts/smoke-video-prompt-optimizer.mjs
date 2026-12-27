@@ -136,10 +136,10 @@ const longPrompt = await optimizeVideoPrompt({
   sourcePrompt: `Acme product in Madrid. ${"Soft rain and steady camera motion. ".repeat(80)}`,
   locale: "en"
 });
-assert.ok(longPrompt.optimizedPrompt.length <= 5000);
+assert.ok(longPrompt.optimizedPrompt.length <= 10000);
 
 await assert.rejects(
-  optimizeVideoPrompt({ ...sharedInput, sourcePrompt: "x".repeat(5001), locale: "en" }),
+  optimizeVideoPrompt({ ...sharedInput, sourcePrompt: "x".repeat(10001), locale: "en" }),
   /video_prompt_optimization_prompt_too_long/
 );
 await assert.rejects(

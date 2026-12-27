@@ -4880,14 +4880,14 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               <div className={styles.creatorEditorHeader}><div><span className={styles.creatorLabel}>SCRIPT & TALKING POINTS</span><span className={styles.creatorHelp}><span>Edit the exact dialogue in your storyboard before generation.</span></span></div><span className={styles.creatorTab}><span className={styles.creatorTabDot} />Script</span></div>
               <label className={styles.creatorScriptField}>
                 <span className={styles.srOnly}>Script and key talking points</span>
-                <textarea value={avatarScript} maxLength={5000} disabled={working} onPaste={(event) => {
+                <textarea value={avatarScript} maxLength={WORKSPACE_PROMPT_MAX_LENGTH} disabled={working} onPaste={(event) => {
                   const files = takePasteFiles(event);
                   if (!files.length || !customer || working) return;
                   event.preventDefault();
                   importAvatarProductFiles(files);
                 }} onChange={(event) => setAvatarScript(event.target.value)} placeholder="Write a product script or list verified points for the presenter to cover…" />
               </label>
-              <div className={styles.creatorScriptFooter}><span>Keep claims accurate and based on your product details.</span><span>{avatarScript.length} / 5000</span></div>
+              <div className={styles.creatorScriptFooter}><span>Keep claims accurate and based on your product details.</span><span>{avatarScript.length} / {WORKSPACE_PROMPT_MAX_LENGTH}</span></div>
               {avatarModelUnavailable && <div className={`${styles.notice} ${styles.creatorModelNotice}`}>Presenter video needs a model that supports image references and audio input together. No connected model supports that yet.</div>}
               {!avatarModels.length && !avatarModelUnavailable && <div className={`${styles.notice} ${styles.creatorModelNotice}`}>No presenter-ready video model is available right now. You can save your setup as a draft and return later.</div>}
               <div className={styles.creatorSettings}>

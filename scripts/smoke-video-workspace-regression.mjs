@@ -166,7 +166,7 @@ assert(videoWorkspace.includes("Video creation"), "video input should use the si
 assert(videoWorkspace.includes("VIDEO_PROMPT_TEMPLATE"), "video workspace should provide a reusable video prompt template");
 assert(videoWorkspace.includes("Use template"), "video workspace should expose a prompt template button beside the composer frame count");
 assert(videoWorkspace.includes("VIDEO_PROMPT_MAX_LENGTH = VIDEO_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH"), "video prompt composer should use the shared prompt limit");
-assert(videoPromptOptimizationContract.includes("VIDEO_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000"), "shared video prompt limit should allow long customer directions");
+assert(videoPromptOptimizationContract.includes("VIDEO_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000"), "shared video prompt limit should allow long customer directions");
 assert(videoWorkspace.includes("maxLength={VIDEO_PROMPT_MAX_LENGTH}"), "video prompt composer should use the shared long prompt limit");
 assert(!videoWorkspace.includes("maxLength={600}"), "video prompt composer should not keep the old short prompt limit");
 assert(videoWorkspace.includes("resize-y"), "video prompt composer should let customers expand the textarea for long prompts");

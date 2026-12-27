@@ -6,7 +6,7 @@ import {
   type VideoResolution
 } from "@/lib/video-frame-config";
 
-export const VIDEO_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 5000;
+export const VIDEO_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const VIDEO_PROMPT_OPTIMIZATION_MAX_REFERENCES = CUSTOMER_VIDEO_FRAME_LIMIT;
 export const VIDEO_PROMPT_OPTIMIZATION_DURATIONS: readonly VideoDurationSeconds[] = VIDEO_DURATION_OPTIONS.map((option) => option.seconds);
 export const VIDEO_PROMPT_OPTIMIZATION_ASPECT_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16"] as const;
