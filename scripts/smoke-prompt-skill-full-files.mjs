@@ -96,13 +96,16 @@ globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
   return {
     text: JSON.stringify({
       optimizedPrompt: [
-        "Style & Mood: UGC iPhone aesthetic — soft window light, vertical 9:16, 15 seconds.",
-        "Narrative Summary: Product introduction then clean closing.",
+        "Style & Mood: UGC iPhone aesthetic — soft window light, MIXED: starts STATIC locked-off, vertical 9:16 social media format.",
+        "Narrative Summary: Product introduction, cropped-hand cap reveal, label detail and clean settled closing.",
         "Dynamic Description:",
-        "Cut 1 (0-15s) — STATIC locked-off: The product rests on a kitchen counter in natural light with five subtle environmental beats and no speaking person.",
-        "Static Description: Pale kitchen counter with soft window light from the left.",
-        "Audio: Off-screen female voiceover with natural room tone, no on-camera dialogue.",
-        "Shot on iPhone, natural ambient light. Avoid product appearance drift, extra hands, on-screen text and unsubscribed claims.",
+        "Cut 1 (0-2.5s) — MEDIUM-WIDE, STATIC locked-off: The product rests on a kitchen counter in natural window light with five subtle environmental beats and no hands or speaking person. Hard cut to.",
+        "Cut 2 (2.5-7s) — MEDIUM, STATIC locked-off, cropped hands-only: One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame and is never seen again. Hard cut to.",
+        "Cut 3 (7-11s) — MACRO, locked-off tight close-up: A fingertip tips the bottle a few degrees so a highlight crosses the front label, then it settles upright with paper grain and five subtle light beats visible. Hard cut to.",
+        "Cut 4 (11-15s) — THREE-QUARTER MEDIUM-WIDE, STATIC locked-off: A hand sets the open bottle down beside a mug and withdraws; the bottle settles into a clean final hold with five small light and steam beats.",
+        "Static Description: Pale kitchen counter with soft window light from the left and a single ceramic mug as atmosphere.",
+        "Audio: Off-screen female voiceover with natural room tone, NO lip-sync, no on-camera dialogue: \"A simple daily bottle for the counter. Easy to reach every morning. Clear label, clean finish. Ready when you are.\"",
+        "Shot on iPhone, natural ambient light, phone-sensor grain and realistic textures preserved. Avoid product appearance drift, extra hands, on-screen text and unverified claims.",
       ].join("\n"),
     }),
     providerId: "hook",

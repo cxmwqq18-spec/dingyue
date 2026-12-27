@@ -9,6 +9,7 @@ import { isPromptStyleOperation } from "@/lib/prompt-style-aliases";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 import { combinePromptVariants, type PromptOptimizationSuggestion, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllowed } from "@/lib/prompt-optimization-suggestions";
+import { formatSkillContractViolations, validatePromptSkillContract, type PromptSkillViolation } from "@/lib/prompt-skill-contract";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -69,6 +70,15 @@ export type Wan30PromptOptimizationResult = {
 
 type OptimizationPayload = { optimizedPrompt?: unknown; variants?: unknown; suggestions?: unknown };
 type ValidatedOptimizationPayload = { optimizedPrompt: string; variants?: PromptOptimizationVariant[]; suggestions?: PromptOptimizationSuggestion[] };
+
+class PromptSkillContractError extends Error {
+  readonly violations: PromptSkillViolation[];
+  constructor(violations: PromptSkillViolation[]) {
+    super("wan30_prompt_optimization_skill_contract");
+    this.name = "PromptSkillContractError";
+    this.violations = violations;
+  }
+}
 
 function sourceHash(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -428,6 +438,14 @@ function validatePromptText(rawPrompt: string, input: Wan30PromptOptimizationInp
   validateNoSectionLabels(prompt);
   validateReviewNarrative(prompt, input);
   validateNoRepeatedSections(prompt);
+  const contractViolations = validatePromptSkillContract(prompt, {
+    skillSlug: input.skill?.slug,
+    durationSeconds: input.durationSeconds,
+    sourcePrompt: input.sourcePrompt,
+    ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
+    ...(input.productBrief ? { productBrief: input.productBrief } : {}),
+  }).filter((violation) => violation.severity === "high");
+  if (contractViolations.length) throw new PromptSkillContractError(contractViolations);
   return prompt;
 }
 
@@ -622,13 +640,16 @@ function repairReasonRule(reason: string): string {
   return "";
 }
 
-function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string, reason: string): PlatformTextMessage[] {
+function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string, reason: string, violations?: PromptSkillViolation[]): PlatformTextMessage[] {
+  const targetedFix = violations?.length
+    ? `\n\nFix these exact skill-contract violations in the next response. Do not merely delete a violating word; rewrite the affected Cut(s) so the full rule is satisfied while preserving the required template, timing, product facts and negative constraints:\n${formatSkillContractViolations(violations)}`
+    : "";
   return [
     ...generationMessages(input),
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}],"suggestions":[{"label":"...","feedback":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must be the finished user-ready video prompt in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes, Version labels, request instructions or feedback text). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N). Provide a short English title, a 1-2 sentence English summary, and 2-3 plain-English suggestions with 2-4 simple word labels focused only on script/visual quality. Never suggest changing duration/aspect/resolution/language or adding dosage, claims, prices, shipping or offers. Include exactly one of each required prompt section and do not repeat blocks.${repairReasonRule(reason)}${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}],"suggestions":[{"label":"...","feedback":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must be the finished user-ready video prompt in the base video style's native template; remove any planning/workflow fields (no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Option lists, Missing Assets, Post-test Variables, Prompt: prefixes, Version labels, request instructions or feedback text). Follow the output-language and reference-token rules in the system message; keep every quoted dialogue and proper noun from the source, use exactly ${input.durationSeconds} seconds, ${input.aspectRatio}, ${input.resolution.toUpperCase()}, and refer to ALL image references (actor/presenter portraits and product photos) only with @img1..@img${input.referenceImages.length} tokens in global order (never @actN or 图N). Provide a short English title, a 1-2 sentence English summary, and 2-3 plain-English suggestions with 2-4 simple word labels focused only on script/visual quality. Never suggest changing duration/aspect/resolution/language or adding dosage, claims, prices, shipping or offers. Include exactly one of each required prompt section and do not repeat blocks.${repairReasonRule(reason)}${targetedFix}${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
     }
   ];
 }
@@ -650,10 +671,12 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
   }
   await hooks?.onPhase?.("checking_result");
   let lastReason = "wan30_prompt_optimization_invalid_response";
+  let lastViolations: PromptSkillViolation[] | undefined;
   try {
     return validateNormalizedPayload(parsePayload(first.text), input);
   } catch (error) {
     lastReason = error instanceof Error ? error.message : lastReason;
+    if (error instanceof PromptSkillContractError) lastViolations = error.violations;
   }
   // Quality/claim mistakes often need one more targeted rewrite; keep the
   // repair bounded so a job cannot loop indefinitely.
@@ -661,7 +684,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     await hooks?.onPhase?.("repairing");
     const repaired = await generatePlatformText({
-      messages: repairMessages(input, previousText, lastReason),
+      messages: repairMessages(input, previousText, lastReason, lastViolations),
       temperature: 0.2,
       idempotencyKey: attempt === 1 ? `${idempotencyKey}:repair` : `${idempotencyKey}:repair2`,
       mockText: mockPayload(input),
@@ -673,6 +696,7 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       return validateNormalizedPayload(parsePayload(repaired.text), input);
     } catch (error) {
       lastReason = error instanceof Error ? error.message : lastReason;
+      lastViolations = error instanceof PromptSkillContractError ? error.violations : undefined;
       previousText = repaired.text;
     }
   }
