@@ -387,7 +387,7 @@ captured.length = 0;
     { label: "Stronger opening hook", feedback: "Rewrite the first two seconds with a more natural attention-grabbing hook." },
     { label: "Shorten the silent beat", feedback: "Reduce the silent macro beat to two seconds or add a short voiceover." },
     { label: "Bad suggestion", feedback: "包含中文的无效建议" },
-    { label: "Shorten the CTA", feedback: "Make the closing line shorter and more natural." },
+    { label: "Strengthen closing line", feedback: "Make the closing line shorter and more natural." },
     { label: "Extra suggestion", feedback: "This fifth valid suggestion should be ignored because the cap is three." }
   ]
 }));
@@ -395,7 +395,7 @@ const suggestionResult = await optimizeWan30VideoPrompt({ ...baseInput, sourcePr
 assert.equal(suggestionResult.suggestions?.length, 3);
 assert.equal(suggestionResult.suggestions?.[0].label, "Stronger opening hook");
 assert.ok(suggestionResult.suggestions?.[1].feedback.includes("Reduce the silent macro beat"));
-assert.equal(suggestionResult.suggestions?.[2].label, "Shorten the CTA");
+assert.equal(suggestionResult.suggestions?.[2].label, "Strengthen closing line");
 assert.match(captured[0].messages[0].content, /"suggestions":\[\{"label":/);
 
 // 11) Repeated sections and overlong silent beats are rejected.

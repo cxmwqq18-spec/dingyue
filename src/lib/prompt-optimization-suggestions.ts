@@ -79,29 +79,29 @@ function videoFallbackSuggestions(prompt: string): PromptOptimizationSuggestion[
   }
   if (firstQuote && /^(?:this is|the label\b|the front label\b|the bottle\b|it(?:'|’)s\b)/i.test(firstQuote)) {
     add(
-      "Sharpen the opening hook",
+      "Improve the opening hook",
       "Open the first two seconds with a natural, curiosity-driven hook instead of a product label line, keeping the same confirmed product facts."
     );
   }
   if (lastQuote && (lastQuote.length < 36 || /on amazon\.?$|available (?:on|at) /i.test(lastQuote))) {
     add(
-      "Strengthen the closing CTA",
+      "Strengthen the closing line",
       "Make the closing line a clearer, more natural call to action without adding new claims, discounts or urgency."
     );
   }
   if (!/close-up|macro|detail shot|tight product/i.test(prompt)) {
     add(
-      "Add a product detail shot",
+      "Add product close-up",
       "Add one clean close-up of the product or label while keeping the same story, duration and confirmed product facts."
     );
   }
 
   add(
-    "Polish the opening hook",
+    "Improve the opening hook",
     "Make the first one or two seconds more curiosity-driven and immediate while keeping the confirmed product facts and dialogue unchanged."
   );
   add(
-    "Add a product detail shot",
+    "Add product close-up",
     "Add one clean product close-up or label detail shot while keeping the same story, duration and confirmed product facts."
   );
   add(
@@ -152,6 +152,35 @@ function imageFallbackSuggestions(prompt: string): PromptOptimizationSuggestion[
   }).slice(0, MAX_SUGGESTIONS);
 }
 
+const SUGGESTION_CJK = /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+const SUGGESTION_LOCKED_LABEL = /\b(?:\d+\s*(?:s|sec|secs|second|seconds)|version|duration|runtime|aspect ratio|resolution|1080p|720p|480p|4k|9:16|16:9|1:1)\b/i;
+const SUGGESTION_RISKY_ADD = /\b(?:add|include|confirm|mention|state|emphasize|highlight|insert|put|call out)\b[^.!?]{0,70}\b(?:dosage|dose|ingredients?|clinical|medical|cure|guarantee|free shipping|shipping|discount|price|pricing|review|rating|ranking|offer|promo|sale|sales number|fda|thermogenic|metabolism)\b/i;
+const SUGGESTION_AWKWARD_PHRASE = /\b(?:dosage line|first-second|second hook|first and second hook|proof asset|label asset|cta)\b/i;
+const SUGGESTION_LOCKED_FEEDBACK = [
+  /\b(?:make|create|cut|turn|convert|produce)\b[^.!?]{0,30}\b(?:a\s+)?\d{1,2}\s*(?:s|sec|secs|seconds?)\b[^.!?]{0,12}\b(?:version|cut|edit|spot|video|ad|prompt)\b/i,
+  /\b\d{1,2}\s*(?:s|sec|secs|seconds?)\b[^.!?]{0,15}\b(?:version|cut|edit|spot|video|ad|prompt)\b/i,
+  /\b(?:make|create|cut|turn|convert|produce)\b[^.!?]{0,30}\b(?:shorter|longer)\b[^.!?]{0,15}\b(?:version|video|spot|ad|prompt)\b/i,
+  /\b(?:change|alter|adjust|modify)\b[^.!?]{0,30}\b(?:duration|length|runtime|aspect ratio|resolution|format|language)\b/i,
+  /\b\d{1,2}[- ]?(?:second|seconds?)\b[^.!?]{0,12}\b(?:version|cut|edit|spot|video|ad|prompt)\b/i
+];
+
+/** Reject suggestions that are machine-translation-hostile jargon, ask for
+ * locked workbench settings to change, or try to add unconfirmed claims. */
+export function isPromptOptimizationSuggestionAllowed(label: string, feedback: string): boolean {
+  const cleanLabel = label.replace(/\s+/g, " ").trim();
+  const cleanFeedback = feedback.replace(/[ \t]+/g, " ").trim();
+  if (!cleanLabel || !cleanFeedback) return false;
+  if (cleanLabel.length > 40 || cleanFeedback.length > 240) return false;
+  if (SUGGESTION_CJK.test(cleanLabel) || SUGGESTION_CJK.test(cleanFeedback)) return false;
+  if (!/[A-Za-z]/.test(cleanLabel) || !/[A-Za-z]/.test(cleanFeedback)) return false;
+  if (cleanLabel.split(/\s+/).length > 5) return false;
+  if (SUGGESTION_LOCKED_LABEL.test(cleanLabel)) return false;
+  if (SUGGESTION_AWKWARD_PHRASE.test(cleanLabel) || SUGGESTION_AWKWARD_PHRASE.test(cleanFeedback)) return false;
+  if (SUGGESTION_RISKY_ADD.test(cleanFeedback) || SUGGESTION_RISKY_ADD.test(cleanLabel)) return false;
+  if (SUGGESTION_LOCKED_FEEDBACK.some((pattern) => pattern.test(cleanFeedback))) return false;
+  return true;
+}
+
 export function fallbackPromptOptimizationSuggestions(
   medium: "video" | "image",
   prompt: string
@@ -172,7 +201,9 @@ export function ensurePromptOptimizationSuggestions(
   prompt: string,
   preferred?: PromptOptimizationSuggestion[]
 ): PromptOptimizationSuggestion[] {
-  const cleanPreferred = (preferred ?? []).slice(0, MAX_SUGGESTIONS);
+  const cleanPreferred = (preferred ?? [])
+    .filter((item) => isPromptOptimizationSuggestionAllowed(item.label, item.feedback))
+    .slice(0, MAX_SUGGESTIONS);
   if (cleanPreferred.length >= 2) return cleanPreferred;
   const merged = [...cleanPreferred];
   const seen = new Set(cleanPreferred.map((item) => normalizeKey(item.label)));

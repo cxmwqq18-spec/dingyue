@@ -11,7 +11,8 @@ const root = process.cwd();
 const jiti = createJiti(import.meta.url, { alias: { "@": path.join(root, "src") } });
 const {
   fallbackPromptOptimizationSuggestions,
-  ensurePromptOptimizationSuggestions
+  ensurePromptOptimizationSuggestions,
+  isPromptOptimizationSuggestionAllowed
 } = jiti("../src/lib/prompt-optimization-suggestions.ts");
 
 const legacyPrompt = [
@@ -34,7 +35,7 @@ const legacyPrompt = [
 const video = fallbackPromptOptimizationSuggestions("video", legacyPrompt);
 assert.equal(video.length, 3, "legacy video prompt still gets three options");
 const videoLabels = video.map((item) => item.label);
-assert.deepEqual(videoLabels, ["Make dialogue more natural", "Shorten the silent beat", "Sharpen the opening hook"]);
+assert.deepEqual(videoLabels, ["Make dialogue more natural", "Shorten the silent beat", "Improve the opening hook"]);
 assert.ok(video[0].feedback.includes("label-style lines"));
 assert.ok(video[1].feedback.includes("Cut 4") && video[1].feedback.includes("4 seconds"));
 
@@ -54,5 +55,22 @@ const filled = ensurePromptOptimizationSuggestions("video", legacyPrompt, prefer
 assert.equal(filled.length, 3, "one model suggestion is topped up from fallback");
 assert.equal(filled[0].label, "Model option one", "model suggestion stays first");
 assert.equal(new Set(filled.map((item) => item.label.toLowerCase())).size, 3, "fallback dedupes labels");
+
+// Jargon, locked-setting changes, and risky claim suggestions are rejected.
+assert.equal(isPromptOptimizationSuggestionAllowed("Confirm dosage line", "Confirm the dosage line from the label."), false);
+assert.equal(isPromptOptimizationSuggestionAllowed("Sharpen first-second hook", "Rewrite the first hook and second hook."), false);
+assert.equal(isPromptOptimizationSuggestionAllowed("Cut a 15s version", "Make a 15-second version of the video."), false);
+assert.equal(isPromptOptimizationSuggestionAllowed("Add dosage info", "Mention dosage details in the script."), false);
+assert.equal(isPromptOptimizationSuggestionAllowed("Add shipping claim", "Mention free shipping in the closing line."), false);
+assert.equal(isPromptOptimizationSuggestionAllowed("Improve opening hook", "Open with a clearer, more natural hook in the first two seconds."), true);
+assert.equal(isPromptOptimizationSuggestionAllowed("Refine lighting", "Add a soft rim light to separate the mug from the table."), true);
+const rejected = [
+  { label: "Confirm dosage line", feedback: "Confirm the dosage line from the label." },
+  { label: "Sharpen first-second hook", feedback: "Rewrite the first hook and second hook." },
+  { label: "Cut a 15s version", feedback: "Make a 15-second version of the video." }
+];
+const repaired = ensurePromptOptimizationSuggestions("video", legacyPrompt, rejected);
+assert.equal(repaired.length, 3, "rejected suggestions are replaced by safe fallback options");
+assert.deepEqual(repaired.map((item) => item.label), ["Make dialogue more natural", "Shorten the silent beat", "Improve the opening hook"]);
 
 console.log("smoke-prompt-optimization-suggestions: all assertions passed");

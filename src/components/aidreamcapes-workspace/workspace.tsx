@@ -67,7 +67,7 @@ import { resolveActivePromptOperationSlug, resolveActivePromptStyleSlug, resolve
 import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, findStaticAdWorkflow } from "@/lib/static-ad-workflows";
 import { parsePromptVersions, type PromptVersionOption } from "@/lib/prompt-version-parser";
 import type { PromptOptimizationSuggestion, PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
-import { fallbackPromptOptimizationSuggestions } from "@/lib/prompt-optimization-suggestions";
+import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllowed } from "@/lib/prompt-optimization-suggestions";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
@@ -143,6 +143,7 @@ function sanitizeStoredOptimizerSuggestions(value: unknown): PromptOptimizationS
     const feedback = typeof record.feedback === "string" ? record.feedback.replace(/[ \t]+/g, " ").trim() : "";
     if (!label || !feedback || label.length > 40 || feedback.length > 240) continue;
     if (cjk.test(label) || cjk.test(feedback) || !/[A-Za-z]/.test(label) || !/[A-Za-z]/.test(feedback)) continue;
+    if (!isPromptOptimizationSuggestionAllowed(label, feedback)) continue;
     const key = `${label.toLowerCase()}::${feedback.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -5208,9 +5209,11 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const isViewingPrevious = batches.length > 1 && activeBatchIndex < batches.length - 1;
       const promptPositionLabel = `${activeStageLabel}${promptOptimizer?.viewingPreviousBrief ? " · previous brief" : batches.length > 1 ? (isViewingPrevious ? " · earlier" : " · latest") : ""}`;
       const activeSourcePrompt = activeBatch?.sourcePrompt ?? promptOptimizer?.sourcePrompt ?? "";
-      const feedbackSuggestions = activeBatch?.suggestions?.length
-        ? activeBatch.suggestions
-        : fallbackPromptOptimizationSuggestions(imageOptimization ? "image" : "video", displayedPrompt);
+      const feedbackSuggestions = ensurePromptOptimizationSuggestions(
+        imageOptimization ? "image" : "video",
+        displayedPrompt,
+        activeBatch?.suggestions
+      );
       const canRegenerate = Boolean(selectedVariant?.prompt) && !promptOptimizing;
       const primaryAction = hasResult ? adoptOptimizedPrompt : promptOptimizer?.status === "failed" ? retryPromptOptimization : undefined;
       const optimizerElapsedSeconds = promptOptimizer?.startedAt ? Math.max(0, Math.floor((optimizerClock - promptOptimizer.startedAt) / 1000)) : 0;

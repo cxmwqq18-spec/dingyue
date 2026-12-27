@@ -5,7 +5,7 @@ import { generatePlatformText, type PlatformTextContentPart, type PlatformTextMe
 import { findStaticAdPromptSkill, STATIC_AD_PROMPT_SKILL_VERSION } from "@/lib/static-ad-prompt-skills";
 import type { PromptOptimizerHooks } from "@/lib/prompt-optimizer-hooks";
 import { combinePromptVariants, type PromptOptimizationSuggestion, type PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
-import { ensurePromptOptimizationSuggestions } from "@/lib/prompt-optimization-suggestions";
+import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllowed } from "@/lib/prompt-optimization-suggestions";
 
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const STATIC_AD_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -240,6 +240,7 @@ function normalizeOptimizerSuggestions(value: unknown): PromptOptimizationSugges
     const feedback = typeof record.feedback === "string" ? record.feedback.replace(/[ \t]+/g, " ").trim() : "";
     if (!label || !feedback || label.length > 40 || feedback.length > 240) continue;
     if (cjk.test(label) || cjk.test(feedback) || !/[A-Za-z]/.test(label) || !/[A-Za-z]/.test(feedback)) continue;
+    if (!isPromptOptimizationSuggestionAllowed(label, feedback)) continue;
     try { validateNoSensitiveLeak(`${label}\n${feedback}`); } catch { continue; }
     const key = `${label.toLowerCase()}::${feedback.toLowerCase()}`;
     if (seen.has(key)) continue;
@@ -311,7 +312,7 @@ const STATIC_AD_SYSTEM_PREFIX = [
   "Output language: write the image prompt in English by default, even when sourcePrompt is Chinese or another language. When the user explicitly requires overlay copy in another language, include the exact translated copy in that language inside quotation marks in the prompt.",
   "Reference tokens: refer to uploaded images with @img1, @img2, ... in upload order (never 图1, 图片1 or Image 1). Preserve the actual product packaging, label text, logo, colors and proportions from the references; never invent package details.",
   "Output JSON format: return strict JSON only: {\"variants\":[{\"title\":\"...\",\"summary\":\"...\",\"optimizedPrompt\":\"...\"}],\"suggestions\":[{\"label\":\"...\",\"feedback\":\"...\"}]}. When requestedOutputCount=N is present return exactly N variants (default 1). Each title must be a short English title (max 8 words). Each summary must be 1-2 English sentences (max 260 characters) describing the concrete visual composition, scene, lighting and purpose of that image prompt so the user can compare versions without reading the full prompt. optimizedPrompt must contain only the finished image prompt for that variant, with no Version label, no request-instruction sentence and no feedback text.",
-  "Suggestions: always include 2-3 context-specific next-step suggestions for the finished image prompt: {\"label\":\"short English chip label (max 4 words / 40 chars)\",\"feedback\":\"complete English feedback sentence (max 180 chars)\"}. Base them on concrete weaknesses or opportunities in THIS image prompt (composition, lighting, background clutter, product focus, framing, realism, copy space) — never generic boilerplate.",
+  "Suggestions: always include 2-3 context-specific, plain-English next-step suggestions for the finished image prompt: {\"label\":\"...\",\"feedback\":\"...\"}. Labels must be 2-4 simple everyday words a non-expert can understand (for example \"Simplify background\", \"Refine lighting\", \"Add copy space\", \"Tighten product focus\", \"Refine framing\") — no jargon, abbreviations, hyphenated shorthand or noun stacks. Feedback must be one clear imperative sentence (max 180 chars). Base them on concrete weaknesses or opportunities in THIS image prompt (composition, lighting, background clutter, product focus, framing, realism, copy space), never generic boilerplate. NEVER suggest changing locked workbench settings (aspect ratio, resolution, format, language) or adding or confirming claims, prices, discounts, shipping, offers, reviews, ratings or new product facts.",
   "Never output workflow or planning fields in optimizedPrompt: no Markdown headings (#), no Time Segment, Fixed, Changed, Target Language, Acceptance Criteria, Seam Check, Reference Structure, Concept, Selected Opening, Test Hypothesis, Rationale or Evidence Check blocks. Exact on-image ad copy in quotation marks IS allowed and encouraged when relevant (for example: Headline text: \"...\").",
   "Every prompt must describe the scene or subject, product placement, composition, lighting or visual finish, and explicit avoidance/negative constraints (for example: avoid distorted text, altered labels, extra logos, unreadable letters and invented claims).",
   "Do not invent product capabilities, prices, discounts, offers, brands, certifications, awards, review quotes, competitor facts or reference-image contents that the user or confirmed product brief did not state.",
@@ -324,7 +325,7 @@ const STATIC_AD_OUTPUT_RULES = [
   "===== Platform output rules (authoritative; override conflicting guidance above) =====",
   "- optimizedPrompt contains only the finished image-generation prompt(s). Keep all analysis, scoring and selection reasoning internal.",
   "- Return exactly 1 variant by default; when requestedOutputCount=N is present return exactly N variants. If structured input includes previousPrompt and/or feedback, revise the selected prompt according to the feedback while keeping the confirmed product facts, aspect ratio, resolution, reference tokens and avoidance constraints consistent, and return requestedOutputCount fresh complete variants with new English titles, summaries and suggestions.",
-  "- Always include 2-3 context-specific suggestions based on the finished prompt's concrete composition, lighting, background or framing opportunities; suggestions are English labels plus complete English feedback sentences and must not introduce new product facts or claims.",
+  "- Always include 2-3 plain-English suggestions with simple 2-4 word labels based on the finished prompt's concrete composition, lighting, background or framing opportunities; suggestions must never ask to change locked aspect ratio/resolution/format/language or introduce new product facts, claims, prices, shipping or offers.",
   "- Keep every prompt self-contained and consistent with the requested aspect ratio and resolution.",
   "- This is an image prompt, not a video prompt: do not add shot durations, camera move timelines, voiceover, music or video sections."
 ].join("\n");
@@ -350,7 +351,7 @@ function generationMessages(input: StaticAdPromptOptimizationInput): PlatformTex
       }
     } : {}),
     requestedOutputCount: input.requestedOutputCount ?? 1,
-    suggestionsRule: "Return 2-3 English next-step suggestions specific to this finished image prompt's real weaknesses or opportunities.",
+    suggestionsRule: "Return 2-3 plain-English, non-expert-friendly suggestions for this finished image prompt's real weaknesses. Use 2-4 simple words per label; never suggest changing aspect ratio/resolution/format/language or adding claims, prices, shipping or offers.",
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
     ...(input.feedback ? {
       feedback: input.feedback,
@@ -378,7 +379,7 @@ function repairMessages(input: StaticAdPromptOptimizationInput, invalidText: str
     { role: "assistant", content: invalidText.slice(0, 6000) },
     {
       role: "user",
-      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}],"suggestions":[{"label":"...","feedback":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must contain ONLY the finished user-ready image prompt; remove planning fields, Markdown headings, workflow notes, Version labels, request instructions and feedback text. Include explicit avoidance constraints and keep the requested aspect ratio and resolution. Provide a short English title, a 1-2 sentence English summary and 2-3 context-specific English suggestions for each variant.${reasonRule}${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
+      content: `The previous response was rejected (${reason}). Return corrected strict JSON {"variants":[{"title":"...","summary":"...","optimizedPrompt":"..."}],"suggestions":[{"label":"...","feedback":"..."}]} only${input.requestedOutputCount && input.requestedOutputCount > 1 ? ` with exactly ${input.requestedOutputCount} variants` : ""}. Each optimizedPrompt must contain ONLY the finished user-ready image prompt; remove planning fields, Markdown headings, workflow notes, Version labels, request instructions and feedback text. Include explicit avoidance constraints and keep the requested aspect ratio and resolution. Provide a short English title, a 1-2 sentence English summary and 2-3 plain-English suggestions with 2-4 simple word labels. Never suggest changing aspect ratio/resolution/format/language or adding claims, prices, shipping or offers.${reasonRule}${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
     }
   ];
 }
