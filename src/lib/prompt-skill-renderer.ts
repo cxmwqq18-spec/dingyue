@@ -242,7 +242,12 @@ function registerPhrase(skillSlug: string, register?: PromptPlanRegister): strin
 
 function summaryWithRegister(plan: PromptPlan): string {
   const phrase = registerPhrase(plan.skillSlug, plan.register);
-  return phrase ? `${stripEnding(plan.summary)} — ${phrase}.` : sentence(plan.summary);
+  const withoutModelRegister = stripEnding(plan.summary)
+    .replace(/(?:[,;—–-]\s*)?performed by (?:a natural, engaged creator|an INSANELY hyped creator).*$/i, "")
+    .replace(/[,\s;—–-]+$/g, "")
+    .trim();
+  const base = withoutModelRegister || stripEnding(plan.summary);
+  return phrase ? `${base} — ${phrase}.` : sentence(base);
 }
 
 function optionalAudioDetails(plan: PromptPlan): string {
@@ -389,7 +394,10 @@ function renderTryOn(plan: PromptPlan, timed: TimedCut[]): string {
 
 function renderTutorial(plan: PromptPlan, timed: TimedCut[]): string {
   const speaker = plan.audio.speaker;
-  const captionStyle = sentence(plan.captionStyle ?? "clean, readable sans-serif");
+  const captionStyleValue = stripEnding(plan.captionStyle ?? "clean, readable sans-serif");
+  const captionStyle = /identical typography/i.test(captionStyleValue)
+    ? sentence(lowerFirst(captionStyleValue))
+    : `${lowerFirst(captionStyleValue)}, identical typography across cuts in this clip.`;
   const cutsText = timed.map((cut, index) => {
     const caption = `Caption stays baked in frame: "Step ${cut.stepNumber ?? index + 1} — ${cut.stepHeading ?? ""}".`;
     const parts = [
@@ -405,7 +413,7 @@ function renderTutorial(plan: PromptPlan, timed: TimedCut[]): string {
     ].filter(Boolean).join(" ");
     return parts.replace(/\s+([.!?])/g, "$1");
   }).join("\n");
-  const style = `Style & Mood: UGC iPhone aesthetic, ${lowerFirst(stripEnding(plan.light))}, ${cameraCadence(plan.cuts, plan.skillSlug)}, social media vertical format. Each cut shows the on-screen text caption "Step N — Heading" baked into the frame in ${lowerFirst(stripEnding(captionStyle))} style, identical typography across cuts in this clip.`;
+  const style = `Style & Mood: UGC iPhone aesthetic, ${lowerFirst(stripEnding(plan.light))}, ${cameraCadence(plan.cuts, plan.skillSlug)}, social media vertical format. Each cut shows the on-screen text caption "Step N — Heading" baked into the frame in ${captionStyle}`;
   const audio = `Audio: ${speakerSubject(speaker)} speaks to camera, iPhone microphone audio with natural room tone: "${plan.audio.script.replace(/"/g, "'")}"${plan.audio.foley?.length || plan.audio.music ? ` ${optionalAudioDetails(plan)}` : ""}`;
   const suffix = `Facial features clear and undistorted, consistent clothing throughout. Shot on iPhone, natural lighting, social media aesthetic. ${cameraSuffix(plan.cuts)} The Step captions baked into each slot stay sharp, legible, undistorted, and unchanged throughout each cut. No additional on-screen text, no subtitles, no extra captions, no watermarks beyond the Step captions baked into the source frames. No legible text on any object except the product's own label and the baked Step captions, no real brand logos other than the product's, no mirrored or reversed lettering. No third arm, no extra hands, no duplicated limbs, no deformed hands. ${negativeTail(plan, "Avoid changing step order, skipping a step, mutating the Step captions, product appearance drift, and unconfirmed claims.")}`;
   return [
@@ -465,7 +473,7 @@ function renderUnboxing(plan: PromptPlan, timed: TimedCut[]): string {
 
 function renderWebsite(plan: PromptPlan, context: RenderContext): string {
   const cut = plan.cuts[0];
-  const framing = cut?.framing ? sentence(stripEnding(cut.framing)) : "MEDIUM shot.";
+  const framing = cut?.framing ? sentence(lowerFirst(stripEnding(cut.framing).toLowerCase())) : "medium shot.";
   const action = cut ? sentence(cut.action) : "";
   const beats = cut ? microBeatSentence(cut) : "";
   const hands = cut ? handsSentence(cut, 0, plan.skillSlug) : "";
