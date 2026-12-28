@@ -434,11 +434,6 @@
 .optimizerStyleControl { display: inline-flex; min-width: 0; align-items: center; gap: 4px; }
 .optimizerSkillLabel { color: var(--muted, #73777d); font-size: 12px; white-space: nowrap; }
 .optimizerSkillName { color: var(--ink, #101623); font-size: 12px; font-weight: 550; white-space: nowrap; }
-.templateConfirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 40%, var(--line, #e3e6ec)); border-radius: 10px; background: color-mix(in srgb, var(--composer-accent, #6b4dff) 8%, var(--surface, #fff)); color: var(--ink, #101623); font-size: 12px; }
-.templateConfirmActions { display: flex; gap: 8px; }
-.templateConfirmCancel, .templateConfirmApply { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.templateConfirmCancel { border: 1px solid var(--line, #e3e6ec); background: transparent; color: var(--ink, #101623); }
-.templateConfirmApply { border: 1px solid var(--composer-accent, #6b4dff); background: var(--composer-accent, #6b4dff); color: #fff; }
 .optimizedNotice { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 32%, var(--line, #e3e6ec)); border-radius: 10px; background: color-mix(in srgb, var(--composer-accent, #6b4dff) 6%, var(--surface, #fff)); color: var(--ink, #101623); font-size: 12px; }
 .optimizedUndo { border: 0; background: transparent; color: var(--composer-accent, #6b4dff); font-size: 12px; font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
@@ -483,9 +478,6 @@
   .composer .optimizerGuideButton { min-height: 40px; padding: 0 12px; }
   .composer .optimizerRun { flex: 1 1 100%; justify-content: center; min-height: 40px; padding: 0 12px; }
 
-  .templateConfirm { align-items: stretch; flex-direction: column; }
-  .templateConfirmActions { width: 100%; }
-  .templateConfirmCancel, .templateConfirmApply { flex: 1 1 0; min-height: 40px; padding: 8px 12px; font-size: 13px; }
   .optimizedUndo { min-height: 40px; padding: 0 4px; }
 
   .footer { align-items: stretch; flex-direction: column; gap: 10px; padding: 10px; }

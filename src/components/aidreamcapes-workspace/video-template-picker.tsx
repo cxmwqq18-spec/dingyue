@@ -3,33 +3,49 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { ArrowLeft, Check, Eye, X } from "lucide-react";
-import { legacyWorkspaceVideoTemplateId, WORKSPACE_VIDEO_TEMPLATES, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
+import { WORKSPACE_VIDEO_TEMPLATES, type WorkspaceVideoTemplate } from "@/lib/workspace-video-templates";
 import styles from "./video-template-picker.module.css";
 
 function templateMeta(template: WorkspaceVideoTemplate): string {
   return [template.aspect, template.duration ? `${template.duration}s` : ""].filter(Boolean).join(" · ");
 }
 
-export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelect }: {
+export function VideoTemplatePicker({ open, siteId, currentPrompt, onClose, onSelect }: {
   open: boolean;
   /** When set, published templates are loaded from the site and the bundled
    *  list is only used as a fallback (offline or empty table). */
   siteId?: string;
-  selectedId?: string;
+  /** The live composer prompt: only an exact template prompt counts as applied. */
+  currentPrompt: string;
   onClose: () => void;
   onSelect: (template: WorkspaceVideoTemplate) => void;
 }): ReactElement | null {
   const firstCardRef = useRef<HTMLButtonElement>(null);
   const detailFirstActionRef = useRef<HTMLButtonElement>(null);
   const detailReturnFocusRef = useRef<HTMLElement | null>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
   // Start empty so the bundled list never flashes before the site's published
   // rows arrive; the bundled list is only a network-failure fallback.
   const [templates, setTemplates] = useState<WorkspaceVideoTemplate[]>([]);
   const [loading, setLoading] = useState(false);
   const [detailTemplate, setDetailTemplate] = useState<WorkspaceVideoTemplate | null>(null);
+  const [confirmTemplate, setConfirmTemplate] = useState<WorkspaceVideoTemplate | null>(null);
+
+  const promptMatchesTemplate = (template: WorkspaceVideoTemplate) => currentPrompt.trim() === template.prompt.trim();
+  const chooseTemplate = (template: WorkspaceVideoTemplate) => {
+    if (currentPrompt.trim() && !promptMatchesTemplate(template)) {
+      setConfirmTemplate(template);
+      return;
+    }
+    onSelect(template);
+  };
 
   useEffect(() => {
-    if (!open) { setDetailTemplate(null); return; }
+    if (!open) {
+      setDetailTemplate(null);
+      setConfirmTemplate(null);
+      return;
+    }
     if (!siteId) { setTemplates(WORKSPACE_VIDEO_TEMPLATES); setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
@@ -53,6 +69,10 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (confirmTemplate) {
+        setConfirmTemplate(null);
+        return;
+      }
       if (detailTemplate) {
         setDetailTemplate(null);
         requestAnimationFrame(() => detailReturnFocusRef.current?.focus());
@@ -63,7 +83,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [detailTemplate, onClose, open]);
+  }, [confirmTemplate, detailTemplate, onClose, open]);
 
   useEffect(() => {
     if (!open || loading || !templates.length) return;
@@ -76,6 +96,12 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
     const frame = requestAnimationFrame(() => detailFirstActionRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [detailTemplate]);
+
+  useEffect(() => {
+    if (!confirmTemplate) return;
+    const frame = requestAnimationFrame(() => confirmCancelRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [confirmTemplate]);
 
   if (!open) return null;
 
@@ -112,7 +138,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
           {!loading && templates.length === 0 ? <p className={styles.empty}>No templates are available right now.</p> : null}
           <div className={styles.grid}>
             {templates.map((template, index) => {
-              const selected = legacyWorkspaceVideoTemplateId(selectedId) === template.id;
+              const selected = promptMatchesTemplate(template);
               const meta = templateMeta(template);
               return (
                 <article
@@ -158,7 +184,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
                         aria-pressed={selected}
                         onClick={(event) => {
                           event.stopPropagation();
-                          onSelect(template);
+                          chooseTemplate(template);
                         }}
                       >
                         {selected ? <><Check size={14} aria-hidden="true" />Selected</> : "Use this template"}
@@ -217,10 +243,37 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
             </div>
             <div className={styles.detailFoot}>
               <button type="button" className={styles.detailGhost} onClick={closeDetails}>Back</button>
-              <button type="button" className={styles.usePrimary} onClick={() => onSelect(detailTemplate)}>
-                {legacyWorkspaceVideoTemplateId(selectedId) === detailTemplate.id ? <Check size={15} aria-hidden="true" /> : null}
+              <button type="button" className={styles.usePrimary} onClick={() => chooseTemplate(detailTemplate)}>
+                {promptMatchesTemplate(detailTemplate) ? <Check size={15} aria-hidden="true" /> : null}
                 Use this template
               </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {confirmTemplate ? (
+        <div
+          className={styles.confirmOverlay}
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setConfirmTemplate(null);
+          }}
+        >
+          <div className={styles.confirmDialog} role="alertdialog" aria-modal="true" aria-labelledby="template-replace-title">
+            <h3 id="template-replace-title">Replace your current prompt?</h3>
+            <p>Your current prompt will be replaced with the {confirmTemplate.title} template prompt.</p>
+            <div className={styles.confirmActions}>
+              <button ref={confirmCancelRef} type="button" className={styles.detailGhost} onClick={() => setConfirmTemplate(null)}>Keep current prompt</button>
+              <button
+                type="button"
+                className={styles.usePrimary}
+                onClick={() => {
+                  const template = confirmTemplate;
+                  setConfirmTemplate(null);
+                  onSelect(template);
+                }}
+              >Replace prompt</button>
             </div>
           </div>
         </div>

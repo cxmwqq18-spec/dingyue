@@ -442,8 +442,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const closeSkillGuide = useCallback(() => setSkillGuideOpen(false), []);
   // Kept so the composer can show which template produced the current prompt.
   const [appliedTemplate, setAppliedTemplate] = useState<WorkspaceVideoTemplate | null>(null);
-  // Handwritten prompt → switching template asks before replacing it.
-  const [pendingTemplate, setPendingTemplate] = useState<WorkspaceVideoTemplate | null>(null);
   // @ only references images already attached to this draft; the serialized
   // prompt keeps `@imgN` so drafts, login handoff and the API stay plain text.
   // Real asset names for picked library files (URL → label). Renaming an asset
@@ -617,7 +615,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
   const applyVideoTemplateNow = useCallback((template: WorkspaceVideoTemplate) => {
     onVideoTypeChange?.(template.id);
     setAppliedTemplate(template);
-    setPendingTemplate(null);
     setOptionsTouched(true);
     // Clamp the template's default duration to what the current model can sell
     // (e.g. an 8s-only model) instead of writing an unsupported length.
@@ -638,17 +635,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     if (imageMode) onImageInputChange({ ...imageInput, prompt: next });
     else onPromptChange(next);
   }, [applySpec, durationRange, durationTiers, imageInput, imageMode, onImageInputChange, onPromptChange, onVideoTypeChange]);
-  const applyVideoTemplate = useCallback((template: WorkspaceVideoTemplate) => {
-    const current = promptValue.trim();
-    const untouchedTemplateText = Boolean(appliedTemplate && current === appliedTemplate.prompt.trim());
-    // Handwritten prompt (or text edited away from the previous template): ask
-    // before replacing it with the new template's prompt.
-    if (current && current !== template.prompt.trim() && !untouchedTemplateText) {
-      setPendingTemplate(template);
-      return;
-    }
-    applyVideoTemplateNow(template);
-  }, [appliedTemplate, applyVideoTemplateNow, promptValue]);
   /**
    * Picker "From URL" result: add the imported product photo and draft the
    * product copy into the prompt so the customer only edits what they need.
@@ -859,13 +845,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           ))}
         </div>}
         {imageMode && imageInput.toolId !== "custom" ? <p className={styles.imagePresetHint}>{IMAGE_PRESET_CHIPS.find((chip) => chip.id === imageInput.toolId)?.hint}</p> : null}
-        {pendingTemplate && <div className={styles.templateConfirm} role="alertdialog" aria-label="Replace your current prompt?">
-          <span>Replace your current prompt with the {pendingTemplate.title} template?</span>
-          <div className={styles.templateConfirmActions}>
-            <button type="button" className={styles.templateConfirmCancel} onClick={() => setPendingTemplate(null)}>Cancel</button>
-            <button type="button" className={styles.templateConfirmApply} onClick={() => applyVideoTemplateNow(pendingTemplate)}>Replace prompt</button>
-          </div>
-        </div>}
         {optimizedNotice && onUndoPromptOptimize && <div className={styles.optimizedNotice} role="status">
           <span>✨ Prompt optimized.</span>
           <button type="button" className={styles.optimizedUndo} onClick={onUndoPromptOptimize}>↩ Undo original</button>
@@ -1117,9 +1096,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       <VideoTemplatePicker
         open={templatePickerOpen}
         siteId={siteId}
-        selectedId={videoTypeId}
+        currentPrompt={promptValue}
         onClose={() => setTemplatePickerOpen(false)}
-        onSelect={(template) => { applyVideoTemplate(template); setTemplatePickerOpen(false); }}
+        onSelect={(template) => { applyVideoTemplateNow(template); setTemplatePickerOpen(false); }}
       />
       {skillGuideOpen && basePromptStyles.length > 0 && (
         <PromptSkillGuideDialog
