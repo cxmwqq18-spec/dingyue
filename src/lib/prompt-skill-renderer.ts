@@ -4,7 +4,12 @@ import type { PromptSkillTemplate } from "@/lib/prompt-skill-files";
 import type { PromptPlan, PromptPlanCut, PromptPlanPov, PromptPlanRegister } from "@/lib/prompt-skill-plan";
 import { buildPromptOptimizationPreflight } from "@/lib/prompt-optimization-preflight";
 
-type TimedCut = PromptPlanCut & { start: number; end: number };
+type TimedCut = PromptPlanCut & {
+  start: number;
+  end: number;
+  leftHandRepeated?: boolean;
+  rightHandRepeated?: boolean;
+};
 
 const PRODUCT_NEGATIVE =
   "No on-screen text, no subtitles, no captions, no watermarks, no badges, no price stickers, no mirror or reflection shots, no phone visible in frame, no third arm, no extra hands, no duplicated limbs, no impossible grip. No legible text on any object except the product's own label; keep the product label, colors and print exactly as shown in the reference images, never re-letter, recolor or flip them. Avoid duplicate product, unplanned extra props, unexplained prop appearance or disappearance, altered product appearance or label colors, unconfirmed claims, on-camera speaking or mouth movement, and camera movement in locked-off shots.";
@@ -66,7 +71,8 @@ function dedupeRepeatedCutDetails(cuts: TimedCut[]): TimedCut[] {
   const seenState = new Set<string>();
   const seenProps = new Set<string>();
   const seenExpression = new Set<string>();
-  const seenHands = new Set<string>();
+  const seenLeftHands = new Set<string>();
+  const seenRightHands = new Set<string>();
   const key = (value: string) => value.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
   return cuts.map((cut) => {
     const next: TimedCut = { ...cut };
@@ -86,9 +92,19 @@ function dedupeRepeatedCutDetails(cuts: TimedCut[]): TimedCut[] {
       else seenExpression.add(value);
     }
     if (cut.hands) {
-      const value = `${key(cut.hands.left ?? "")}|${key(cut.hands.right ?? "")}`;
-      if (seenHands.has(value)) delete next.hands;
-      else seenHands.add(value);
+      const leftKey = cut.hands.left ? key(cut.hands.left) : "";
+      const rightKey = cut.hands.right ? key(cut.hands.right) : "";
+      const leftRepeated = Boolean(leftKey && seenLeftHands.has(leftKey));
+      const rightRepeated = Boolean(rightKey && seenRightHands.has(rightKey));
+      if (leftKey && !leftRepeated) seenLeftHands.add(leftKey);
+      if (rightKey && !rightRepeated) seenRightHands.add(rightKey);
+      if (leftRepeated) next.leftHandRepeated = true;
+      if (rightRepeated) next.rightHandRepeated = true;
+      const nextHands: { left?: string; right?: string } = {};
+      if (cut.hands.left && !leftRepeated) nextHands.left = cut.hands.left;
+      if (cut.hands.right && !rightRepeated) nextHands.right = cut.hands.right;
+      if (nextHands.left || nextHands.right) next.hands = nextHands;
+      else delete next.hands;
     }
     return next;
   });
@@ -157,7 +173,9 @@ function cleanHandRole(value: string): string {
 
 function handsSentence(cut: PromptPlanCut, index: number, skillSlug: string): string {
   if (cut.macroDetail) return "";
+  const repeated = cut as Pick<TimedCut, "leftHandRepeated" | "rightHandRepeated">;
   if (!cut.hands?.left && !cut.hands?.right) {
+    if (repeated.leftHandRepeated || repeated.rightHandRepeated) return "";
     if (skillSlug === "higgsfield-ugc-product-local" && index === 0) return "No hands are visible.";
     return "";
   }
@@ -166,7 +184,8 @@ function handsSentence(cut: PromptPlanCut, index: number, skillSlug: string): st
   if (cut.hands?.right) parts.push(`Right hand: ${sentence(cleanHandRole(cut.hands.right))}`);
   if (parts.length === 1) {
     const missing = cut.hands?.left ? "right" : "left";
-    parts.push(`The ${missing} hand stays out of frame.`);
+    const missingRepeated = missing === "right" ? repeated.rightHandRepeated : repeated.leftHandRepeated;
+    if (!missingRepeated) parts.push(`The ${missing} hand stays out of frame.`);
   }
   return parts.join(" ");
 }
