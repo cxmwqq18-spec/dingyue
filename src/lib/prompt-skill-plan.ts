@@ -83,7 +83,7 @@ const NUMBER_WORDS: Record<string, string> = {
   one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
   eleven: "11", twelve: "12", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", seventy: "70", eighty: "80", ninety: "90"
 };
-const FACT_QUANTITY_PATTERN = /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s*(cm|mm|inches?|inch|ml|fl\.?\s*oz|oz|grams?|gram|g|mg|tablets?|pills?|capsules?|days?|weeks?|months?|percent|%)/gi;
+const FACT_QUANTITY_PATTERN = /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s*(cm|mm|inches?|inch|ml|fl\.?\s*oz|oz|grams?|gram|mg|g|tablets?|pills?|capsules?|days?|weeks?|months?|percent|%)(?![A-Za-z])/gi;
 const PRODUCT_NOUN = "(?:label|lettering|print|wordmark|logo|packaging|tablet|pill|capsule)";
 const COLOR_WORD = "(?:red|blue|green|teal|yellow|pink|purple|orange|black|white|gold|silver|beige|brown|navy)";
 const PLAN_COLOR_FACT_PATTERN = new RegExp(`\\b${COLOR_WORD}\\b(?:\\s+[a-z-]+){0,4}\\s+${PRODUCT_NOUN}\\b|\\b${PRODUCT_NOUN}\\b(?:\\s+[a-z-]+){0,4}\\s+${COLOR_WORD}\\b`, "gi");
@@ -202,7 +202,10 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
       if (cameraLanguage) issues.push(`${path}.hands.${role} must not contain camera-mode language "${cameraLanguage}"`);
     }
   }
-  if (pov === "FIRST_PERSON_POV" && hands?.left && hands?.right && !/\bphone\b/i.test(hands.left + " " + hands.right)) {
+  const handsText = `${hands?.left ?? ""} ${hands?.right ?? ""}`;
+  const twoActiveHandsInFirstPerson = pov === "FIRST_PERSON_POV" && Boolean(hands?.left && hands?.right) && !/\bphone\b/i.test(handsText);
+  const normalizedPov: PromptPlanPov = twoActiveHandsInFirstPerson && skillSlug === "higgsfield-ugc-product-local" ? "STATIC" : (pov ?? "STATIC");
+  if (twoActiveHandsInFirstPerson && skillSlug !== "higgsfield-ugc-product-local") {
     issues.push(`${path} is FIRST_PERSON_POV and cannot assign both hands to product actions; one hand holds the off-frame phone`);
   }
 
@@ -230,7 +233,7 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
 
   return {
     framing,
-    pov: pov ?? "STATIC",
+    pov: normalizedPov,
     action,
     microBeats,
     ...(hands ? { hands } : {}),

@@ -21,7 +21,7 @@ export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
 /** Structured plan output is short; bound each plan/repair call so jobs fail fast. */
-const WAN30_STRUCTURED_TIMEOUT_MS = 120_000;
+const WAN30_STRUCTURED_TIMEOUT_MS = 180_000;
 /** Ride out short upstream relay overloads (CPU 503 / gateway 502) inside the job. */
 const WAN30_OPTIMIZER_RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 15_000, 25_000, 35_000, 40_000];
 

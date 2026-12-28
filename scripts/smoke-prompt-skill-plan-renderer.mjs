@@ -286,10 +286,14 @@ expectPlanError({
   ...productPlan,
   cuts: productPlan.cuts.map((cut, index) => index === 0 ? { ...cut, hands: { right: "holds the product" } } : cut)
 }, "higgsfield-ugc-product-local", SOURCE, /Cut 1 of Product must not show hands/);
-expectPlanError({
+assert.equal(validatePromptSkillPlan({
   ...productPlan,
   cuts: productPlan.cuts.map((cut, index) => index === 1 ? { ...cut, pov: "FIRST_PERSON_POV", hands: { left: "holds", right: "twists" } } : cut)
-}, "higgsfield-ugc-product-local", SOURCE, /cannot assign both hands/);
+}, contexts["higgsfield-ugc-product-local"]).cuts[1].pov, "STATIC", "Product two-hand actions normalize FIRST_PERSON_POV to STATIC");
+assert.doesNotThrow(() => validatePromptSkillPlan({
+  ...productPlan,
+  cuts: productPlan.cuts.map((cut, index) => index === 0 ? { ...cut, microBeats: ["One gentle highlight settles on the product"] } : cut)
+}, contexts["higgsfield-ugc-product-local"]), "plain words starting with a unit letter are not quantity facts");
 expectPlanError({
   ...productPlan,
   cuts: productPlan.cuts.map((cut, index) => index === 1 ? { ...cut, action: "A frozen frame shows the package." } : cut)
