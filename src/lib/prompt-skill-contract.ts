@@ -339,7 +339,10 @@ function validateCutOneNoDemo(cuts: ParsedCut[], context: PromptSkillContractCon
   if (context.skillSlug !== "higgsfield-ugc-product-local") return;
   const first = cuts.find((cut) => cut.number === 1);
   if (!first) return;
-  const demo = /\b(?:unscrew|uncap|pour|pours|squeeze|squeezes|spray|sprays|press|presses|tap|taps|twist|twists|opens?|open|demonstrat|hands? (?:enter|wrap|lift|hold)|fingers? (?:wrap|lift|tap))\b/i.exec(first.text);
+  // "Cut 1 opens on the product" / "the frame opens on..." is framing language,
+  // not a product demonstration. Only flag an active open/demo action on the
+  // product itself.
+  const demo = /\b(?:unscrew(?:s|ing)?|uncap(?:s|ping)?|pour(?:s|ing)?|squeeze(?:s|zing)?|spray(?:s|ing)?|press(?:es|ing)?|tap(?:s|ping)?|twist(?:s|ing)?|open(?:s|ing)?\s+(?:the\s+)?(?:bottle|jar|tube|container|cap|lid|box|package|carton|product)\b|(?:bottle|jar|tube|container|cap|lid|box|package|carton|product)\s+open(?:s|ing)?\b|demonstrat(?:e|es|ing)|hands?\s+(?:enter(?:s|ing)?|wrap(?:s|ping)?|lift(?:s|ing)?|hold(?:s|ing)?)|fingers?\s+(?:wrap(?:s|ping)?|lift(?:s|ing)?|tap(?:s|ping)?))\b/i.exec(first.text);
   if (demo && !isNegatedAt(first.text, demo.index ?? 0)) {
     violations.push({
       ruleId: "intro_cut_demo_violation",

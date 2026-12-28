@@ -81,6 +81,24 @@ const validPrompt = [
 ].join("\n");
 assert.deepEqual(validatePromptSkillContract(validPrompt, baseContext), [], "valid product prompt passes the contract");
 
+const opensOnFraming = validPrompt.replace(
+  "The product rests on a kitchen counter in natural window light with five subtle environmental beats and no hands or speaking person.",
+  "The frame opens on the product resting on a kitchen counter in natural window light with five subtle environmental beats and no hands or speaking person.",
+);
+assert.equal(
+  validatePromptSkillContract(opensOnFraming, baseContext).some((item) => item.ruleId === "intro_cut_demo_violation"),
+  false,
+  "camera framing such as 'the frame opens on' is not an active product demo in Cut 1",
+);
+const cutOneDemo = validPrompt.replace(
+  "The product rests on a kitchen counter in natural window light with five subtle environmental beats and no hands or speaking person.",
+  "A hand lifts the bottle while she unscrews the cap in the first second.",
+);
+assert.ok(
+  validatePromptSkillContract(cutOneDemo, baseContext).some((item) => item.ruleId === "intro_cut_demo_violation"),
+  "actual product demonstration in Cut 1 is still rejected",
+);
+
 const brokenTimeline = validPrompt.replace("Cut 4 (11-15s)", "Cut 4 (12-15s)");
 const timelineViolations = validatePromptSkillContract(brokenTimeline, baseContext);
 assert.ok(timelineViolations.some((item) => item.ruleId === "timeline_gap_or_overlap"));
