@@ -443,6 +443,13 @@ function optimizerErrorMessage(code?: string): string {
   if (raw === "prompt_optimization_timeout") return "Prompt optimization timed out. Your prompt wasn't changed. Please try again.";
   if (raw === "text_provider_empty_response") return "The AI model returned an empty response. Your prompt wasn't changed. Please try again.";
   if (raw === "text_provider_not_configured") return "The AI optimizer isn't configured right now. Your prompt wasn't changed. Please try again later.";
+  if (
+    raw === "wan30_prompt_optimization_semantic_review"
+    || raw === "wan30_prompt_optimization_skill_contract"
+    || raw === "wan30_prompt_optimization_critic_invalid"
+  ) {
+    return "The generated prompt didn't pass the quality check. Your prompt wasn't changed. Please try again.";
+  }
   if (/^text_provider_http_\d+$/.test(raw)) {
     const status = Number(raw.slice("text_provider_http_".length));
     return status === 429

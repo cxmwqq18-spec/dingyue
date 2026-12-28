@@ -85,15 +85,26 @@ const WAN30_CRITIC_RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
 /** Semantic critic categories that contradict a hard physical/continuity rule.
  * Stylistic scale/template tensions are advisory only and must not fail a
  * prompt that deterministic skill checks already accepted. */
-const BLOCKING_SEMANTIC_RULES = new Set([
+const BASE_BLOCKING_SEMANTIC_RULES = new Set([
   "semantic_physical_impossible",
-  "semantic_pov_hand_conflict",
   "semantic_action_overload",
   "semantic_prop_continuity",
   "semantic_cap_lid_conflict",
   "semantic_voiceover_mismatch",
   "semantic_claim_ungrounded",
 ]);
+const SKILL_BLOCKING_SEMANTIC_RULES: Record<string, string[]> = {
+  "higgsfield-ugc-product-local": ["semantic_pov_hand_conflict"],
+  "higgsfield-ugc-try-on-local": ["semantic_tryon_continuity"],
+  "higgsfield-ugc-tutorial-local": ["semantic_tutorial_order"],
+  "higgsfield-ugc-unboxing-local": ["semantic_unboxing_state"],
+  "higgsfield-ugc-review-local": ["semantic_review_truth"],
+  "higgsfield-ugc-website-local": ["semantic_website_truth"],
+  "higgsfield-brand-film-local": ["semantic_brand_continuity"],
+};
+function blockingSemanticRules(skillSlug?: string): Set<string> {
+  return new Set([...BASE_BLOCKING_SEMANTIC_RULES, ...(skillSlug ? SKILL_BLOCKING_SEMANTIC_RULES[skillSlug] ?? [] : [])]);
+}
 
 type PromptCriticTestHook = (input: {
   messages: PlatformTextMessage[];
@@ -679,26 +690,25 @@ function repairMessages(input: Wan30PromptOptimizationInput, invalidText: string
 }
 function semanticCriticRubric(skillSlug: string): string[] {
   const common = [
-    "semantic_physical_impossible — the described hand/finger/object action cannot be performed physically or in the available Cut time",
-    "semantic_pov_hand_conflict — camera POV contradicts visible hands/body: FIRST-PERSON-POV has only one visible hand and no own face/shoulder/hair/body as background subject; STATIC/MACRO stays frozen; no phone object visible",
-    "semantic_action_overload — a Cut packs more discrete product actions than one short beat can execute; one primary action per Cut",
+    "semantic_physical_impossible — the described hand/finger/object action cannot be performed physically or in the available Cut time; do not report framing/scale tension unless the same shot explicitly demands impossible geometry",
+    "semantic_action_overload — a Cut packs more discrete product actions than one short beat can execute; one primary action per Cut; do not flag a template-mandated number of short Cuts merely for being short",
     "semantic_prop_continuity — product, cap/lid, tablet/pill, glass, packaging, tool or prop state jumps or disappears between Cuts without being accounted for",
-    "semantic_framing_scale_conflict — framing distance cannot show the required detail, or product scale/hand-relative size is unrealistic",
     "semantic_cap_lid_conflict — a removed cap/lid is placed, retained, reattached or reappears after removal",
-    "semantic_voiceover_mismatch — spoken line is too dense for its Cut duration or does not match the visual action",
+    "semantic_voiceover_mismatch — spoken line is impossible to speak at natural pace in its Cut (roughly over 3.2 words/sec) or directly contradicts the visual action; do not flag normal 2-2.5 words/sec pacing or template-mandated short cuts",
     "semantic_claim_ungrounded — an efficacy, dosage, medical, price, discount, shipping, ranking or other claim is not grounded in the confirmed facts/source",
-    "semantic_template_mismatch — prompt contradicts the selected skill's native template, beat count or mandatory negative constraints",
   ];
-  if (skillSlug === "higgsfield-ugc-try-on-local") {
-    common.push("semantic_tryon_continuity — Cut 1 pre-wear outfit/bag must not show the product; Cut 2 onward is wearing the product with bag gone; Cuts 4/6 are hand-free macros; no on-camera costume change");
+  if (skillSlug === "higgsfield-ugc-product-local") {
+    common.push("semantic_pov_hand_conflict — FIRST-PERSON-POV has only one visible hand and no own face/shoulder/hair/body as background subject; STATIC/MACRO stays frozen; no phone object visible; auxiliary cropped hands in a STATIC cut may legally use two hands");
+  } else if (skillSlug === "higgsfield-ugc-try-on-local") {
+    common.push("semantic_tryon_continuity — Cut 1 pre-wear outfit/bag must not show the product; Cut 2 onward is wearing the product with bag gone; Cuts 4/6 are hand-free macros; no on-camera costume change; on-camera creator SELFIE may use two hands naturally");
   } else if (skillSlug === "higgsfield-ugc-tutorial-local") {
-    common.push("semantic_tutorial_order — each Cut is one completable step in chronological order with stable step caption and continuous product state");
+    common.push("semantic_tutorial_order — each Cut is one completable step in chronological order with stable step caption and continuous product state; on-camera presenter may use two hands naturally");
   } else if (skillSlug === "higgsfield-ugc-unboxing-local") {
-    common.push("semantic_unboxing_state — Cut 1 sealed package with product hidden; Cut 2 reveal; packaging gone from Cut 3 onward; no packaging reappearing");
+    common.push("semantic_unboxing_state — Cut 1 sealed package with product hidden; Cut 2 reveal; packaging gone from Cut 3 onward; no packaging reappearing; on-camera creator may use two hands naturally");
   } else if (skillSlug === "higgsfield-ugc-review-local") {
-    common.push("semantic_review_truth — same fixed creator, on-camera lip-sync matches quoted lines, no fake personal experience or unconfirmed claims");
+    common.push("semantic_review_truth — same fixed creator, on-camera lip-sync matches quoted lines, no fake personal experience or unconfirmed claims; the creator may use two hands naturally on camera and the skill's 8 short Cuts are template-mandated — do not flag hand count or beat density for those template reasons");
   } else if (skillSlug === "higgsfield-ugc-website-local") {
-    common.push("semantic_website_truth — single-shot host presentation; only real uploaded screenshots may appear; no invented UI or fake screen content");
+    common.push("semantic_website_truth — single-shot host presentation; only real uploaded screenshots may appear; no invented UI or fake screen content; host may use two hands naturally");
   } else if (skillSlug === "higgsfield-brand-film-local") {
     common.push("semantic_brand_continuity — time blocks cover the requested duration; camera, light, product state and action remain physically continuous between blocks");
   }
@@ -742,7 +752,8 @@ function semanticCriticMessages(input: Wan30PromptOptimizationInput, candidates:
   ];
 }
 
-function parseSemanticCriticViolations(raw: string, candidateCount: number): PromptSkillViolation[] {
+function parseSemanticCriticViolations(raw: string, candidateCount: number, skillSlug?: string): PromptSkillViolation[] {
+  const blockingRules = blockingSemanticRules(skillSlug);
   let parsed: unknown;
   const cleaned = stripMarkdownFence(raw);
   try {
@@ -780,7 +791,7 @@ function parseSemanticCriticViolations(raw: string, candidateCount: number): Pro
     const fix = typeof record.fix === "string" && record.fix.trim()
       ? record.fix.replace(/\s+/g, " ").trim().slice(0, 400)
       : "Rewrite the affected shot so the action is physically possible and obeys the selected skill.";
-    if (!BLOCKING_SEMANTIC_RULES.has(ruleId)) continue;
+    if (!blockingRules.has(ruleId)) continue;
     violations.push({
       ruleId,
       severity,
@@ -833,7 +844,7 @@ async function runSemanticCritic(
       retryDelaysMs: WAN30_CRITIC_RETRY_DELAYS_MS,
     });
     try {
-      return parseSemanticCriticViolations(response.text, candidates.length);
+      return parseSemanticCriticViolations(response.text, candidates.length, input.skill?.slug);
     } catch (error) {
       lastError = error;
     }
@@ -841,13 +852,14 @@ async function runSemanticCritic(
   throw lastError instanceof Error ? lastError : new Error("wan30_prompt_optimization_critic_invalid");
 }
 
-async function validateCandidateText(text: string, input: Wan30PromptOptimizationInput, criticKey: string): Promise<ValidatedOptimizationPayload> {
+async function validateCandidateText(
+  text: string,
+  input: Wan30PromptOptimizationInput,
+  criticKey: string,
+): Promise<{ validated: ValidatedOptimizationPayload; semanticViolations: PromptSkillViolation[] }> {
   const validated = validateNormalizedPayload(parsePayload(text), input);
   const semanticViolations = await runSemanticCritic(input, validated, criticKey);
-  if (semanticViolations.length) {
-    throw new PromptSkillContractError(semanticViolations, "wan30_prompt_optimization_semantic_review");
-  }
-  return validated;
+  return { validated, semanticViolations };
 }
 
 async function generateAndValidate(input: Wan30PromptOptimizationInput, idempotencyKey: string, hooks?: PromptOptimizerHooks): Promise<ValidatedOptimizationPayload> {
@@ -869,15 +881,36 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
   await hooks?.onPhase?.("checking_result");
   let lastReason = "wan30_prompt_optimization_invalid_response";
   let lastViolations: PromptSkillViolation[] | undefined;
+  let bestDeterministic: ValidatedOptimizationPayload | undefined;
+  let semanticRepairBudget = 1;
+  let previousText = first.text;
+
+  const handleChecked = (checked: { validated: ValidatedOptimizationPayload; semanticViolations: PromptSkillViolation[] }, candidateText: string): ValidatedOptimizationPayload | undefined => {
+    if (!checked.semanticViolations.length) return checked.validated;
+    bestDeterministic = checked.validated;
+    if (semanticRepairBudget > 0) {
+      semanticRepairBudget -= 1;
+      lastReason = "wan30_prompt_optimization_semantic_review";
+      lastViolations = checked.semanticViolations;
+      previousText = candidateText;
+      return undefined;
+    }
+    // The prompt already passed every deterministic skill-contract gate. After
+    // one semantic-guided rewrite, return it instead of burning several more
+    // model calls into a long-running failure.
+    return checked.validated;
+  };
+
   try {
-    return await validateCandidateText(first.text, input, `${idempotencyKey}:candidate1`);
+    const checked = await validateCandidateText(first.text, input, `${idempotencyKey}:candidate1`);
+    const decided = handleChecked(checked, first.text);
+    if (decided) return decided;
   } catch (error) {
     lastReason = error instanceof Error ? error.message : lastReason;
     if (error instanceof PromptSkillContractError) lastViolations = error.violations;
   }
   // Quality/claim mistakes often need one more targeted rewrite; keep the
   // repair bounded so a job cannot loop indefinitely.
-  let previousText = first.text;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     await hooks?.onPhase?.("repairing");
     const repaired = await generatePlatformText({
@@ -890,13 +923,16 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     });
     await hooks?.onPhase?.("checking_result");
     try {
-      return await validateCandidateText(repaired.text, input, `${idempotencyKey}:repair${attempt}`);
+      const checked = await validateCandidateText(repaired.text, input, `${idempotencyKey}:repair${attempt}`);
+      const decided = handleChecked(checked, repaired.text);
+      if (decided) return decided;
     } catch (error) {
       lastReason = error instanceof Error ? error.message : lastReason;
       lastViolations = error instanceof PromptSkillContractError ? error.violations : undefined;
       previousText = repaired.text;
     }
   }
+  if (bestDeterministic) return bestDeterministic;
   throw new Error(lastReason);
 }
 

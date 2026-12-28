@@ -327,6 +327,45 @@ assert.equal(platformCalls.length, 1, "advisory semantic observation must not tr
 assert.equal(criticCalls.length, 1);
 assert.equal(advisoryResult.optimizedPrompt, validPrompt.trim());
 
+// 5) Persistent semantic observation after one guided repair returns the
+// deterministic-valid repaired prompt instead of looping to a 6-minute failure.
+platformCalls = [];
+criticCalls = [];
+globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
+  platformCalls.push(input);
+  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
+};
+globalThis.__dingyuePromptCriticTestHook = async (input) => {
+  criticCalls.push(input);
+  return {
+    text: JSON.stringify({
+      violations: [{
+        ruleId: "semantic_prop_continuity",
+        severity: "high",
+        candidate: 1,
+        cut: 4,
+        evidence: "advisory persistence",
+        message: "Persistent semantic observation.",
+        fix: "Keep prop state continuous.",
+      }],
+    }),
+    providerId: "critic",
+    providerLabel: "Critic",
+  };
+};
+const persistentResult = await optimizeWan30VideoPrompt({
+  sourcePrompt: baseContext.sourcePrompt,
+  videoTypeId: "ugc_review",
+  durationSeconds: 15,
+  aspectRatio: "9:16",
+  resolution: "1080p",
+  referenceImages: [],
+  skill: fullSkill,
+});
+assert.equal(platformCalls.length, 2, "one semantic-guided repair is allowed");
+assert.equal(criticCalls.length, 2, "semantic review is not allowed to loop indefinitely");
+assert.equal(persistentResult.optimizedPrompt, validPrompt.trim(), "deterministic-valid repaired prompt is returned after one semantic repair");
+
 delete globalThis.__dingyuePromptCriticTestHook;
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 console.log("smoke-prompt-skill-contract: all assertions passed");
