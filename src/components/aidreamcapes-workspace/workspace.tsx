@@ -1149,6 +1149,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const privateModalRef = useRef<HTMLElement>(null);
+  const promptOptimizerDismissRef = useRef<() => void>(() => {});
   const navigationSerial = useRef(0);
   const visibleView = useRef(view);
   visibleView.current = view;
@@ -1915,7 +1916,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     document.body.style.overflow = "hidden";
     privateModalRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Close dialog"]')?.focus();
     const handle = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (modal === "promptOptimizer") promptOptimizerDismissRef.current();
+        else closeModal();
+        return;
+      }
       if (event.key !== "Tab") return;
       const controls = Array.from(privateModalRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), audio[controls], [tabindex="0"]') ?? []);
       const first = controls[0]; const last = controls.at(-1);
@@ -3488,6 +3494,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     closeModal();
     scrollToHomeComposer();
   }
+
+  // Keep the modal Escape listener pointed at the current render's closer so
+  // a running optimization is cancelled and the composer anchor is restored.
+  useEffect(() => {
+    promptOptimizerDismissRef.current = dismissPromptOptimizerModal;
+  });
 
   /** 组建生成入参并弹出二次确认（展示预计积分），确认后才真正创建任务。 */
   async function openGenerateConfirm(tab: HomeComposerTab, selection: HomeComposerVideoSelection) {
