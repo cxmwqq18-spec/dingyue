@@ -2055,6 +2055,58 @@ export async function setPlatformAiProviderPriorityRelational(params: {
   return toPlatformAiProvider(provider);
 }
 
+/** Persist the drag-sorted order of one model family as P0–P99 priorities. */
+export async function reorderPlatformAiProviderPrioritiesRelational(params: {
+  groupId: string;
+  providerIds: string[];
+  actor?: string;
+}): Promise<{ groupId: string; providerIds: string[]; priorities: Record<string, number> }> {
+  const groupId = params.groupId.trim();
+  const orderedIds = [...new Set(params.providerIds.map((id) => id.trim()).filter(Boolean))];
+  if (!groupId) throw new RelationalStoreError("missing_model_group_id", 400);
+  if (!orderedIds.length) throw new RelationalStoreError("missing_provider_ids", 400);
+  const result = await prisma.$transaction(async (tx) => {
+    const group = await tx.platformAiModelGroup.findUnique({ where: { id: groupId }, select: { id: true, key: true, providerType: true } });
+    if (!group) throw new RelationalStoreError("model_group_not_found", 404);
+    const providers = await tx.platformAiProvider.findMany({
+      where: { groupId },
+      select: { id: true, priority: true, label: true },
+      orderBy: [{ priority: "asc" }, { preferred: "desc" }, { isDefaultVariant: "desc" }, { label: "asc" }]
+    });
+    const groupIds = new Set(providers.map((provider) => provider.id));
+    if (orderedIds.some((id) => !groupIds.has(id))) {
+      throw new RelationalStoreError("ai_provider_not_in_group", 400);
+    }
+    const tail = providers.filter((provider) => !orderedIds.includes(provider.id)).map((provider) => provider.id);
+    const finalOrder = [...orderedIds, ...tail];
+    if (finalOrder.length > 100) throw new RelationalStoreError("too_many_providers_to_reorder", 400);
+    const priorities: Record<string, number> = {};
+    for (const [index, providerId] of finalOrder.entries()) {
+      priorities[providerId] = index;
+      await tx.platformAiProvider.update({
+        where: { id: providerId },
+        data: { priority: index, updatedBy: params.actor }
+      });
+    }
+    return { group, finalOrder, priorities };
+  }, platformAiProviderTransactionOptions);
+  await addAuditLogRelational(prisma, {
+    actorType: "platform_admin",
+    actorId: params.actor ?? "platform",
+    action: "platform_ai_model_group_channels_reordered",
+    targetType: "platform_ai_model_group",
+    targetId: result.group.id,
+    metadata: {
+      key: result.group.key,
+      providerType: result.group.providerType,
+      providerIds: result.finalOrder.join(","),
+      priorities: JSON.stringify(result.priorities)
+    }
+  });
+  clearPlatformReadCache();
+  return { groupId: result.group.id, providerIds: result.finalOrder, priorities: result.priorities };
+}
+
 export async function deletePlatformAiProviderRelational(params: {
   providerId: string;
   actor?: string;

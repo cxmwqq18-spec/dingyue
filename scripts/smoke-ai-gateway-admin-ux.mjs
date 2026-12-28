@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const panel = read("src/components/platform/platform-ai-provider-panel.tsx");
+const route = read("src/app/api/platform/ai-providers/route.ts");
+const store = read("src/lib/stores/platform-store.ts");
+
+for (const marker of [
+  "function ProviderDetailDrawer(",
+  "gw_detail",
+  "dragHandle?:",
+  "onDragStart: (event: ReactDragEvent<HTMLElement>) => void",
+  "action: \"reorder_group\"",
+  "activateManual: true",
+  "拖拽调整模型执行顺序，松手自动保存",
+  "基础信息",
+  "接入与鉴权",
+  "能力与规格",
+  "计费与价格",
+  "健康与统计",
+  "展示信息",
+  "排序与价格",
+  "客户可见状态"
+]) {
+  assert.ok(panel.includes(marker), `provider panel missing: ${marker}`);
+}
+assert.ok(!panel.includes("detailsOpen"), "inline sparse details expansion should be replaced by the detail drawer");
+assert.ok(panel.includes("setOrDelete(\"gw_detail\", detailProviderId, \"\")"), "detail drawer must sync gw_detail URL state");
+
+const reorderBlock = route.indexOf('body.action === "reorder_group"');
+const providerRequiredCheck = route.indexOf('if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }');
+assert.ok(reorderBlock >= 0, "route must handle reorder_group");
+assert.ok(providerRequiredCheck > reorderBlock, "reorder_group must be handled before the providerId guard");
+assert.ok(route.includes("reorderPlatformAiProviderPrioritiesRelational"), "route must call the reorder store");
+
+for (const marker of [
+  "export async function reorderPlatformAiProviderPrioritiesRelational(",
+  "ai_provider_not_in_group",
+  "too_many_providers_to_reorder",
+  "platform_ai_model_group_channels_reordered"
+]) {
+  assert.ok(store.includes(marker), `platform store missing: ${marker}`);
+}
+
+console.log("smoke-ai-gateway-admin-ux: all assertions passed");

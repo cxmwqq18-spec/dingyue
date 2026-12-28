@@ -18,6 +18,7 @@ import {
   setCurrentPlatformAiProviderRelational,
   setPlatformAiProviderEnabledRelational,
   setPlatformAiProviderPriorityRelational,
+  reorderPlatformAiProviderPrioritiesRelational,
   upsertPlatformAiProviderRelational
 } from "@/lib/stores/platform-store";
 import type { PlatformAiProvider } from "@/lib/types";
@@ -329,8 +330,11 @@ export async function POST(request: NextRequest) {
   if (!permission.ok) return permission.response;
 
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy" | "set_smart_policy" | "set_priority";
+    action?: "current" | "test" | "enabled" | "reveal" | "probe" | "replace" | "apply_standard_price" | "draft_formula_price" | "set_selection_strategy" | "set_smart_policy" | "set_priority" | "reorder_group";
     providerId?: string;
+    groupId?: string;
+    providerIds?: string[];
+    activateManual?: boolean;
     enabled?: boolean;
     id?: string;
     aiUrl?: string;
@@ -430,6 +434,25 @@ export async function POST(request: NextRequest) {
         videoDurations: provider.videoDurations
       });
       return NextResponse.json({ ok: true, draft });
+    }
+    if (body.action === "reorder_group") {
+      const groupId = body.groupId?.trim();
+      const providerIds = Array.isArray(body.providerIds) ? body.providerIds.map((id) => String(id).trim()).filter(Boolean) : [];
+      if (!groupId || !providerIds.length) return NextResponse.json({ error: "missing_provider_ids" }, { status: 400 });
+      await reorderPlatformAiProviderPrioritiesRelational({
+        groupId,
+        providerIds,
+        actor: permission.current.platformAdmin.id
+      });
+      let selectionStrategy = getCachedProviderSelectionStrategy();
+      if (body.activateManual) {
+        selectionStrategy = await writeAiProviderSelectionStrategyRelational({
+          strategy: "priority",
+          actor: permission.current.platformAdmin.id
+        });
+        await refreshAiProviderSelectionStrategyCache().catch(() => undefined);
+      }
+      return NextResponse.json({ ...(await payload()), ok: true, selectionStrategy, reordered: { groupId, providerIds } });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
     if (body.action === "set_priority") {

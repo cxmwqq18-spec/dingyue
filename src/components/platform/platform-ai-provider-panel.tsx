@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, ChevronDown, ChevronRight, Eye, EyeOff, PlugZap, Power, PowerOff, Plus, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { Activity, Bot, ChevronDown, ChevronRight, Clock, Coins, Cpu, Eye, EyeOff, GripVertical, KeyRound, Layers, Pencil, PlugZap, Power, PowerOff, Plus, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   ErpCheckboxRow,
   ErpField,
@@ -398,6 +398,249 @@ function protocolText(protocol: string) {
 
 function providerRunnable(provider?: AiProviderRow) {
   return Boolean(provider?.enabled && provider.status.configured);
+}
+
+
+function detailDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+function priceMatrixRows(record?: Record<string, number> | null) {
+  return Object.entries(record ?? {})
+    .sort(([left], [right]) => {
+      const leftNumber = Number(left);
+      const rightNumber = Number(right);
+      if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return leftNumber - rightNumber;
+      return left.localeCompare(right);
+    })
+    .map(([key, value]) => ({ key, value: Number(value) || 0 }));
+}
+
+function syncStateLabel(value?: AiProviderRow["syncState"]) {
+  if (value === "synced") return "上游同步";
+  if (value === "upstream_removed") return "上游已下线";
+  return "手动维护";
+}
+
+function healthStateLabel(value?: AiProviderRow["healthState"]) {
+  if (value === "healthy") return "健康";
+  if (value === "degraded") return "不稳定";
+  if (value === "down") return "已熔断";
+  return "未检测";
+}
+
+function nativeSpeechLabel(value?: boolean | null) {
+  if (value === true) return "原生音频";
+  if (value === false) return "无原生音频";
+  return "自动识别";
+}
+
+function DetailField({ label, children, mono = false, className = "" }: { label: string; children: ReactNode; mono?: boolean; className?: string }) {
+  return <div className={`min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5 ${className}`}>
+    <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">{label}</dt>
+    <dd className={`mt-1 min-w-0 break-words text-[12px] leading-5 text-[#344054] ${mono ? "font-mono text-[11px]" : ""}`}>{children}</dd>
+  </div>;
+}
+
+function DetailSection({ title, description, icon, children }: { title: string; description?: string; icon: ReactNode; children: ReactNode }) {
+  return <section className="rounded-xl border border-[#e5eaf1] bg-white p-4 shadow-[0_10px_24px_-28px_rgba(15,23,42,0.25)]">
+    <div className="flex items-start gap-2.5 border-b border-[#edf1f6] pb-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#eef4ff] text-[#245bd3]">{icon}</span>
+      <div className="min-w-0">
+        <h4 className="text-[13px] font-semibold text-[#1d2939]">{title}</h4>
+        {description ? <p className="mt-0.5 text-[11px] leading-4 text-[#8a94a6]">{description}</p> : null}
+      </div>
+    </div>
+    <div className="pt-3">{children}</div>
+  </section>;
+}
+
+function MatrixBadges({ record }: { record?: Record<string, number> | null }) {
+  const rows = priceMatrixRows(record);
+  if (!rows.length) return <span className="text-[11px] text-[#98a2b3]">未配置档位价</span>;
+  return <div className="flex flex-wrap gap-1.5">{rows.map((row) => <span className="inline-flex items-center gap-1 rounded-md border border-[#e3eaf3] bg-white px-2 py-1 font-mono text-[10.5px] text-[#475467]" key={row.key}><span className="text-[#98a2b3]">{row.key}</span><span className="text-[#98a2b3]">·</span><span className="font-semibold text-[#1d2939]">{row.value} 分</span></span>)}</div>;
+}
+
+function ProviderDetailDrawer({ provider, group, onClose, onEdit }: { provider: AiProviderRow; group?: ModelGroupRow | null; onClose: () => void; onEdit: () => void }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const stats = provider.channelStats ?? {};
+  const statBands: Array<[string, string]> = [["all", "全部时长"], ["le6", "≤6 秒"], ["7to15", "7–15 秒"], ["gt15", ">15 秒"]];
+  const statRows = statBands.flatMap(([key, label]) => {
+    const point = stats[key];
+    return point ? [{ key, label, point }] : [];
+  });
+  const rawDetail = JSON.stringify({
+    ...provider,
+    channelStats: provider.channelStats ?? null,
+    status: { ...provider.status, apiKeyPreview: provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "未配置" }
+  }, null, 2);
+  const groupLabel = group ? `${group.displayName} · ${group.providerType}/${group.key}` : provider.groupId ? `已归组（${provider.groupId}）` : "未归组（客户不可见）";
+
+  return <div className="fixed inset-0 z-[1300] flex justify-end bg-slate-950/45 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <aside aria-label={`${provider.label} 模型详情`} aria-modal="true" className="flex h-full w-full max-w-[920px] flex-col overflow-hidden border border-[#dbe3ef] bg-[#f4f7fb] shadow-[0_30px_90px_-35px_rgba(15,23,42,0.65)] sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-2xl" role="dialog">
+      <header className="shrink-0 border-b border-[#e3e9f2] bg-white px-5 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway · 模型详情</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e1e8f2] bg-[#f8fbff] text-[#18212f]"><ModelLogo name={group?.logo} size={22} /></span>
+              <h3 className="min-w-0 break-words text-[20px] font-semibold leading-tight text-[#14213a]">{provider.label}</h3>
+              {provider.variantLabel ? <span className="rounded-full border border-[#e5eaf1] bg-[#f8fafc] px-2 py-0.5 text-[10px] font-medium text-[#667085]">{provider.variantLabel}</span> : null}
+              {provider.isDefaultVariant ? <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">默认通道</span> : null}
+              <StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} />
+              <StatusPill label={healthStateLabel(provider.healthState)} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />
+            </div>
+            <p className="mt-1.5 break-all font-mono text-[11px] text-[#7b8799]">{provider.modelType || "未填写模型 ID"} · {provider.id}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button className="admin_btn inline-flex h-[34px] items-center gap-1.5 px-3 text-[12px]" onClick={onEdit} type="button"><Pencil className="h-3.5 w-3.5" />编辑配置</button>
+            <button aria-label="关闭模型详情" className="admin_btn inline-flex h-[34px] w-[34px] items-center justify-center p-0" onClick={onClose} type="button"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-lg border border-[#e8edf4] bg-[#fbfcfe] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">执行顺序</span><span className="mt-0.5 block font-mono text-[13px] font-semibold text-[#1d2939]">P{provider.priority}</span></div>
+          <div className="rounded-lg border border-[#e8edf4] bg-[#fbfcfe] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">价格摘要</span><span className="mt-0.5 block truncate text-[12px] font-semibold text-[#1d2939]">{providerPriceText(provider)}</span></div>
+          <div className="rounded-lg border border-[#e8edf4] bg-[#fbfcfe] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">7 天成功率</span><span className="mt-0.5 block text-[12px] font-semibold text-[#1d2939]">{stats.all?.samples ? `${Math.round((stats.all.successRate ?? 0) * 100)}%（${stats.all.samples} 单）` : "暂无样本"}</span></div>
+          <div className="rounded-lg border border-[#e8edf4] bg-[#fbfcfe] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">所属模型族</span><span className="mt-0.5 block truncate text-[12px] font-semibold text-[#1d2939]">{group?.displayName ?? "未归组"}</span></div>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+        <div className="grid gap-4">
+          <DetailSection description="模型身份、归属与状态标记" icon={<Bot className="h-3.5 w-3.5" />} title="基础信息">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <DetailField label="展示名称">{provider.label}</DetailField>
+              <DetailField label="模型 ID" mono>{provider.modelType || "未填写"}</DetailField>
+              <DetailField label="能力类型">{platformAiProviderTypeLabel(provider.providerType)}（{provider.providerType}）</DetailField>
+              <DetailField label="所属模型族" className="sm:col-span-2 xl:col-span-1">{groupLabel}</DetailField>
+              <DetailField label="变体标签">{provider.variantLabel || "标准"}</DetailField>
+              <DetailField label="默认变体">{provider.isDefaultVariant ? "是" : "否"}</DetailField>
+              <DetailField label="锁定归组">{provider.familyOverride ? "是（重新归组时不移动）" : "否"}</DetailField>
+              <DetailField label="启用 / 优先">{provider.enabled ? "启用" : "禁用"} · {provider.isCurrent ? "当前类型优先" : provider.preferred ? "优先标记" : "普通通道"}</DetailField>
+              <DetailField label="创建时间">{detailDate(provider.createdAt)}</DetailField>
+              <DetailField label="更新时间">{detailDate(provider.updatedAt)}</DetailField>
+              <DetailField label="更新人">{provider.updatedBy || "—"}</DetailField>
+              <DetailField label="通道 ID" mono className="sm:col-span-2 xl:col-span-2">{provider.id}</DetailField>
+            </dl>
+          </DetailSection>
+
+          <DetailSection description="上游地址、协议、密钥掩码与连接可用性" icon={<KeyRound className="h-3.5 w-3.5" />} title="接入与鉴权">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <DetailField label="API Base URL" mono className="sm:col-span-2 xl:col-span-2">{provider.aiUrl || "未配置"}</DetailField>
+              <DetailField label="API 协议">{protocolText(provider.status.protocol)}<span className="ml-1 text-[10px] text-[#98a2b3]">({provider.status.protocol} · 设置：{provider.apiProtocol ?? "auto"})</span></DetailField>
+              <DetailField label="API Key" mono>{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "未配置"}</DetailField>
+              <DetailField label="配置状态">{provider.status.configured ? "配置完整" : "存在缺失配置"} · {provider.status.runnable ? "可调度" : "当前不可调度"}</DetailField>
+              <DetailField label="视频模型族">{provider.videoModelFamily ?? "auto"}</DetailField>
+              <DetailField label="上游同步状态">{syncStateLabel(provider.syncState)}</DetailField>
+              <DetailField label="上游计费同步时间">{detailDate(provider.upstreamPricingSyncedAt)}</DetailField>
+              <DetailField label="价格复核时间">{detailDate(provider.priceReviewedAt)}</DetailField>
+            </dl>
+          </DetailSection>
+
+          <DetailSection description="该模型支持的时长、画幅、清晰度与参考素材上限" icon={<Cpu className="h-3.5 w-3.5" />} title="能力与规格">
+            <div className="mb-3 rounded-lg border border-[#e5eaf1] bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#475467]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div>
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {provider.providerType === "video" ? <>
+                <DetailField label="计费时长">{providerDurationText(provider)}</DetailField>
+                <DetailField label="可选时长档位">{(provider.videoDurations ?? [6, 10, 15]).join(" / ")} 秒</DetailField>
+                <DetailField label="连续时长范围">{provider.billingMode === "per_second" && provider.minDuration && provider.maxDuration ? `${provider.minDuration}–${provider.maxDuration} 秒` : "按固定档位"}</DetailField>
+                <DetailField label="支持画幅">{(provider.videoAspectRatios ?? ["9:16", "1:1", "16:9"]).join(" · ")}</DetailField>
+                <DetailField label="支持分辨率">{(provider.videoResolutions ?? [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS]).join(" · ")}</DetailField>
+                <DetailField label="音频能力">{nativeSpeechLabel(provider.videoNativeSpeech)}</DetailField>
+                <DetailField label="参考素材上限">图片 {provider.maxImagesPerRequest} · 视频 {provider.maxVideoInputs ?? 1} · 音频 {provider.maxAudioInputs ?? 1}</DetailField>
+              </> : provider.providerType === "image" ? <>
+                <DetailField label="图片画幅">{provider.imageAspectRatio}</DetailField>
+                <DetailField label="图片分辨率">{provider.imageResolution}</DetailField>
+                <DetailField label="图片画质">{provider.imageQuality}</DetailField>
+                <DetailField label="输出格式">{provider.imageOutputFormat}</DetailField>
+                <DetailField label="参考图上限">{provider.maxImagesPerRequest} 张</DetailField>
+                <DetailField label="图片编辑能力">{provider.supportsEditN ? "支持图生图 / 参考图编辑" : "纯文生图"}</DetailField>
+              </> : <>
+                <DetailField label="多图返回">{provider.supportsGenerationN ? "支持" : "不支持"}</DetailField>
+                <DetailField label="参考图编辑">{provider.supportsEditN ? "支持" : "不支持"}</DetailField>
+                <DetailField label="参考图上限">{provider.maxImagesPerRequest} 张</DetailField>
+              </>}
+              {provider.providerType !== "image" ? <>
+                <DetailField label="多图生成">{provider.supportsGenerationN ? "支持" : "不支持"}</DetailField>
+                <DetailField label="参考图编辑">{provider.supportsEditN ? "支持" : "不支持"}</DetailField>
+              </> : null}
+            </dl>
+          </DetailSection>
+
+          <DetailSection description="基础积分、计费方式、上游公式与全部档位价" icon={<Coins className="h-3.5 w-3.5" />} title="计费与价格">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <DetailField label="计价状态">{provider.priceEnabled ? "已启用平台计价" : "沿用主题价"}</DetailField>
+              <DetailField label="基础积分">{provider.priceEnabled ? `${provider.priceCredits ?? 0} 分` : "—"}</DetailField>
+              <DetailField label="计费方式">{billingModeLabel(provider.billingMode)}</DetailField>
+              <DetailField label="图片输入价">{provider.priceImageInput ?? 0} 分</DetailField>
+              <DetailField label="视频输入价">{provider.priceVideoInput ?? 0} 分</DetailField>
+              <DetailField label="视频按秒输入价">{provider.priceVideoInputPerSecond ?? 0} 分 / 秒</DetailField>
+              <DetailField label="音频输入价">{provider.priceAudioInput ?? 0} 分</DetailField>
+              <DetailField label="音频按秒输入价">{provider.priceAudioInputPerSecond ?? 0} 分 / 秒</DetailField>
+              <DetailField label="平台价格摘要">{providerPriceText(provider)}</DetailField>
+              <div className="min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5 sm:col-span-2 xl:col-span-3">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">视频时长档位价</dt>
+                <dd className="mt-2 min-w-0"><MatrixBadges record={provider.priceVideoDurations} /></dd>
+              </div>
+              <div className="min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">视频分辨率档位价</dt>
+                <dd className="mt-2 min-w-0"><MatrixBadges record={provider.priceVideoResolutions} /></dd>
+              </div>
+              <div className="min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">图片画质档位价</dt>
+                <dd className="mt-2 min-w-0"><MatrixBadges record={provider.priceImageQualities} /></dd>
+              </div>
+              <div className="min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">图片分辨率档位价</dt>
+                <dd className="mt-2 min-w-0"><MatrixBadges record={provider.priceImageResolutions} /></dd>
+              </div>
+              {provider.billingExpr ? <div className="min-w-0 rounded-lg border border-[#edf1f6] bg-[#fbfcfe] px-3 py-2.5 sm:col-span-2 xl:col-span-3">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">上游计费公式</dt>
+                <dd className="mt-2 min-w-0"><code className="block max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-[#e5eaf1] bg-white px-2.5 py-2 font-mono text-[10.5px] leading-5 text-[#667085]">{provider.billingExpr}</code></dd>
+              </div> : null}
+            </dl>
+          </DetailSection>
+
+          <DetailSection description="熔断状态、探活记录与近 7 天分时长桶统计" icon={<Activity className="h-3.5 w-3.5" />} title="健康与统计">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <DetailField label="健康状态">{healthStateLabel(provider.healthState)}</DetailField>
+              <DetailField label="连续失败次数">{provider.consecutiveFailures ?? 0}</DetailField>
+              <DetailField label="熔断冷却截止">{detailDate(provider.cooldownUntil)}</DetailField>
+              <DetailField label="最近探活时间">{detailDate(provider.lastProbeAt)}</DetailField>
+              <DetailField label="最近探活错误" className="sm:col-span-2 xl:col-span-2">{provider.lastProbeError || "无"}</DetailField>
+            </dl>
+            {statRows.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{statRows.map(({ key, label, point }) => <div className="rounded-lg border border-[#e5eaf1] bg-[#fbfcfe] px-3 py-2.5" key={key}>
+              <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[#344054]">{label}</span><span className="font-mono text-[10px] text-[#98a2b3]">{point.samples} 单</span></div>
+              <div className="mt-2 text-[18px] font-semibold leading-6 text-[#18212f]">{Math.round((point.successRate ?? 0) * 100)}%</div>
+              <p className="mt-1 text-[10.5px] leading-4 text-[#667085]">成功 {point.ok} · 失败 {point.failed} · 兜底 {point.fallbackIn}</p>
+              <p className="text-[10.5px] leading-4 text-[#667085]">P50 {point.p50Ms ? `${Math.round(point.p50Ms / 1000)}s` : "—"} · P95 {point.p95Ms ? `${Math.round(point.p95Ms / 1000)}s` : "—"}</p>
+            </div>)}</div> : <p className="mt-3 rounded-lg border border-dashed border-[#dbe3ef] bg-[#fbfcfe] px-3 py-3 text-[12px] text-[#98a2b3]">近 7 天暂无调用样本。</p>}
+          </DetailSection>
+
+          <section className="rounded-xl border border-[#e5eaf1] bg-white p-4">
+            <details>
+              <summary className="cursor-pointer list-none text-[12px] font-semibold text-[#344054] [&::-webkit-details-marker]:hidden">查看原始配置数据（脱敏）<span className="ml-1 text-[11px] font-normal text-[#98a2b3]">用于排障核对字段</span></summary>
+              <pre className="mt-3 max-h-[360px] overflow-auto rounded-lg border border-[#e5eaf1] bg-[#0f172a] p-3 font-mono text-[10.5px] leading-5 text-[#dbe7f7]">{rawDetail}</pre>
+            </details>
+          </section>
+        </div>
+      </div>
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#e3e9f2] bg-white px-5 py-3 sm:px-6">
+        <p className="text-[11px] leading-5 text-[#7b8799]">这里展示该模型通道的全部配置、能力、价格与运行统计。</p>
+        <div className="flex gap-2">
+          <button className="admin_btn inline-flex h-[34px] items-center px-3 text-[12px]" onClick={onClose} type="button">关闭</button>
+          <button className="input_btn inline-flex h-[34px] items-center gap-1.5 px-4 text-[12px]" onClick={onEdit} type="button"><Pencil className="h-3.5 w-3.5" />编辑配置</button>
+        </div>
+      </footer>
+    </aside>
+  </div>;
 }
 
 function compareProviderRows(left: AiProviderRow, right: AiProviderRow) {
@@ -1071,6 +1314,7 @@ function ProviderEditor({
 }
 
 type ProviderRowActions = {
+  onDetail: () => void;
   onEdit: () => void;
   onProbe: () => void;
   onMakeCurrent: () => void;
@@ -1080,36 +1324,67 @@ type ProviderRowActions = {
   onDelete: () => void;
 };
 
+type ProviderSummaryRowSort = {
+  dragHandle?: {
+    onDragStart: (event: ReactDragEvent<HTMLElement>) => void;
+    onDragEnd: () => void;
+    dragging?: boolean;
+    disabled?: boolean;
+  };
+  dropIndicator?: "before" | "after" | null;
+  onDragOver?: (event: ReactDragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (event: ReactDragEvent<HTMLDivElement>) => void;
+  onDrop?: (event: ReactDragEvent<HTMLDivElement>) => void;
+};
+
 /** Compact channel summary row: decision info stays visible, technical details
- * and secondary actions stay one click away. Used by both the all-channels view
- * and the inline family expansion so the two views behave identically. */
-function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prioritySaving = false }: {
+ * open in a full detail drawer, and secondary actions stay one click away.
+ * Used by both the all-models view and the inline family expansion. */
+function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prioritySaving = false, sortProps }: {
   provider: AiProviderRow;
   actions: ProviderRowActions;
   deleteDisabled: boolean;
   deleting: boolean;
   prioritySaving?: boolean;
+  sortProps?: ProviderSummaryRowSort;
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const closeMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const details = event.currentTarget.closest("details");
     if (details) details.removeAttribute("open");
   };
   const menuButtonClass = "w-full rounded-md px-2.5 py-1.5 text-left text-[12px] text-[#344054] transition hover:bg-[#f5f7fb] disabled:cursor-not-allowed disabled:opacity-45";
-  const samples = provider.channelStats?.all?.samples ?? 0;
-  return <div className="border-b border-[#edf1f6] bg-white transition last:border-b-0 hover:bg-[#fbfcfe]">
+  const dragging = Boolean(sortProps?.dragHandle?.dragging);
+  return <div
+    className={`relative border-b border-[#edf1f6] transition last:border-b-0 ${dragging ? "bg-[#f2f7ff]" : "bg-white hover:bg-[#fbfcfe]"}`}
+    onDragLeave={sortProps?.onDragLeave}
+    onDragOver={sortProps?.onDragOver}
+    onDrop={sortProps?.onDrop}
+  >
+    {sortProps?.dropIndicator === "before" ? <div className="pointer-events-none absolute inset-x-2 top-0 z-10 h-[2px] rounded-full bg-[#245bd3]" /> : null}
+    {sortProps?.dropIndicator === "after" ? <div className="pointer-events-none absolute inset-x-2 bottom-0 z-10 h-[2px] rounded-full bg-[#245bd3]" /> : null}
     <div className="grid gap-2 px-4 py-2.5 md:grid-cols-[minmax(220px,1.5fr)_minmax(115px,.55fr)_minmax(150px,.75fr)_minmax(120px,.6fr)_auto] md:items-center">
-      <button aria-expanded={detailsOpen} className="flex min-w-0 items-center gap-1.5 text-left" onClick={() => setDetailsOpen((current) => !current)} type="button">
-        {detailsOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-[#98a2b3]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[#98a2b3]" aria-hidden="true" />}
-        <span className="min-w-0">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-[13.5px] font-semibold text-[#18212f]">{provider.label}</span>
-            {provider.variantLabel ? <span className="rounded-full border border-[#e5eaf1] bg-[#f8fafc] px-2 py-0.5 text-[10px] font-medium text-[#667085]">{provider.variantLabel}</span> : null}
-            {provider.isDefaultVariant ? <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">默认</span> : null}
+      <div className="flex min-w-0 items-center gap-1">
+        {sortProps?.dragHandle ? <span
+          aria-label={`拖拽调整「${provider.label}」执行顺序`}
+          className={`inline-flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-[#98a2b3] transition ${sortProps.dragHandle.disabled ? "cursor-not-allowed opacity-40" : "cursor-grab hover:bg-[#eef4ff] hover:text-[#245bd3] active:cursor-grabbing"}`}
+          draggable={!sortProps.dragHandle.disabled}
+          onDragEnd={sortProps.dragHandle.onDragEnd}
+          onDragStart={sortProps.dragHandle.onDragStart}
+          role="img"
+          title="拖拽调整模型执行顺序，松手自动保存"
+        ><GripVertical className="h-4 w-4" aria-hidden="true" /></span> : null}
+        <button aria-haspopup="dialog" className="flex min-w-0 items-center gap-1.5 text-left" onClick={actions.onDetail} type="button">
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#98a2b3]" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate text-[13.5px] font-semibold text-[#18212f]">{provider.label}</span>
+              {provider.variantLabel ? <span className="rounded-full border border-[#e5eaf1] bg-[#f8fafc] px-2 py-0.5 text-[10px] font-medium text-[#667085]">{provider.variantLabel}</span> : null}
+              {provider.isDefaultVariant ? <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">默认</span> : null}
+            </span>
+            {provider.modelType && provider.modelType !== provider.label ? <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[#98a2b3]">{provider.modelType}</span> : null}
           </span>
-          {provider.modelType && provider.modelType !== provider.label ? <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[#98a2b3]">{provider.modelType}</span> : null}
-        </span>
-      </button>
+        </button>
+      </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusPill label={platformAiProviderTypeLabel(provider.providerType)} tone={provider.providerType === "video" ? "neutral" : "good"} />
         <label className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[#98a2b3]" title="同族执行顺序 P0–P99，数字越小越先执行">
@@ -1138,13 +1413,13 @@ function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prior
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusPill label={provider.enabled ? "启用" : "禁用"} tone={provider.enabled ? "good" : "warn"} />
         {provider.isCurrent && provider.enabled ? <StatusPill label="优先" tone="good" /> : null}
-        <StatusPill label={provider.healthState === "healthy" ? "健康" : provider.healthState === "degraded" ? "不稳定" : provider.healthState === "down" ? "已熔断" : "未检测"} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />
+        <StatusPill label={healthStateLabel(provider.healthState)} tone={provider.healthState === "healthy" ? "good" : provider.healthState === "down" ? "warn" : "neutral"} />
         {provider.status.configured ? null : <StatusPill label="配置缺失" tone="warn" />}
         {provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}
       </div>
       <div className="text-[11.5px] leading-4 text-[#667085]">{providerPriceText(provider)}</div>
       <div className="flex items-center justify-end gap-1.5">
-        <button aria-expanded={detailsOpen} className="admin_btn inline-flex h-[30px] items-center px-2.5 text-[12px] text-[#667085]" onClick={() => setDetailsOpen((current) => !current)} type="button">{detailsOpen ? "收起" : "详情"}</button>
+        <button aria-haspopup="dialog" className="admin_btn inline-flex h-[30px] items-center px-2.5 text-[12px] text-[#667085]" onClick={actions.onDetail} type="button">详情</button>
         <button className="admin_btn inline-flex h-[30px] items-center px-2.5 text-[12px]" onClick={actions.onEdit} type="button">编辑配置</button>
         <details className="relative">
           <summary className="admin_btn inline-flex h-[30px] cursor-pointer list-none items-center gap-1 px-2.5 text-[12px] [&::-webkit-details-marker]:hidden">更多<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></summary>
@@ -1159,15 +1434,6 @@ function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prior
         </details>
       </div>
     </div>
-    {detailsOpen ? <div className="grid gap-3 border-t border-[#edf1f6] bg-[#fafbfd] px-4 py-3 text-[11.5px] leading-5 text-[#475467] md:grid-cols-2 xl:grid-cols-3">
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">模型 ID</span><span className="break-all font-mono text-[11px]">{provider.modelType || "未填写"}</span></div>
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">API Base URL</span><span className="break-all font-mono text-[11px]">{provider.aiUrl || "未配置"}</span></div>
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">协议与能力</span><span>{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</span></div>
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">API Key</span><span className="font-mono text-[10.5px]">{provider.status.apiKeyConfigured ? provider.status.apiKeyPreview : "未配置"}</span></div>
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">近 7 天调用</span><span>{samples ? `${Math.round((provider.channelStats?.all?.successRate ?? 0) * 100)}%（${samples} 单）${provider.channelStats?.all?.p50Ms ? ` · P50 ${Math.round(provider.channelStats.all.p50Ms / 1000)}s` : ""}${provider.channelStats?.all?.fallbackIn ? ` · 兜底 ${provider.channelStats.all.fallbackIn}` : ""}` : "暂无样本"}</span></div>
-      <div className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">上游同步</span><span>{provider.upstreamPricingSyncedAt ? new Date(provider.upstreamPricingSyncedAt).toLocaleString("zh-CN", { hour12: false }) : "未同步计费信息"}</span></div>
-      {provider.billingExpr ? <div className="min-w-0 md:col-span-2 xl:col-span-3"><span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">上游计费公式</span><div className="mt-1 flex flex-wrap items-start gap-1.5"><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">{billingModeLabel(provider.billingMode)}</span><code className="min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-[#e5eaf1] bg-white px-2 py-1 font-mono text-[10px] leading-4 text-[#667085]">{provider.billingExpr}</code></div></div> : null}
-    </div> : null}
   </div>;
 }
 
@@ -1182,6 +1448,11 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
   const [showUpstreamRemoved, setShowUpstreamRemoved] = useState(false);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [expandedFamilyKeys, setExpandedFamilyKeys] = useState<Set<string>>(new Set());
+  const [detailProviderId, setDetailProviderId] = useState("");
+  const [draggedChannel, setDraggedChannel] = useState<{ providerId: string; groupId: string } | null>(null);
+  const draggedChannelRef = useRef<{ providerId: string; groupId: string } | null>(null);
+  const [dragOverChannel, setDragOverChannel] = useState<{ providerId: string; position: "before" | "after" } | null>(null);
+  const [orderSavingGroupId, setOrderSavingGroupId] = useState<string | null>(null);
   const [listPage, setListPage] = useState(1);
   const [listPageSize, setListPageSize] = useState(20);
   const [urlHydrated, setUrlHydrated] = useState(false);
@@ -1361,6 +1632,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       setQuery(params.get("gw_q") ?? "");
       setTypeFilter((platformAiProviderTypes as readonly string[]).includes(typeParam) ? (typeParam as PlatformAiProviderType) : "all");
       setViewMode(viewParam === "all" ? "all" : "families");
+      setDetailProviderId(params.get("gw_detail") ?? "");
       setShowUpstreamRemoved(params.get("gw_removed") === "1");
       setListPage(Number.isFinite(pageParam) && pageParam >= 1 ? Math.trunc(pageParam) : 1);
       setListPageSize([10, 20, 50, 100].includes(sizeParam) ? sizeParam : 20);
@@ -1385,11 +1657,12 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     setOrDelete("gw_removed", showUpstreamRemoved ? "1" : "", "");
     setOrDelete("gw_page", listPage > 1 ? String(listPage) : "", "");
     setOrDelete("gw_size", listPageSize !== 20 ? String(listPageSize) : "", "");
+    setOrDelete("gw_detail", detailProviderId, "");
     const queryString = params.toString();
     const next = `${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history.replaceState(window.history.state, "", next);
-  }, [urlHydrated, query, typeFilter, viewMode, showUpstreamRemoved, listPage, listPageSize]);
+  }, [urlHydrated, query, typeFilter, viewMode, showUpstreamRemoved, listPage, listPageSize, detailProviderId]);
 
   useEffect(() => {
     if (!urlHydrated) return;
@@ -1634,6 +1907,50 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     }
   }
 
+  async function reorderFamilyChannels(groupId: string, draggedId: string, targetId: string, position: "before" | "after") {
+    if (draggedId === targetId || orderSavingGroupId) return;
+    const groupChannels = status.providers.filter((provider) => provider.groupId === groupId && (showUpstreamRemoved || provider.syncState !== "upstream_removed"));
+    const ids = orderFamilyChannels(groupChannels).map((provider) => provider.id);
+    if (!ids.includes(draggedId) || !ids.includes(targetId)) return;
+    const nextIds = ids.filter((id) => id !== draggedId);
+    const targetIndex = nextIds.indexOf(targetId);
+    if (targetIndex < 0) return;
+    nextIds.splice(position === "after" ? targetIndex + 1 : targetIndex, 0, draggedId);
+    const previousStatus = status;
+    const previousStrategy = selectedStrategy;
+    const priorities = new Map(nextIds.map((id, index) => [id, index] as const));
+    setStatus({
+      ...status,
+      providers: status.providers.map((provider) => priorities.has(provider.id)
+        ? { ...provider, priority: priorities.get(provider.id) ?? provider.priority }
+        : provider)
+    });
+    // Dragging is an explicit manual order: make it the active strategy so the
+    // visual order is exactly the worker fallback order until the operator
+    // switches back to price/speed priority.
+    setSelectedStrategy("priority");
+    setOrderSavingGroupId(groupId);
+    const groupName = groups.find((group) => group.id === groupId)?.displayName ?? "模型族";
+    setGroupMessage(`正在保存「${groupName}」的模型执行顺序…`);
+    try {
+      const result = await request("/api/platform/ai-providers", {
+        method: "POST",
+        body: JSON.stringify({ action: "reorder_group", groupId, providerIds: nextIds, activateManual: true })
+      });
+      if (result.providers?.length) setStatus(result);
+      if (result.selectionStrategy) setSelectedStrategy(normalizeRoutingStrategy(result.selectionStrategy));
+      setMessage(`「${groupName}」模型执行顺序已实时保存，并切换为手动排序 P0–P99。`);
+      setGroupMessage(`已保存「${groupName}」顺序：拖拽后的模型按 P0–P99 依次执行。`);
+    } catch (error) {
+      setStatus(previousStatus);
+      setSelectedStrategy(previousStrategy);
+      setMessage(`保存模型顺序失败：${error instanceof Error ? error.message : "unknown error"}`);
+      setGroupMessage(`「${groupName}」顺序保存失败，已恢复原顺序。`);
+    } finally {
+      setOrderSavingGroupId(null);
+    }
+  }
+
   async function probeProvider(provider: AiProviderRow) {
     setMessage(`正在检测通道「${provider.label}」…`);
     try {
@@ -1727,6 +2044,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     setListPage(1);
   };
   const rowActionsFor = (provider: AiProviderRow): ProviderRowActions => ({
+    onDetail: () => setDetailProviderId(provider.id),
     onEdit: () => edit(provider),
     onProbe: () => void probeProvider(provider),
     onMakeCurrent: () => void makeCurrent(provider.id),
@@ -1735,6 +2053,58 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
     onPriorityChange: (priority) => void updateProviderPriority(provider, priority),
     onDelete: () => void deleteProvider(provider)
   });
+
+  const sortPropsFor = (groupId: string, provider: AiProviderRow): ProviderSummaryRowSort => {
+    const saving = orderSavingGroupId === groupId;
+    return {
+      dragHandle: {
+        dragging: draggedChannel?.providerId === provider.id,
+        disabled: saving,
+        onDragStart: (event) => {
+          if (saving) return;
+          event.stopPropagation();
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", provider.id);
+          const dragState = { providerId: provider.id, groupId };
+          draggedChannelRef.current = dragState;
+          setDraggedChannel(dragState);
+          setDragOverChannel(null);
+        },
+        onDragEnd: () => {
+          draggedChannelRef.current = null;
+          setDraggedChannel(null);
+          setDragOverChannel(null);
+        }
+      },
+      dropIndicator: draggedChannel && draggedChannel.groupId === groupId && draggedChannel.providerId !== provider.id && dragOverChannel?.providerId === provider.id ? dragOverChannel.position : null,
+      onDragOver: (event) => {
+        const dragged = draggedChannelRef.current;
+        if (saving || !dragged || dragged.groupId !== groupId || dragged.providerId === provider.id) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const rect = event.currentTarget.getBoundingClientRect();
+        const position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+        setDragOverChannel((current) => current?.providerId === provider.id && current.position === position ? current : { providerId: provider.id, position });
+      },
+      onDragLeave: (event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setDragOverChannel((current) => current?.providerId === provider.id ? null : current);
+      },
+      onDrop: (event) => {
+        event.preventDefault();
+        const dragged = draggedChannelRef.current;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+        draggedChannelRef.current = null;
+        setDraggedChannel(null);
+        setDragOverChannel(null);
+        if (saving || !dragged || dragged.groupId !== groupId || dragged.providerId === provider.id) return;
+        void reorderFamilyChannels(groupId, dragged.providerId, provider.id, position);
+      }
+    };
+  };
+  const detailProvider = detailProviderId ? status.providers.find((provider) => provider.id === detailProviderId) ?? null : null;
+  const detailGroup = detailProvider?.groupId ? groups.find((group) => group.id === detailProvider.groupId) ?? null : null;
 
   return (
     <div className="grid gap-4">
@@ -1823,11 +2193,11 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             const expanded = expandedFamilyKeys.has(group.id);
             const samples = channels.reduce((n, c) => n + (c.channelStats?.all?.samples ?? 0), 0);
             const ok = channels.reduce((n, c) => n + (c.channelStats?.all?.ok ?? 0), 0);
-            return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white" key={group.id}>
-              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white shadow-[0_10px_24px_-32px_rgba(15,23,42,0.25)] transition hover:border-[#d5dfec]" key={group.id}>
+              <div className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#f2f4f7] text-[#18212f]"><ModelLogo name={group.logo} size={18} /></span>
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#e6ebf2] bg-[#f8fbff] text-[#18212f]"><ModelLogo name={group.logo} size={19} /></span>
                     <h4 className="truncate text-[15px] font-semibold text-[#18212f]">{group.displayName}</h4>
                     {group.vendor ? <StatusPill label={group.vendor} tone="neutral" /> : null}
                     <StatusPill label={group.enabled ? "启用" : "停用"} tone={group.enabled ? "good" : "warn"} />
@@ -1843,7 +2213,13 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                 </div>
               </div>
               {expanded ? <div className="border-t border-[#edf1f6] bg-[#fbfcfe]">
-                {channels.length ? <div className="divide-y divide-[#edf1f6]">{channels.map((provider) => <ProviderSummaryRow actions={rowActionsFor(provider)} deleteDisabled={status.providers.length <= 1} deleting={deletingId === provider.id} key={provider.id} prioritySaving={prioritySavingId === provider.id} provider={provider} />)}</div> : <p className="px-4 py-4 text-[12px] text-[#98a2b3]">该模型族还没有模型，点「全部模型」里编辑模型并选择所属模型族。</p>}
+                {channels.length ? <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf1f6] bg-white/70 px-4 py-2 text-[11px] text-[#7b8799]">
+                    <span className="inline-flex items-center gap-1.5"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" />拖拽行首手柄调整执行顺序，松手自动保存</span>
+                    <span className={orderSavingGroupId === group.id ? "text-[#245bd3]" : ""}>{orderSavingGroupId === group.id ? "正在保存顺序…" : "拖拽后切换为手动排序 P0–P99；也可直接修改 P 值"}</span>
+                  </div>
+                  <div className="divide-y divide-[#edf1f6]">{channels.map((provider) => <ProviderSummaryRow actions={rowActionsFor(provider)} deleteDisabled={status.providers.length <= 1} deleting={deletingId === provider.id} key={provider.id} prioritySaving={prioritySavingId === provider.id} provider={provider} sortProps={channels.length > 1 ? sortPropsFor(group.id, provider) : undefined} />)}</div>
+                </> : <p className="px-4 py-4 text-[12px] text-[#98a2b3]">该模型族还没有模型，点「全部模型」里编辑模型并选择所属模型族。</p>}
                 {hiddenChannels > 0 && !showUpstreamRemoved ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1f6] px-4 py-2.5 text-[11px] text-[#98a2b3]"><span>{`隐藏了 ${hiddenChannels} 个上游已下线模型`}</span><button className="font-medium text-[#245bd3] hover:underline" onClick={() => { setShowUpstreamRemoved(true); setListPage(1); }} type="button">显示已下线模型</button></div> : null}
               </div> : null}
             </article>;
@@ -1888,6 +2264,13 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
         <div aria-live="polite" className="mt-3 rounded-md bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#667085]">{message}</div>
       </ErpSection>
 
+      {detailProvider ? <ProviderDetailDrawer
+        group={detailGroup}
+        onClose={() => setDetailProviderId("")}
+        onEdit={() => { const target = detailProvider; setDetailProviderId(""); void edit(target); }}
+        provider={detailProvider}
+      /> : null}
+
       {replaceFor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !replaceBusy) setReplaceFor(null); }}>
         <section aria-label="接替通道" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
           <header className="border-b border-[#e8edf4] px-5 py-4">
@@ -1907,49 +2290,90 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
       </div> : null}
 
       {groupEditor ? <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !groupBusy) setGroupEditor(null); }}>
-        <section aria-label="模型族设置" aria-modal="true" className="w-full max-w-[560px] rounded-2xl border border-[#dbe3ef] bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
-          <header className="flex items-start justify-between gap-4 border-b border-[#e8edf4] px-5 py-4">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway</p>
-              <h3 className="mt-1 text-[18px] font-semibold text-[#152238]">{groupEditor.mode === "create" ? "新建模型族" : "编辑模型族"}</h3>
-              <p className="mt-1 text-[11px] leading-5 text-[#667085]">客户只会看到这里的展示名；能力与价格仍按组内通道生效。</p>
+        <section aria-label="模型族设置" aria-modal="true" className="flex max-h-[calc(100vh-2rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-[#dbe3ef] bg-[#f5f7fb] shadow-[0_30px_80px_-40px_rgba(15,23,42,0.55)]" role="dialog">
+          <header className="shrink-0 border-b border-[#e3e9f2] bg-white px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#dbe7fb] bg-[#f5f9ff] text-[#245bd3] shadow-[0_8px_18px_-16px_rgba(36,91,211,0.55)]"><ModelLogo name={groupEditor.logo} size={24} /></span>
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7f8ca0]">DreamOps · AI Gateway · 模型族</p>
+                  <h3 className="mt-1 text-[19px] font-semibold leading-tight text-[#152238]">{groupEditor.mode === "create" ? "新建模型族" : "编辑模型族"}</h3>
+                  <p className="mt-1.5 text-[12px] leading-5 text-[#667085]">配置客户看到的模型族名称、品牌标识与组内通道展示方式；能力与价格仍按组内各通道分别生效。</p>
+                </div>
+              </div>
+              <button aria-label="关闭" className="admin_btn inline-flex h-8 w-8 shrink-0 items-center justify-center p-0" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button"><X className="h-4 w-4" /></button>
             </div>
-            <button aria-label="关闭" className="admin_btn inline-flex h-8 w-8 items-center justify-center p-0" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button"><X className="h-4 w-4" /></button>
           </header>
-          <div className="grid gap-3 px-5 py-4">
-            <ErpFormGrid>
-              <ErpField label="展示名" hint="英文，例如 Seedance 2.0。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, displayName: event.target.value } : current)} value={groupEditor.displayName} /></ErpField>
-              <ErpField label="厂商"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, vendor: event.target.value } : current)} placeholder="ByteDance" value={groupEditor.vendor} /></ErpField>
-              <ErpField label="品牌图标" hint="工作台选择器里显示的标记。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, logo: event.target.value } : current)} value={groupEditor.logo}>{MODEL_LOGO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</ErpSelect></ErpField>
-              <ErpField label="副标题" hint="可选，前端展示的第二行说明。"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, subtitle: event.target.value } : current)} value={groupEditor.subtitle} /></ErpField>
-              <ErpField label="排序" hint="数字越小越靠前。"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, sortOrder: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.sortOrder} /></ErpField>
-              <ErpField label="价格策略" hint="默认继承通道单价。"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup" disabled>统一加价（暂未接入计价）</option><option value="fixed" disabled>固定组价（暂未接入计价）</option></ErpSelect></ErpField>
-              {groupEditor.priceMode === "markup" ? <ErpField label="加价百分比"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMarkupPct: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.priceMarkupPct} /></ErpField> : null}
-              {groupEditor.priceMode === "fixed" ? <ErpField label="固定组价（分）"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceCredits: event.target.value } : current)} type="number" value={groupEditor.priceCredits} /></ErpField> : null}
-            </ErpFormGrid>
-            <ErpCheckboxRow checked={groupEditor.enabled} label="启用（客户可在工作台看到该模型）" onChange={(value) => setGroupEditor((current) => current ? { ...current, enabled: value } : current)} />
-            {groupEditor.mode === "edit" && groupEditor.id ? <div className="flex justify-end"><button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318]" disabled={groupBusy} onClick={() => void (async () => {
-              if (!groupEditor.id) return;
-              if (!window.confirm(`删除模型族「${groupEditor.displayName}」？组内通道只会被解绑，不会被删除。`)) return;
-              setGroupBusy(true);
-              try {
-                const result = await request("/api/platform/ai-model-groups", { method: "DELETE", body: JSON.stringify({ id: groupEditor.id }) }) as ModelGroupsPayload;
-                setGroups(result.groups ?? []);
-                setUngroupedProviders(result.ungrouped ?? []);
-                setGroupMessage("模型族已删除，组内通道已解绑。");
-                setGroupEditor(null);
-              } catch (error) {
-                setGroupMessage(`删除失败：${error instanceof Error ? error.message : "unknown error"}`);
-              } finally {
-                setGroupBusy(false);
-              }
-            })()} type="button"><Trash2 className="h-3.5 w-3.5" />删除模型族</button></div> : null}
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+            <div className="grid gap-4">
+              <section className="rounded-xl border border-[#e5eaf1] bg-white p-4 shadow-[0_10px_24px_-28px_rgba(15,23,42,0.25)]">
+                <div className="mb-3 flex items-start gap-2.5 border-b border-[#edf1f6] pb-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#eef4ff] text-[#245bd3]"><Layers className="h-3.5 w-3.5" /></span>
+                  <div><h4 className="text-[13px] font-semibold text-[#1d2939]">展示信息</h4><p className="mt-0.5 text-[11px] leading-4 text-[#8a94a6]">名称、厂商标识与副标题会出现在客户工作台的模型选择器里。</p></div>
+                </div>
+                <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+                  <ErpField className="content-start" hint="英文，例如 Seedance 2.0。" label="展示名"><ErpInput autoFocus onChange={(event) => setGroupEditor((current) => current ? { ...current, displayName: event.target.value } : current)} placeholder="Seedance 2.0" value={groupEditor.displayName} /></ErpField>
+                  <ErpField className="content-start" hint="用于后台识别，可留空。" label="厂商"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, vendor: event.target.value } : current)} placeholder="ByteDance" value={groupEditor.vendor} /></ErpField>
+                  <ErpField className="content-start" hint="工作台模型选择器里显示的标记。" label="品牌图标"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, logo: event.target.value } : current)} value={groupEditor.logo}>{MODEL_LOGO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</ErpSelect></ErpField>
+                  {groupEditor.mode === "create" ? <ErpField className="content-start" hint="决定该模型族归属的能力类型。" label="能力类型"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, providerType: event.target.value as PlatformAiProviderType } : current)} value={groupEditor.providerType}>{platformAiProviderTypes.map((type) => <option key={type} value={type}>{platformAiProviderTypeLabel(type)}</option>)}</ErpSelect></ErpField> : <ErpField className="content-start" hint="已有模型族的能力类型保持不变。" label="能力类型"><div className="flex h-10 items-center rounded-[12px] border border-[#e5eaf1] bg-[#f8fafc] px-3"><StatusPill label={platformAiProviderTypeLabel(groupEditor.providerType)} tone={groupEditor.providerType === "video" ? "neutral" : "good"} /></div></ErpField>}
+                  <ErpField className="content-start md:col-span-2" hint="可选，用于工作台模型选择器的第二行说明。" label="副标题"><ErpInput onChange={(event) => setGroupEditor((current) => current ? { ...current, subtitle: event.target.value } : current)} placeholder="例如：Pro-grade UGC with a consistent presenter" value={groupEditor.subtitle} /></ErpField>
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-[#e5eaf1] bg-white p-4 shadow-[0_10px_24px_-28px_rgba(15,23,42,0.25)]">
+                <div className="mb-3 flex items-start gap-2.5 border-b border-[#edf1f6] pb-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#eef4ff] text-[#245bd3]"><Clock className="h-3.5 w-3.5" /></span>
+                  <div><h4 className="text-[13px] font-semibold text-[#1d2939]">排序与价格</h4><p className="mt-0.5 text-[11px] leading-4 text-[#8a94a6]">控制模型族在后台列表与客户工作台中的排序；价格默认继承组内通道。</p></div>
+                </div>
+                <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+                  <ErpField className="content-start" hint="数字越小越靠前。" label="排序"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, sortOrder: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.sortOrder} /></ErpField>
+                  <ErpField className="content-start" hint="默认继承组内通道自身单价。" label="价格策略"><ErpSelect onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMode: event.target.value as "inherit" | "markup" | "fixed" } : current)} value={groupEditor.priceMode}><option value="inherit">继承通道单价（推荐）</option><option value="markup" disabled>统一加价（暂未接入计价）</option><option value="fixed" disabled>固定组价（暂未接入计价）</option></ErpSelect></ErpField>
+                  {groupEditor.priceMode === "markup" ? <ErpField className="content-start" hint="按组内通道价格统一上浮的百分比。" label="加价百分比"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceMarkupPct: Math.max(0, Math.trunc(Number(event.target.value) || 0)) } : current)} type="number" value={groupEditor.priceMarkupPct} /></ErpField> : null}
+                  {groupEditor.priceMode === "fixed" ? <ErpField className="content-start" hint="模型族统一收取的积分。" label="固定组价（分）"><ErpInput min={0} onChange={(event) => setGroupEditor((current) => current ? { ...current, priceCredits: event.target.value } : current)} type="number" value={groupEditor.priceCredits} /></ErpField> : null}
+                </div>
+                <p className="mt-3 rounded-lg border border-dashed border-[#dbe3ef] bg-[#fbfcfe] px-3 py-2 text-[11px] leading-5 text-[#7b8799]">模型族只是客户侧的分组展示；组内每个模型的协议、能力、优先级与档位价仍在展开后的模型行里维护。</p>
+              </section>
+
+              <section className="flex items-center justify-between gap-4 rounded-xl border border-[#e5eaf1] bg-white px-4 py-3.5 shadow-[0_10px_24px_-28px_rgba(15,23,42,0.25)]">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-[#1d2939]">客户可见状态</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-[#7b8799]">启用后客户工作台可选择该模型族；停用后立即从客户侧隐藏，但不会删除组内通道。</p>
+                </div>
+                <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-[#e3eaf3] bg-[#fbfcfe] px-3 py-2 text-[12px] font-medium text-[#344054]">
+                  <input checked={groupEditor.enabled} onChange={(event) => setGroupEditor((current) => current ? { ...current, enabled: event.target.checked } : current)} type="checkbox" />
+                  <span>{groupEditor.enabled ? "已启用" : "已停用"}</span>
+                </label>
+              </section>
+
+              {groupEditor.mode === "edit" && groupEditor.id ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0d8d4] bg-[#fffafa] px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-[#8a2c22]">危险操作</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-[#9f5a52]">删除模型族只会解绑组内通道，不会删除模型与价格配置。</p>
+                </div>
+                <button className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px] text-[#b42318]" disabled={groupBusy} onClick={() => void (async () => {
+                  if (!groupEditor.id) return;
+                  if (!window.confirm(`删除模型族「${groupEditor.displayName}」？组内通道只会被解绑，不会被删除。`)) return;
+                  setGroupBusy(true);
+                  try {
+                    const result = await request("/api/platform/ai-model-groups", { method: "DELETE", body: JSON.stringify({ id: groupEditor.id }) }) as ModelGroupsPayload;
+                    setGroups(result.groups ?? []);
+                    setUngroupedProviders(result.ungrouped ?? []);
+                    setGroupMessage("模型族已删除，组内通道已解绑。");
+                    setGroupEditor(null);
+                  } catch (error) {
+                    setGroupMessage(`删除失败：${error instanceof Error ? error.message : "unknown error"}`);
+                  } finally {
+                    setGroupBusy(false);
+                  }
+                })()} type="button"><Trash2 className="h-3.5 w-3.5" />删除模型族</button>
+              </section> : null}
+            </div>
           </div>
-          <footer className="flex items-center justify-between gap-3 border-t border-[#e8edf4] bg-[#fbfcfe] px-5 py-3">
-            <p className="text-[11px] leading-5 text-[#667085]">{groupMessage}</p>
-            <div className="flex gap-2">
-              <button className="admin_btn inline-flex h-[34px] items-center px-3" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button">取消</button>
-              <button className="input_btn inline-flex h-[34px] items-center gap-1 px-4" disabled={groupBusy} onClick={() => void saveGroup()} type="button"><Save className="h-3.5 w-3.5" />{groupBusy ? "保存中" : "保存模型族"}</button>
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#e3e9f2] bg-white px-5 py-3.5 sm:px-6">
+            <p aria-live="polite" className="min-w-0 flex-1 text-[11px] leading-5 text-[#667085]">{groupMessage || "保存后立即生效；组内通道配置不会被覆盖。"}</p>
+            <div className="flex shrink-0 gap-2">
+              <button className="admin_btn inline-flex h-[36px] items-center px-4 text-[12px]" disabled={groupBusy} onClick={() => setGroupEditor(null)} type="button">取消</button>
+              <button className="input_btn inline-flex h-[36px] items-center gap-1.5 px-4 text-[12px]" disabled={groupBusy} onClick={() => void saveGroup()} type="button"><Save className="h-3.5 w-3.5" />{groupBusy ? "保存中…" : "保存模型族"}</button>
             </div>
           </footer>
         </section>
