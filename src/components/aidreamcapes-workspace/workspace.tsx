@@ -227,28 +227,6 @@ function normalizeOptimizerHistoryConversations(conversations: OptimizerConversa
   }).sort((left, right) => right.updatedAt - left.updatedAt).slice(0, OPTIMIZER_HISTORY_MAX_CONVERSATIONS);
 }
 
-function findOptimizerConversationByPrompt(conversations: OptimizerConversation[], source: string): { conversation: OptimizerConversation; batchIndex: number; matchedBy: "result" | "source" } | null {
-  const normalized = source.trim();
-  if (!normalized) return null;
-  // Prefer an exact saved optimized result: a prompt adopted from history must
-  // reopen the conversation that produced it, not a brief whose raw source
-  // happened to match the same text.
-  for (const conversation of conversations) {
-    for (let batchIndex = conversation.batches.length - 1; batchIndex >= 0; batchIndex -= 1) {
-      if (conversation.batches[batchIndex]?.variants.some((variant) => variant.prompt.trim() === normalized)) {
-        return { conversation, batchIndex, matchedBy: "result" };
-      }
-    }
-  }
-  // Otherwise an unchanged original brief reopens its most recent conversation
-  // instead of silently creating duplicate earlier prompts.
-  const sourceMatch = conversations.find((conversation) => conversation.sourcePrompt.trim() === normalized);
-  if (sourceMatch) {
-    return { conversation: sourceMatch, batchIndex: sourceMatch.batches.length - 1, matchedBy: "source" };
-  }
-  return null;
-}
-
 function parseStoredOptimizerBatch(value: unknown, index: number): OptimizerBatch | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -361,7 +339,6 @@ type OptimizerRunOptions = {
   previousPrompt?: string;
   outputCount?: number;
   basedOn?: string;
-  forceNew?: boolean;
 };
 type OptimizerLastRequest = {
   followUp: boolean;
@@ -380,7 +357,6 @@ type PromptOptimizerState = {
   activeBatchIndex?: number;
   conversationId?: string;
   viewingPreviousBrief?: boolean;
-  openedFromHistory?: boolean;
   lastRequest?: OptimizerLastRequest;
   error?: string;
   errorCode?: string;
@@ -2921,7 +2897,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   function openOptimizerConversation(
     conversation: OptimizerConversation,
     medium: "video" | "image",
-    options: { batchIndex?: number; viewingPreviousBrief?: boolean; openedFromHistory?: boolean } = {}
+    options: { batchIndex?: number; viewingPreviousBrief?: boolean } = {}
   ) {
     const batchIndex = Math.max(0, Math.min(options.batchIndex ?? conversation.batches.length - 1, conversation.batches.length - 1));
     const activeBatch = conversation.batches[batchIndex];
@@ -2940,7 +2916,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       activeBatchIndex: batchIndex,
       conversationId: conversation.id,
       viewingPreviousBrief: Boolean(options.viewingPreviousBrief),
-      openedFromHistory: Boolean(options.openedFromHistory),
       refs: medium === "image" ? imageInput.assetUrls.slice(0, 4) : optimizationReferences().map((reference) => reference.url),
       medium,
       ...(medium === "image" ? { skillTitle: findStaticAdWorkflow(imageAdWorkflowSlug).title } : {})
@@ -2967,7 +2942,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
     const followUp = Boolean(options?.previousPrompt || options?.feedback);
-    const forceNew = Boolean(options?.forceNew);
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
     let conversationId: string;
@@ -2977,17 +2951,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       conversationId = promptOptimizer?.conversationId ?? newOptimizerConversationId();
       conversationSourcePrompt = promptOptimizer?.sourcePrompt ?? source;
       existingBatches = promptOptimizer?.batches ?? [];
-    } else if (forceNew) {
-      conversationId = newOptimizerConversationId();
-      conversationSourcePrompt = source;
-      existingBatches = [];
     } else {
-      const conversations = loadOptimizerConversations("video");
-      const matched = findOptimizerConversationByPrompt(conversations, source);
-      if (matched) {
-        openOptimizerConversation(matched.conversation, "video", { batchIndex: matched.batchIndex, viewingPreviousBrief: false, openedFromHistory: true });
-        return;
-      }
       conversationId = newOptimizerConversationId();
       conversationSourcePrompt = source;
       existingBatches = [];
@@ -3184,7 +3148,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (!customer) { continueToLoginWithDraft(); return; }
     if (promptOptimizing) return;
     const followUp = Boolean(options?.previousPrompt || options?.feedback);
-    const forceNew = Boolean(options?.forceNew);
     const feedback = options?.feedback?.trim() || undefined;
     const previousPrompt = options?.previousPrompt?.trim() || undefined;
     const workflow = findStaticAdWorkflow(imageAdWorkflowSlug);
@@ -3195,17 +3158,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       conversationId = promptOptimizer?.conversationId ?? newOptimizerConversationId();
       conversationSourcePrompt = promptOptimizer?.sourcePrompt ?? source;
       existingBatches = promptOptimizer?.batches ?? [];
-    } else if (forceNew) {
-      conversationId = newOptimizerConversationId();
-      conversationSourcePrompt = source;
-      existingBatches = [];
     } else {
-      const conversations = loadOptimizerConversations("image");
-      const matched = findOptimizerConversationByPrompt(conversations, source);
-      if (matched) {
-        openOptimizerConversation(matched.conversation, "image", { batchIndex: matched.batchIndex, viewingPreviousBrief: false, openedFromHistory: true });
-        return;
-      }
       conversationId = newOptimizerConversationId();
       conversationSourcePrompt = source;
       existingBatches = [];
@@ -3462,8 +3415,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setPromptOptimizer(null);
     setOptimizerVariantIndex(0);
     setOptimizerFeedback("");
-    if (current.medium === "image") void optimizeCurrentImagePrompt(source, { forceNew: true });
-    else void optimizeCurrentPrompt(source, { forceNew: true });
+    if (current.medium === "image") void optimizeCurrentImagePrompt(source);
+    else void optimizeCurrentPrompt(source);
   }
 
   /** 从当前原始提示词开始新的优化，旧提示词保留在 Earlier prompts。 */
@@ -3474,8 +3427,8 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setPromptOptimizer(null);
     setOptimizerVariantIndex(0);
     setOptimizerFeedback("");
-    if (current.medium === "image") void optimizeCurrentImagePrompt(source, { forceNew: true });
-    else void optimizeCurrentPrompt(source, { forceNew: true });
+    if (current.medium === "image") void optimizeCurrentImagePrompt(source);
+    else void optimizeCurrentPrompt(source);
   }
 
   /** 按用户反馈继续生成下一条提示词：以当前选中的提示词为基准，追加到历史。 */
@@ -5321,7 +5274,6 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             {optimizerElapsedSeconds >= OPTIMIZER_SLOW_HINT_SECONDS && <p className={styles.optimizerSlowHint}>Still working — this one is taking a little longer than usual.</p>}
           </div>}
           {promptOptimizer.status === "failed" && <div className={`${styles.notice} ${styles.error}`} role="alert" style={{ margin: 0 }}>{promptOptimizer.error || "Prompt optimization failed."}</div>}
-          {promptOptimizer.openedFromHistory && <div className={styles.notice} style={{ margin: 0 }}>We found saved versions for this prompt. Pick the version you want below, or start a new optimization.</div>}
           {promptOptimizer.viewingPreviousBrief && <div className={styles.notice} style={{ margin: 0 }}>You're viewing an earlier version. Pick the version you want to use, or start a new optimization.</div>}
           <div className={styles.optimizerWorkspace}>
             <div className={styles.optimizerMain}>
