@@ -573,7 +573,7 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerHeadCopy { flex: 1; min-width: 0; }
 .optimizerHeadCopy h2 { font-size: 20px; margin: 0; }
 .optimizerHeadCopy p { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
-.optimizerBody { flex: 1; min-height: 0; padding: 16px 20px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.optimizerBody { flex: 1; min-height: 0; padding: 16px 20px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; overscroll-behavior: contain; }
 .optimizerProgress { flex: none; border: 1px solid #e5dcff; background: #f8f5ff; border-radius: 12px; padding: 12px 15px 14px; }
 .optimizerProgressCopy { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: #5b4a86; }
 .optimizerElapsed { margin-left: auto; flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -582,8 +582,8 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerProgressBar { display: block; height: 100%; width: 42%; border-radius: 99px; background: linear-gradient(90deg, var(--purple, #6035ff), color-mix(in srgb, var(--purple, #6035ff) 70%, #0b1220)); animation: optimizerSweep 1.6s ease-in-out infinite; }
 @keyframes optimizerSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
 .optimizerWorkspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .9fr); gap: 16px; }
-.optimizerMain { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
-.optimizerSide { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.optimizerMain { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+.optimizerSide { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
 .optimizerOriginal { flex: none; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); padding: 0 14px; }
 .optimizerOriginal summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; font-size: 12px; font-weight: 650; color: var(--muted); list-style: none; }
 .optimizerOriginal summary::-webkit-details-marker { display: none; }
@@ -602,7 +602,7 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerSummary { border: 1px solid color-mix(in srgb, #6035ff 20%, var(--line)); background: color-mix(in srgb, #6035ff 5%, var(--surface)); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .optimizerSummary > span { display: block; margin-bottom: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, #6035ff 72%, var(--ink)); }
 .optimizerSummary p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink); }
-.optimizerText { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.62; color: var(--ink); max-height: 34dvh; overflow-y: auto; }
+.optimizerText { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.62; color: var(--ink); max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain; }
 .optimizerPromptScroll { border-top: 1px solid var(--line); padding-top: 12px; }
 .optimizerPromptScroll .optimizerText { max-height: none; overflow: visible; }
 .optimizerVariantMeta { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }

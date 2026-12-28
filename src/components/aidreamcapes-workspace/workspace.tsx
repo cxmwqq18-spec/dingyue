@@ -1909,7 +1909,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   }, []);
 
   useEffect(() => {
-    if (modal !== "actors" && modal !== "product" && modal !== "templates") return;
+    if (modal !== "actors" && modal !== "product" && modal !== "templates" && modal !== "promptOptimizer") return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -3353,6 +3353,16 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
   }
 
+  /** Bring the prompt editor back into view after the optimizer dialog closes. */
+  function scrollToHomeComposer() {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const target = document.querySelector<HTMLElement>("section[aria-label='Create your next project']");
+        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
   /** 采用优化结果：写回作曲家输入框（采用当前选中的提示词），并关闭弹层。 */
   function adoptOptimizedPrompt() {
     const { batch } = activeOptimizerBatch(promptOptimizer);
@@ -3375,6 +3385,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     }
     setOptimizerFeedback("");
     setModal(null);
+    scrollToHomeComposer();
   }
 
   /** Undo an adopted optimization: restore the prompt text from before the rewrite. */
@@ -3475,6 +3486,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     if (promptOptimizing) cancelPromptOptimization();
     setOptimizerFeedback("");
     closeModal();
+    scrollToHomeComposer();
   }
 
   /** 组建生成入参并弹出二次确认（展示预计积分），确认后才真正创建任务。 */
@@ -5256,7 +5268,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const primaryAction = hasResult ? adoptOptimizedPrompt : promptOptimizer?.status === "failed" ? retryPromptOptimization : undefined;
       const optimizerElapsedSeconds = promptOptimizer?.startedAt ? Math.max(0, Math.floor((optimizerClock - promptOptimizer.startedAt) / 1000)) : 0;
       const optimizerElapsed = formatOptimizerElapsed(optimizerElapsedSeconds);
-      return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) dismissPromptOptimizerModal(); }}><section className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
+      return <div className={styles.modalOverlay} onClick={(event) => { if (event.target === event.currentTarget) dismissPromptOptimizerModal(); }}><section ref={privateModalRef} className={`${styles.modal} ${styles.optimizerModal}`} role="dialog" aria-modal="true" aria-label="Optimize prompt">
         <div className={styles.optimizerHead}>
           <span className={styles.optimizerBadge} aria-hidden="true"><WandSparkles size={21} /></span>
           <div className={styles.optimizerHeadCopy}>
@@ -5387,7 +5399,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               {promptOptimizing && <button type="button" className={styles.linkButton} onClick={() => void cancelPromptOptimization()}>Cancel</button>}
               {hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={restartPromptOptimization}>New conversation</button>}
               {promptOptimizer.status === "failed" && hasResult && !promptOptimizing && <button type="button" className={styles.linkButton} onClick={retryPromptOptimization}>{promptOptimizer.lastRequest?.followUp ? "Retry changes" : "Try again"}</button>}
-              {promptOptimizer.status === "failed" && !hasResult && <button type="button" className={styles.linkButton} onClick={closeModal}>Close</button>}
+              {promptOptimizer.status === "failed" && !hasResult && <button type="button" className={styles.linkButton} onClick={dismissPromptOptimizerModal}>Close</button>}
               <button type="button" className={`${styles.button} ${styles.primary}`} disabled={promptOptimizing || !primaryAction} onClick={() => primaryAction?.()}>
                 {hasResult && !promptOptimizing ? <><Check size={16} /><span>Use this version</span></>
                   : promptOptimizer.status === "failed" && !hasResult ? <><WandSparkles size={15} /><span>Try again</span></>
