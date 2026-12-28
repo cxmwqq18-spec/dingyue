@@ -28,6 +28,27 @@ const {
   PROMPT_SKILL_FULL_MAX_CHARS,
 } = jiti("../src/lib/prompt-skill-files.ts");
 const { validateWan30OptimizationInput, optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
+const { buildPromptOptimizationPreflight } = jiti("../src/lib/prompt-optimization-preflight.ts");
+
+const reviewPreflight = buildPromptOptimizationPreflight("higgsfield-ugc-review-local", 15);
+assert.ok(reviewPreflight);
+assert.equal(reviewPreflight.expectedCutCount, 8);
+assert.equal(reviewPreflight.expectedHardCuts, 7);
+assert.deepEqual(
+  reviewPreflight.lockedTimeline.map((slot) => [slot.start, slot.end]),
+  [[0, 1.9], [1.9, 3.8], [3.8, 5.6], [5.6, 7.5], [7.5, 9.4], [9.4, 11.3], [11.3, 13.1], [13.1, 15]],
+);
+assert.ok(reviewPreflight.performanceRules.some((rule) => /unguarded/i.test(rule)));
+assert.ok(reviewPreflight.dialogueRules.some((rule) => /30-40/.test(rule)));
+assert.ok(reviewPreflight.continuityRules.some((rule) => /label color/i.test(rule)));
+const productPreflight = buildPromptOptimizationPreflight("higgsfield-ugc-product-local", 15);
+assert.ok(productPreflight);
+assert.equal(productPreflight.expectedCutCount, 4);
+assert.deepEqual(
+  productPreflight.lockedTimeline.map((slot) => [slot.start, slot.end]),
+  [[0, 2.5], [2.5, 7], [7, 11], [11, 15]],
+);
+assert.equal(buildPromptOptimizationPreflight("wards-build-in", 15), null);
 
 const skillsRoot = path.join(process.cwd(), "skills");
 const manifest = JSON.parse(fs.readFileSync(path.join(skillsRoot, "manifest.json"), "utf8"));
@@ -116,6 +137,9 @@ const result = await optimizeWan30VideoPrompt(validated);
 assert.ok(captured.messages[0].content.startsWith("You are the e-commerce video prompt optimizer for this platform.\nFollow the complete selected local skill package below exactly."));
 assert.ok(captured.messages[0].content.includes("ONE visible hand"));
 assert.ok(captured.messages[0].content.includes("Cap / lid rules"));
+const capturedPayload = JSON.parse(captured.messages[1].content);
+assert.equal(capturedPayload.preflight.skillSlug, "higgsfield-ugc-product-local");
+assert.equal(capturedPayload.preflight.lockedTimeline.length, 4);
 assert.match(result.optimizerVersion, /\+full-[a-f0-9]{12}$/u);
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 
