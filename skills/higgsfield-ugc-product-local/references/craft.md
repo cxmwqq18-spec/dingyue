@@ -312,7 +312,7 @@ Reference real-world sizes:
 | Blender / kitchen appliance           | ~35-45 cm tall, fits on counter              |
 | Drill / power tool                    | ~25-30 cm long, two-hand grip                |
 
-Add explicitly to the prompt: `Product is rendered at realistic real-world scale relative to any auxiliary hand, body, or surface. The product is approximately [X cm] tall and fits naturally in context without enlargement. If the label is small in frame, the camera moves closer rather than scaling the product up.`
+Add explicitly to the prompt: `Product is rendered at realistic real-world scale relative to any auxiliary hand, body, or surface. The product is approximately [X cm] tall and fits naturally in context without enlargement. The product stays at realistic scale relative to hands and surfaces; never scale it up, and never add camera-movement language inside a locked-off shot.`
 
 ### Weight & Grip Logic (mandatory — when auxiliary person handles the product)
 
@@ -536,21 +536,21 @@ The final image prompt must demand:
 Each Seedance prompt follows this structure, in order:
 
 ```
-Style & Mood: UGC iPhone aesthetic — phone-sensor grain, natural ambient light typical of a phone photo (NOT studio strobes, NOT moody side-light, NOT dramatic mood lighting, NOT golden hour), NOT editorial product photography, NOT studio shoot, NOT magazine commercial; [light description matching the board — soft neutral daylight or even ambient room light], [STATIC: locked-off static camera, completely static, frozen frame | FIRST-PERSON-POV: handheld first-person, slight natural micro-shake, only the operator's hand or forearm at frame edge if natural, phone object NEVER visible | MIXED: starts STATIC locked-off, hard-cuts to FIRST-PERSON-POV handheld, hard-cuts to MACRO locked-off, hard-cuts back to STATIC locked-off — POV alternates per cut], social media vertical format.
+Style & Mood: UGC iPhone aesthetic — phone-sensor grain, natural ambient light typical of a phone photo (NOT studio strobes, NOT moody side-light, NOT dramatic mood lighting, NOT golden hour), NOT editorial product photography, NOT studio shoot, NOT magazine commercial; [light description matching the board — soft neutral daylight or even ambient room light], [STATIC: locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame | FIRST-PERSON-POV: handheld first-person, slight natural micro-shake, only the operator's hand or forearm at frame edge if natural, phone object NEVER visible | MIXED: starts STATIC locked-off, hard-cuts to FIRST-PERSON-POV handheld, hard-cuts to MACRO locked-off, hard-cuts back to STATIC locked-off — POV alternates per cut], social media vertical format.
 
 Narrative Summary: [1 sentence stating what happens in this clip — references the arc_role and the throughline of the 4 cuts as a product-demo story].
 
 Dynamic Description:
-Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM-WIDE, STATIC-WIDE, MEDIUM] [POV per slot 1]: [action from slot 1 (for Board 1: PRODUCT-INTRO — product placed in its native context, clean establishing frame, no active demo yet, person absent or only hand at edge), product placement, 5+ micro-beats describing kinetic detail of the product or the environment (NO speaking from any person)]. Hard cut to.
-Cut 2 (Xs-Ys) — [framing distance per board slot 2] [POV per slot 2]: [action from slot 2 (for Board 1: PRODUCT-DEMO-A — product in active first-angle demo), explicit hand allocation if auxiliary person present, mouth CLOSED on any visible person, 5+ kinetic beats of the demo motion, product mechanics]. Hard cut to.
-Cut 3 (Ys-Zs) — [framing distance per board slot 3] [POV per slot 3]: [action from slot 3 (for Board 1: PRODUCT-DEMO-B — product in active second-angle demo, distinctly different from Cut 2), explicit hand allocation if auxiliary person present, mouth CLOSED, 5+ kinetic beats]. Hard cut to.
-Cut 4 (Zs-end) — [framing distance per board slot 4] [POV per slot 4]: [action from slot 4 (for Board 1: PRODUCT-RESULT — product result state OR final hero shot), explicit hand allocation if auxiliary person present, mouth CLOSED, 5+ kinetic beats showing the outcome / settled state].
+Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM-WIDE, STATIC-WIDE, MEDIUM] [POV per slot 1]: [action from slot 1 (for Board 1: PRODUCT-INTRO — product placed in its native context, clean establishing frame, no active demo yet, person absent or only hand at edge), product placement, 2-3 micro-beats describing kinetic detail of the product or the environment (NO speaking from any person)]. Hard cut to.
+Cut 2 (Xs-Ys) — [framing distance per board slot 2] [POV per slot 2]: [action from slot 2 (for Board 1: PRODUCT-DEMO-A — product in active first-angle demo), explicit hand allocation if auxiliary person present, mouth CLOSED on any visible person, 2-3 kinetic beats of the demo motion, product mechanics]. Hard cut to.
+Cut 3 (Ys-Zs) — [framing distance per board slot 3] [POV per slot 3]: [action from slot 3 (for Board 1: PRODUCT-DEMO-B — product in active second-angle demo, distinctly different from Cut 2), explicit hand allocation if auxiliary person present, mouth CLOSED, 2-3 kinetic beats]. Hard cut to.
+Cut 4 (Zs-end) — [framing distance per board slot 4] [POV per slot 4]: [action from slot 4 (for Board 1: PRODUCT-RESULT — product result state OR final hero shot), explicit hand allocation if auxiliary person present, mouth CLOSED, 2-3 kinetic beats showing the outcome / settled state].
 
 Static Description: [1-2 sentences: setting, ambient details, props, light direction — match the board image's environment].
 
 Audio: Off-screen voiceover, [female | male per voice_gender] UGC creator voice describing the product's benefits and capabilities, emotional UGC tone, NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement: "[voiceover_segment, distributed across the 4 cuts at natural phrase boundaries]"
 
-Facial features clear and undistorted on any auxiliary person, mouth closed throughout. Shot on iPhone, casual handheld framing, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss — authentic UGC creator phone capture, NOT editorial product photography, NOT studio shoot, NOT magazine commercial. [STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | FIRST-PERSON-POV-only: slight natural handheld micro-shake from the operator's grip | MIXED: handheld micro-shake during FIRST-PERSON-POV cuts, locked-off frozen frame during STATIC cuts, completely still during MACRO cuts]. No on-screen text, no subtitles, no captions, no watermarks. [deep-focus line + wordmark negative tail per the Step 7 closing suffix]
+Facial features clear and undistorted on any auxiliary person, mouth closed throughout. Shot on iPhone, casual handheld framing, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss — authentic UGC creator phone capture, NOT editorial product photography, NOT studio shoot, NOT magazine commercial. [STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | FIRST-PERSON-POV-only: slight natural handheld micro-shake from the operator's grip | MIXED: handheld micro-shake during FIRST-PERSON-POV cuts, locked-off static camera during STATIC cuts, completely still during MACRO cuts]. No on-screen text, no subtitles, no captions, no watermarks. [deep-focus line + wordmark negative tail per the Step 7 closing suffix]
 ```
 
 ---
@@ -581,7 +581,7 @@ Based on the board's per-slot POVs, set the Style & Mood line:
 
 | Per-slot POVs                                                     | Style & Mood camera language                                                                                                                               |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All four slots STATIC                                             | `locked-off static camera, completely static, frozen frame`                                                                                                |
+| All four slots STATIC                                             | `locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame`                                                                                                |
 | All four slots FIRST-PERSON-POV                                   | `handheld first-person, slight natural micro-shake, only the operator's hand or forearm at frame edge if natural, phone object NEVER visible`              |
 | POV varies between slots (e.g., STATIC → STATIC → MACRO → STATIC) | `MIXED: starts [POV1] [language], hard-cuts to [POV2] [language], hard-cuts to [POV3] [language], hard-cuts to [POV4] [language] — POV alternates per cut` |
 
@@ -748,7 +748,7 @@ If the product category is not in this table, derive the same principle: pick TW
 
 Each cut must include all three of:
 
-1. **5+ concrete micro-beats** — for product-flow these focus on PRODUCT MECHANICS and ENVIRONMENTAL MOTION rather than facial expressions: product glints under directional light, label catches the light, mechanism actuates with a click, suction picks up a particle, mist droplets disperse, fabric flattens under tool, surface clears as the head passes, product settles after motion, ambient air shifts a curtain in background, light source flickers softly, dust catches the beam, hand fingers tighten on grip, knuckle white where pressure is highest, forearm tendon flexes, foot pivots in soft step. (When auxiliary person is partial: weight shift in cropped torso, breath in cropped chest, hand re-positioning for second grip — but NEVER face-focused expression beats since face is rarely focal.)
+1. **2-3 concrete micro-beats** — for product-flow these focus on PRODUCT MECHANICS and ENVIRONMENTAL MOTION rather than facial expressions: product glints under directional light, label catches the light, mechanism actuates with a click, suction picks up a particle, mist droplets disperse, fabric flattens under tool, surface clears as the head passes, product settles after motion, ambient air shifts a curtain in background, light source flickers softly, dust catches the beam, hand fingers tighten on grip, knuckle white where pressure is highest, forearm tendon flexes, foot pivots in soft step. (When auxiliary person is partial: weight shift in cropped torso, breath in cropped chest, hand re-positioning for second grip — but NEVER face-focused expression beats since face is rarely focal.)
 
 2. **At least 1 within-cut motion beat** — something that progresses or changes during the cut. The cut is not a still — describe what evolves inside it. Examples: "the head glides forward across the carpet, leaving a clean stripe behind it", "the mist arcs out from the nozzle and disperses across the wrist", "the contents accelerate inside the jug as the button stays pressed".
 
@@ -780,7 +780,7 @@ These are scene-edit instructions Seedance reads literally. Without them, cuts c
 
 This flow is **voice-over only**. Use the provided `voiceover_segment` verbatim. Distribute it across the 4 cuts at natural phrase boundaries — roughly proportional to cut duration.
 
-**The 0.1-second hook law (every clip, mandatory):** the first voiceover phrase lands within 0.0–0.4s of frame one — no silent lead-in, no ambience-only opening beat — and Cut 1's first described clause is motion (the product mid-action or the environment kinetically alive per the 5+ micro-beats), never a static establishing hold.
+**The 0.1-second hook law (every clip, mandatory):** the first voiceover phrase lands within 0.0–0.4s of frame one — no silent lead-in, no ambience-only opening beat — and Cut 1's first described clause is motion (the product mid-action or the environment kinetically alive per the 2-3 micro-beats), never a static establishing hold.
 
 Render as ONE Audio line:
 
@@ -995,7 +995,7 @@ POV-matched movement language:
 
 - All STATIC: `locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble`
 - All FIRST-PERSON-POV: `slight natural handheld micro-shake from the operator's grip`
-- MIXED: `handheld micro-shake during FIRST-PERSON-POV cuts, locked-off frozen frame during STATIC and MACRO cuts`
+- MIXED: `handheld micro-shake during FIRST-PERSON-POV cuts, locked-off static camera during STATIC and MACRO cuts`
 
 ---
 
@@ -1023,7 +1023,7 @@ POV-matched movement language:
 - [ ] Style & Mood line includes light + POV cadence.
 - [ ] Cut 1 / Cut 2 / Cut 3 / Cut 4 labels with framing distances and POVs read off the 4 board slots (for Board 1: PRODUCT-INTRO → PRODUCT-DEMO-A → PRODUCT-DEMO-B → PRODUCT-RESULT).
 - [ ] `Hard cut to.` markers verbatim between Cut 1→2, Cut 2→3, and Cut 3→4. No marker after Cut 4.
-- [ ] Each cut has 5+ kinetic micro-beats (product mechanics, environmental motion, cropped body-part beats — never face-focused expression beats since face is rarely focal), at least 1 within-cut motion beat, demo-state evolution across the 4 cuts.
+- [ ] Each cut has 2-3 kinetic micro-beats (product mechanics, environmental motion, cropped body-part beats — never face-focused expression beats since face is rarely focal), at least 1 within-cut motion beat, demo-state evolution across the 4 cuts.
 - [ ] Audio = `voiceover_segment` verbatim, distributed across 4 cuts.
 - [ ] Audio line states off-screen voiceover, voice_gender-matched (`she describes` / `he describes`), NO on-camera dialogue, NO lip-sync.
 - [ ] Cut 1 features product in introduction state (no active demo); Cut 2 shows first demo angle; Cut 3 shows distinctly different second demo angle; Cut 4 shows result state OR final hero shot.

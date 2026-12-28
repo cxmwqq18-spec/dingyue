@@ -3,19 +3,19 @@
 Each Seedance prompt follows this structure, in order:
 
 ```
-Style & Mood: UGC iPhone aesthetic, [light description matching the board], [SELFIE: front-facing camera, intimate handheld feel | STATIC: locked-off static camera, completely static, frozen frame | MIXED: starts SELFIE handheld, hard-cuts to STATIC locked-off, hard-cuts back to SELFIE handheld — POV alternates per cut], social media vertical format.
+Style & Mood: UGC iPhone aesthetic, [light description matching the board], [SELFIE: front-facing camera, intimate handheld feel | STATIC: locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame | MIXED: starts SELFIE handheld, hard-cuts to STATIC locked-off, hard-cuts back to SELFIE handheld — POV alternates per cut], social media vertical format.
 
 Narrative Summary: [1 sentence stating what happens in this clip — references the arc_role and the throughline of the 8 cuts. Close it with a register calibration phrase, gated THREE ways by `user_request`: NATURAL (DEFAULT — no signals needed) — close with `performed by a natural, engaged creator — genuine reactions, lively but human, never staged screaming energy` (or near-equivalent). HYPED (opt-in ONLY) — when `user_request` carries an explicit energy signal (`hyped` / `hype` / `energetic` / `explosive` / `high-energy` / `viral energy` / `insane energy`), close with `performed by an INSANELY hyped creator with explosive screaming energy throughout` (or near-equivalent). CALM — skip the calibration phrase entirely when `user_request` signals a calm-tone aesthetic (`goth` / `vampire` / `cinematic noir` / `cold` / `passive` / `deadpan` / `clinical` / `refined` / `luxury-passive` / `minimal` / `somber` / `serious` / `dark` / `shadowy` / `quiet` / `GRWM` / `routine` / `process-led`). The explicit `user_request` word always wins].
 
 Dynamic Description:
-Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM CLOSE-UP, TIGHT CLOSE-UP, MACRO, WIDER, PRODUCT-EXTENDED] [POV per slot 1]: [action from slot 1, explicit hand allocation (role of EACH hand, ≤ 2 simultaneous hand roles), 2+ micro-behaviors, expression, and — only when present — product placement]. Hard cut to.
-Cut 2 (...) — [framing distance / POV per slot 2, a DIFFERENT framing from cut 1]: [action from slot 2, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 3 (...) — [per slot 3, different framing from cut 2]: [action from slot 3, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 4 (...) — [per slot 4, different from cut 3]: [action from slot 4, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 5 (...) — [per slot 5, different from cut 4]: [action from slot 5, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 6 (...) — [per slot 6, different from cut 5]: [action from slot 6, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 7 (...) — [per slot 7, different from cut 6]: [action from slot 7, hand allocation, 2+ micro-behaviors, expression, and optional product placement]. Hard cut to.
-Cut 8 (Ys-end) — [per slot 8, different from cut 7]: [action from slot 8, hand allocation, 2+ micro-behaviors, expression, and optional product placement].
+Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM CLOSE-UP, TIGHT CLOSE-UP, MACRO, WIDER, PRODUCT-EXTENDED] [POV per slot 1]: [action from slot 1, explicit hand allocation (role of EACH hand, ≤ 2 simultaneous hand roles), 2-3 micro-behaviors, expression, and — only when present — product placement]. Hard cut to.
+Cut 2 (...) — [framing distance / POV per slot 2, a DIFFERENT framing from cut 1]: [action from slot 2, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 3 (...) — [per slot 3, different framing from cut 2]: [action from slot 3, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 4 (...) — [per slot 4, different from cut 3]: [action from slot 4, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 5 (...) — [per slot 5, different from cut 4]: [action from slot 5, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 6 (...) — [per slot 6, different from cut 5]: [action from slot 6, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 7 (...) — [per slot 7, different from cut 6]: [action from slot 7, hand allocation, 2-3 micro-behaviors, expression, and optional product placement]. Hard cut to.
+Cut 8 (Ys-end) — [per slot 8, different from cut 7]: [action from slot 8, hand allocation, 2-3 micro-behaviors, expression, and optional product placement].
 
 Static Description: [1-2 sentences: setting, ambient details, props, light direction — match the board image's environment].
 
@@ -23,7 +23,7 @@ Audio: She speaks to camera, iPhone microphone audio with natural room tone[, IF
 
 [ONLY when user_request explicitly asks for music or names a genre/mood — Music: [genre/mood], low in the mix under the voice, swells at [the peak beat], returns under the closer.]
 
-Facial features clear and undistorted, consistent clothing throughout. Shot on iPhone, natural lighting, social media aesthetic. [SELFIE-only: slight natural handheld micro-shake from her grip | STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | MIXED: handheld micro-shake during selfie cuts, locked-off frozen frame during static-camera cuts]. No on-screen text, no subtitles, no captions, no watermarks, no legible text on any object except [when a product exists: the product's own label and] the garment's own large fictional print, no real brand logos anywhere, no cinematic grade, no film grain, no bokeh, no lens flare, no fisheye lens, no ultra-wide distortion, no slow motion, no beauty filter, no third arm, no extra hands, no duplicated limbs, no deformed hands.
+Facial features clear and undistorted, consistent clothing throughout. Shot on iPhone, natural lighting, social media aesthetic. [SELFIE-only: slight natural handheld micro-shake from her grip | STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | MIXED: handheld micro-shake during selfie cuts, locked-off static camera during static-camera cuts]. No on-screen text, no subtitles, no captions, no watermarks, no legible text on any object except [when a product exists: the product's own label and] the garment's own large fictional print, no real brand logos anywhere, no cinematic grade, no film grain, no bokeh, no lens flare, no fisheye lens, no ultra-wide distortion, no slow motion, no beauty filter, no third arm, no extra hands, no duplicated limbs, no deformed hands.
 ```
 
 For male creators (when the character reference clearly reads male): replace "She speaks" with "He speaks", change pronouns throughout. Always third-person framing.
@@ -53,7 +53,7 @@ Based on the board's per-slot POVs, set the Style & Mood line:
 | Per-slot POVs                                                                                                      | Style & Mood camera language                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | All eight slots SELFIE                                                                                             | `front-facing camera, intimate handheld feel`                                                                                 |
-| All eight slots STATIC                                                                                             | `locked-off static camera, completely static, frozen frame`                                                                   |
+| All eight slots STATIC                                                                                             | `locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame`                                                                   |
 | POV varies between slots (e.g., SELFIE → STATIC → STATIC → STATIC-CLOSE → STATIC → STATIC-CLOSE → STATIC → STATIC) | `MIXED: starts [POV1] [language], then hard-cuts through the remaining beats — POV alternates per cut across the eight beats` |
 
 The classic FULL_ARC cadence opens SELFIE and moves to STATIC for the body of the arc (e.g., `SELFIE → STATIC → STATIC → STATIC-CLOSE → STATIC → STATIC-CLOSE → STATIC → STATIC`). Use the MIXED phrasing for it.
@@ -460,7 +460,7 @@ POV-matched movement language:
 
 - All SELFIE: `slight natural handheld micro-shake from her grip`
 - All STATIC: `locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble`
-- MIXED: `handheld micro-shake during selfie cuts, locked-off frozen frame during static-camera cuts`
+- MIXED: `handheld micro-shake during selfie cuts, locked-off static camera during static-camera cuts`
 
 **UGC camera realism (into Style & Mood / Static):** deep focus (background sharp), 23mm-wide look, mild edge distortion (phone-wide only — never fisheye, never ultra-wide warp), one AE/AF adjustment mid-clip (SELFIE cuts only — never in STATIC cuts); mild HDR flattening, faint shadow noise; pore-level skin, no smoothing; real weight, contact shadows, hair/fabric react.
 

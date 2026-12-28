@@ -28,7 +28,21 @@ export type LoadedPromptSkillFile = {
   hasCraftReference: boolean;
 };
 
+/** Machine-readable projection of a style skill's native output template. */
+export type PromptSkillTemplate = {
+  skillSlug: string;
+  renderer: "product" | "review" | "try-on" | "tutorial" | "unboxing" | "website" | "brand-film";
+  cutCount: number | null;
+  minCuts?: number;
+  maxCuts?: number;
+  timeline: "preflight" | "single" | "even";
+  cameraPovs: Array<"STATIC" | "SELFIE" | "FIRST_PERSON_POV" | "MACRO">;
+  usesPerCutDialogue?: boolean;
+  notes?: string;
+};
+
 const cache = new Map<string, LoadedPromptSkillFile>();
+const templateCache = new Map<string, PromptSkillTemplate>();
 
 export function promptSkillFilesRoot(): string {
   const configured = process.env.AIDREAMCAPES_SKILLS_DIR?.trim();
@@ -37,6 +51,7 @@ export function promptSkillFilesRoot(): string {
 
 export function clearPromptSkillFileCache(): void {
   cache.clear();
+  templateCache.clear();
 }
 
 async function readOptionalText(filePath: string): Promise<string | null> {
@@ -93,4 +108,27 @@ export async function loadFullPromptSkillFile(slug: string): Promise<LoadedPromp
   };
   cache.set(slug, loaded);
   return loaded;
+}
+
+/**
+ * Load `references/template.json` for a skill. The full SKILL.md/craft.md stay
+ * the creative source of truth; this file only describes the machine-readable
+ * output shape and renderer used by the deterministic prompt builder.
+ */
+export async function loadPromptSkillTemplateFile(slug: string): Promise<PromptSkillTemplate | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  const cached = templateCache.get(slug);
+  if (cached) return cached;
+  const root = promptSkillFilesRoot();
+  const templatePath = path.resolve(root, slug, "references", "template.json");
+  if (!templatePath.startsWith(`${path.resolve(root)}${path.sep}`)) return null;
+  const raw = await readOptionalText(templatePath);
+  if (raw === null) return null;
+  const parsed = JSON.parse(raw) as PromptSkillTemplate;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("prompt_skill_template_invalid");
+  if (parsed.skillSlug !== slug || !parsed.renderer || !Array.isArray(parsed.cameraPovs) || !parsed.timeline) {
+    throw new Error("prompt_skill_template_invalid");
+  }
+  templateCache.set(slug, parsed);
+  return parsed;
 }

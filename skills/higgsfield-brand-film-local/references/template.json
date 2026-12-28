@@ -1,0 +1,16 @@
+{
+  "skillSlug": "higgsfield-brand-film-local",
+  "renderer": "brand-film",
+  "cutCount": null,
+  "minCuts": 2,
+  "maxCuts": 8,
+  "timeline": "even",
+  "cameraPovs": [
+    "STATIC",
+    "SELFIE",
+    "FIRST_PERSON_POV",
+    "MACRO"
+  ],
+  "usesPerCutDialogue": false,
+  "notes": "2-8 time blocks covering the requested duration"
+}

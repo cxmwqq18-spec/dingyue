@@ -1,0 +1,13 @@
+{
+  "skillSlug": "higgsfield-ugc-product-local",
+  "renderer": "product",
+  "cutCount": 4,
+  "timeline": "preflight",
+  "cameraPovs": [
+    "STATIC",
+    "FIRST_PERSON_POV",
+    "MACRO"
+  ],
+  "usesPerCutDialogue": false,
+  "notes": "4 native cuts: PRODUCT-INTRO, PRODUCT-DEMO-A, PRODUCT-DEMO-B, PRODUCT-RESULT"
+}

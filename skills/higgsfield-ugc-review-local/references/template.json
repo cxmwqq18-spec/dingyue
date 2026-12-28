@@ -1,0 +1,14 @@
+{
+  "skillSlug": "higgsfield-ugc-review-local",
+  "renderer": "review",
+  "cutCount": 8,
+  "timeline": "preflight",
+  "cameraPovs": [
+    "STATIC",
+    "SELFIE",
+    "FIRST_PERSON_POV",
+    "MACRO"
+  ],
+  "usesPerCutDialogue": true,
+  "notes": "8 even beats; on-camera dialogue and layered voiceover are declared per cut"
+}

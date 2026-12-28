@@ -1,0 +1,12 @@
+{
+  "skillSlug": "higgsfield-ugc-unboxing-local",
+  "renderer": "unboxing",
+  "cutCount": 4,
+  "timeline": "preflight",
+  "cameraPovs": [
+    "STATIC",
+    "SELFIE"
+  ],
+  "usesPerCutDialogue": false,
+  "notes": "4 beats: PACKED, REVEAL, PRODUCT-FOCUS, SATISFACTION"
+}

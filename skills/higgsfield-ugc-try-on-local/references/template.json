@@ -1,0 +1,12 @@
+{
+  "skillSlug": "higgsfield-ugc-try-on-local",
+  "renderer": "try-on",
+  "cutCount": 8,
+  "timeline": "preflight",
+  "cameraPovs": [
+    "SELFIE",
+    "STATIC"
+  ],
+  "usesPerCutDialogue": true,
+  "notes": "8 beats: PRE_WEAR, WEARING, FRONT_POSE, TEXTURE_CLOSEUP, TURN, DETAIL, STYLE_POSE, FINAL_LOOK"
+}

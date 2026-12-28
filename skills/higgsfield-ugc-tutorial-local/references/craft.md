@@ -3,21 +3,21 @@
 Each Seedance prompt follows this structure, in order:
 
 ```
-Style & Mood: UGC iPhone aesthetic, [light description matching the board], [SELFIE: front-facing camera, intimate handheld feel | STATIC: locked-off static camera, completely static, frozen frame | MIXED: starts STATIC locked-off, hard-cuts to STATIC locked-off, hard-cuts to STATIC locked-off, hard-cuts to SELFIE handheld — POV alternates per cut as specified], social media vertical format. Each cut shows the on-screen text caption "Step N — Heading" baked into the frame in [font vibe] style, identical typography across cuts in this clip.
+Style & Mood: UGC iPhone aesthetic, [light description matching the board], [SELFIE: front-facing camera, intimate handheld feel | STATIC: locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame | MIXED: starts STATIC locked-off, hard-cuts to STATIC locked-off, hard-cuts to STATIC locked-off, hard-cuts to SELFIE handheld — POV alternates per cut as specified], social media vertical format. Each cut shows the on-screen text caption "Step N — Heading" baked into the frame in [font vibe] style, identical typography across cuts in this clip.
 
 Narrative Summary: [1 sentence stating that this clip demonstrates Steps (4·(K−1)+1) through (4·K) of the [product] tutorial, with the four cuts following the chronological usage sequence].
 
 Dynamic Description:
-Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM, TIGHT CLOSE-UP, MACRO, WIDER, PRODUCT-EXTENDED] [POV per slot 1]: [step 1 action — explicit physical mechanic, hand allocation, 5+ micro-behaviors, expression, product placement]. The on-screen caption "Step N — Heading" is visible in its baked position throughout this cut. Hard cut to.
-Cut 2 (Xs-Ys) — [framing distance per board slot 2] [POV per slot 2]: [step 2 action — explicit mechanic, hand allocation, 5+ micro-behaviors, expression, product placement]. The on-screen caption "Step N+1 — Heading" is visible in its baked position throughout this cut. Hard cut to.
-Cut 3 (Ys-Zs) — [framing distance per board slot 3] [POV per slot 3]: [step 3 action — explicit mechanic, hand allocation, 5+ micro-behaviors, expression, product placement]. The on-screen caption "Step N+2 — Heading" is visible in its baked position throughout this cut. Hard cut to.
-Cut 4 (Zs-end) — [framing distance per board slot 4] [POV per slot 4]: [step 4 action — explicit mechanic, hand allocation, 5+ micro-behaviors, expression, product placement]. The on-screen caption "Step N+3 — Heading" is visible in its baked position throughout this cut. [IF is_last_board == true: In the final ~0.5-1 second of this cut, the camera angle resolves into a tight talking-head selfie POV; the character makes a quick downward hand gesture toward the bottom of frame and briefly says the English CTA phrase. The Step caption stays visible throughout — no new caption is added for the CTA.]
+Cut 1 (0-Xs) — [framing distance per board slot 1, e.g. MEDIUM, TIGHT CLOSE-UP, MACRO, WIDER, PRODUCT-EXTENDED] [POV per slot 1]: [step 1 action — explicit physical mechanic, hand allocation, 2-3 micro-behaviors, expression, product placement]. The on-screen caption "Step N — Heading" is visible in its baked position throughout this cut. Hard cut to.
+Cut 2 (Xs-Ys) — [framing distance per board slot 2] [POV per slot 2]: [step 2 action — explicit mechanic, hand allocation, 2-3 micro-behaviors, expression, product placement]. The on-screen caption "Step N+1 — Heading" is visible in its baked position throughout this cut. Hard cut to.
+Cut 3 (Ys-Zs) — [framing distance per board slot 3] [POV per slot 3]: [step 3 action — explicit mechanic, hand allocation, 2-3 micro-behaviors, expression, product placement]. The on-screen caption "Step N+2 — Heading" is visible in its baked position throughout this cut. Hard cut to.
+Cut 4 (Zs-end) — [framing distance per board slot 4] [POV per slot 4]: [step 4 action — explicit mechanic, hand allocation, 2-3 micro-behaviors, expression, product placement]. The on-screen caption "Step N+3 — Heading" is visible in its baked position throughout this cut. [IF is_last_board == true: In the final ~0.5-1 second of this cut, the camera angle resolves into a tight talking-head selfie POV; the character makes a quick downward hand gesture toward the bottom of frame and briefly says the English CTA phrase. The Step caption stays visible throughout — no new caption is added for the CTA.]
 
 Static Description: [1-2 sentences: setting, ambient details, props, light direction — match the board image's environment].
 
 Audio: She speaks to camera, iPhone microphone audio with natural room tone[, IF K==1 AND non-verbal cues used: include bracketed sounds at the start of Cut 1, e.g. [*small bright laugh*] [*mock gasp* "okay"]]: "[monologue segment, distributed across the 4 cuts at natural phrase boundaries]"[, IF is_last_board == true: append a brief CTA phrase at the very end — "Link in bio." / "Follow me." / "Subscribe!" — picked by available time. The CTA is part of the audio of Cut 4 only.]
 
-Facial features clear and undistorted, consistent clothing throughout. Shot on iPhone, natural lighting, social media aesthetic. [SELFIE-only: slight natural handheld micro-shake from her grip | STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | MIXED: handheld micro-shake during selfie cuts, locked-off frozen frame during static-camera cuts]. The Step captions baked into each slot stay sharp, legible, undistorted, and unchanged throughout each cut. No additional on-screen text, no subtitles, no extra captions, no watermarks beyond the Step captions baked into the source frames. [negative tail per Step 7]
+Facial features clear and undistorted, consistent clothing throughout. Shot on iPhone, natural lighting, social media aesthetic. [SELFIE-only: slight natural handheld micro-shake from her grip | STATIC-only: locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble | MIXED: handheld micro-shake during selfie cuts, locked-off static camera during static-camera cuts]. The Step captions baked into each slot stay sharp, legible, undistorted, and unchanged throughout each cut. No additional on-screen text, no subtitles, no extra captions, no watermarks beyond the Step captions baked into the source frames. [negative tail per Step 7]
 ```
 
 For male creators: replace "She speaks" with "He speaks", change pronouns throughout. Always third-person framing.
@@ -52,7 +52,7 @@ Based on the board's per-slot POVs, set the Style & Mood line:
 | Per-slot POVs                                                      | Style & Mood camera language                                                                                                                               |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | All four slots SELFIE                                              | `front-facing camera, intimate handheld feel`                                                                                                              |
-| All four slots STATIC                                              | `locked-off static camera, completely static, frozen frame`                                                                                                |
+| All four slots STATIC                                              | `locked-off static camera, absolutely static, zero camera movement of any kind; subject motion continues naturally inside the locked frame`                                                                                                |
 | POV varies between slots (e.g., STATIC → STATIC → STATIC → SELFIE) | `MIXED: starts [POV1] [language], hard-cuts to [POV2] [language], hard-cuts to [POV3] [language], hard-cuts to [POV4] [language] — POV alternates per cut` |
 
 The default tutorial cadence is `STATIC → STATIC → STATIC → SELFIE` (Steps 1-3 demonstrate two-handed mechanics; Step 4 is the wrap and natural lead-in to the CTA tail when `is_last_board`). Use the MIXED phrasing in Style & Mood for it. If product mechanics make a step naturally one-handed (e.g., spray bottle, lipstick), that step may be SELFIE — match the board.
@@ -157,7 +157,7 @@ Classify the product by weight before describing the lifting/holding action in a
 
 Each cut must include all three of:
 
-1. **5+ concrete micro-beats** from this menu (rotate — never repeat the same combination across the 4 cuts): weight shift, hair touch, glance break, head tilt, eyebrow flash, hand gesture, posture shift, lip movement, shoulder shrug, breath (inhale / exhale / sigh / sharp inhale), jaw set, neck tendon definition, knuckle tightening, foot pivot, brow furrow, chin tuck, lean forward / back, micro-grin, half-blink, slight off-center handheld tilt.
+1. **2-3 concrete micro-beats** from this menu (rotate — never repeat the same combination across the 4 cuts): weight shift, hair touch, glance break, head tilt, eyebrow flash, hand gesture, posture shift, lip movement, shoulder shrug, breath (inhale / exhale / sigh / sharp inhale), jaw set, neck tendon definition, knuckle tightening, foot pivot, brow furrow, chin tuck, lean forward / back, micro-grin, half-blink, slight off-center handheld tilt.
 
 2. **At least 1 within-cut motion beat** — something that progresses or changes during the cut. The cut is not a still — describe what evolves inside it.
 
@@ -188,7 +188,7 @@ The most native camera move in UGC: she places the phone mid-sentence, or reache
 - **Set-Down** — only between an adjacent SELFIE cut → STATIC cut (per the board's slot POVs): "still mid-sentence, she lowers the phone — the frame swings down and tilts, then settles leaning against [surface] at a slight low angle, slightly crooked. She steps back into full view, hands now free, and keeps talking without a pause." A perfectly level set-down reads fake. After the set-down the frame is static — STATIC language applies, none of Step 4's forbidden handheld words.
 - **Pick-Up** — only STATIC cut → SELFIE cut, strongest right before the wrap/CTA cut (Cut 3 → Cut 4 in the default cadence): "she walks toward the camera, reaches past the lens — the frame lifts, shakes for a beat, and becomes handheld again, her face now close and slightly wide-angled." Always "reaches past the lens", never "grabs the phone". After the pick-up, handheld micro-shake returns per the SELFIE rules.
 
-Laws: the transition sentence is written at the START of the receiving cut's description — the Pick-Up motion opens the SELFIE cut (so its shake never lands inside a STATIC description), and the Set-Down motion opens the STATIC cut as its sanctioned settling beat, frozen-frame language applying from the settle onward. The voice runs THROUGH the move — audio continuity is what sells the one take. NEVER place it across a step boundary whose hard cut hides a prop-state jump (the product closed at the end of one step and already open or dispensed at the start of the next — the hard cut is what hides that before→after and MUST stay). Natural spot: a SELFIE setup cut setting down into the STATIC work cut of the next step. The transition beat costs ~1.5s inside the adjoining cuts' time spans — it must fit without starving the monologue distribution (Step 3 spans stand). In Style & Mood's MIXED phrasing, the replaced boundary reads "sets down into" / "picks up into" instead of "hard-cuts to". Never combined with an opener camera event in the same cut.
+Laws: the transition sentence is written at the START of the receiving cut's description — the Pick-Up motion opens the SELFIE cut (so its shake never lands inside a STATIC description), and the Set-Down motion opens the STATIC cut as its sanctioned settling beat, static-camera language applying from the settle onward. The voice runs THROUGH the move — audio continuity is what sells the one take. NEVER place it across a step boundary whose hard cut hides a prop-state jump (the product closed at the end of one step and already open or dispensed at the start of the next — the hard cut is what hides that before→after and MUST stay). Natural spot: a SELFIE setup cut setting down into the STATIC work cut of the next step. The transition beat costs ~1.5s inside the adjoining cuts' time spans — it must fit without starving the monologue distribution (Step 3 spans stand). In Style & Mood's MIXED phrasing, the replaced boundary reads "sets down into" / "picks up into" instead of "hard-cuts to". Never combined with an opener camera event in the same cut.
 
 ### CTA Tail (mandatory when `is_last_board == true`, FORBIDDEN otherwise)
 
@@ -229,7 +229,7 @@ Board 1's FIRST spoken words follow the same anti-slop discipline. Never open wi
 
 #### Opener camera-event menu (optional — Board 1 only, Cut 1 SELFIE only)
 
-Only when K == 1 AND the board's slot 1 is SELFIE, Cut 1 MAY open on a camera event — something happening to the FRAME that reads as an accident of recording, not a directed shot. Optional flavor, never mandatory; at most ONE device per clip; never in a STATIC or MACRO cut (their forbidden-word lists stand — the frame stays frozen); never combined with a Set-Down at the Cut 1→2 boundary. Menu:
+Only when K == 1 AND the board's slot 1 is SELFIE, Cut 1 MAY open on a camera event — something happening to the FRAME that reads as an accident of recording, not a directed shot. Optional flavor, never mandatory; at most ONE device per clip; never in a STATIC or MACRO cut (their forbidden-word lists stand — the camera stays locked off); never combined with a Set-Down at the Cut 1→2 boundary. Menu:
 
 - **Lens Wipe** — the image opens smeared and half-blurred; a sleeve wipes across the lens; the frame clears directly onto the workspace and product.
 - **Light Switch** — near-black, only her voice; a lamp clicks on and the scene appears already mid-moment — sound leads picture by half a second.
@@ -413,7 +413,7 @@ POV-matched movement language:
 
 - All SELFIE: `slight natural handheld micro-shake from her grip`
 - All STATIC: `locked-off static camera, absolutely static, zero camera movement of any kind, no shake, no drift, no breathing wobble`
-- MIXED: `handheld micro-shake during selfie cuts, locked-off frozen frame during static-camera cuts`
+- MIXED: `handheld micro-shake during selfie cuts, locked-off static camera during static-camera cuts`
 
 ### iPhone sensor & physics discipline (weave into Style & Mood and the cuts)
 
@@ -450,7 +450,7 @@ POV-matched movement language:
 - [ ] Cut 1 / Cut 2 / Cut 3 / Cut 4 labels with framing distances and POVs read off the 4 board slots.
 - [ ] Each Cut description quotes the slot's `Step N — Heading` caption verbatim and confirms it stays visible throughout the cut.
 - [ ] `Hard cut to.` markers verbatim between Cut 1→2, Cut 2→3, and Cut 3→4 — unless exactly ONE is replaced by the Set-Down / Pick-Up device (see its row below). No marker after Cut 4.
-- [ ] Each cut has 5+ micro-beats with at least 1 within-cut motion beat and expression evolution across the 4 cuts (focused setup → instructive demonstration → focused application → satisfied wrap).
+- [ ] Each cut has 2-3 micro-beats with at least 1 within-cut motion beat and expression evolution across the 4 cuts (focused setup → instructive demonstration → focused application → satisfied wrap).
 - [ ] Audio = monologue_segment verbatim, distributed across 4 cuts.
 - [ ] If `is_last_board == true`: Cut 4 ends with the ~0.5-1s talking-head selfie + downward gesture + brief English CTA phrase ("Link in bio." / "Follow me." / "Subscribe!"). The Audio line ends with the same CTA appended.
 - [ ] If `is_last_board == false`: NO CTA tail anywhere — Cut 4 ends naturally on Step 4 action.

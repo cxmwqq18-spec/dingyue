@@ -1,0 +1,13 @@
+{
+  "skillSlug": "higgsfield-ugc-website-local",
+  "renderer": "website",
+  "cutCount": 1,
+  "timeline": "single",
+  "cameraPovs": [
+    "STATIC",
+    "SELFIE",
+    "FIRST_PERSON_POV"
+  ],
+  "usesPerCutDialogue": false,
+  "notes": "Single continuous host shot; no Cut headers or Hard cut markers"
+}

@@ -1,0 +1,12 @@
+{
+  "skillSlug": "higgsfield-ugc-tutorial-local",
+  "renderer": "tutorial",
+  "cutCount": 4,
+  "timeline": "preflight",
+  "cameraPovs": [
+    "STATIC",
+    "SELFIE"
+  ],
+  "usesPerCutDialogue": false,
+  "notes": "4 chronological steps with baked Step N - Heading captions"
+}
