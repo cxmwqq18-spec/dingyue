@@ -62,19 +62,51 @@ function evenTimeline(cuts: PromptPlanCut[], durationSeconds: number): Array<{ s
   }));
 }
 
+function dedupeRepeatedCutDetails(cuts: TimedCut[]): TimedCut[] {
+  const seenState = new Set<string>();
+  const seenProps = new Set<string>();
+  const seenExpression = new Set<string>();
+  const seenHands = new Set<string>();
+  const key = (value: string) => value.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
+  return cuts.map((cut) => {
+    const next: TimedCut = { ...cut };
+    if (cut.productState) {
+      const value = key(cut.productState);
+      if (seenState.has(value)) delete next.productState;
+      else seenState.add(value);
+    }
+    if (cut.props?.length) {
+      const value = cut.props.map(key).join("|");
+      if (seenProps.has(value)) delete next.props;
+      else seenProps.add(value);
+    }
+    if (cut.expression) {
+      const value = key(cut.expression);
+      if (seenExpression.has(value)) delete next.expression;
+      else seenExpression.add(value);
+    }
+    if (cut.hands) {
+      const value = `${key(cut.hands.left ?? "")}|${key(cut.hands.right ?? "")}`;
+      if (seenHands.has(value)) delete next.hands;
+      else seenHands.add(value);
+    }
+    return next;
+  });
+}
+
 function timedCuts(plan: PromptPlan, template: PromptSkillTemplate, durationSeconds: number): TimedCut[] {
   if (template.timeline === "preflight") {
     const preflight = buildPromptOptimizationPreflight(plan.skillSlug, durationSeconds);
     if (preflight && preflight.lockedTimeline.length === plan.cuts.length) {
-      return plan.cuts.map((cut, index) => ({
+      return dedupeRepeatedCutDetails(plan.cuts.map((cut, index) => ({
         ...cut,
         start: preflight.lockedTimeline[index].start,
         end: preflight.lockedTimeline[index].end
-      }));
+      })));
     }
   }
   const timeline = evenTimeline(plan.cuts, durationSeconds);
-  return plan.cuts.map((cut, index) => ({ ...cut, ...timeline[index] }));
+  return dedupeRepeatedCutDetails(plan.cuts.map((cut, index) => ({ ...cut, ...timeline[index] })));
 }
 
 function povPhrase(pov: PromptPlanPov, skillSlug: string): string {
