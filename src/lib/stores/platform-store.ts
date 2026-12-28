@@ -2022,7 +2022,7 @@ export async function setPlatformAiProviderEnabledRelational(params: {
       modelType: provider.modelType,
       providerType: provider.providerType
     }
-  });
+  }, { syncPlatformState: false });
   clearPlatformReadCache();
   return toPlatformAiProvider(provider);
 }
@@ -2050,7 +2050,7 @@ export async function setPlatformAiProviderPriorityRelational(params: {
     targetType: "platform_ai_provider",
     targetId: provider.id,
     metadata: { label: provider.label, modelType: provider.modelType, providerType: provider.providerType, priority: provider.priority }
-  });
+  }, { syncPlatformState: false });
   clearPlatformReadCache();
   return toPlatformAiProvider(provider);
 }
@@ -2150,7 +2150,7 @@ export async function deletePlatformAiProviderRelational(params: {
       modelType: deleted.modelType,
       providerType: deleted.providerType
     }
-  });
+  }, { syncPlatformState: false });
   const removed = toPlatformAiProvider(deleted);
   clearPlatformReadCache();
   return removed;

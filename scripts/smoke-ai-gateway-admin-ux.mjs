@@ -54,4 +54,10 @@ for (const marker of [
 
 assert.ok(selectionSettings.includes("platform_ai_selection_strategy_updated"), "selection strategy audit should remain");
 assert.ok(selectionSettings.includes("syncPlatformState: false"), "strategy/policy audit must not rewrite the legacy platform document on drag-save");
+for (const action of ["platform_ai_provider_enabled", "platform_ai_provider_priority_updated", "platform_ai_provider_deleted"]) {
+  const index = store.indexOf(`action: params.enabled ? "platform_ai_provider_enabled" : "platform_ai_provider_disabled"`) >= 0 && action === "platform_ai_provider_enabled" ? store.indexOf("platform_ai_provider_enabled") : store.indexOf(`action: "${action}"`);
+  assert.ok(index >= 0, `missing audit action ${action}`);
+  const tail = store.slice(index, index + 900);
+  assert.ok(tail.includes("syncPlatformState: false"), `${action} audit must not rewrite the 25MB legacy platform document`);
+}
 console.log("smoke-ai-gateway-admin-ux: all assertions passed");
