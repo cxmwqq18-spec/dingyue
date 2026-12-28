@@ -3,7 +3,7 @@ name: higgsfield-ugc-review-local
 title: Product Review Video
 slug: higgsfield-ugc-review-local
 summary: A creator reviews and demonstrates your product on camera in a real-life setting.
-version: hf-native-2026-12-27-v4
+version: hf-native-2026-12-28-v5
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -21,8 +21,8 @@ sourceRefs: [higgsfield-local-2026-12-19]
 
 | 模式 | 写法 | 不可写 |
 | --- | --- | --- |
-| 有人物参考 | 用 `@act1` 等固定脸、发型、服装与声线 | 不换脸、换衣、换声线或中途出现第二人 |
-| 有产品/门店图 | 用 `@img1` 等锁定可见产品和门店细节 | 不编造未展示的包装、菜单、价格、地址 |
+| 有人物参考 | 用 `@imgN` 按全局图片顺序固定脸、发型、服装与声线 | 不换脸、换衣、换声线或中途出现第二人 |
+| 有产品/门店图 | 用 `@imgN` 按全局图片顺序锁定可见产品和门店细节 | 不编造未展示的包装、菜单、价格、地址 |
 | 用户给逐字口播 | 原样保留，按自然短语分配到八个 Cut，不改写不翻译 | 不删减、不替换用户台词 |
 | 只给卖点/场景 | 写自然口语短句，围绕一个核心卖点；缺真实体验时用主持人介绍口吻 | 不虚构“我用过”、朋友评价、销量或优惠 |
 | 多段/续段 | 承接上段动作和句子中间，不重新打招呼 | 不重复问候和已说过的句子 |

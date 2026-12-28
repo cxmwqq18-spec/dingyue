@@ -754,7 +754,7 @@ function renderMode() {
 const WORKSPACE_LIMITS = { image: 4, actor: 2, source: '工作台配置 · 随模型变化' };
 const limitFor = (kind) => (kind === 'actor' ? WORKSPACE_LIMITS.actor : WORKSPACE_LIMITS.image);
 const MAX_LEN = 10000, SOFT_LEN = 2000;
-const TOKEN_LEN = { image: 6, actor: 6 };   // 序列化 "@img1 " / "@act1 " 的长度
+const TOKEN_LEN = { image: 6, actor: 6 };   // 序列化 "@img1 " 等的长度
 const countKind = (k) => state.uploads.filter(u => u.kind === k).length;
 
 function addItem(item) {

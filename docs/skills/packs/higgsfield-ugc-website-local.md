@@ -3,7 +3,7 @@ name: higgsfield-ugc-website-local
 title: Website Demo Video
 slug: higgsfield-ugc-website-local
 summary: A host presents your website or app while real screenshots appear on screen.
-version: hf-native-2026-12-20-v2
+version: hf-native-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -23,7 +23,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | --- | --- | --- |
 | 有真实界面截图 | 用 `@img1` 等平台引用，注明后期叠加秒数、位置和对应口播 | 不让视频模型自行渲染网站/UI 文字 |
 | 只有口播/功能描述 | 只写主持人口播和人物画面，不描述具体界面、按钮或页面 | 不编造页面布局、功能名、数据或价格 |
-| 有主持人参考 | 用 `@actN` 固定同一人物、服装、场景和机位 | 不换人、不换景、不镜像 |
+| 有主持人参考 | 用 `@imgN` 按全局图片顺序固定同一人物、服装、场景和机位 | 不换人、不换景、不镜像 |
 | 有真实步骤 | 按截图逐张核对可见功能，只讲一个具体任务 | 不添加截图里没有的按钮、菜单或承诺 |
 
 ## 三、结构
@@ -33,7 +33,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 ```text
 Style & Mood: Single continuous vertical 9:16 self-filmed shot, phone propped up in a real home/workspace, natural light, lively natural delivery; no cuts and no camera switches.
 
-Subject & Identity: [固定成年主持人，与 @act1 等参考一致；同一人贯穿全片，绝不重新描述成另一个人]。
+Subject & Identity: [固定成年主持人，与对应 @imgN 人物参考一致；同一人贯穿全片，绝不重新描述成另一个人]。
 
 Framing: Vertical 9:16, medium shot, creator about two-thirds of the frame, head centered horizontally and vertically with no top headroom and no push to the top edge, eyeline into the lens with phone-camera/selfie energy; hands kept out of the bottom ~15% caption-safe zone.
 

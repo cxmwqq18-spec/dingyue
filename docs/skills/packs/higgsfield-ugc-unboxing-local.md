@@ -3,7 +3,7 @@ name: higgsfield-ugc-unboxing-local
 title: Unboxing Video
 slug: higgsfield-ugc-unboxing-local
 summary: Open the package, reveal the product and share the first impression.
-version: hf-native-2026-12-20-v2
+version: hf-native-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -22,7 +22,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | 模式 | 写法 | 不可写 |
 | --- | --- | --- |
 | 有包装/产品图 | 用 `@img1` 等锁定包装类型、颜色、印刷、产品外观 | 不虚构内衬、赠品、配件、品牌 logo 或未展示面 |
-| 有演员参考 | 用 `@actN` 固定人物、服装和发型 | 不换脸、换装或突然换场景 |
+| 有演员参考 | 用 `@imgN` 按全局图片顺序固定人物、服装和发型 | 不换脸、换装或突然换场景 |
 | 仅有文字 | 只写用户描述的包装类别；不声称真实品牌包装 | 不编造品牌名、标签文字或型号 |
 | 多段/续段 | 第一段完成揭晓；后续进入使用/体验，包装不再出现 | 不让包装消失后重新出现或重新问候 |
 

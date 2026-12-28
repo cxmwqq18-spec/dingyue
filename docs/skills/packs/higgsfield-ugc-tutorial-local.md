@@ -3,7 +3,7 @@ name: higgsfield-ugc-tutorial-local
 title: How-To Demo Video
 slug: higgsfield-ugc-tutorial-local
 summary: Show each step clearly so viewers can see how your product works.
-version: hf-native-2026-12-20-v2
+version: hf-native-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -24,7 +24,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | 有产品参考图 | 用 `@img1` 等锁定可见外观、材质、开合方式和颜色 | 不虚构未展示的隐藏结构、功能或配件 |
 | 用户给步骤 | 按给出的顺序落地，不跳步、不换序 | 不添加没给出的功能或额外用法 |
 | 只给目标 | 只展开该产品可见的基础操作（拿取、打开、使用、放置） | 不杜撰档位、清洁/治疗效果或配件 |
-| 有演员/手部参考 | 用 `@actN` 等固定人物/手部外观 | 不中途换手、换人或出现第三只手 |
+| 有演员/手部参考 | 用 `@imgN` 等按全局图片顺序固定人物/手部外观 | 不中途换手、换人或出现第三只手 |
 | 步骤标题 | 仅按用户要求使用 `Step N — Heading`（1–4 个英文词），全片一致 | 不让模型生成复杂长句、乱码或额外水印 |
 
 ## 三、结构

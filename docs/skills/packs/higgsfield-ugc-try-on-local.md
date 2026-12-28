@@ -3,7 +3,7 @@ name: higgsfield-ugc-try-on-local
 title: Clothing Try-On
 slug: higgsfield-ugc-try-on-local
 summary: Show the same creator wearing and styling your product from every angle.
-version: hf-native-2026-12-20-v2
+version: hf-native-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -22,7 +22,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | 模式 | 写法 | 不可写 |
 | --- | --- | --- |
 | 有服装/配饰图 | 用 `@img1` 等锁定款式、剪裁、领口、袖口、印花、五金、颜色和材质 | 不改变版型、颜色、图案或增加不存在的细节 |
-| 有人物参考 | 用 `@actN` 固定脸、发型和体型，同一人物贯穿八拍 | 不换脸、不换发型，不出现镜像反转文字 |
+| 有人物参考 | 用 `@imgN` 按全局图片顺序固定脸、发型和体型，同一人物贯穿八拍 | 不换脸、不换发型，不出现镜像反转文字 |
 | 只给文字 | 按文字描述基础穿搭和场景 | 不编造品牌、价格、面料成分、防水/显瘦等功效 |
 | 缺真实对照 | 只展示上身和细节，不伪造前后对比或极端环境 | 不编造防水、弹力测试等证据 |
 

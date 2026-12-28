@@ -3,7 +3,7 @@ name: higgsfield-ugc-product-local
 title: Product Showcase Video
 slug: higgsfield-ugc-product-local
 summary: Put your product front and center with a clear voiceover and a simple hands-on demo.
-version: hf-native-2026-12-27-v4
+version: hf-native-2026-12-28-v5
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -25,7 +25,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | --- | --- | --- |
 | 有产品参考图 | 用平台引用 `@img1` 等锁定可见正面、比例、配色、标签、材质与使用场景 | 不编造未展示的背面、内部结构、品牌历史或功效 |
 | 只有文字描述 | 只写用户给出的产品类别、用途、外观和环境；缺图不声称已锁定真实包装 | 不虚构品牌、价格、认证、评价、销量或数据 |
-| 有演员参考 | 用 `@act1` 等；人物只露手部、前臂、半身或背景局部 | 不让人物抢主角、不对嘴说话、不换脸 |
+| 有演员参考 | 用 `@imgN` 等（按全局图片顺序）；人物只露手部、前臂、半身或背景局部 | 不让人物抢主角、不对嘴说话、不换脸 |
 | 时长/画幅 | 遵守用户设置；默认 9:16；15 秒按四拍分配，长视频同结构续写 | 不改变设置、不出现超出目标时长的时长或错误比例 |
 | 缺关键事实 | 只用已确认事实，写诚实通用展示 | 不编造品牌、价格、折扣、功效或测试结果 |
 
@@ -84,6 +84,6 @@ Facial features clear and undistorted on any auxiliary person, mouth closed thro
 - [ ] 完整包含 Hook→处境/需求→产品展示/演示→证据/收尾的广告弧线，不是读标签。
 - [ ] Cut 1 是产品引入，Cut 2/3 是不同演示角度，Cut 4 是结果或不同构图收束；四拍景别覆盖特写/中景/广角。
 - [ ] 每个 Cut 有景别、POV、动作、手部职责和 5 个以上微动作；辅助人物全程闭嘴。
-- [ ] 参考图/演员只用真实上传的 `@img1` / `@act1` 等；没有参考图不编造包装细节。
+- [ ] 参考图/演员只用真实上传的 `@imgN`（人物与产品共用全局图片序号）；没有参考图不编造包装细节。
 - [ ] 口播是自然钩子/递进/收尾，词数符合时长（15s 约 30–40 英文词；30s 约 60–75 英文词）；环境声自然；没有未经要求的音乐。
 - [ ] 含产品一致性、手部物理、UGC 风格、事实和本次风险的负向约束，无虚构价格/功效/认证/评价。

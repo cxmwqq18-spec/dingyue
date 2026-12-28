@@ -3,7 +3,7 @@ name: higgsfield-marketing-hook-variants-local
 title: Different Video Openings
 slug: higgsfield-marketing-hook-variants-local
 summary: Keep the rest of your video and test new ways to open it.
-version: hf-clean-2026-12-20-v2
+version: hf-clean-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -23,7 +23,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | --- | --- | --- |
 | 给出原片和切点描述 | 内部锁定原开头结束秒数、保留段首帧/首音、原片总长和不变项 | 不随意改变保留段速度或混入新镜头 |
 | 有参考视频说明 | 仅提取开头功能与接点，不虚构没描述的细节 | 不编造原片台词、字幕、人物或数据 |
-| 有产品图/演员图 | 新开头只用真实上传的 `@img1`/`@act1` 素材，保持与原片主体一致 | 不中途换成未授权的新演员或新品牌 |
+| 有产品图/演员图 | 新开头只用真实上传的 `@imgN` 素材（所有图片按全局上传顺序统一编号），保持与原片主体一致 | 不中途换成未授权的新演员或新品牌 |
 | 明确要求 N 个开头 | 内部设计 N 个真正不同的钩子；最终输出 N 条完整干净提示词 | 不用微小同义改写冒充多个版本 |
 | 未指定 N | **只输出一条最佳新开头的干净完整视频提示词** | 不输出 Original Cut Point / Seam Check / Evidence / Acceptance Criteria 等策划字段 |
 

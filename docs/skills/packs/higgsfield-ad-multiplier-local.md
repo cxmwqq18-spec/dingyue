@@ -3,7 +3,7 @@ name: higgsfield-ad-multiplier-local
 title: Multiple Ad Versions
 slug: higgsfield-ad-multiplier-local
 summary: Turn one ad idea into several versions to test different audiences, angles or scenes.
-version: hf-clean-2026-12-20-v2
+version: hf-clean-2026-12-28-v3
 sourceRefs: [higgsfield-local-2026-12-19]
 ---
 
@@ -22,7 +22,7 @@ sourceRefs: [higgsfield-local-2026-12-19]
 | 模式 | 写法 | 不可写 |
 | --- | --- | --- |
 | 有原视频/参考描述 | 内部记录原片节拍、场景、镜头功能、口播功能、时长、固定事实 | 不把原片人物、原句或身份直接搬进新版本 |
-| 有产品图/演员图 | 用 `@img1`、`@actN` 等真实引用写清新版本素材 | 不虚构素材编号、资质或新演员身份 |
+| 有产品图/演员图 | 用 `@imgN` 按全局图片顺序真实引用写清新版本素材 | 不虚构素材编号、资质或新演员身份 |
 | 只给文字/部分资料 | 内部标明缺失项，按已知内容生成可执行版本 | 不编造市场偏好、法规、货币、折扣或销售数据 |
 | 明确要求 N 个版本 | 每版独立从原创意出发，每版只改一个主变量 | 不在版本间串改未经确认的价格/促销/配音身份 |
 | 未指定版本数 | **只输出一条干净完整的最终提示词**（最佳综合版） | 不输出 Version 01 / Fixed / Changed / Time Segment / Acceptance Criteria 等策划字段 |
@@ -70,5 +70,5 @@ sourceRefs: [higgsfield-local-2026-12-19]
 - [ ] 用户没有要求多版本时只输出一条完整提示词；要求 N 版时输出 N 条完整提示词，仅用最简 Version 标签分隔。
 - [ ] 每版只改一个变量，版本间事实一致；每条提示词自包含且可直接使用。
 - [ ] 时长、画幅、目标语言与用户设置一致；口播按真实语速核对；用户逐字台词保留。
-- [ ] 参考片只借结构，没有复用人物/台词/配乐/身份；素材只引用真实上传的 `@img`/`@act`。
+- [ ] 参考片只借结构，没有复用人物/台词/配乐/身份；素材只引用真实上传的 `@imgN`。
 - [ ] 没有虚构品牌、价格、折扣、销量、评价、认证或功效；每条提示词含本次风险负向约束。

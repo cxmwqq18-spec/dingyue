@@ -192,7 +192,7 @@ await assert.rejects(() => optimizeWan30VideoPrompt(baseInput), /negative_missin
 
 // 7) 增强操作组合：最终只允许干净基础风格提示词；最小 Version 标签可接受，策划元数据必须被拒绝并进入 repair。
 const adMultiplierSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ad-multiplier-local.md", "utf8");
-const operationSkill = { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", version: "hf-clean-2026-12-20-v2", skillMd: adMultiplierSkillMd };
+const operationSkill = { slug: "higgsfield-ad-multiplier-local", title: "Ad Variations", version: "hf-clean-2026-12-28-v3", skillMd: adMultiplierSkillMd };
 captured.length = 0;
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: structuredTemplate }));
 const combinedResult = await optimizeWan30VideoPrompt({ ...baseInput, operationSkill });
@@ -319,7 +319,7 @@ const reviewSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ugc-review-l
 const reviewSkill = {
   slug: "higgsfield-ugc-review-local",
   title: "Product Review Video",
-  version: "hf-native-2026-12-27-v4",
+  version: "hf-native-2026-12-28-v5",
   skillMd: reviewSkillMd
 };
 const reviewInput = {
