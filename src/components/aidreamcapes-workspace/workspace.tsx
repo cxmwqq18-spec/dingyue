@@ -68,6 +68,7 @@ import { DEFAULT_STATIC_AD_WORKFLOW_SLUG, findStaticAdWorkflow } from "@/lib/sta
 import { parsePromptVersions, type PromptVersionOption } from "@/lib/prompt-version-parser";
 import type { PromptOptimizationSuggestion, PromptOptimizationVariant } from "@/lib/prompt-optimization-variants";
 import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllowed } from "@/lib/prompt-optimization-suggestions";
+import { splitLegacyCombinedOptimizerPrompt } from "@/lib/prompt-optimizer-history-cleanup";
 import { normalizeWan30VideoTypeId } from "@/lib/wan30-video-prompt-types";
 import { WORKSPACE_MODULES, WORKSPACE_FEATURED, WORKSPACE_ALL_TOOL_VIEWS, WORKSPACE_NAV_GROUPS, isWorkspaceView, workspaceViewHref, type WorkspaceView } from "@/lib/aidreamcapes-workspace/navigation";
 import { WORKSPACE_ASPECTS } from "@/lib/aidreamcapes-workspace/catalogs";
@@ -149,13 +150,35 @@ function sanitizeStoredOptimizerSuggestions(value: unknown): PromptOptimizationS
 }
 
 function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerBatch[] {
-  return batches.slice(-OPTIMIZER_HISTORY_MAX_BATCHES).flatMap((batch, batchIndex) => {
+  const expanded = batches.flatMap((batch) => {
     const variant = batch.variants[0];
     if (!variant?.prompt?.trim()) return [];
+    const fragments = splitLegacyCombinedOptimizerPrompt(variant.prompt);
+    const baseTitle = variant.title?.trim();
+    return fragments.map((fragment, fragmentIndex) => {
+      const splitTitle = fragments.length > 1
+        ? (baseTitle ? `${baseTitle} · v${fragmentIndex + 1}` : `Version ${fragmentIndex + 1}`)
+        : baseTitle;
+      return {
+        ...batch,
+        round: 0,
+        variants: [{
+          ...variant,
+          prompt: fragment,
+          raw: fragment,
+          ...(splitTitle ? { title: splitTitle } : { title: undefined }),
+          label: splitTitle || variant.label || optimizerStageLabelForIndex(0)
+        }],
+        ...(fragments.length > 1 && fragmentIndex < fragments.length - 1 ? { suggestions: undefined } : {})
+      } satisfies OptimizerBatch;
+    });
+  });
+  return expanded.slice(-OPTIMIZER_HISTORY_MAX_BATCHES).map((batch, batchIndex) => {
+    const variant = batch.variants[0];
     const versionNumber = batchIndex + 1;
     const versionLabel = optimizerVersionLabel(batchIndex);
     const suggestions = sanitizeStoredOptimizerSuggestions(batch.suggestions);
-    return [{
+    return {
       ...batch,
       ...(suggestions ? { suggestions } : {}),
       round: versionNumber,
@@ -164,7 +187,7 @@ function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerB
         id: `optimized-${versionNumber}`,
         label: versionLabel
       }]
-    }];
+    };
   });
 }
 
@@ -319,11 +342,16 @@ function readOptimizerHistory(key: string): OptimizerHistoryStore {
         updatedAt: latest?.createdAt ?? createdAt
       }];
     };
-    return {
+    const store: OptimizerHistoryStore = {
       version: OPTIMIZER_HISTORY_STORAGE_VERSION,
       video: readMedium("video", record.video),
       image: readMedium("image", record.image)
     };
+    try {
+      const normalized = JSON.stringify(store);
+      if (normalized !== JSON.stringify(parsed)) window.localStorage.setItem(key, normalized);
+    } catch { /* browser storage may be unavailable */ }
+    return store;
   } catch {
     return emptyOptimizerHistory();
   }

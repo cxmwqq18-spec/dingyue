@@ -11,6 +11,7 @@ import { combinePromptVariants, type PromptOptimizationSuggestion, type PromptOp
 import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllowed } from "@/lib/prompt-optimization-suggestions";
 import { formatSkillContractViolations, validatePromptSkillContract, type PromptSkillViolation } from "@/lib/prompt-skill-contract";
 import { buildPromptOptimizationPreflight } from "@/lib/prompt-optimization-preflight";
+import { splitLegacyCombinedOptimizerPrompt } from "@/lib/prompt-optimizer-history-cleanup";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -158,8 +159,9 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
   }
   const feedback = typeof input.feedback === "string" ? input.feedback.trim() : "";
   if (feedback.length > 1500) throw new Error("wan30_prompt_optimization_feedback_too_long");
-  const previousPrompt = typeof input.previousPrompt === "string" ? input.previousPrompt.trim() : "";
-  if (previousPrompt.length > 20000) throw new Error("wan30_prompt_optimization_previous_prompt_too_long");
+  const rawPreviousPrompt = typeof input.previousPrompt === "string" ? input.previousPrompt.trim() : "";
+  if (rawPreviousPrompt.length > 20000) throw new Error("wan30_prompt_optimization_previous_prompt_too_long");
+  const previousPrompt = rawPreviousPrompt ? (splitLegacyCombinedOptimizerPrompt(rawPreviousPrompt).at(-1) ?? rawPreviousPrompt) : "";
   if (feedback && !previousPrompt) throw new Error("wan30_prompt_optimization_previous_prompt_required");
   return {
     ...input,
