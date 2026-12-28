@@ -298,6 +298,21 @@ expectPlanError({
   ...productPlan,
   summary: "A showcase that references @img2 only."
 }, "higgsfield-ugc-product-local", SOURCE, /out of range/);
+const quotedSource = '15秒 9:16 产品展示，英文画外音 "Keep the morning simple and steady."';
+assert.throws(
+  () => validatePromptSkillPlan(productPlan, {
+    ...contexts["higgsfield-ugc-product-local"],
+    sourcePrompt: quotedSource
+  }),
+  (error) => error instanceof PromptSkillPlanError && /missing quoted source dialogue/.test(error.message)
+);
+assert.doesNotThrow(() => validatePromptSkillPlan({
+  ...productPlan,
+  audio: { ...productPlan.audio, script: "Keep the morning simple and steady." }
+}, {
+  ...contexts["higgsfield-ugc-product-local"],
+  sourcePrompt: quotedSource
+}));
 expectPlanError({
   ...tryOnPlan,
   cuts: tryOnPlan.cuts.map((cut, index) => index === 0 ? { ...cut, bagState: "gone" } : cut)

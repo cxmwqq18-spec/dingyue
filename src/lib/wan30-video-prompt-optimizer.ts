@@ -664,6 +664,13 @@ function generationMessages(input: Wan30PromptOptimizationInput, structuredTempl
     requestedOutputCount: input.requestedOutputCount ?? 1,
     ...(preflight ? { preflight } : {}),
     ...(structured && structuredTemplate ? { planFormat: buildStructuredPlanFormat(structuredTemplate) } : {}),
+    ...(structured ? (() => {
+      const requiredDialogues = sourceDialogues(input.sourcePrompt);
+      return requiredDialogues.length ? {
+        requiredDialogues,
+        requiredDialogueRule: "Every quoted source line must appear verbatim and unchanged in plan.audio.script (or the appropriate cut.spokenLine for per-cut dialogue); never translate, split or rephrase a quoted sentence unless feedback explicitly asks to change it."
+      } : {};
+    })() : {}),
 
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {}),
     ...(input.feedback ? {
@@ -959,6 +966,7 @@ function validateStructuredCandidate(text: string, input: Wan30PromptOptimizatio
     durationSeconds: input.durationSeconds,
     sourcePrompt: input.sourcePrompt,
     referenceCount: input.referenceImages.length,
+    requiredDialogues: sourceDialogues(input.sourcePrompt),
     ...(input.productBrief ? { productBrief: input.productBrief } : {}),
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {})
   });

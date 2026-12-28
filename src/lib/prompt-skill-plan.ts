@@ -60,6 +60,7 @@ export type PromptPlanValidationContext = {
   };
   previousPrompt?: string;
   referenceCount: number;
+  requiredDialogues?: string[];
 };
 
 export class PromptSkillPlanError extends Error {
@@ -89,6 +90,13 @@ const PLAN_COLOR_FACT_PATTERN = new RegExp(`\\b${COLOR_WORD}\\b(?:\\s+[a-z-]+){0
 
 function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+function sourceQuotedLines(text: string): string[] {
+  return Array.from(
+    text.matchAll(/"([^"\n]{1,4000})"|“([^”\n]{1,4000})”|‘([^’\n]{1,4000})’|「([^」\n]{1,4000})」|『([^『\n]{1,4000})』/g),
+    (match) => (match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? "").trim()
+  ).filter(Boolean);
 }
 
 function isNegatedAt(text: string, index: number): boolean {
@@ -505,6 +513,15 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   validateSkillSpecificPlan(plan, context, issues);
   validatePlanReferences(plan, context, issues);
   validatePlanFactLanguage(plan, context, issues);
+  const dialogueText = [
+    plan.audio.script,
+    ...plan.cuts.map((cut) => cut.spokenLine ?? "")
+  ].join("\n");
+  const requiredDialogues = context.requiredDialogues ?? sourceQuotedLines(context.sourcePrompt);
+  for (const required of requiredDialogues) {
+    if (!required.trim() || dialogueText.includes(required.trim())) continue;
+    issues.push(`missing quoted source dialogue (must appear verbatim): "${required.trim().slice(0, 220)}"`);
+  }
   if (issues.length) throw new PromptSkillPlanError(Array.from(new Set(issues)).slice(0, 20));
   return plan;
 }
@@ -560,7 +577,7 @@ export function buildStructuredPlanFormat(template: PromptSkillTemplate): Record
       "Each cut has one primary action and at most 3 short microBeats; never write '5+ micro-beats' boilerplate.",
       "Use only product facts from sourcePrompt/productBrief. Never invent label colors, packaging colors, tablet/pill colors, counts, measurements, sizes, dosage, timeframe or prices; if unknown, say 'as shown in @imgN' or omit.",
       "Never invent phone/glass/tablet/box/cap states beyond the plan fields; removed caps/packaging stay gone unless explicitly tracked in a structured field.",
-      "Preserve quoted dialogue from sourcePrompt unless feedback explicitly asks to change it; keep @imgN tokens synchronized with references.",
+      "Copy every quoted source dialogue verbatim, word-for-word, without splitting, translating or rephrasing it unless feedback explicitly asks to change it; keep @imgN tokens synchronized with references.",
       ...(template.usesPerCutDialogue ? ["Every review/try-on speaking cut needs spokenLine and dialogueMode; the renderer repeats the exact quoted line inline and in Audio."] : [])
     ]
   };
