@@ -329,6 +329,10 @@ expectPlanError({
   ...reviewPlan,
   cuts: reviewPlan.cuts.map((cut, index) => index >= 4 ? { ...cut, spokenLine: undefined, dialogueMode: "silent" } : cut)
 }, "higgsfield-ugc-review-local", SOURCE, /speaking cuts/);
+expectPlanError({
+  ...reviewPlan,
+  cuts: reviewPlan.cuts.map((cut, index) => index === 1 ? { ...cut, action: reviewPlan.cuts[0].action } : cut)
+}, "higgsfield-ugc-review-local", SOURCE, /repeats plan\.cuts\[0\]\.action/);
 
 // Optimizer integration: structured plan -> deterministic render, one call, no model title/summary.
 const productSkillFile = await loadFullPromptSkillFile("higgsfield-ugc-product-local");

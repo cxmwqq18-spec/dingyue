@@ -771,7 +771,10 @@ function structuredRepairMessages(
 ): PlatformTextMessage[] {
   const details = [
     ...issues.map((issue, index) => `${index + 1}. ${issue}`),
-    ...(violations?.length ? [formatSkillContractViolations(violations)] : [])
+    ...(violations?.length ? [formatSkillContractViolations(violations)] : []),
+    ...(reason.includes("repeated_sections") && !issues.length
+      ? ["Every Cut must use a distinct action, micro-beat and spoken line; remove repeated sentences across the prompt."]
+      : [])
   ].filter(Boolean).slice(0, 24).join("\n");
   return [
     ...generationMessages(input, template),

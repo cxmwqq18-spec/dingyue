@@ -309,6 +309,48 @@ function validatePlanFactLanguage(plan: PromptPlan, context: PromptPlanValidatio
   }
 }
 
+function normalizeComparison(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
+}
+
+function validatePlanRepetition(plan: PromptPlan, issues: string[]): void {
+  const seenActions = new Map<string, number>();
+  const seenLines = new Map<string, number>();
+  const seenBeats = new Map<string, number>();
+  const seenExpressions = new Map<string, number>();
+  for (const [index, cut] of plan.cuts.entries()) {
+    const actionKey = normalizeComparison(cut.action);
+    if (actionKey.length >= 20) {
+      const previous = seenActions.get(actionKey);
+      if (previous !== undefined) issues.push(`plan.cuts[${index}].action repeats plan.cuts[${previous}].action; every cut needs a distinct visual beat`);
+      else seenActions.set(actionKey, index);
+    }
+    if (cut.expression) {
+      const expressionKey = normalizeComparison(cut.expression);
+      if (expressionKey.length >= 45) {
+        const previous = seenExpressions.get(expressionKey);
+        if (previous !== undefined) issues.push(`plan.cuts[${index}].expression repeats a long sentence from plan.cuts[${previous}]; vary the performance beat`);
+        else seenExpressions.set(expressionKey, index);
+      }
+    }
+    if (cut.spokenLine) {
+      const lineKey = normalizeComparison(cut.spokenLine);
+      if (lineKey.length >= 8) {
+        const previous = seenLines.get(lineKey);
+        if (previous !== undefined) issues.push(`plan.cuts[${index}].spokenLine repeats plan.cuts[${previous}].spokenLine; every spoken line must be unique`);
+        else seenLines.set(lineKey, index);
+      }
+    }
+    for (const beat of cut.microBeats) {
+      const beatKey = normalizeComparison(beat);
+      if (beatKey.length < 45) continue;
+      const previous = seenBeats.get(beatKey);
+      if (previous !== undefined) issues.push(`plan.cuts[${index}].microBeats repeats a long sentence from plan.cuts[${previous}]; vary the micro-beats`);
+      else seenBeats.set(beatKey, index);
+    }
+  }
+}
+
 function validatePlanReferences(plan: PromptPlan, context: PromptPlanValidationContext, issues: string[]): void {
   const planText = [
     plan.summary,
@@ -511,6 +553,7 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   };
 
   validateSkillSpecificPlan(plan, context, issues);
+  validatePlanRepetition(plan, issues);
   validatePlanReferences(plan, context, issues);
   validatePlanFactLanguage(plan, context, issues);
   const dialogueText = [
