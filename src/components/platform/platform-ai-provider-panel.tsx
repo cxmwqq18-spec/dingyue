@@ -484,8 +484,8 @@ function ProviderDetailDrawer({ provider, group, onClose, onEdit }: { provider: 
   }, null, 2);
   const groupLabel = group ? `${group.displayName} · ${group.providerType}/${group.key}` : provider.groupId ? `已归组（${provider.groupId}）` : "未归组（客户不可见）";
 
-  return <div className="fixed inset-0 z-[1300] flex justify-end bg-slate-950/45 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <aside aria-label={`${provider.label} 模型详情`} aria-modal="true" className="flex h-full w-full max-w-[920px] flex-col overflow-hidden border border-[#dbe3ef] bg-[#f4f7fb] shadow-[0_30px_90px_-35px_rgba(15,23,42,0.65)] sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-2xl" role="dialog">
+  return <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <aside aria-label={`${provider.label} 模型详情`} aria-modal="true" className="flex h-[min(90vh,920px)] w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border border-[#dbe3ef] bg-[#f4f7fb] shadow-[0_30px_90px_-35px_rgba(15,23,42,0.65)]" role="dialog">
       <header className="shrink-0 border-b border-[#e3e9f2] bg-white px-5 py-4 sm:px-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">

@@ -73,7 +73,7 @@ export async function writeAiProviderSelectionStrategyRelational(params: {
     targetType: "platform_setting",
     targetId: PROVIDER_SELECTION_SETTING_KEY,
     metadata: { strategy: params.strategy }
-  });
+  }, { syncPlatformState: false });
   return params.strategy;
 }
 
@@ -125,6 +125,6 @@ export async function writeAiProviderSmartPolicyRelational(params: {
     targetType: "platform_setting",
     targetId: PROVIDER_SMART_POLICY_SETTING_KEY,
     metadata: policy as never
-  });
+  }, { syncPlatformState: false });
   return policy;
 }

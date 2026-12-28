@@ -2080,29 +2080,32 @@ export async function reorderPlatformAiProviderPrioritiesRelational(params: {
     const tail = providers.filter((provider) => !orderedIds.includes(provider.id)).map((provider) => provider.id);
     const finalOrder = [...orderedIds, ...tail];
     if (finalOrder.length > 100) throw new RelationalStoreError("too_many_providers_to_reorder", 400);
-    const priorities: Record<string, number> = {};
-    for (const [index, providerId] of finalOrder.entries()) {
-      priorities[providerId] = index;
-      await tx.platformAiProvider.update({
-        where: { id: providerId },
-        data: { priority: index, updatedBy: params.actor }
-      });
-    }
+    const priorities: Record<string, number> = Object.fromEntries(finalOrder.map((providerId, index) => [providerId, index]));
+    // One UPDATE ... CASE statement replaces N sequential row updates so a
+    // drag-save in a 20+ model family stays a single, fast round-trip.
+    const caseSql = Prisma.join(finalOrder.map((providerId, index) => Prisma.sql`WHEN ${providerId} THEN ${index}`), " ");
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE "PlatformAiProvider"
+      SET "priority" = CASE "id" ${caseSql} ELSE "priority" END,
+          "updatedBy" = ${params.actor ?? null},
+          "updatedAt" = NOW()
+      WHERE "id" IN (${Prisma.join(finalOrder)})
+    `);
+    await addAuditLogRelational(tx, {
+      actorType: "platform_admin",
+      actorId: params.actor ?? "platform",
+      action: "platform_ai_model_group_channels_reordered",
+      targetType: "platform_ai_model_group",
+      targetId: group.id,
+      metadata: {
+        key: group.key,
+        providerType: group.providerType,
+        providerIds: finalOrder.join(","),
+        priorities: JSON.stringify(priorities)
+      }
+    }, { syncPlatformState: false });
     return { group, finalOrder, priorities };
   }, platformAiProviderTransactionOptions);
-  await addAuditLogRelational(prisma, {
-    actorType: "platform_admin",
-    actorId: params.actor ?? "platform",
-    action: "platform_ai_model_group_channels_reordered",
-    targetType: "platform_ai_model_group",
-    targetId: result.group.id,
-    metadata: {
-      key: result.group.key,
-      providerType: result.group.providerType,
-      providerIds: result.finalOrder.join(","),
-      priorities: JSON.stringify(result.priorities)
-    }
-  });
   clearPlatformReadCache();
   return { groupId: result.group.id, providerIds: result.finalOrder, priorities: result.priorities };
 }

@@ -8,6 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const panel = read("src/components/platform/platform-ai-provider-panel.tsx");
 const route = read("src/app/api/platform/ai-providers/route.ts");
 const store = read("src/lib/stores/platform-store.ts");
+const selectionSettings = read("src/lib/stores/ai-selection-settings.ts");
 
 for (const marker of [
   "function ProviderDetailDrawer(",
@@ -24,7 +25,9 @@ for (const marker of [
   "健康与统计",
   "展示信息",
   "排序与价格",
-  "客户可见状态"
+  "客户可见状态",
+  "w-full max-w-[1040px]",
+  "items-center justify-center bg-slate-950/45 p-3"
 ]) {
   assert.ok(panel.includes(marker), `provider panel missing: ${marker}`);
 }
@@ -36,14 +39,19 @@ const providerRequiredCheck = route.indexOf('if (!body.providerId) return NextRe
 assert.ok(reorderBlock >= 0, "route must handle reorder_group");
 assert.ok(providerRequiredCheck > reorderBlock, "reorder_group must be handled before the providerId guard");
 assert.ok(route.includes("reorderPlatformAiProviderPrioritiesRelational"), "route must call the reorder store");
+assert.ok(route.includes("savedAt: new Date().toISOString()"), "reorder route must return the lightweight fast response");
+assert.ok(!route.slice(reorderBlock, route.indexOf('if (!body.providerId)')).includes("await payload()"), "reorder route must not rebuild the full provider payload");
 
 for (const marker of [
   "export async function reorderPlatformAiProviderPrioritiesRelational(",
   "ai_provider_not_in_group",
   "too_many_providers_to_reorder",
-  "platform_ai_model_group_channels_reordered"
+  "platform_ai_model_group_channels_reordered",
+  "SET \"priority\" = CASE \"id\""
 ]) {
   assert.ok(store.includes(marker), `platform store missing: ${marker}`);
 }
 
+assert.ok(selectionSettings.includes("platform_ai_selection_strategy_updated"), "selection strategy audit should remain");
+assert.ok(selectionSettings.includes("syncPlatformState: false"), "strategy/policy audit must not rewrite the legacy platform document on drag-save");
 console.log("smoke-ai-gateway-admin-ux: all assertions passed");

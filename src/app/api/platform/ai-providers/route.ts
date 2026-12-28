@@ -439,20 +439,27 @@ export async function POST(request: NextRequest) {
       const groupId = body.groupId?.trim();
       const providerIds = Array.isArray(body.providerIds) ? body.providerIds.map((id) => String(id).trim()).filter(Boolean) : [];
       if (!groupId || !providerIds.length) return NextResponse.json({ error: "missing_provider_ids" }, { status: 400 });
-      await reorderPlatformAiProviderPrioritiesRelational({
+      const reordered = await reorderPlatformAiProviderPrioritiesRelational({
         groupId,
         providerIds,
         actor: permission.current.platformAdmin.id
       });
       let selectionStrategy = getCachedProviderSelectionStrategy();
-      if (body.activateManual) {
+      if (body.activateManual && selectionStrategy !== "priority") {
         selectionStrategy = await writeAiProviderSelectionStrategyRelational({
           strategy: "priority",
           actor: permission.current.platformAdmin.id
         });
-        await refreshAiProviderSelectionStrategyCache().catch(() => undefined);
       }
-      return NextResponse.json({ ...(await payload()), ok: true, selectionStrategy, reordered: { groupId, providerIds } });
+      // Drag-save is on the hot interaction path: do not rebuild the full
+      // provider/channel-stats payload here. The client already applied the
+      // optimistic order locally; the next full refresh reconciles hidden rows.
+      return NextResponse.json({
+        ok: true,
+        selectionStrategy,
+        reordered,
+        savedAt: new Date().toISOString()
+      });
     }
     if (!body.providerId) return NextResponse.json({ error: "missing_ai_provider" }, { status: 400 });
     if (body.action === "set_priority") {
