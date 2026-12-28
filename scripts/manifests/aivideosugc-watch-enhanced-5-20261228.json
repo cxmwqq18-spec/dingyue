@@ -1,0 +1,1068 @@
+{
+  "ok": true,
+  "siteId": "site_aidreamcapes",
+  "confirm": "aivideosugc-watch-enhanced-5-20261228",
+  "applying": false,
+  "source": "current relational LivePage.contentJson",
+  "protectedBefore": "d1652fc518a04a32c7f23d50d593edb3b8f6d45eeb44e8762558382bf24ee619",
+  "protectedAfter": "d1652fc518a04a32c7f23d50d593edb3b8f6d45eeb44e8762558382bf24ee619",
+  "derivedState": {
+    "relation": "\"SitePublishedState\"",
+    "record": null,
+    "runtimeSource": "current relational LivePage on each SSR request"
+  },
+  "operations": [
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_mirror_page_738da1c3aeee6bfa",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/visual/picker/cards/15/video/watchContent",
+      "publicSlug": "hook-home-app-walkthrough",
+      "label": "Home App Tablet Walkthrough: watch summary / bestFor / whatToNotice / steps / FAQ",
+      "kind": "set-watch-content",
+      "previousValue": null,
+      "value": {
+        "summary": "A 30-second vertical walkthrough of a home-planning tablet app. On a front-yard walkway, a woman in a white top shows a soft screen glow, taps through rooms and points back at the finished house.",
+        "bestFor": [
+          "Home-planning apps, renovation tools and property services.",
+          "A calm presenter-led walkthrough without a readable interface.",
+          "A 30-second 9:16 demo with one speaker and one location."
+        ],
+        "whatToNotice": [
+          "The tablet stays in her left hand while her right hand taps and points.",
+          "The screen remains a soft glow, so her words explain the app.",
+          "She turns from the tablet to the house, linking plan and result."
+        ],
+        "steps": [
+          "Swap in your tablet reference and keep the screen glow-only.",
+          "Keep one presenter, one outfit and one fixed walkway mark.",
+          "Rewrite the spoken beats for your rooms, then check the tablet across all shots."
+        ],
+        "faq": [
+          {
+            "question": "Can I show a real app screen?",
+            "answer": "The example keeps the screen abstract so AI cannot invent unreadable UI. Use a real screen recording when you need to prove the interface."
+          },
+          {
+            "question": "Why point at the house?",
+            "answer": "The gesture connects the plan on the tablet with the finished home. It suits renovation, design and property apps."
+          },
+          {
+            "question": "What should I change?",
+            "answer": "Replace the tablet reference and room list, but keep the single presenter and fixed side angle."
+          }
+        ]
+      },
+      "baseHash": "8f3717f8e7f793bad65bb0940363c90e10f98bb5f9982abf0777e8927724bd7c"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_mirror_page_738da1c3aeee6bfa",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/visual/picker/cards/16/video/watchContent",
+      "publicSlug": "finance-hook-phone-demo",
+      "label": "Finance App Phone Demo: watch summary / bestFor / whatToNotice / steps / FAQ",
+      "kind": "set-watch-content",
+      "previousValue": null,
+      "value": {
+        "summary": "A 30-second vertical savings-app demo at a home-office desk. A seated woman in a beige sweater shows a glowing phone screen, taps twice, points through the savings story and tilts the phone toward the light.",
+        "bestFor": [
+          "Savings, budgeting and personal-finance apps with a friendly hook.",
+          "Habit or progress stories told through voiceover, not UI.",
+          "A 30-second 9:16 desk demo with one small update action."
+        ],
+        "whatToNotice": [
+          "The hook names the payoff immediately: “Money app hook - watch the top number.”",
+          "The phone stays a soft glow, so the spoken bars and ring explain the app.",
+          "Small taps and one tilt keep the hands active without fake charts."
+        ],
+        "steps": [
+          "Keep a clean handset and make the screen glow-only.",
+          "Map four spoken lines to one habit, one signal and one quick update.",
+          "Check the phone, sweater and desk stay consistent across every beat."
+        ],
+        "faq": [
+          {
+            "question": "Can I display real savings numbers?",
+            "answer": "Keep the hook abstract, then show real figures in a real screen recording or add them in a trusted edit."
+          },
+          {
+            "question": "Does this work for non-finance apps?",
+            "answer": "Yes. Swap the spoken example for any app that tracks habits, progress or weekly results."
+          },
+          {
+            "question": "Why one fixed camera angle?",
+            "answer": "A single side angle makes the 30-second take feel natural and keeps phone, hand and desk stable."
+          }
+        ]
+      },
+      "baseHash": "8f6dc9324d3ea45f16d97af9db87fb48c916e665547124c04a6b7cca1c888a9a"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_promo_category_beauty_routine",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/examples/groups/0/items/1/video/watchContent",
+      "publicSlug": "skincare-gift-set-unbox-routine",
+      "label": "Skincare Gift Set Unbox Routine: watch summary / bestFor / whatToNotice / steps / FAQ",
+      "kind": "set-watch-content",
+      "previousValue": null,
+      "value": {
+        "summary": "A 30-second vertical gift-set video at a bright worktable. A woman in a beige sweater shows a skincare set, lines up cleanser, serum and cream, wraps them with tissue and a card, then lifts the sealed box.",
+        "bestFor": [
+          "Skincare bundles and gift sets with three or more products.",
+          "Holiday or seasonal offers that need a pack-with-me moment.",
+          "A 30-second 9:16 routine with one presenter and a clear reveal."
+        ],
+        "whatToNotice": [
+          "Each product gets a clear beat on the table before it enters the box.",
+          "The close-up shows tissue, card and seal for a satisfying gift reveal.",
+          "Holding the sealed box at the end gives the clip a clean stopping point."
+        ],
+        "steps": [
+          "Swap in your own set and keep generated packaging free of text.",
+          "Keep the sweater, table and light fixed, and give each product one spoken beat.",
+          "Check three items stay on screen and the sealed box matches the opening set."
+        ],
+        "faq": [
+          {
+            "question": "Can I use a two-piece set?",
+            "answer": "Yes. Keep the open, pack and close structure, drop the extra product line and let the box show what is included."
+          },
+          {
+            "question": "Why avoid on-pack text?",
+            "answer": "AI video often turns small labels into unreadable marks. Keep packaging clean and add brand names in post-production or with a real product photo."
+          },
+          {
+            "question": "What makes the gift angle work?",
+            "answer": "Viewers see the products, the wrapping and the finished gift in one short take, so they know exactly what arrives."
+          }
+        ]
+      },
+      "baseHash": "486527b5a6fa1527c86b8bf49c26efb12f02333f56ae2ac3e23454f44cf85823"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_promo_category_fashion_try_on_reel",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/examples/groups/0/items/6/video/watchContent",
+      "publicSlug": "canvas-tote-pack-with-me",
+      "label": "Canvas Tote Pack With Me: watch summary / bestFor / whatToNotice / steps / FAQ",
+      "kind": "set-watch-content",
+      "previousValue": null,
+      "value": {
+        "summary": "A 30-second vertical pack-with-me video at an entryway table. A woman in a striped shirt fills a canvas tote with a laptop, bottle, sweater and notebook, checks the handles and stitching, then puts it on her shoulder.",
+        "bestFor": [
+          "Canvas totes, work bags and everyday carry accessories.",
+          "Capacity-focused demos that show what actually fits.",
+          "A 30-second 9:16 clip with one bag and one walking beat."
+        ],
+        "whatToNotice": [
+          "The opening asks what fits, framing the demo around capacity.",
+          "Each item is named as it goes in, so viewers can judge size.",
+          "A close-up checks handles, stitching and opening before she wears the bag."
+        ],
+        "steps": [
+          "Replace the tote reference and keep its shape and handles consistent.",
+          "Pick four items that match your bag's real size and name each one.",
+          "Keep the striped shirt and entryway fixed, then check stitching and contents stay stable."
+        ],
+        "faq": [
+          {
+            "question": "Can I start with an empty bag?",
+            "answer": "Yes. Add a short beat showing the opening and size, then continue with the item-by-item pack."
+          },
+          {
+            "question": "What if my tote has more pockets?",
+            "answer": "Swap the stitching beat for one pocket close-up; avoid adding too many features in 30 seconds."
+          },
+          {
+            "question": "Why include the walking shot?",
+            "answer": "It shows how the full bag sits on a shoulder, answering fit and comfort questions without another line."
+          }
+        ]
+      },
+      "baseHash": "cb97c070bcda17f85bc5abc0bdbcf0b3591e7ca73e0d92bdb604fa19937d2a0e"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_mirror_page_bf80d4528b76f1ef",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/visual/picker/cards/16/video/watchContent",
+      "publicSlug": "vegetable-chopper-kitchen-demo",
+      "label": "Multifunction Vegetable Chopper Demo: watch summary / bestFor / whatToNotice / steps / FAQ",
+      "kind": "set-watch-content",
+      "previousValue": null,
+      "value": {
+        "summary": "A 30-second vertical kitchen demo for a multifunction vegetable chopper. A woman in a white top holds the tool up, halves an onion, presses it through the grid and tips neat cubes into a hot pan.",
+        "bestFor": [
+          "Kitchen tools with one clear action and result.",
+          "Choppers, dicers and compact prep gadgets.",
+          "A 30-second 9:16 demo with one presenter and one ingredient."
+        ],
+        "whatToNotice": [
+          "The opening names the everyday annoyance before any product detail.",
+          "The close-up shows the press and the clean cubes falling into the container.",
+          "The pan shot completes the prep loop and shows the result in use."
+        ],
+        "steps": [
+          "Replace the chopper reference and keep blades, container and lid consistent.",
+          "Choose one soft ingredient and keep the prep sequence to three beats.",
+          "Match each line to the action, then check cube size and pan consistency."
+        ],
+        "faq": [
+          {
+            "question": "Can I use another vegetable?",
+            "answer": "Yes. Pick one whose cut shape is easy to see, keep the same sequence and name the ingredient in the opening."
+          },
+          {
+            "question": "Why show the pan?",
+            "answer": "The quick tip into a hot pan places the tool in a real routine and gives the demo a natural finish."
+          },
+          {
+            "question": "Can I add a price or store name?",
+            "answer": "Keep packaging text-free in the video, then add pricing, store details or branding in your caption or edit."
+          }
+        ]
+      },
+      "baseHash": "ebec176badc16875eae390f098899671bd5183475856a21a2dc1f021fbf3c1ef"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ind_apps",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/industries/apps",
+      "label": "Industry hub related link -> /watch/hook-home-app-walkthrough",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/industries/ugc",
+          "label": "UGC"
+        },
+        {
+          "href": "/industries/viral",
+          "label": "Viral"
+        },
+        {
+          "href": "/industries",
+          "label": "All Industries"
+        },
+        {
+          "href": "/ai-video-generation/spokesperson-video",
+          "label": "Spokesperson Video"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/templates",
+          "label": "All Examples"
+        }
+      ],
+      "value": [
+        {
+          "href": "/industries/ugc",
+          "label": "UGC"
+        },
+        {
+          "href": "/industries/viral",
+          "label": "Viral"
+        },
+        {
+          "href": "/industries",
+          "label": "All Industries"
+        },
+        {
+          "href": "/ai-video-generation/spokesperson-video",
+          "label": "Spokesperson Video"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/templates",
+          "label": "All Examples"
+        },
+        {
+          "label": "Watch a home app tablet walkthrough",
+          "href": "/watch/hook-home-app-walkthrough"
+        }
+      ],
+      "appended": {
+        "label": "Watch a home app tablet walkthrough",
+        "href": "/watch/hook-home-app-walkthrough"
+      },
+      "baseHash": "16572c92e1641d8ecb288e58de2d7193bcbf37dac521548d3af0b63f1568eb62"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ind_financial_services",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/industries/financial-services",
+      "label": "Industry hub related link -> /watch/finance-hook-phone-demo",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/industries/sports-gym",
+          "label": "Sports & Gym"
+        },
+        {
+          "href": "/industries/apps",
+          "label": "Apps"
+        },
+        {
+          "href": "/industries",
+          "label": "All Industries"
+        },
+        {
+          "href": "/ai-video-generation/product-video",
+          "label": "AI Product Video Generator"
+        },
+        {
+          "href": "/ai-video-generation/text-to-video",
+          "label": "Text to Video"
+        },
+        {
+          "href": "/templates",
+          "label": "All Examples"
+        }
+      ],
+      "value": [
+        {
+          "href": "/industries/sports-gym",
+          "label": "Sports & Gym"
+        },
+        {
+          "href": "/industries/apps",
+          "label": "Apps"
+        },
+        {
+          "href": "/industries",
+          "label": "All Industries"
+        },
+        {
+          "href": "/ai-video-generation/product-video",
+          "label": "AI Product Video Generator"
+        },
+        {
+          "href": "/ai-video-generation/text-to-video",
+          "label": "Text to Video"
+        },
+        {
+          "href": "/templates",
+          "label": "All Examples"
+        },
+        {
+          "label": "Watch a finance app phone demo",
+          "href": "/watch/finance-hook-phone-demo"
+        }
+      ],
+      "appended": {
+        "label": "Watch a finance app phone demo",
+        "href": "/watch/finance-hook-phone-demo"
+      },
+      "baseHash": "8f733aec78e14f71aa68a2eee21e1208b77abbf06fec8b462c6a4a2764e9ff16"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ind_beauty_skincare",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/industries/beauty-skincare",
+      "label": "Industry hub related link -> /watch/skincare-gift-set-unbox-routine",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-video-generation/beauty-routine",
+          "label": "Beauty Product Video Ads"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Product Photos From Every Angle"
+        },
+        {
+          "href": "/ai-image-generation/story-ad-vertical",
+          "label": "Instagram Story Ad Images"
+        },
+        {
+          "href": "/ai-video-generation/video-ads",
+          "label": "AI Creator-Style Video Ads"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/ai-image-generation/white-background-photos",
+          "label": "White Background Product Photos"
+        },
+        {
+          "href": "/industries/fashion-clothing",
+          "label": "Clothing"
+        },
+        {
+          "href": "/industries/shoes",
+          "label": "Footwear"
+        },
+        {
+          "href": "/templates",
+          "label": "All examples"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-video-generation/beauty-routine",
+          "label": "Beauty Product Video Ads"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Product Photos From Every Angle"
+        },
+        {
+          "href": "/ai-image-generation/story-ad-vertical",
+          "label": "Instagram Story Ad Images"
+        },
+        {
+          "href": "/ai-video-generation/video-ads",
+          "label": "AI Creator-Style Video Ads"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/ai-image-generation/white-background-photos",
+          "label": "White Background Product Photos"
+        },
+        {
+          "href": "/industries/fashion-clothing",
+          "label": "Clothing"
+        },
+        {
+          "href": "/industries/shoes",
+          "label": "Footwear"
+        },
+        {
+          "href": "/templates",
+          "label": "All examples"
+        },
+        {
+          "label": "Watch a skincare gift set unboxing",
+          "href": "/watch/skincare-gift-set-unbox-routine"
+        }
+      ],
+      "appended": {
+        "label": "Watch a skincare gift set unboxing",
+        "href": "/watch/skincare-gift-set-unbox-routine"
+      },
+      "baseHash": "0078ed508de542527130a0bbc160f07d39a7c014dce3a4cd4dace81c7153dae7"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ind_jewelry_accessories",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/industries/jewelry-accessories",
+      "label": "Industry hub related link -> /watch/canvas-tote-pack-with-me",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-image-generation/jewelry-positioning",
+          "label": "Jewelry Photos on a Person"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Every Angle"
+        },
+        {
+          "href": "/ai-image-generation/colorway-variations",
+          "label": "Color Variants"
+        },
+        {
+          "href": "/ai-image-generation",
+          "label": "AI Product Photo Generator"
+        },
+        {
+          "href": "/ai-image-generation/white-background-photos",
+          "label": "White Background Product Photos"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/industries/electronics",
+          "label": "Tech & Electronics"
+        },
+        {
+          "href": "/industries/health-wellness",
+          "label": "Health & Fitness"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-image-generation/jewelry-positioning",
+          "label": "Jewelry Photos on a Person"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Every Angle"
+        },
+        {
+          "href": "/ai-image-generation/colorway-variations",
+          "label": "Color Variants"
+        },
+        {
+          "href": "/ai-image-generation",
+          "label": "AI Product Photo Generator"
+        },
+        {
+          "href": "/ai-image-generation/white-background-photos",
+          "label": "White Background Product Photos"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/industries/electronics",
+          "label": "Tech & Electronics"
+        },
+        {
+          "href": "/industries/health-wellness",
+          "label": "Health & Fitness"
+        },
+        {
+          "label": "Watch a canvas tote pack-with-me",
+          "href": "/watch/canvas-tote-pack-with-me"
+        }
+      ],
+      "appended": {
+        "label": "Watch a canvas tote pack-with-me",
+        "href": "/watch/canvas-tote-pack-with-me"
+      },
+      "baseHash": "b5623300962962a2dc429c4a06bc7ddcfeedd3af18847de85bfad94ca9cae371"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ind_home_living",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/industries/home-living",
+      "label": "Industry hub related link -> /watch/vegetable-chopper-kitchen-demo",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-video-generation/home-organization",
+          "label": "Home Product Videos"
+        },
+        {
+          "href": "/ai-video-generation/how-to-video",
+          "label": "AI How-To Video Maker"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Every Angle"
+        },
+        {
+          "href": "/ai-video-generation/before-after-video",
+          "label": "Before and After Video Maker"
+        },
+        {
+          "href": "/ai-video-generation/product-video",
+          "label": "AI Product Video Generator"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/industries/pet",
+          "label": "Pet"
+        },
+        {
+          "href": "/industries/kids-toy",
+          "label": "Kids & Toy"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-video-generation/home-organization",
+          "label": "Home Product Videos"
+        },
+        {
+          "href": "/ai-video-generation/how-to-video",
+          "label": "AI How-To Video Maker"
+        },
+        {
+          "href": "/ai-image-generation/packshot-multi-angle",
+          "label": "Every Angle"
+        },
+        {
+          "href": "/ai-video-generation/before-after-video",
+          "label": "Before and After Video Maker"
+        },
+        {
+          "href": "/ai-video-generation/product-video",
+          "label": "AI Product Video Generator"
+        },
+        {
+          "href": "/ai-image-generation/lifestyle-photos",
+          "label": "AI Lifestyle Product Photos"
+        },
+        {
+          "href": "/industries/pet",
+          "label": "Pet"
+        },
+        {
+          "href": "/industries/kids-toy",
+          "label": "Kids & Toy"
+        },
+        {
+          "label": "Watch a vegetable chopper kitchen demo",
+          "href": "/watch/vegetable-chopper-kitchen-demo"
+        }
+      ],
+      "appended": {
+        "label": "Watch a vegetable chopper kitchen demo",
+        "href": "/watch/vegetable-chopper-kitchen-demo"
+      },
+      "baseHash": "fcbd6b39c3d0776153abebe94905f79152ca63dc1398b2c102799d42a8138ee8"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ai_actors_women_bria",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/ai-actors/women/bria",
+      "label": "Actor page related link -> /watch/hook-home-app-walkthrough",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-actors/scene/podcast",
+          "label": "Podcast AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/leonie",
+          "label": "Same scene: Leonie"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-actors/scene/podcast",
+          "label": "Podcast AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/leonie",
+          "label": "Same scene: Leonie"
+        },
+        {
+          "label": "Watch a home app tablet walkthrough",
+          "href": "/watch/hook-home-app-walkthrough"
+        }
+      ],
+      "appended": {
+        "label": "Watch a home app tablet walkthrough",
+        "href": "/watch/hook-home-app-walkthrough"
+      },
+      "baseHash": "658545e04933951cd1461967ff20cc0d40d7926fd3aff678947a2d5632509b50"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ai_actors_women_nisha",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/ai-actors/women/nisha",
+      "label": "Actor page related link -> /watch/finance-hook-phone-demo",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-actors/scene/office",
+          "label": "Office AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/men/omar",
+          "label": "Same scene: Omar"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-actors/scene/office",
+          "label": "Office AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/men/omar",
+          "label": "Same scene: Omar"
+        },
+        {
+          "label": "Watch a finance app phone demo",
+          "href": "/watch/finance-hook-phone-demo"
+        }
+      ],
+      "appended": {
+        "label": "Watch a finance app phone demo",
+        "href": "/watch/finance-hook-phone-demo"
+      },
+      "baseHash": "4efeda33b7a01f1409ecfc8dd29f085ee678d1a20cf06605dfa7160061150428"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ai_actors_women_lila",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/ai-actors/women/lila",
+      "label": "Actor page related link -> /watch/skincare-gift-set-unbox-routine",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-actors/scene/bathroom",
+          "label": "Bathroom AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors",
+          "label": "All AI Actors"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-actors/scene/bathroom",
+          "label": "Bathroom AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors",
+          "label": "All AI Actors"
+        },
+        {
+          "label": "Watch a skincare gift set unboxing",
+          "href": "/watch/skincare-gift-set-unbox-routine"
+        }
+      ],
+      "appended": {
+        "label": "Watch a skincare gift set unboxing",
+        "href": "/watch/skincare-gift-set-unbox-routine"
+      },
+      "baseHash": "676762a89be52c6ebb1f894d063fe5abd0982d20216fde1c8b99e195e20b7cbd"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ai_actors_women_ari",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/ai-actors/women/ari",
+      "label": "Actor page related link -> /watch/canvas-tote-pack-with-me",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-actors/scene/indoor",
+          "label": "Indoor AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/mila",
+          "label": "Same scene: Mila"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-actors/scene/indoor",
+          "label": "Indoor AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/mila",
+          "label": "Same scene: Mila"
+        },
+        {
+          "label": "Watch a canvas tote pack-with-me",
+          "href": "/watch/canvas-tote-pack-with-me"
+        }
+      ],
+      "appended": {
+        "label": "Watch a canvas tote pack-with-me",
+        "href": "/watch/canvas-tote-pack-with-me"
+      },
+      "baseHash": "3556370c8095f8428c54525545029cb784df82ed2a664fcbfce9f19b7d9091f4"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_ai_actors_women_asha",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/relatedLinks",
+      "publicSlug": "/ai-actors/women/asha",
+      "label": "Actor page related link -> /watch/vegetable-chopper-kitchen-demo",
+      "kind": "append-array",
+      "previousValue": [
+        {
+          "href": "/ai-actors/scene/kitchen",
+          "label": "Kitchen AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/mara",
+          "label": "Same scene: Mara"
+        }
+      ],
+      "value": [
+        {
+          "href": "/ai-actors/scene/kitchen",
+          "label": "Kitchen AI Actors"
+        },
+        {
+          "href": "/ai-actors/women",
+          "label": "Women AI Actors"
+        },
+        {
+          "href": "/ai-actors/women/mara",
+          "label": "Same scene: Mara"
+        },
+        {
+          "label": "Watch a vegetable chopper kitchen demo",
+          "href": "/watch/vegetable-chopper-kitchen-demo"
+        }
+      ],
+      "appended": {
+        "label": "Watch a vegetable chopper kitchen demo",
+        "href": "/watch/vegetable-chopper-kitchen-demo"
+      },
+      "baseHash": "b6da853897faea6258b97d8b7bdd840be972190d5707b814e61569d65d381d0a"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_blog_why_ai_ugc_fails_for_mobile_app_marketing",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/sections/3/blocks/0/text",
+      "publicSlug": "/blog/why-ai-ugc-fails-for-mobile-app-marketing",
+      "label": "Indexed blog contextual link -> /watch/hook-home-app-walkthrough",
+      "kind": "append-text",
+      "previousValue": "If you want to test new angles without spending thousands on influencer campaigns, a [URL to video ad generator](/ai-video-generation/url-to-video) is a vital tool. The clips come back HD and watermark-free, so an app preview can go straight into a store listing or a paid placement. Use AI to find the perfect hook, and use real users to deliver the actual app proof.",
+      "value": "If you want to test new angles without spending thousands on influencer campaigns, a [URL to video ad generator](/ai-video-generation/url-to-video) is a vital tool. The clips come back HD and watermark-free, so an app preview can go straight into a store listing or a paid placement. Use AI to find the perfect hook, and use real users to deliver the actual app proof. The [Home App Tablet Walkthrough](/watch/hook-home-app-walkthrough) shows a glow-only app hook where the presenter carries the value while the screen stays abstract.",
+      "appended": " The [Home App Tablet Walkthrough](/watch/hook-home-app-walkthrough) shows a glow-only app hook where the presenter carries the value while the screen stays abstract.",
+      "baseHash": "60f429263cb805ab1c42ecd8759bf3dd1a4a4de1d077a2fc5e371cfce5765007"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_blog_why_ai_ugc_fails_for_b2b_saas_marketing",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/sections/3/blocks/0/text",
+      "publicSlug": "/blog/why-ai-ugc-fails-for-b2b-saas-marketing",
+      "label": "Indexed blog contextual link -> /watch/finance-hook-phone-demo",
+      "kind": "append-text",
+      "previousValue": "If you want to test new angles without spending thousands on video production, a [URL to video ad generator](/ai-video-generation/url-to-video) is a vital tool. Files are HD and watermark-free, so a demo cut can run on a landing page or a paid placement. Use AI to find the perfect hook, and use real users to deliver the UI proof.",
+      "value": "If you want to test new angles without spending thousands on video production, a [URL to video ad generator](/ai-video-generation/url-to-video) is a vital tool. Files are HD and watermark-free, so a demo cut can run on a landing page or a paid placement. Use AI to find the perfect hook, and use real users to deliver the UI proof. For a simpler consumer-app hook that keeps the interface abstract, watch the [Finance App Phone Demo](/watch/finance-hook-phone-demo).",
+      "appended": " For a simpler consumer-app hook that keeps the interface abstract, watch the [Finance App Phone Demo](/watch/finance-hook-phone-demo).",
+      "baseHash": "c463f3efecf1d185621babcae40b9770496874311b9ac15046241ee847bf3c4f"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_blog_from_product_page_to_viral_beauty_ad_the_ai_ugc_playbook_for_skincare_and_cosmetics_brands",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/sections/3/blocks/0/text",
+      "publicSlug": "/blog/from-product-page-to-viral-beauty-ad-the-ai-ugc-playbook-for-skincare-and-cosmetics-brands",
+      "label": "Indexed blog contextual link -> /watch/skincare-gift-set-unbox-routine",
+      "kind": "append-text",
+      "previousValue": "Beauty marketing is highly visual and trend-driven. What works this week might flop next week. Using a [URL to video ad generator](/ai-video-generation/url-to-video) allows for rapid creative testing. Instead of spending $5,000 on a traditional shoot day for one video, you can generate dozens of variants featuring different presenters and hooks. The platform delivers HD, watermark-free video at a fraction of the cost, allowing for robust A/B testing on Meta and TikTok.",
+      "value": "Beauty marketing is highly visual and trend-driven. What works this week might flop next week. Using a [URL to video ad generator](/ai-video-generation/url-to-video) allows for rapid creative testing. Instead of spending $5,000 on a traditional shoot day for one video, you can generate dozens of variants featuring different presenters and hooks. The platform delivers HD, watermark-free video at a fraction of the cost, allowing for robust A/B testing on Meta and TikTok. You can see the format in action in the [Skincare Gift Set Unbox Routine](/watch/skincare-gift-set-unbox-routine), a 30-second pack-and-reveal video for a three-piece set.",
+      "appended": " You can see the format in action in the [Skincare Gift Set Unbox Routine](/watch/skincare-gift-set-unbox-routine), a 30-second pack-and-reveal video for a three-piece set.",
+      "baseHash": "d813ed4135083cef8c14bcb1d3407ab52654f07e526b328c7e52fb64f4ada77a"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_blog_ai_ugc_ad_generator_for_ecommerce_jewelry_and_accessories",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/sections/2/blocks/0/text",
+      "publicSlug": "/blog/ai-ugc-ad-generator-for-ecommerce-jewelry-and-accessories",
+      "label": "Indexed blog contextual link -> /watch/canvas-tote-pack-with-me",
+      "kind": "append-text",
+      "previousValue": "With traditional shoots, you have to commit to a single creative direction. With the [flexible credit structure](/pricing), I could generate multiple variations testing different hooks. We tested one video focusing on the ring's craftsmanship and another on how it stacks with other pieces. This level of A/B testing used to require a dedicated studio budget. Now, it's just a few credits and a smart prompt. For an accessories brand trying to stand out in a crowded feed, the ability to iterate rapidly is the ultimate advantage.",
+      "value": "With traditional shoots, you have to commit to a single creative direction. With the [flexible credit structure](/pricing), I could generate multiple variations testing different hooks. We tested one video focusing on the ring's craftsmanship and another on how it stacks with other pieces. This level of A/B testing used to require a dedicated studio budget. Now, it's just a few credits and a smart prompt. For an accessories brand trying to stand out in a crowded feed, the ability to iterate rapidly is the ultimate advantage. The same rapid-testing approach works for other accessories, as in the [Canvas Tote Pack With Me](/watch/canvas-tote-pack-with-me) example, which shows what fits in one continuous take.",
+      "appended": " The same rapid-testing approach works for other accessories, as in the [Canvas Tote Pack With Me](/watch/canvas-tote-pack-with-me) example, which shows what fits in one continuous take.",
+      "baseHash": "c4c33dbffac0d46e94d8d55d1e9b0caa0d720c6aed199be2d598d56407b4c44c"
+    },
+    {
+      "entityType": "live_page",
+      "id": "aidreamcapes_v2_blog_ugc_ads_ai_tool_for_agencies_home_and_living_campaigns",
+      "field": "contentJson",
+      "path": "/sections/v2_main/settings/data/sections/1/blocks/0/text",
+      "publicSlug": "/blog/ugc-ads-ai-tool-for-agencies-home-and-living-campaigns",
+      "label": "Indexed blog contextual link -> /watch/vegetable-chopper-kitchen-demo",
+      "kind": "append-text",
+      "previousValue": "We integrated [AIVideosUGC](/) into our agency stack. The key was the product URL input. By starting directly with the client's specific link, the core asset remains accurate to their catalog. We could generate a cozy, warm-toned video for the rustic decor client, and a sleek, high-contrast video for the modern furniture client, all without cross-contamination. The tool handles the script, presenter, and cut, meaning our editors aren't manually assembling every single asset from scratch.",
+      "value": "We integrated [AIVideosUGC](/) into our agency stack. The key was the product URL input. By starting directly with the client's specific link, the core asset remains accurate to their catalog. We could generate a cozy, warm-toned video for the rustic decor client, and a sleek, high-contrast video for the modern furniture client, all without cross-contamination. The tool handles the script, presenter, and cut, meaning our editors aren't manually assembling every single asset from scratch. For a quick home-and-living example, watch the [Multifunction Vegetable Chopper Demo](/watch/vegetable-chopper-kitchen-demo), a 30-second kitchen prep clip built around one clear action.",
+      "appended": " For a quick home-and-living example, watch the [Multifunction Vegetable Chopper Demo](/watch/vegetable-chopper-kitchen-demo), a 30-second kitchen prep clip built around one clear action.",
+      "baseHash": "b6e68bbcca42ccbec9dd943dc84c87b6043079156420d01e7821336203441927"
+    }
+  ],
+  "updates": [
+    {
+      "id": "aidreamcapes_mirror_page_738da1c3aeee6bfa",
+      "slug": "/ai-video-generation/video-ads",
+      "updatedAt": "2026-12-21T13:34:54.899Z",
+      "baseHash": "48ed9134cf16b37f1ec725e2adebba0e74f55d5324bb4f1569396caaebc1d11b",
+      "nextHash": "0e1df42cfe426073608d613f146bc452bf06994f67bb6f4a90448d0b71f0701c"
+    },
+    {
+      "id": "aidreamcapes_promo_category_beauty_routine",
+      "slug": "/ai-video-generation/beauty-routine",
+      "updatedAt": "2026-12-01T14:25:54.875Z",
+      "baseHash": "edd8cd9755e5f08b7d509e28eada332636da41ede1a33ef661168e624f9fe59a",
+      "nextHash": "527316140db464ba2494414688bb2029f0a395681f5fa5d5b5b9aa9452c37c44"
+    },
+    {
+      "id": "aidreamcapes_promo_category_fashion_try_on_reel",
+      "slug": "/ai-video-generation/fashion-try-on-reel",
+      "updatedAt": "2026-12-01T14:25:54.949Z",
+      "baseHash": "c02a2794f65231530b5fe8526fdd3d7e1709040f33ac31b49415f2397600c551",
+      "nextHash": "067905ac2f4779b09063dddb2f7e226ed62bef443a61f67b5e16ebbead4f2f90"
+    },
+    {
+      "id": "aidreamcapes_mirror_page_bf80d4528b76f1ef",
+      "slug": "/ai-video-generation/product-video",
+      "updatedAt": "2026-12-24T10:02:18.567Z",
+      "baseHash": "b2ad1b11e21f19939ae086ee09f1149862975c05ec42e100fb841a85b9eff684",
+      "nextHash": "0a88ecd943b07af117dafa2fc37cf240089b2818e9ee8adc12b748e4136d7dda"
+    },
+    {
+      "id": "aidreamcapes_v2_ind_apps",
+      "slug": "/industries/apps",
+      "updatedAt": "2026-11-21T12:57:56.666Z",
+      "baseHash": "f48adb06423277b28d4849e4177c0fa171c0b22a7fbcf82839b288e42c840e31",
+      "nextHash": "b84ea4d57e3a9ab5225319f0e0e68abec01219d59d3d364c846051d5666eab31"
+    },
+    {
+      "id": "aidreamcapes_v2_ind_financial_services",
+      "slug": "/industries/financial-services",
+      "updatedAt": "2026-11-21T12:57:56.660Z",
+      "baseHash": "b229c7a408acf68994464794a6ca3c7fef562ae79fdfd0feed8e457c29de593c",
+      "nextHash": "50ef397707c446f526d03c7dcca3145098e281d55e42b5c4e733feb082a893c8"
+    },
+    {
+      "id": "aidreamcapes_v2_ind_beauty_skincare",
+      "slug": "/industries/beauty-skincare",
+      "updatedAt": "2026-11-22T13:14:47.753Z",
+      "baseHash": "d7af90542239736f92f42e73f1adb8ccdc5c32cc3e0528dd8a9c32818e7aeb98",
+      "nextHash": "6382b14d5ac69ea9168430671de5c962e5ed147f9f6cf9559749a4c0c37ebf8f"
+    },
+    {
+      "id": "aidreamcapes_v2_ind_jewelry_accessories",
+      "slug": "/industries/jewelry-accessories",
+      "updatedAt": "2026-11-21T12:57:56.611Z",
+      "baseHash": "a1783aa8f7e005ce3bcf9d200c587ba621cfc0870d611f72938cfb8f6326bf15",
+      "nextHash": "c84e4c132acea0d83bb510b8834c14583c42b9eba86203aea1532bbd39f29470"
+    },
+    {
+      "id": "aidreamcapes_v2_ind_home_living",
+      "slug": "/industries/home-living",
+      "updatedAt": "2026-11-21T12:57:56.643Z",
+      "baseHash": "8a6b3e594411387c3b754b22698eab6407d3dbd51ab6e0376018f3e5679a371e",
+      "nextHash": "62a45e2f17e6cbf10636512f6dd1c50d2a4d75e7417b6e1cb15a813a5c093669"
+    },
+    {
+      "id": "aidreamcapes_v2_ai_actors_women_bria",
+      "slug": "/ai-actors/women/bria",
+      "updatedAt": "2026-12-24T09:21:29.890Z",
+      "baseHash": "d5ccb3d1a6a568316f24da40131df7e568821f7721a3e3531dd5b73192229887",
+      "nextHash": "18a5cd63b93c6e27410c4bffd83497c9e2df1f87de861578ee73a1f0bb6fb79a"
+    },
+    {
+      "id": "aidreamcapes_v2_ai_actors_women_nisha",
+      "slug": "/ai-actors/women/nisha",
+      "updatedAt": "2026-12-24T09:21:29.813Z",
+      "baseHash": "eec02aa99280d9a78e630744b0ae6b61bb0d8e3c5bb66fba82968e2e4b21d152",
+      "nextHash": "852d23708bac967cb52d2d5dfe5c9f95f13ebbf87f2d83560e51c50379da4347"
+    },
+    {
+      "id": "aidreamcapes_v2_ai_actors_women_lila",
+      "slug": "/ai-actors/women/lila",
+      "updatedAt": "2026-12-24T09:21:30.001Z",
+      "baseHash": "397f0d5bd9fbe0b8889927f579401a768cdb25e938cb724000c28a77bbf2a038",
+      "nextHash": "d132aea77e71477ce27a6c3d5810212135130a144c511937b5ab8909b7595cca"
+    },
+    {
+      "id": "aidreamcapes_v2_ai_actors_women_ari",
+      "slug": "/ai-actors/women/ari",
+      "updatedAt": "2026-12-24T09:21:29.747Z",
+      "baseHash": "fbfceb3a904b3cf9266c031fb5a6bb573f94786f3f438363d041aede484dcdb0",
+      "nextHash": "67f335cae95b53c9bafe49f3e329ef3ea2e5b5b0470cb31929bd043fc2e97599"
+    },
+    {
+      "id": "aidreamcapes_v2_ai_actors_women_asha",
+      "slug": "/ai-actors/women/asha",
+      "updatedAt": "2026-12-24T09:21:29.830Z",
+      "baseHash": "c89ff51510e73084e505d76dfe49011f6b4e6b0ee4d80ae28f7b424def2ada68",
+      "nextHash": "d65d224cc24aff169d7f0dd6db0d9526600b27aa1f6574c4d9f640120be6c6ce"
+    },
+    {
+      "id": "aidreamcapes_v2_blog_why_ai_ugc_fails_for_mobile_app_marketing",
+      "slug": "/blog/why-ai-ugc-fails-for-mobile-app-marketing",
+      "updatedAt": "2026-12-05T04:04:52.778Z",
+      "baseHash": "cdab5b59a9a21e909c9085c0ae74919c43847cf4095f0fb788208f10c9b39d51",
+      "nextHash": "93cf9eda88d6285f5233de3a583c59fcd37f7512cd3a82847c60382d4398b9bf"
+    },
+    {
+      "id": "aidreamcapes_v2_blog_why_ai_ugc_fails_for_b2b_saas_marketing",
+      "slug": "/blog/why-ai-ugc-fails-for-b2b-saas-marketing",
+      "updatedAt": "2026-12-04T05:01:05.983Z",
+      "baseHash": "a13724b7792eefb4d9fcd8560ac1490e14999be8bc99d51121949b900680f95d",
+      "nextHash": "a294c9f91ce16edcfa0280a210791cb592ac107a007110962872c8d1f313a0af"
+    },
+    {
+      "id": "aidreamcapes_v2_blog_from_product_page_to_viral_beauty_ad_the_ai_ugc_playbook_for_skincare_and_cosmetics_brands",
+      "slug": "/blog/from-product-page-to-viral-beauty-ad-the-ai-ugc-playbook-for-skincare-and-cosmetics-brands",
+      "updatedAt": "2026-11-29T15:28:58.762Z",
+      "baseHash": "8de68b5b7abce9a0fc284abe7d5d7beb2e1d0eccb9e15efb867f5c981ad8c5f2",
+      "nextHash": "f98889f6d6e8b1bf4f07ea7c3e3c41934fffa3a29b22fa91f556238a927ab1ee"
+    },
+    {
+      "id": "aidreamcapes_v2_blog_ai_ugc_ad_generator_for_ecommerce_jewelry_and_accessories",
+      "slug": "/blog/ai-ugc-ad-generator-for-ecommerce-jewelry-and-accessories",
+      "updatedAt": "2026-11-29T15:28:58.674Z",
+      "baseHash": "32b1929df789a8c776f3b626da5c9fbf4e90c9d09be032765b2a4ae3ee9d1e57",
+      "nextHash": "930c6d69c024bfd8cbac31b8b4b544b71f04f9cafc096141f2d5dc8cdbed9cf4"
+    },
+    {
+      "id": "aidreamcapes_v2_blog_ugc_ads_ai_tool_for_agencies_home_and_living_campaigns",
+      "slug": "/blog/ugc-ads-ai-tool-for-agencies-home-and-living-campaigns",
+      "updatedAt": "2026-11-29T15:28:58.737Z",
+      "baseHash": "c77e5e9dfc9d2f2077cc9ce31337949d9008aee63a71304ccb924e8e8035a42d",
+      "nextHash": "c4f76a7795971d1655f7b64efe9989ed9a44cad884bec95ca2af373d3a46d440"
+    }
+  ],
+  "historicalStateActivated": false
+}

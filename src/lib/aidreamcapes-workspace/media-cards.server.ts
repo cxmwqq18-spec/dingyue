@@ -136,7 +136,16 @@ export function toDetailCard(value: RecordValue): MediaDetailCard | undefined {
   const rawWatchContent = record(video?.watchContent);
   const watchSummary = str(rawWatchContent?.summary);
   const watchBestFor = Array.isArray(rawWatchContent?.bestFor) ? rawWatchContent.bestFor.map((x) => str(x)).filter((x): x is string => Boolean(x)).slice(0, 5) : [];
+  const watchWhatToNotice = Array.isArray(rawWatchContent?.whatToNotice) ? rawWatchContent.whatToNotice.map((x) => str(x)).filter((x): x is string => Boolean(x)).slice(0, 6) : [];
   const watchSteps = Array.isArray(rawWatchContent?.steps) ? rawWatchContent.steps.map((x) => str(x)).filter((x): x is string => Boolean(x)).slice(0, 6) : [];
+  const watchFaq = Array.isArray(rawWatchContent?.faq)
+    ? rawWatchContent.faq.map((item) => {
+        const entry = record(item);
+        const question = str(entry?.question);
+        const answer = str(entry?.answer);
+        return question && answer ? { question, answer } : undefined;
+      }).filter((item): item is { question: string; answer: string } => Boolean(item)).slice(0, 5)
+    : [];
   const refImages = referenceImages(value.referenceImages ?? value.referenceImageUrls ?? value.referenceAssets);
   const refVideos = referenceVideos(value.referenceVideos ?? value.referenceVideoUrls);
   return {
@@ -167,10 +176,12 @@ export function toDetailCard(value: RecordValue): MediaDetailCard | undefined {
             ...(videoHeight ? { height: videoHeight } : {}),
             ...(videoPublishedAt ? { publishedAt: videoPublishedAt } : {}),
             ...(videoCanonicalMode ? { canonicalMode: videoCanonicalMode } : {}),
-            ...(watchSummary || watchBestFor.length || watchSteps.length ? { watchContent: {
+            ...(watchSummary || watchBestFor.length || watchWhatToNotice.length || watchSteps.length || watchFaq.length ? { watchContent: {
               ...(watchSummary ? { summary: watchSummary } : {}),
               ...(watchBestFor.length ? { bestFor: watchBestFor } : {}),
-              ...(watchSteps.length ? { steps: watchSteps } : {})
+              ...(watchWhatToNotice.length ? { whatToNotice: watchWhatToNotice } : {}),
+              ...(watchSteps.length ? { steps: watchSteps } : {}),
+              ...(watchFaq.length ? { faq: watchFaq } : {})
             } } : {})
           }
         }

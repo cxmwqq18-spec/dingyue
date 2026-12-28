@@ -182,6 +182,9 @@ export function AidreamcapesMediaWatchPage({
 #media-watch .v-watch-deep p{margin:0 0 10px;font-size:.96rem;line-height:1.65;color:var(--ink-2)}
 #media-watch .v-watch-deep ul,#media-watch .v-watch-deep ol{margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:.94rem;line-height:1.65}
 #media-watch .v-watch-deep h3{font-size:.9rem;margin:14px 0 6px}
+#media-watch .v-watch-deep dl{margin:0;display:grid;gap:12px}
+#media-watch .v-watch-deep dt{font-weight:700;font-size:.95rem}
+#media-watch .v-watch-deep dd{margin:3px 0 0;color:var(--ink-2);font-size:.93rem;line-height:1.6}
 #media-watch .v-watch-prompt{margin:18px 0 0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:0 16px}
 #media-watch .v-watch-prompt summary{cursor:pointer;padding:13px 0;font-weight:700;font-size:.92rem}
 #media-watch .v-watch-prompt pre{margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 ui-monospace,Menlo,monospace;color:var(--ink-2)}
@@ -227,12 +230,26 @@ export function AidreamcapesMediaWatchPage({
             width={card.video.width}
           />
         </figure>
-        {detail.watchContent?.summary || detail.watchContent?.bestFor?.length || detail.watchContent?.steps?.length ? (
+        {detail.watchContent?.summary || detail.watchContent?.bestFor?.length || detail.watchContent?.whatToNotice?.length || detail.watchContent?.steps?.length ? (
           <section className="v-watch-deep">
             <h2>What this example shows</h2>
             {detail.watchContent?.summary ? <p>{detail.watchContent.summary}</p> : null}
             {detail.watchContent?.bestFor?.length ? <><h3>Best for</h3><ul>{detail.watchContent.bestFor.map((item) => <li key={item}>{item}</li>)}</ul></> : null}
+            {detail.watchContent?.whatToNotice?.length ? <><h3>What to notice</h3><ul>{detail.watchContent.whatToNotice.map((item) => <li key={item}>{item}</li>)}</ul></> : null}
             {detail.watchContent?.steps?.length ? <><h3>How to recreate it</h3><ol>{detail.watchContent.steps.map((item) => <li key={item}>{item}</li>)}</ol></> : null}
+          </section>
+        ) : null}
+        {detail.watchContent?.faq?.length ? (
+          <section className="v-watch-deep">
+            <h2>Questions</h2>
+            <dl>
+              {detail.watchContent.faq.map((item) => (
+                <div key={item.question}>
+                  <dt>{item.question}</dt>
+                  <dd>{item.answer}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
         ) : null}
         {chapters.length ? (

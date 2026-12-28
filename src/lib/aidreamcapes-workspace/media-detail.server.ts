@@ -16,7 +16,8 @@ import {
   mediaDetailPath,
   mediaDetailWorkspaceEntry,
   type MediaDetailCard,
-  type MediaDetailKind
+  type MediaDetailKind,
+  type MediaWatchContent
 } from "./media-detail";
 import { cardsFromContent, listAidreamcapesInspirationEntries, templateDefinitionFrom, toDetailCard, type OwnerTemplate } from "./media-cards.server";
 import { mediaCardCanonicalSlug } from "./media-card-canonical";
@@ -195,7 +196,7 @@ export type MediaDetail = {
   /** Experimental watch-only canonical mode for the ten-video test. */
   canonicalMode?: "watch-only";
   /** Optional reviewed deep content for the watch page. */
-  watchContent?: { summary?: string; bestFor?: string[]; steps?: string[] };
+  watchContent?: MediaWatchContent;
   /** Canonical in-site path of the card itself. */
   canonicalPath: string;
   /** Workspace CTA target plus the inert entry transfer. */
