@@ -205,11 +205,52 @@ await assert.rejects(
 );
 assert.equal(captured.length, 3, "initial call + two bounded repair attempts");
 
-// 2) Independent semantic critic: a high-confidence semantic violation triggers
-// a targeted repair request that names the ruleId and candidate; a clean critic
-// pass on the repaired output completes the job.
+// 1b) Default production path is one generation pass with no separate semantic
+// critic call; optional suggestions remain in the same response.
 let platformCalls = [];
 let criticCalls = [];
+globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
+  platformCalls.push(input);
+  return {
+    text: JSON.stringify({
+      optimizedPrompt: validPrompt,
+      suggestions: [{ label: "Strengthen closing line", feedback: "Make the closing line shorter and more natural." }],
+    }),
+    providerId: "hook",
+    providerLabel: "Hook",
+  };
+};
+globalThis.__dingyuePromptCriticTestHook = async (input) => {
+  criticCalls.push(input);
+  return {
+    text: JSON.stringify({ violations: [{ ruleId: "semantic_physical_impossible", severity: "high", candidate: 1 }] }),
+    providerId: "critic",
+    providerLabel: "Critic",
+  };
+};
+delete process.env.WAN30_PROMPT_SEMANTIC_REVIEW;
+const onePassResult = await optimizeWan30VideoPrompt({
+  sourcePrompt: baseContext.sourcePrompt,
+  videoTypeId: "ugc_review",
+  durationSeconds: 15,
+  aspectRatio: "9:16",
+  resolution: "1080p",
+  referenceImages: [],
+  skill: fullSkill,
+});
+assert.equal(platformCalls.length, 1, "default path generates the prompt once");
+assert.equal(criticCalls.length, 0, "default path skips the independent semantic critic");
+assert.equal(onePassResult.optimizedPrompt, validPrompt.trim());
+assert.ok((onePassResult.suggestions?.length ?? 0) >= 1, "right-side follow-up suggestions still come from the same generation");
+assert.equal(onePassResult.suggestions?.[0]?.label, "Strengthen closing line");
+
+// 2) Optional independent semantic critic: when explicitly enabled, a
+// high-confidence semantic violation triggers a targeted repair request that
+// names the ruleId and candidate; a clean critic pass on the repaired output
+// completes the job.
+process.env.WAN30_PROMPT_SEMANTIC_REVIEW = "1";
+platformCalls = [];
+criticCalls = [];
 const criticPayloads = [];
 globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
   platformCalls.push(input);
@@ -368,4 +409,5 @@ assert.equal(persistentResult.optimizedPrompt, validPrompt.trim(), "deterministi
 
 delete globalThis.__dingyuePromptCriticTestHook;
 delete globalThis.__dingyuePlatformTextProviderTestHook;
+delete process.env.WAN30_PROMPT_SEMANTIC_REVIEW;
 console.log("smoke-prompt-skill-contract: all assertions passed");

@@ -852,13 +852,20 @@ async function runSemanticCritic(
   throw lastError instanceof Error ? lastError : new Error("wan30_prompt_optimization_critic_invalid");
 }
 
+/** Semantic review is opt-in. The default customer path is one fast generation
+ * with deterministic skill-contract checks + targeted repair only when those
+ * checks fail; the right-side suggestions handle optional follow-up refinement. */
+function semanticReviewEnabled(): boolean {
+  return process.env.WAN30_PROMPT_SEMANTIC_REVIEW === "1";
+}
+
 async function validateCandidateText(
   text: string,
   input: Wan30PromptOptimizationInput,
   criticKey: string,
 ): Promise<{ validated: ValidatedOptimizationPayload; semanticViolations: PromptSkillViolation[] }> {
   const validated = validateNormalizedPayload(parsePayload(text), input);
-  const semanticViolations = await runSemanticCritic(input, validated, criticKey);
+  const semanticViolations = semanticReviewEnabled() ? await runSemanticCritic(input, validated, criticKey) : [];
   return { validated, semanticViolations };
 }
 
