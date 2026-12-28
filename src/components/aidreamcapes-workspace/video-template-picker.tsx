@@ -171,7 +171,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
           </div>
         </div>
 
-        <p className={styles.syncNote}>Choosing a template also sets <b>Prompt style</b> to the matching style, so <b>Optimize prompt</b> rewrites your video in that format.</p>
+        <p className={styles.syncNote}>Choosing a template also sets <b>Prompt style</b> to the matching style, so <b>Prompt optimization</b> rewrites your video in that format.</p>
       </div>
 
       {detailTemplate ? (
@@ -211,7 +211,7 @@ export function VideoTemplatePicker({ open, siteId, selectedId, onClose, onSelec
                     <span>Ready prompt</span>
                     <p>{detailTemplate.prompt}</p>
                   </div>
-                  <p className={styles.detailNote}>Choosing this template also sets <b>Prompt style</b> to the matching style, so <b>Optimize prompt</b> rewrites your video in that format.</p>
+                  <p className={styles.detailNote}>Choosing this template also sets <b>Prompt style</b> to the matching style, so <b>Prompt optimization</b> rewrites your video in that format.</p>
                 </div>
               </div>
             </div>

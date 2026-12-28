@@ -918,9 +918,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
                 buttonClassName={styles.optimizerSkill}
               />
             </span>}
-            {onOptimizePrompt && <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the image prompt for the selected ad workflow" aria-label="Optimize prompt">
+            {onOptimizePrompt && <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Improve the image prompt for the selected ad type" aria-label="Prompt optimization">
               {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
-              <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
+              <span>{promptOptimizing ? "Optimizing…" : "Prompt optimization"}</span>
             </button>}
           </div>
         ) : <>
@@ -952,9 +952,9 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           {basePromptStyles.length > 0 && <button type="button" className={styles.optimizerGuideButton} disabled={disabled} onClick={() => setSkillGuideOpen(true)} aria-haspopup="dialog" aria-label="Open video style guide" title="Compare video styles, best uses and example prompts">
             <BookOpen size={14} aria-hidden="true" /><span>Style guide</span>
           </button>}
-          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Rewrite the prompt with the selected video style" aria-label="Optimize prompt">
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Improve the prompt for the selected video style" aria-label="Prompt optimization">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
-            <span>{promptOptimizing ? "Optimizing…" : "Optimize prompt"}</span>
+            <span>{promptOptimizing ? "Optimizing…" : "Prompt optimization"}</span>
           </button>
         </div>}
         {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
