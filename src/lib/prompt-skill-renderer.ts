@@ -446,7 +446,7 @@ function renderUnboxing(plan: PromptPlan, timed: TimedCut[]): string {
 
 function renderWebsite(plan: PromptPlan, context: RenderContext): string {
   const cut = plan.cuts[0];
-  const framing = cut?.framing ? stripEnding(cut.framing) : "MEDIUM";
+  const framing = cut?.framing ? sentence(stripEnding(cut.framing)) : "MEDIUM shot.";
   const action = cut ? sentence(cut.action) : "";
   const beats = cut ? microBeatSentence(cut) : "";
   const hands = cut ? handsSentence(cut, 0, plan.skillSlug) : "";
@@ -456,7 +456,7 @@ function renderWebsite(plan: PromptPlan, context: RenderContext): string {
   const negative = negativeTail(plan, "Avoid AI-tell phrases, generic praise, unconfirmed claims, invented UI or browser content, captions, subtitles, watermarks, and extra people.");
   return [
     `Subject: ${sentence(plan.subject ?? "One consistent adult host")}`,
-    `Framing: Vertical 9:16, ${lowerFirst(framing)} framing, the creator occupies about two-thirds of the frame with the head centered horizontally and vertically, eyeline into the lens, hands kept out of the bottom 15% caption safe-zone.`,
+    `Framing: ${framing} Vertical 9:16 frame; the creator occupies about two-thirds of the frame with the head centered horizontally and vertically, eyeline into the lens, hands kept out of the bottom 15% caption safe-zone.`,
     `Setting: ${sentence(plan.staticDescription)}`,
     `Action and delivery: ${[action, beats, hands, cut?.expression ? expressionSentence(cut) : "", delivery].filter(Boolean).join(" ")}`,
     `Spoken line (verbatim, English): "${plan.audio.script.replace(/"/g, "'")}"`,
@@ -476,7 +476,7 @@ function renderBrandFilm(plan: PromptPlan, timed: TimedCut[], context: RenderCon
         handsSentence(cut, index, plan.skillSlug),
         productStateSentence(cut),
         cut.expression ? expressionSentence(cut) : "",
-        `Camera: ${cut.framing}, ${povPhrase(cut.pov, plan.skillSlug)}; ${cameraSuffix(plan.cuts)}`
+        `Framing: ${cut.framing}, ${povPhrase(cut.pov, plan.skillSlug)}.`
       ].filter(Boolean).join(" ")
     ];
     return blockLines.join("\n");
@@ -484,7 +484,7 @@ function renderBrandFilm(plan: PromptPlan, timed: TimedCut[], context: RenderCon
   const audio = plan.audio.script.trim()
     ? `Audio: Dialogue: "${plan.audio.script.replace(/"/g, "'")}".${plan.audio.foley?.length || plan.audio.music ? ` ${optionalAudioDetails(plan)}` : ""}`
     : `Audio: Natural ambience only, no dialogue, no narration, no background music.${plan.audio.foley?.length ? ` ${optionalAudioDetails(plan)}` : ""}`;
-  const suffix = `Lighting: ${sentence(plan.light)} Setting: ${sentence(plan.staticDescription)} Maintain real physical weight, contact, momentum and continuity across blocks; keep light direction consistent; no impossible motion, floating objects, or teleporting. ${negativeTail(plan, "Avoid visual discontinuity, camera drift during locked shots, inconsistent light direction, and unconfirmed claims.")}`;
+  const suffix = `Camera: ${cameraSuffix(plan.cuts)} Lighting: ${sentence(plan.light)} Setting: ${sentence(plan.staticDescription)} Maintain real physical weight, contact, momentum and continuity across blocks; keep light direction consistent; no impossible motion, floating objects, or teleporting. ${negativeTail(plan, "Avoid visual discontinuity, camera drift during locked shots, inconsistent light direction, and unconfirmed claims.")}`;
   return [
     `Narrative Summary: ${sentence(plan.summary)}`,
     "",

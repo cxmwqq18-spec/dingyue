@@ -435,12 +435,21 @@ function validateNoRepeatedSections(prompt: string): void {
     /^\s*Static Description\s*:/gmi,
     /^\s*Audio\s*:/gmi
   ];
+  const logRepeated = (kind: string, value: string) => {
+    if (process.env.NODE_ENV === "production") console.warn(JSON.stringify({ event: "prompt_repeated_section", kind, value: value.slice(0, 220) }));
+  };
   for (const pattern of sectionPatterns) {
-    if ((prompt.match(pattern)?.length ?? 0) > 1) throw new Error("wan30_prompt_optimization_repeated_sections");
+    if ((prompt.match(pattern)?.length ?? 0) > 1) {
+      logRepeated("section", String(pattern));
+      throw new Error("wan30_prompt_optimization_repeated_sections");
+    }
   }
   const seenParagraphs = new Set<string>();
   for (const paragraph of prompt.split(/\n\s*\n/).map((part) => part.trim()).filter((part) => part.length >= 160)) {
-    if (seenParagraphs.has(paragraph)) throw new Error("wan30_prompt_optimization_repeated_sections");
+    if (seenParagraphs.has(paragraph)) {
+      logRepeated("paragraph", paragraph);
+      throw new Error("wan30_prompt_optimization_repeated_sections");
+    }
     seenParagraphs.add(paragraph);
   }
   // Repeated dialogue/selling points: the template repeats each spoken line
@@ -453,7 +462,10 @@ function validateNoRepeatedSections(prompt: string): void {
       const key = line.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
       if (key.length < 12) continue;
       const count = (normalized.get(key) ?? 0) + 1;
-      if (count > 1) throw new Error("wan30_prompt_optimization_repeated_sections");
+      if (count > 1) {
+        logRepeated("dialogue", line);
+        throw new Error("wan30_prompt_optimization_repeated_sections");
+      }
       normalized.set(key, count);
     }
   }
@@ -463,7 +475,10 @@ function validateNoRepeatedSections(prompt: string): void {
     .replace(/「[^」\n]{2,400}」/g, " ");
   const seenSentences = new Set<string>();
   for (const sentence of prose.split(/(?<=[.!?。！？])\s*|\n+/).map((part) => part.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim()).filter((part) => part.length >= 50)) {
-    if (seenSentences.has(sentence)) throw new Error("wan30_prompt_optimization_repeated_sections");
+    if (seenSentences.has(sentence)) {
+      logRepeated("sentence", sentence);
+      throw new Error("wan30_prompt_optimization_repeated_sections");
+    }
     seenSentences.add(sentence);
   }
 }
@@ -778,7 +793,7 @@ function structuredRepairMessages(
   ].filter(Boolean).slice(0, 24).join("\n");
   return [
     ...generationMessages(input, template),
-    { role: "assistant", content: previousText.slice(0, 6000) },
+    { role: "assistant", content: previousText.slice(0, 14000) },
     {
       role: "user",
       content: `The previous response was rejected (${reason}). Return corrected strict JSON only: {"plan":{...},"suggestions":[{"label":"...","feedback":"..."}]}. Do NOT return optimizedPrompt, variants, titles or summaries. Follow the planFormat and hardRules from the user payload and the complete selected skill in the system message. Fix these exact issues:\n${details || "- Return a complete valid plan for the selected skill."}\nKeep every unchanged creative beat, confirmed fact, quoted dialogue and @imgN reference intact; never add new product facts or claims.${input.feedback ? ` Apply this revision feedback to the selected previousPrompt: ${input.feedback}` : ""}`
@@ -1265,6 +1280,14 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
     }
   }
   if (bestDeterministic) return bestDeterministic;
+  if (structuredTemplate) {
+    console.warn(JSON.stringify({
+      event: "structured_prompt_validation_failed",
+      reason: lastReason,
+      issues: lastPlanIssues.slice(0, 12),
+      violations: (lastViolations ?? []).map((violation) => ({ ruleId: violation.ruleId, cut: violation.cut, message: violation.message, excerpt: violation.excerpt }))
+    }));
+  }
   throw new Error(lastReason);
 }
 
