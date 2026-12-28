@@ -167,7 +167,7 @@ function normalizeOptimizerHistoryBatches(batches: OptimizerBatch[]): OptimizerB
           prompt: fragment,
           raw: fragment,
           ...(splitTitle ? { title: splitTitle } : { title: undefined }),
-          label: splitTitle || variant.label || optimizerStageLabelForIndex(0)
+          label: splitTitle || variant.label || optimizerVersionLabel(0)
         }],
         ...(fragments.length > 1 && fragmentIndex < fragments.length - 1 ? { suggestions: undefined } : {})
       } satisfies OptimizerBatch;
