@@ -784,9 +784,13 @@ function structuredRepairMessages(
   issues: string[],
   violations?: PromptSkillViolation[]
 ): PlatformTextMessage[] {
+  const quantityIssue = issues.some((issue) => /unconfirmed product quantity\/measurement/i.test(issue));
   const details = [
     ...issues.map((issue, index) => `${index + 1}. ${issue}`),
     ...(violations?.length ? [formatSkillContractViolations(violations)] : []),
+    ...(quantityIssue
+      ? ["For any unconfirmed quantity/measurement, delete the number and unit from every plan field; use 'a tablet' or describe the action without a count/dose, and do not substitute another number."]
+      : []),
     ...(reason.includes("repeated_sections") && !issues.length
       ? ["Every Cut must use a distinct action, micro-beat and spoken line; remove repeated sentences across the prompt."]
       : [])

@@ -278,6 +278,32 @@ assert.ok(validatePromptSkillPlan({ ...productPlan, summary: "A four-cut showcas
   ...contexts["higgsfield-ugc-product-local"],
   sourcePrompt: "15秒 9:16 60 tablets supplement product showcase"
 }));
+assert.ok(validatePromptSkillPlan({
+  ...productPlan,
+  summary: "A four-cut showcase that demonstrates 2 tablets from a 60-tablet bottle.",
+  cuts: productPlan.cuts.map((cut, index) => index === 1 ? { ...cut, action: "Cropped hands lift the cap away, then place 2 tablets on the counter." } : cut)
+}, {
+  ...contexts["higgsfield-ugc-product-local"],
+  sourcePrompt: "15秒 9:16 每日2片，60片装保健品产品展示"
+}), "Chinese quantity/units in the source prompt authorize the matching English plan facts");
+assert.ok(validatePromptSkillPlan({
+  ...productPlan,
+  summary: "A four-cut showcase that demonstrates two pills from a 60-tablet bottle."
+}, {
+  ...contexts["higgsfield-ugc-product-local"],
+  sourcePrompt: "15秒 9:16 每日2粒，60片装保健品产品展示"
+}), "Chinese pill units normalize across tablet/pill/capsule synonyms");
+expectPlanError({
+  ...productPlan,
+  summary: "A four-cut showcase that demonstrates 3 tablets from a 60-tablet bottle."
+}, "higgsfield-ugc-product-local", "15秒 9:16 每日2片，60片装保健品产品展示", /unconfirmed product quantity/);
+assert.ok(validatePromptSkillPlan({
+  ...productPlan,
+  summary: "A four-cut showcase for a white bottle with a teal label and 2 tablets."
+}, {
+  ...contexts["higgsfield-ugc-product-local"],
+  sourcePrompt: "15秒 9:16 白色药瓶，蓝绿色标签，每日2片"
+}), "Chinese color words in the source prompt authorize matching English plan colors");
 expectPlanError({
   ...productPlan,
   summary: "A product showcase with a teal label."

@@ -85,7 +85,13 @@ const NUMBER_WORDS: Record<string, string> = {
 };
 const FACT_QUANTITY_PATTERN = /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s*(cm|mm|inches?|inch|ml|fl\.?\s*oz|oz|grams?|gram|mg|g|tablets?|pills?|capsules?|days?|weeks?|months?|percent|%)(?![A-Za-z])/gi;
 const PRODUCT_NOUN = "(?:label|lettering|print|wordmark|logo|packaging|tablet|pill|capsule)";
-const COLOR_WORD = "(?:red|blue|green|teal|yellow|pink|purple|orange|black|white|gold|silver|beige|brown|navy)";
+const COLOR_WORD = "(?:red|blue|green|teal|yellow|pink|purple|orange|black|white|gold|silver|beige|brown|navy|gray|grey)";
+const CHINESE_COLOR_WORDS: Array<[string, string]> = [
+  ["蓝绿色", "teal"], ["青绿色", "teal"], ["深蓝色", "navy"],
+  ["白色", "white"], ["黑色", "black"], ["蓝色", "blue"], ["绿色", "green"], ["红色", "red"], ["黄色", "yellow"],
+  ["粉色", "pink"], ["紫色", "purple"], ["橙色", "orange"], ["金色", "gold"], ["银色", "silver"],
+  ["米色", "beige"], ["棕色", "brown"], ["褐色", "brown"], ["灰色", "gray"], ["青色", "teal"]
+];
 const PLAN_COLOR_FACT_PATTERN = new RegExp(`\\b${COLOR_WORD}\\b(?:\\s+[a-z-]+){0,4}\\s+${PRODUCT_NOUN}\\b|\\b${PRODUCT_NOUN}\\b(?:\\s+[a-z-]+){0,4}\\s+${COLOR_WORD}\\b`, "gi");
 
 function cleanText(value: unknown, max: number): string {
@@ -261,14 +267,54 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
   };
 }
 
+const CHINESE_DIGITS: Record<string, number> = {
+  零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9
+};
+const CHINESE_FACT_UNITS: Array<[string, string]> = [
+  ["片剂", "tablet"], ["药片", "tablet"], ["胶囊", "tablet"], ["片", "tablet"], ["粒", "tablet"], ["颗", "tablet"],
+  ["个月", "month"], ["星期", "week"], ["礼拜", "week"], ["周", "week"], ["月", "month"],
+  ["天", "day"], ["日", "day"],
+  ["厘米", "cm"], ["毫米", "mm"], ["毫升", "ml"], ["毫克", "mg"], ["克", "g"], ["英寸", "inch"], ["百分之", "percent"]
+];
+
+function chineseNumberToArabic(value: string): string | undefined {
+  if (/^\d+(?:\.\d+)?$/.test(value)) return value;
+  if (!/^[零〇一二两三四五六七八九十]+$/.test(value)) return undefined;
+  if (value === "十") return "10";
+  const tenIndex = value.indexOf("十");
+  if (tenIndex >= 0) {
+    const tensRaw = value.slice(0, tenIndex);
+    const onesRaw = value.slice(tenIndex + 1);
+    const tens = tensRaw ? CHINESE_DIGITS[tensRaw] : 1;
+    const ones = onesRaw ? CHINESE_DIGITS[onesRaw] : 0;
+    if (tens === undefined || ones === undefined) return undefined;
+    return String(tens * 10 + ones);
+  }
+  const digits = Array.from(value, (char) => CHINESE_DIGITS[char]);
+  if (digits.some((digit) => digit === undefined)) return undefined;
+  return digits.join("");
+}
+
+function normalizeChineseFactTokens(text: string): string {
+  const unitsPattern = CHINESE_FACT_UNITS.map(([unit]) => unit).join("|");
+  const pattern = new RegExp(`(\\d+(?:\\.\\d+)?|[零〇一二两三四五六七八九十]+)\\s*(${unitsPattern})`, "g");
+  return text.replace(pattern, (match, rawNumber: string, rawUnit: string) => {
+    const number = chineseNumberToArabic(rawNumber);
+    if (number === undefined) return match;
+    const unit = CHINESE_FACT_UNITS.find(([zh]) => zh === rawUnit)?.[1];
+    return unit ? `${number} ${unit}` : match;
+  });
+}
+
 function normalizeFactTokens(text: string): string {
-  return text
+  return normalizeChineseFactTokens(text)
+    .replace(new RegExp(CHINESE_COLOR_WORDS.map(([zh]) => zh).join("|"), "g"), (word) => CHINESE_COLOR_WORDS.find(([zh]) => zh === word)?.[1] ?? word)
     .toLowerCase()
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b/g, (word) => NUMBER_WORDS[word] ?? word)
     .replace(/\b(tablets?|pills?|capsules?|days?|weeks?|months?|inches?|inch|grams?|gram)\b/g, (word) => {
-      if (word.startsWith("tablet")) return "tablet";
-      if (word.startsWith("pill")) return "pill";
-      if (word.startsWith("capsule")) return "capsule";
+      // Count/dose units are synonyms here: a source "2 pills" or "两片"
+      // authorizes a plan's "2 tablets", and vice versa.
+      if (word.startsWith("tablet") || word.startsWith("pill") || word.startsWith("capsule")) return "tablet";
       if (word.startsWith("day")) return "day";
       if (word.startsWith("week")) return "week";
       if (word.startsWith("month")) return "month";
@@ -277,6 +323,12 @@ function normalizeFactTokens(text: string): string {
       return word;
     })
     .replace(/fl\.?\s*oz/g, "floz");
+}
+
+function canonicalFactQuantity(match: RegExpMatchArray): string {
+  const amount = String(Number(match[1]));
+  const unit = normalizeFactTokens(match[2]);
+  return `${amount} ${unit}`;
 }
 
 function validatePlanFactLanguage(plan: PromptPlan, context: PromptPlanValidationContext, issues: string[]): void {
@@ -288,6 +340,7 @@ function validatePlanFactLanguage(plan: PromptPlan, context: PromptPlanValidatio
     ...(context.productBrief?.variants ?? []),
     context.productBrief?.price ? `${context.productBrief.price.amount} ${context.productBrief.price.currency ?? ""}` : ""
   ].join("\n"));
+  const allowedQuantities = new Set(Array.from(allowed.matchAll(FACT_QUANTITY_PATTERN), (match) => canonicalFactQuantity(match)));
   const planText = [
     plan.summary,
     plan.staticDescription,
@@ -305,9 +358,8 @@ function validatePlanFactLanguage(plan: PromptPlan, context: PromptPlanValidatio
   const normalizedPlanText = normalizeFactTokens(planText);
   for (const match of normalizedPlanText.matchAll(FACT_QUANTITY_PATTERN)) {
     const token = match[0].replace(/\s+/g, " ").trim().toLowerCase();
-    const unit = normalizeFactTokens(match[2]);
-    const canonical = `${match[1]} ${unit}`;
-    if (allowed.includes(canonical)) continue;
+    const canonical = canonicalFactQuantity(match);
+    if (allowedQuantities.has(canonical)) continue;
     issues.push(`unconfirmed product quantity/measurement "${token}"; only use facts from sourcePrompt or productBrief (omit unknown facts)`);
   }
   const allowedColors = new Set(Array.from(allowed.matchAll(new RegExp(`\\b${COLOR_WORD}\\b`, "gi")), (match) => match[0].toLowerCase()));
