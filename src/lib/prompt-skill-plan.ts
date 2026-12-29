@@ -379,6 +379,24 @@ function normalizeComparison(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, " ").trim();
 }
 
+function validatePlanQuotedProse(plan: PromptPlan, issues: string[]): void {
+  const quoted = /["“”][^"“”\n]{2,400}["“”]/;
+  const check = (label: string, value: string | undefined) => {
+    if (value && quoted.test(value)) issues.push(`${label} must not contain quoted dialogue or quoted strings; put spoken dialogue only in spokenLine and keep visual fields unquoted`);
+  };
+  check("plan.summary", plan.summary);
+  check("plan.staticDescription", plan.staticDescription);
+  for (const [index, cut] of plan.cuts.entries()) {
+    check(`plan.cuts[${index}].action`, cut.action);
+    for (const [beatIndex, beat] of cut.microBeats.entries()) check(`plan.cuts[${index}].microBeats[${beatIndex}]`, beat);
+    check(`plan.cuts[${index}].hands.left`, cut.hands?.left);
+    check(`plan.cuts[${index}].hands.right`, cut.hands?.right);
+    check(`plan.cuts[${index}].productState`, cut.productState);
+    check(`plan.cuts[${index}].expression`, cut.expression);
+    for (const [propIndex, prop] of (cut.props ?? []).entries()) check(`plan.cuts[${index}].props[${propIndex}]`, prop);
+  }
+}
+
 function validatePlanRepetition(plan: PromptPlan, issues: string[]): void {
   const seenActions = new Map<string, number>();
   const seenLines = new Map<string, number>();
@@ -620,6 +638,7 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
 
   validateSkillSpecificPlan(plan, context, issues);
   validatePlanRepetition(plan, issues);
+  validatePlanQuotedProse(plan, issues);
   validatePlanReferences(plan, context, issues);
   validatePlanFactLanguage(plan, context, issues);
   const dialogueText = (
