@@ -216,16 +216,23 @@ assert.equal(
   "negated claims in the negative tail are not false positives",
 );
 
-// Integration: first response is the failing Phenylmine prompt; validator emits
-// structured violations and the repair request receives them; second response
-// is the repaired prompt and succeeds.
-const captured = [];
-const responses = [phenylminePrompt, validPrompt];
+// Integration: single structured skill call returns the model-authored prompt
+// directly. Code parses and checks hard reference constraints only; it never
+// rewrites prompt text and never performs a repair/critic model call.
+let captured = [];
 globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
   captured.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: responses.shift() }), providerId: "hook", providerLabel: "Hook" };
+  return {
+    text: JSON.stringify({
+      referenceRoles: {},
+      optimizedPrompt: [` ${validPrompt} `].join(""),
+      suggestions: [{ label: "Strengthen closing line", feedback: "Make the closing line shorter and more natural." }]
+    }),
+    providerId: "hook",
+    providerLabel: "Hook"
+  };
 };
-const repairedResult = await optimizeWan30VideoPrompt({
+const singleCallResult = await optimizeWan30VideoPrompt({
   sourcePrompt: baseContext.sourcePrompt,
   videoTypeId: "ugc_review",
   durationSeconds: 15,
@@ -234,19 +241,21 @@ const repairedResult = await optimizeWan30VideoPrompt({
   referenceImages: [],
   skill: fullSkill,
 });
-assert.equal(repairedResult.optimizedPrompt, validPrompt.trim());
-assert.equal(captured.length, 2, "one contract repair call follows the failing first response");
-const repairMessage = captured[1].messages.at(-1).content;
-for (const ruleId of ["pov_hand_count_violation", "pov_self_reference_violation", "cap_lid_rule_violation", "action_overload", "prop_continuity_gap", "unverified_claim"]) {
-  assert.ok(repairMessage.includes(`[${ruleId}]`), `repair request must include ${ruleId}`);
-}
-assert.match(repairedResult.optimizerVersion, /\+full-[a-f0-9]{12}$/);
+assert.equal(captured.length, 1, "structured skill optimization must call the model exactly once");
+assert.equal(singleCallResult.optimizedPrompt, validPrompt.trim(), "model prompt must be returned unchanged");
+assert.ok(singleCallResult.suggestions && singleCallResult.suggestions.length >= 1);
+assert.ok(captured[0].messages[0].content.includes("Single-call final prompt output rules"));
+assert.ok(captured[0].messages[0].content.includes("Authoritative final output contract"));
 
-// If repair still fails after two attempts, the job rejects rather than returning the bad prompt.
-captured.length = 0;
+// Invalid final output rejects without a repair call.
+captured = [];
 globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
   captured.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: phenylminePrompt }), providerId: "hook", providerLabel: "Hook" };
+  return {
+    text: JSON.stringify({ optimizedPrompt: "Style & Mood: @act1 appears in this invalid output." }),
+    providerId: "hook",
+    providerLabel: "Hook"
+  };
 };
 await assert.rejects(
   () => optimizeWan30VideoPrompt({
@@ -258,211 +267,9 @@ await assert.rejects(
     referenceImages: [],
     skill: fullSkill,
   }),
-  /skill_contract/u,
+  /legacy_reference_token/u
 );
-assert.equal(captured.length, 3, "initial call + two bounded repair attempts");
-
-// 1b) Default production path is one generation pass with no separate semantic
-// critic call; optional suggestions remain in the same response.
-let platformCalls = [];
-let criticCalls = [];
-globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
-  platformCalls.push(input);
-  return {
-    text: JSON.stringify({
-      optimizedPrompt: validPrompt,
-      suggestions: [{ label: "Strengthen closing line", feedback: "Make the closing line shorter and more natural." }],
-    }),
-    providerId: "hook",
-    providerLabel: "Hook",
-  };
-};
-globalThis.__dingyuePromptCriticTestHook = async (input) => {
-  criticCalls.push(input);
-  return {
-    text: JSON.stringify({ violations: [{ ruleId: "semantic_physical_impossible", severity: "high", candidate: 1 }] }),
-    providerId: "critic",
-    providerLabel: "Critic",
-  };
-};
-delete process.env.WAN30_PROMPT_SEMANTIC_REVIEW;
-const onePassResult = await optimizeWan30VideoPrompt({
-  sourcePrompt: baseContext.sourcePrompt,
-  videoTypeId: "ugc_review",
-  durationSeconds: 15,
-  aspectRatio: "9:16",
-  resolution: "1080p",
-  referenceImages: [],
-  skill: fullSkill,
-});
-assert.equal(platformCalls.length, 1, "default path generates the prompt once");
-assert.equal(criticCalls.length, 0, "default path skips the independent semantic critic");
-assert.equal(onePassResult.optimizedPrompt, validPrompt.trim());
-assert.ok((onePassResult.suggestions?.length ?? 0) >= 1, "right-side follow-up suggestions still come from the same generation");
-assert.equal(onePassResult.suggestions?.[0]?.label, "Strengthen closing line");
-
-// 2) Optional independent semantic critic: when explicitly enabled, a
-// high-confidence semantic violation triggers a targeted repair request that
-// names the ruleId and candidate; a clean critic pass on the repaired output
-// completes the job.
-process.env.WAN30_PROMPT_SEMANTIC_REVIEW = "1";
-platformCalls = [];
-criticCalls = [];
-const criticPayloads = [];
-globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
-  platformCalls.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
-};
-globalThis.__dingyuePromptCriticTestHook = async (input) => {
-  criticCalls.push(input);
-  criticPayloads.push(JSON.parse(input.messages[1].content));
-  return {
-    text: JSON.stringify(criticCalls.length === 1
-      ? {
-          violations: [{
-            ruleId: "semantic_prop_continuity",
-            severity: "high",
-            candidate: 1,
-            cut: 4,
-            evidence: "hand sets the open bottle down",
-            message: "The cap state and the hand action do not match the preceding cut.",
-            fix: "Keep the same hand and cap state described in Cut 3.",
-          }],
-        }
-      : { violations: [] }),
-    providerId: "critic",
-    providerLabel: "Critic",
-  };
-};
-const semanticRepairedResult = await optimizeWan30VideoPrompt({
-  sourcePrompt: baseContext.sourcePrompt,
-  videoTypeId: "ugc_review",
-  durationSeconds: 15,
-  aspectRatio: "9:16",
-  resolution: "1080p",
-  referenceImages: [],
-  skill: fullSkill,
-});
-assert.equal(platformCalls.length, 2, "semantic critic failure triggers one repair generation");
-assert.equal(criticCalls.length, 2, "repaired output is audited again before returning");
-assert.equal(criticCalls[0].temperature, 0.1);
-const semanticRepairRequest = platformCalls[1].messages.at(-1).content;
-assert.ok(semanticRepairRequest.includes("[semantic_prop_continuity]"), "semantic ruleId reaches repair prompt");
-assert.ok(semanticRepairRequest.includes("Candidate 1"), "candidate number reaches repair prompt");
-assert.ok(semanticRepairRequest.includes("Cut 4"), "cut number reaches repair prompt");
-assert.ok(criticPayloads[0].rubric.some((item) => item.startsWith("semantic_pov_hand_conflict")));
-assert.ok(criticPayloads[0].rubric.some((item) => item.startsWith("semantic_cap_lid_conflict")));
-assert.equal(criticPayloads[0].candidates.length, 1);
-assert.ok(criticPayloads[0].candidates[0].optimizedPrompt.includes("Cut 4 (11-15s)"));
-assert.equal(semanticRepairedResult.optimizedPrompt, validPrompt.trim());
-
-// 3) A malformed critic response is retried once and a clean second response
-// passes without triggering a prompt repair.
-platformCalls = [];
-criticCalls = [];
-let malformedAttempt = 0;
-globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
-  platformCalls.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
-};
-globalThis.__dingyuePromptCriticTestHook = async (input) => {
-  criticCalls.push(input);
-  return {
-    text: malformedAttempt++ === 0 ? "not-json" : JSON.stringify({ violations: [] }),
-    providerId: "critic",
-    providerLabel: "Critic",
-  };
-};
-const criticRetryResult = await optimizeWan30VideoPrompt({
-  sourcePrompt: baseContext.sourcePrompt,
-  videoTypeId: "ugc_review",
-  durationSeconds: 15,
-  aspectRatio: "9:16",
-  resolution: "1080p",
-  referenceImages: [],
-  skill: fullSkill,
-});
-assert.equal(platformCalls.length, 1, "malformed critic JSON does not regenerate the prompt");
-assert.equal(criticCalls.length, 2, "malformed critic JSON is retried once");
-assert.equal(criticRetryResult.optimizedPrompt, validPrompt.trim());
-
-// 4) Advisory scale/template observations are non-blocking; only hard
-// contradiction categories trigger repair/failure.
-platformCalls = [];
-criticCalls = [];
-globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
-  platformCalls.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
-};
-globalThis.__dingyuePromptCriticTestHook = async (input) => {
-  criticCalls.push(input);
-  return {
-    text: JSON.stringify({
-      violations: [{
-        ruleId: "semantic_framing_scale_conflict",
-        severity: "high",
-        candidate: 1,
-        cut: 3,
-        evidence: "MACRO ...",
-        message: "Advisory framing-tension observation.",
-        fix: "Advisory only.",
-      }],
-    }),
-    providerId: "critic",
-    providerLabel: "Critic",
-  };
-};
-const advisoryResult = await optimizeWan30VideoPrompt({
-  sourcePrompt: baseContext.sourcePrompt,
-  videoTypeId: "ugc_review",
-  durationSeconds: 15,
-  aspectRatio: "9:16",
-  resolution: "1080p",
-  referenceImages: [],
-  skill: fullSkill,
-});
-assert.equal(platformCalls.length, 1, "advisory semantic observation must not trigger repair");
-assert.equal(criticCalls.length, 1);
-assert.equal(advisoryResult.optimizedPrompt, validPrompt.trim());
-
-// 5) Persistent semantic observation after one guided repair returns the
-// deterministic-valid repaired prompt instead of looping to a 6-minute failure.
-platformCalls = [];
-criticCalls = [];
-globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
-  platformCalls.push(input);
-  return { text: JSON.stringify({ optimizedPrompt: validPrompt }), providerId: "hook", providerLabel: "Hook" };
-};
-globalThis.__dingyuePromptCriticTestHook = async (input) => {
-  criticCalls.push(input);
-  return {
-    text: JSON.stringify({
-      violations: [{
-        ruleId: "semantic_prop_continuity",
-        severity: "high",
-        candidate: 1,
-        cut: 4,
-        evidence: "advisory persistence",
-        message: "Persistent semantic observation.",
-        fix: "Keep prop state continuous.",
-      }],
-    }),
-    providerId: "critic",
-    providerLabel: "Critic",
-  };
-};
-const persistentResult = await optimizeWan30VideoPrompt({
-  sourcePrompt: baseContext.sourcePrompt,
-  videoTypeId: "ugc_review",
-  durationSeconds: 15,
-  aspectRatio: "9:16",
-  resolution: "1080p",
-  referenceImages: [],
-  skill: fullSkill,
-});
-assert.equal(platformCalls.length, 2, "one semantic-guided repair is allowed");
-assert.equal(criticCalls.length, 2, "semantic review is not allowed to loop indefinitely");
-assert.equal(persistentResult.optimizedPrompt, validPrompt.trim(), "deterministic-valid repaired prompt is returned after one semantic repair");
+assert.equal(captured.length, 1, "invalid structured output must not trigger a second model call");
 
 delete globalThis.__dingyuePromptCriticTestHook;
 delete globalThis.__dingyuePlatformTextProviderTestHook;

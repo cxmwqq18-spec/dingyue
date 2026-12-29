@@ -55,7 +55,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(skillsRoot, "manifest.json
 const activePackManifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "docs/skills/packs/manifest.json"), "utf8"));
 const activeSlugs = new Set(activePackManifest.skills.map((entry) => entry.slug));
 
-assert.equal(PROMPT_SKILL_FILES_VERSION, "full-skills-2026-12-28-v1");
+assert.equal(PROMPT_SKILL_FILES_VERSION, "full-skills-2026-12-29-v1");
 assert.ok(PROMPT_SKILL_FULL_MAX_CHARS >= 250_000);
 assert.equal(manifest.skillCount, 17, "17 complete local skill directories are bundled");
 assert.equal(manifest.activeSkillCount, 10, "10 of them are active workspace skills");
@@ -77,11 +77,21 @@ const product = await loadFullPromptSkillFile("higgsfield-ugc-product-local");
 assert.ok(product, "full product skill must load");
 assert.ok(product.content.includes("Full skill file: skills/higgsfield-ugc-product-local/SKILL.md"));
 assert.ok(product.content.includes("Full skill reference: skills/higgsfield-ugc-product-local/references/craft.md"));
+assert.ok(product.content.includes("Authoritative final output contract (overrides conflicting guidance above): skills/higgsfield-ugc-product-local/references/output-contract.md"));
+assert.ok(product.content.toLowerCase().includes("authoritative final-output contract"), "runtime skill bundle must carry the authoritative final output contract");
+assert.ok(product.content.includes("Reference and quality rules"), "runtime output contract must include reference/quality rules");
 assert.ok(product.content.includes("FIRST-PERSON-POV = ONE visible hand"), "full craft hand-count law must reach the optimizer");
 assert.ok(product.content.includes("Cap / lid rules"), "full craft cap/lid rules must reach the optimizer");
 assert.ok(product.content.includes("Single action per Cut"), "full craft action budget must reach the optimizer");
 assert.ok(product.content.includes("MIXED: starts STATIC locked-off"), "full craft POV cadence must reach the optimizer");
 assert.equal(product.hasCraftReference, true);
+assert.equal(product.hasOutputContract, true);
+assert.ok(product.outputContractChars > 1000);
+for (const slug of ["higgsfield-brand-film-local","higgsfield-ugc-product-local","higgsfield-ugc-review-local","higgsfield-ugc-try-on-local","higgsfield-ugc-tutorial-local","higgsfield-ugc-unboxing-local","higgsfield-ugc-website-local"]) {
+  const loaded = await loadFullPromptSkillFile(slug);
+  assert.ok(loaded?.hasOutputContract, `${slug} must bundle its authoritative final output contract`);
+  assert.ok(loaded.content.toLowerCase().includes("authoritative final-output contract") || loaded.content.includes("Authoritative final-output contract"), `${slug} contract marker missing`);
+}
 assert.ok(product.content.length > 120_000, "product skill is the complete file, not the compressed pack");
 assert.equal(await loadFullPromptSkillFile("higgsfield-ugc-product-local"), product, "loader caches by slug");
 

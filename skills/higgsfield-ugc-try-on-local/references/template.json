@@ -1,6 +1,5 @@
 {
   "skillSlug": "higgsfield-ugc-try-on-local",
-  "renderer": "try-on",
   "cutCount": 8,
   "timeline": "preflight",
   "cameraPovs": [

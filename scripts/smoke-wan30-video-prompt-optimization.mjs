@@ -25,6 +25,7 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
+const { loadFullPromptSkillFile } = jiti("../src/lib/prompt-skill-files.ts");
 const { parsePromptVersions } = jiti("../src/lib/prompt-version-parser.ts");
 const { WAN30_PROMPT_SKILL_MD, WAN30_OPTIMIZER_SYSTEM_PREFIX } = jiti("../src/lib/wan30-prompt-skill.ts");
 const { WAN30_VIDEO_TYPES } = jiti("../src/lib/wan30-video-prompt-types.ts");
@@ -313,20 +314,23 @@ assert.ok(!unifiedResult.optimizedPrompt.includes("@act"), "output must never co
 assert.match(captured[0].messages[0].content, /Actor\/presenter portraits and product photos share this single sequence/);
 assert.match(captured[0].messages[0].content, /never output @actN/);
 
-// 9) Product Review Video: short briefs must expand into a story arc with
-// embedded per-cut dialogue, enough spoken substance, and no label recitation.
-const reviewSkillMd = fs.readFileSync("docs/skills/packs/higgsfield-ugc-review-local.md", "utf8");
+// 9) Product Review Video: structured skill uses ONE model call and returns
+// the model-authored final prompt directly (no plan renderer, no repair call).
+const reviewSkillFile = await loadFullPromptSkillFile("higgsfield-ugc-review-local");
+assert.ok(reviewSkillFile);
 const reviewSkill = {
   slug: "higgsfield-ugc-review-local",
   title: "Product Review Video",
-  version: "hf-native-2026-12-28-v5",
-  skillMd: reviewSkillMd
+  version: `test+full-${reviewSkillFile.sha256.slice(0, 12)}`,
+  skillMd: reviewSkillFile.content
 };
 const reviewInput = {
   ...baseInput,
   sourcePrompt: "Phenylmine supplement product review, 30 seconds, use these photos.",
   durationSeconds: 30,
   resolution: "720p",
+  referenceImages: [PNG_DATA_URI, PNG_DATA_URI],
+  referenceRoles: ["actor", "product"],
   skill: reviewSkill,
   productBrief: {
     title: "Phenylmine Weight Management Supplement",
@@ -346,54 +350,39 @@ const reviewPrompt = [
   'Cut 7 (22-26s) — Medium-wide promenade POV: She relaxes her shoulders and looks into the lens. She says: "So if you are comparing daily options, read the label and see whether it fits your routine." Hard cut to.',
   'Cut 8 (26-30s) — Clean close-up ending: She holds the bottle square to camera and gives a small nod. She says: "Phenylmine is on Amazon.com if you want to check the listing."',
   "Static Description: Sunny waterfront promenade with a bench, clear water, green trees and warm natural daylight from camera-left.",
+  'Reference roles: @img1 = actor; @img2 = product-hero.',
   'Audio: The same creator speaks to camera with natural outdoor ambience; Cut 4 is a silent detail beat. Lines by cut: Cut 1: "Mornings can feel nonstop when you are trying to balance everything at once." Cut 2: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Cut 3: "The label shows a white bottle with 60 speckled tablets and a clear front panel." Cut 5: "Here is the part I would check first: the label calls it an appetite, energy and focus activator." Cut 6: "It also describes a complete daily formula for men and women." Cut 7: "So if you are comparing daily options, read the label and see whether it fits your routine." Cut 8: "Phenylmine is on Amazon.com if you want to check the listing."',
   "Facial features clear and undistorted; consistent clothing and product appearance. Shot on iPhone with natural light. Avoid medical or weight-loss outcome claims, fake personal results, invented prices or discounts, label distortion, extra people, on-screen text and background music."
 ].join("\n");
 captured.length = 0;
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt }));
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
+  referenceRoles: { "@img1": "actor", "@img2": "product-hero" },
+  optimizedPrompt: reviewPrompt,
+  suggestions: [{ label: "Shorten silent beat", feedback: "Reduce the silent macro beat without changing the product facts." }]
+}));
 const reviewResult = await optimizeWan30VideoPrompt(reviewInput);
 assert.ok(reviewResult.optimizedPrompt.includes("She says:"));
+assert.equal(reviewResult.optimizedPrompt, reviewPrompt.trim(), "model-authored review prompt must be returned unchanged");
+assert.equal(captured.length, 1, "review structured skill must call the model exactly once");
+assert.ok(captured[0].messages[0].content.includes("Single-call final prompt output rules"), "system must carry single-call final output rules");
+assert.ok(captured[0].messages[0].content.includes("Authoritative final-output contract"), "system must carry the authoritative output contract");
 assert.ok(captured[0].messages[0].content.includes("Narrative quality & creative expansion rules"), "system must instruct story expansion for short briefs");
 assert.ok(captured[0].messages[0].content.includes("short sourcePrompt"), "system must state that short briefs still need full ad structure");
 const reviewPayload = JSON.parse(captured[0].messages[1].content[0].text);
 assert.equal(reviewPayload.narrativeQuality, undefined, "narrative rules must not be duplicated in the user payload");
+assert.equal(reviewPayload.outputContract.includes("authoritative final output contract"), true);
 assert.ok(captured[0].messages[0].content.includes("Do not repeat the same fact, label sentence or selling point"), "system must carry the anti-repetition rule");
 assert.equal((captured[0].messages[0].content.match(/Narrative quality & creative expansion rules/g) ?? []).length, 1, "narrative quality section must be unique");
 
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
-  optimizedPrompt: reviewPrompt
-    .replaceAll(/ She says: "[^"]+"/g, " She speaks the line.")
-    .replace(/Lines by cut:[\s\S]*?(?=\n\nFacial features)/, "Lines by cut: seven short spoken lines.")
-}));
+// Missing structured reference roles rejects without a repair call.
+captured.length = 0;
+(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt }));
 await assert.rejects(
   () => optimizeWan30VideoPrompt(reviewInput),
-  /inline_dialogue_missing|dialogue_too_thin/u,
-  "review prompts without inline per-cut dialogue must be rejected"
+  /reference_roles_required/u,
+  "missing referenceRoles must be rejected"
 );
-
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
-  optimizedPrompt: reviewPrompt.replaceAll(/She says: "[^"]+"/g, (match, offset, whole) => {
-    return 'She says: "The label describes this product as a daily supplement with sixty tablets for men and women."';
-  })
-}));
-await assert.rejects(
-  () => optimizeWan30VideoPrompt(reviewInput),
-  /label_recitation|unverified_claim/u,
-  "a review script made mostly of label-reading sentences must be rejected"
-);
-
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({
-  optimizedPrompt: reviewPrompt.replace(
-    'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "If your daily routine keeps slipping, meet Phenylmine from Performacal." Hard cut to.',
-    'Cut 2 (4-8s) — Static bench POV: She leans in and frames the bottle label. She says: "Mornings can feel nonstop when you are trying to balance everything at once." Hard cut to.'
-  )
-}));
-await assert.rejects(
-  () => optimizeWan30VideoPrompt(reviewInput),
-  /repeated_sections/u,
-  "the same spoken line repeated across two cuts must be rejected"
-);
-
+assert.equal(captured.length, 1, "invalid structured output must not trigger a second model call");
 
 // 10) Dynamic suggestions are accepted, validated, capped, and dropped when invalid.
 captured.length = 0;
@@ -413,12 +402,6 @@ assert.equal(suggestionResult.suggestions?.[0].label, "Stronger opening hook");
 assert.ok(suggestionResult.suggestions?.[1].feedback.includes("Reduce the silent macro beat"));
 assert.equal(suggestionResult.suggestions?.[2].label, "Strengthen closing line");
 assert.match(captured[0].messages[0].content, /"suggestions":\[\{"label":/);
-
-// 11) Repeated sections and overlong silent beats are rejected.
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt + "\n\nStatic Description: " + reviewPrompt.split("Static Description:")[1] }));
-await assert.rejects(() => optimizeWan30VideoPrompt(reviewInput), /repeated_sections/u);
-(globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({ optimizedPrompt: reviewPrompt.replace("Cut 4 (12-14s)", "Cut 4 (12-16s)") }));
-await assert.rejects(() => optimizeWan30VideoPrompt(reviewInput), /pacing_silent_too_long/u);
 
 // 12) A revision may reuse a fact that already survived validation in previousPrompt.
 (globalThis).__dingyuePlatformTextProviderTestHook = hookRespond(() => ({

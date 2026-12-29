@@ -12,26 +12,27 @@ import path from "node:path";
  * the deployment package. Runtime resolves the active slug to the full files
  * instead of the lossy `docs/skills/packs` summary.
  */
-export const PROMPT_SKILL_FILES_VERSION = "full-skills-2026-12-28-v1";
+export const PROMPT_SKILL_FILES_VERSION = "full-skills-2026-12-29-v1";
 export const PROMPT_SKILL_FULL_MAX_CHARS = 260_000;
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
 export type LoadedPromptSkillFile = {
   slug: string;
-  /** Complete SKILL.md plus references/craft.md, wrapped with source markers. */
+  /** Complete SKILL.md plus references/craft.md and output-contract.md, wrapped with source markers. */
   content: string;
   /** SHA-256 of content, used to version the runtime skill identity. */
   sha256: string;
   skillChars: number;
   craftChars: number;
+  outputContractChars: number;
   hasCraftReference: boolean;
+  hasOutputContract: boolean;
 };
 
-/** Machine-readable projection of a style skill's native output template. */
+/** Machine-readable constraints used for validation; never used to render prompt text. */
 export type PromptSkillTemplate = {
   skillSlug: string;
-  renderer: "product" | "review" | "try-on" | "tutorial" | "unboxing" | "website" | "brand-film";
   cutCount: number | null;
   minCuts?: number;
   maxCuts?: number;
@@ -79,10 +80,12 @@ export async function loadFullPromptSkillFile(slug: string): Promise<LoadedPromp
 
   const skillPath = path.join(skillDir, "SKILL.md");
   const craftPath = path.join(skillDir, "references", "craft.md");
+  const outputContractPath = path.join(skillDir, "references", "output-contract.md");
   const skillMd = await readOptionalText(skillPath);
   if (skillMd === null) return null;
 
   const craftMd = await readOptionalText(craftPath);
+  const outputContractMd = await readOptionalText(outputContractPath);
   const parts = [
     `===== Full skill file: skills/${slug}/SKILL.md =====`,
     skillMd.trim(),
@@ -91,6 +94,12 @@ export async function loadFullPromptSkillFile(slug: string): Promise<LoadedPromp
     parts.push(
       `===== Full skill reference: skills/${slug}/references/craft.md =====`,
       craftMd.trim(),
+    );
+  }
+  if (outputContractMd !== null) {
+    parts.push(
+      `===== Authoritative final output contract (overrides conflicting guidance above): skills/${slug}/references/output-contract.md =====`,
+      outputContractMd.trim(),
     );
   }
   const content = parts.join("\n\n");
@@ -104,16 +113,18 @@ export async function loadFullPromptSkillFile(slug: string): Promise<LoadedPromp
     sha256: crypto.createHash("sha256").update(content).digest("hex"),
     skillChars: skillMd.length,
     craftChars: craftMd?.length ?? 0,
+    outputContractChars: outputContractMd?.length ?? 0,
     hasCraftReference: craftMd !== null,
+    hasOutputContract: outputContractMd !== null,
   };
   cache.set(slug, loaded);
   return loaded;
 }
 
 /**
- * Load `references/template.json` for a skill. The full SKILL.md/craft.md stay
- * the creative source of truth; this file only describes the machine-readable
- * output shape and renderer used by the deterministic prompt builder.
+ * Load `references/template.json` for a skill. This file only declares
+ * machine-readable constraints used by validation; final prompt text is
+ * authored by the model from the authoritative skill package.
  */
 export async function loadPromptSkillTemplateFile(slug: string): Promise<PromptSkillTemplate | null> {
   if (!SLUG_PATTERN.test(slug)) return null;
@@ -126,7 +137,7 @@ export async function loadPromptSkillTemplateFile(slug: string): Promise<PromptS
   if (raw === null) return null;
   const parsed = JSON.parse(raw) as PromptSkillTemplate;
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("prompt_skill_template_invalid");
-  if (parsed.skillSlug !== slug || !parsed.renderer || !Array.isArray(parsed.cameraPovs) || !parsed.timeline) {
+  if (parsed.skillSlug !== slug || !Array.isArray(parsed.cameraPovs) || !parsed.timeline) {
     throw new Error("prompt_skill_template_invalid");
   }
   templateCache.set(slug, parsed);
