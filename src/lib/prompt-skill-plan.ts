@@ -34,6 +34,50 @@ export type PromptPlanAudio = {
   music?: string | null;
 };
 
+export type PromptPlanReferenceRole =
+  | "actor"
+  | "product-hero"
+  | "product-label"
+  | "product-detail"
+  | "product-scene"
+  | "facts-only"
+  | "supporting-product";
+export type PromptPlanReferenceRoles = Record<string, PromptPlanReferenceRole>;
+
+const PROMPT_PLAN_REFERENCE_ROLES = new Set<PromptPlanReferenceRole>([
+  "actor",
+  "product-hero",
+  "product-label",
+  "product-detail",
+  "product-scene",
+  "facts-only",
+  "supporting-product"
+]);
+
+const PROMPT_PLAN_REFERENCE_ROLE_ALIASES: Record<string, PromptPlanReferenceRole> = {
+  actor: "actor",
+  presenter: "actor",
+  "product-hero": "product-hero",
+  hero: "product-hero",
+  primary: "product-hero",
+  "primary-product": "product-hero",
+  "product-label": "product-label",
+  label: "product-label",
+  packaging: "product-label",
+  "product-detail": "product-detail",
+  detail: "product-detail",
+  tablet: "product-detail",
+  "product-scene": "product-scene",
+  scene: "product-scene",
+  usage: "product-scene",
+  "facts-only": "facts-only",
+  facts: "facts-only",
+  infographic: "facts-only",
+  "supporting-product": "supporting-product",
+  supporting: "supporting-product",
+  other: "supporting-product"
+};
+
 export type PromptPlan = {
   skillSlug: string;
   subject?: string;
@@ -44,6 +88,8 @@ export type PromptPlan = {
   cuts: PromptPlanCut[];
   staticDescription: string;
   audio: PromptPlanAudio;
+  /** Per-image purpose map produced in the same structured model response. */
+  referenceRoles?: PromptPlanReferenceRoles;
   negative?: string[];
 };
 
@@ -450,6 +496,61 @@ function validatePlanRepetition(plan: PromptPlan, issues: string[]): void {
   }
 }
 
+function normalizeReferenceRoles(
+  raw: unknown,
+  context: PromptPlanValidationContext,
+  issues: string[]
+): PromptPlanReferenceRoles | undefined {
+  if (raw === undefined || raw === null) {
+    if (context.referenceCount > 1) {
+      issues.push("plan.referenceRoles is required when multiple reference images are attached; map every @imgN token to its role (actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product)");
+    }
+    return undefined;
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    issues.push("plan.referenceRoles must be an object mapping each @imgN token to its role");
+    return undefined;
+  }
+  const roles: PromptPlanReferenceRoles = {};
+  for (const [rawToken, rawRole] of Object.entries(raw as Record<string, unknown>)) {
+    const tokenMatch = /^@img(\d{1,2})$/i.exec(rawToken.trim());
+    if (!tokenMatch) {
+      issues.push(`plan.referenceRoles key "${rawToken}" must be a unified @imgN token`);
+      continue;
+    }
+    const index = Number(tokenMatch[1]);
+    if (!Number.isInteger(index) || index < 1 || index > context.referenceCount) {
+      issues.push(`plan.referenceRoles ${rawToken} is out of range (only ${context.referenceCount} reference image(s) are attached)`);
+      continue;
+    }
+    const rawRoleText = typeof rawRole === "string" ? rawRole.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
+    const role = PROMPT_PLAN_REFERENCE_ROLE_ALIASES[rawRoleText];
+    if (!role || !PROMPT_PLAN_REFERENCE_ROLES.has(role)) {
+      issues.push(`plan.referenceRoles ${rawToken} has invalid role "${String(rawRole)}"; use actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product`);
+      continue;
+    }
+    const inputRole = context.referenceRoles?.[index - 1];
+    if (inputRole === "actor" && role !== "actor") {
+      issues.push(`plan.referenceRoles @img${index} must be actor because that uploaded reference is the actor/presenter portrait`);
+      continue;
+    }
+    if (inputRole === "product" && role === "actor") {
+      issues.push(`plan.referenceRoles @img${index} cannot be actor because that uploaded reference is a product image`);
+      continue;
+    }
+    roles[`@img${index}`] = role;
+  }
+  if (context.referenceCount > 1) {
+    for (let index = 1; index <= context.referenceCount; index += 1) {
+      const token = `@img${index}`;
+      if (!roles[token]) {
+        issues.push(`plan.referenceRoles is missing ${token}; declare the role of every attached reference image (actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product)`);
+      }
+    }
+  }
+  return Object.keys(roles).length ? roles : undefined;
+}
+
 function validatePlanReferences(plan: PromptPlan, context: PromptPlanValidationContext, issues: string[]): void {
   const planText = [
     plan.summary,
@@ -657,6 +758,7 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   for (const [negativeIndex, item] of negative.entries()) {
     if (item.length > 300) issues.push(`plan.negative[${negativeIndex}] must be <= 300 characters`);
   }
+  const referenceRoles = normalizeReferenceRoles(record.referenceRoles, context, issues);
 
   const plan: PromptPlan = {
     skillSlug,
@@ -674,6 +776,7 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
       ...(foley.length ? { foley } : {}),
       music: normalizedMusic,
     },
+    ...(referenceRoles ? { referenceRoles } : {}),
     ...(negative.length ? { negative } : {}),
   };
 
@@ -731,6 +834,7 @@ export function buildStructuredPlanFormat(template: PromptSkillTemplate): Record
       register: "NATURAL | HYPED | CALM (optional; review/try-on/unboxing)",
       captionStyle: "string (tutorial only)",
       summary: "one-sentence native Narrative Summary",
+      referenceRoles: "REQUIRED when reference images are attached: object mapping every @imgN token to its actual image purpose from inspecting the attached images — actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product. product-hero = primary front product/hero photo; product-label = label/packaging/print detail; product-detail = tablet/part/close-up detail; product-scene = usage environment; facts-only = infographic/marketing facts image (use facts only, never copy its layout); actor = person portrait (only when the style allows an on-camera presenter); ambiguous = supporting-product.",
       cuts: [{ fields: [...baseCutFields, ...(skillSpecificCutFields[template.skillSlug] ?? [])] }],
       staticDescription: "string (setting, props, light direction; for brand-film, setting/lighting context)",
       audio: {
@@ -746,6 +850,8 @@ export function buildStructuredPlanFormat(template: PromptSkillTemplate): Record
       "Camera wording is rendered canonically from cuts[].pov: never write camera movement, handheld, shake, wobble, drift, or 'frozen frame' inside action/microBeats/hands.",
       "Each cut has one primary action and at most 3 short microBeats; never write '5+ micro-beats' boilerplate.",
       "Use only product facts from sourcePrompt/productBrief. Never invent label colors, packaging colors, tablet/pill colors, counts, measurements, sizes, dosage, timeframe or prices; if unknown, say 'as shown in @imgN' or omit.",
+      "Inspect every attached reference image once and declare its purpose in referenceRoles. Use each @imgN consistently with that declared purpose across all cuts, props and staticDescription: never describe a label-reference token as tablet appearance or a tablet-detail token as the bottle hero. Every uploaded product photo token must appear at least once.",
+      "Treat facts-only / infographic references as factual and product-appearance reference only: never copy their infographic layouts, icons, checkmarks, badges or promotional copy into the video frame.",
       "Never invent phone/glass/tablet/box/cap states beyond the plan fields; removed caps/packaging stay gone unless explicitly tracked in a structured field.",
       "Copy every quoted source dialogue verbatim, word-for-word, without splitting, translating or rephrasing it unless feedback explicitly asks to change it; keep @imgN tokens synchronized with references.",
       ...(template.usesPerCutDialogue ? ["Every review/try-on speaking cut needs spokenLine and dialogueMode; the renderer repeats the exact quoted line inline and in Audio."] : [])

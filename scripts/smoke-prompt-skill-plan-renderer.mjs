@@ -333,16 +333,54 @@ const multiProductContext = {
   referenceCount: 5,
   referenceRoles: ["actor", "product", "product", "product", "product"]
 };
+const multiProductRoles = {
+  "@img1": "actor",
+  "@img2": "product-hero",
+  "@img3": "product-label",
+  "@img4": "product-detail",
+  "@img5": "product-detail"
+};
+const multiProductPlan = {
+  ...productPlan,
+  referenceRoles: multiProductRoles,
+  summary: "A showcase using @img2 for the hero bottle, with @img3, @img4 and @img5 as supporting product references.",
+  staticDescription: `${productPlan.staticDescription} Supporting product photos @img3, @img4 and @img5 inform the tablet and label details.`
+};
 assert.throws(
   () => validatePromptSkillPlan({ ...productPlan, summary: "A showcase that only references @img2." }, multiProductContext),
   (error) => error instanceof PromptSkillPlanError && /product reference @img3 is attached but never referenced/.test(error.message),
   "multiple uploaded product photos cannot collapse to @img2 only"
 );
-assert.doesNotThrow(() => validatePromptSkillPlan({
-  ...productPlan,
-  summary: "A showcase using @img2 for the hero bottle, with @img3, @img4 and @img5 as supporting product references.",
-  staticDescription: `${productPlan.staticDescription} Supporting product photos @img3, @img4 and @img5 inform the tablet and label details.`
-}, { ...multiProductContext, skillSlug: "higgsfield-ugc-product-local" }), "every uploaded product photo must be referenced; actor portrait stays optional");
+assert.throws(
+  () => validatePromptSkillPlan({ ...multiProductPlan, referenceRoles: undefined }, multiProductContext),
+  (error) => error instanceof PromptSkillPlanError && /referenceRoles is required/.test(error.message),
+  "multi-reference plans must declare each reference role"
+);
+assert.throws(
+  () => validatePromptSkillPlan({ ...multiProductPlan, referenceRoles: { ...multiProductRoles, "@img1": "product-hero" } }, multiProductContext),
+  (error) => error instanceof PromptSkillPlanError && /must be actor/.test(error.message),
+  "actor portrait role cannot be silently reassigned"
+);
+assert.doesNotThrow(() => validatePromptSkillPlan(multiProductPlan, multiProductContext), "every uploaded product photo must be referenced; actor portrait stays optional");
+const renderedRoles = renderPromptFromPlan(validatePromptSkillPlan(multiProductPlan, multiProductContext), contexts["higgsfield-ugc-product-local"].template, { durationSeconds: 15, referenceCount: 5 });
+assert.match(renderedRoles, /Reference roles: @img1 = actor\/presenter portrait reference[^;]*; @img2 = primary product\/hero appearance reference; @img3 = label and packaging print reference; @img4 = product detail and tablet\/component appearance reference; @img5 = product detail and tablet\/component appearance reference/);
+assert.match(renderedRoles, /never reproduce their infographic layouts/);
+const noisyPlan = {
+  ...multiProductPlan,
+  cuts: multiProductPlan.cuts.map((cut, index) => index === 2 ? { ...cut, framing: "MACRO", pov: "MACRO" } : cut),
+  staticDescription: "A bright kitchen counter. The product sits at realistic real-world scale relative to the hand and counter; the bottle label, colors and print follow @img2 and @img3 exactly, never re-letter, recolor or flip them.",
+  audio: {
+    ...multiProductPlan.audio,
+    delivery: "off-screen female UGC creator voice, natural and quick, like a real person sharing a daily routine; phone-microphone room tone; NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement"
+  }
+};
+const renderedNoisy = renderPromptFromPlan(validatePromptSkillPlan(noisyPlan, multiProductContext), contexts["higgsfield-ugc-product-local"].template, { durationSeconds: 15, referenceCount: 5 });
+assert.equal((renderedNoisy.match(/realistic real-world scale/gi) ?? []).length, 1, "static scale boilerplate is emitted once");
+assert.equal((renderedNoisy.match(/off-screen female UGC creator voice/gi) ?? []).length, 1, "audio voice boilerplate is emitted once");
+assert.equal((renderedNoisy.match(/NOT on-camera dialogue/gi) ?? []).length, 1, "audio no-lip-sync boilerplate is emitted once");
+assert.equal((renderedNoisy.match(/no on-camera mouth movement/gi) ?? []).length, 1, "audio mouth-movement boilerplate is emitted once");
+assert.doesNotMatch(renderedNoisy, /MACRO, MACRO/, "duplicate MACRO header label is collapsed");
+assert.match(renderedNoisy, /natural phone-camera framing/, "static product prompt avoids casual handheld framing contradiction");
 const quotedSource = '15秒 9:16 产品展示，英文画外音 "Keep the morning simple and steady."';
 assert.throws(
   () => validatePromptSkillPlan(productPlan, {

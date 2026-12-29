@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { PromptSkillTemplate } from "@/lib/prompt-skill-files";
-import type { PromptPlan, PromptPlanCut, PromptPlanPov, PromptPlanRegister } from "@/lib/prompt-skill-plan";
+import type { PromptPlan, PromptPlanCut, PromptPlanPov, PromptPlanReferenceRole, PromptPlanRegister } from "@/lib/prompt-skill-plan";
 import { buildPromptOptimizationPreflight } from "@/lib/prompt-optimization-preflight";
 
 type TimedCut = PromptPlanCut & {
@@ -268,15 +268,66 @@ function negativeTail(plan: PromptPlan, standard: string, _skillSlug?: string, _
   return tail;
 }
 
+const REFERENCE_ROLE_LABELS: Record<PromptPlanReferenceRole, string> = {
+  "actor": "actor/presenter portrait reference (use only when the selected style has an on-camera presenter)",
+  "product-hero": "primary product/hero appearance reference",
+  "product-label": "label and packaging print reference",
+  "product-detail": "product detail and tablet/component appearance reference",
+  "product-scene": "usage scene/environment reference",
+  "facts-only": "factual reference only; do not copy its on-screen layout",
+  "supporting-product": "supporting product reference"
+};
+
+function referenceRolesClause(plan: PromptPlan): string {
+  const roles = plan.referenceRoles;
+  if (!roles) return "";
+  const entries = Object.entries(roles)
+    .filter(([token]) => /^@img\d+$/.test(token))
+    .sort((left, right) => Number(left[0].slice(4)) - Number(right[0].slice(4)));
+  if (!entries.length) return "";
+  const assignments = entries.map(([token, role]) => `${token} = ${REFERENCE_ROLE_LABELS[role]}`).join("; ");
+  const supplemental = entries
+    .filter(([, role]) => role !== "actor" && role !== "product-hero")
+    .map(([token]) => token);
+  let clause = `Reference roles: ${assignments}. Use every reference only for its declared role; do not swap roles between tokens.`;
+  if (supplemental.length) {
+    clause += ` Use ${supplemental.join(", ")} only as product/factual reference; never reproduce their infographic layouts, icons, checkmarks, badges or promotional text on screen.`;
+  }
+  return clause;
+}
+
+function cleanAudioDelivery(value: string | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/\boff[- ]screen\s+(?:female\s+|male\s+)?(?:UGC\s+)?creator\s+voice\b/gi, "")
+    .replace(/\b(?:not\s+|no\s+)?on[- ]camera\s+(?:dialogue|speaking|mouth movement)\b/gi, "")
+    .replace(/\bno\s+lip[- ]?sync\b/gi, "")
+    .replace(/\biphone\s+microphone\s+audio(?:\s+with\s+natural\s+room\s+tone)?\b/gi, "")
+    .replace(/\bphone[- ]microphone\s+room tone\b/gi, "")
+    .replace(/\broom tone\b/gi, "")
+    .replace(/\s*[,;]\s*(?=[,;])/g, "")
+    .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function cutHeaderFraming(cut: TimedCut, skillSlug: string): string {
+  const pov = povPhrase(cut.pov, skillSlug);
+  return cut.pov === "MACRO" && cut.framing.trim().toUpperCase() === "MACRO"
+    ? pov
+    : `${cut.framing}, ${pov}`;
+}
+
 function renderProduct(plan: PromptPlan, timed: TimedCut[], context: RenderContext): string {
   const voiceGender = plan.audio.speaker === "she" ? "female" : "male";
-  const voice = plan.audio.delivery ? `${voiceGender} UGC creator voice, ${lowerFirst(stripEnding(plan.audio.delivery))}` : `${voiceGender} UGC creator voice`;
+  const audioDelivery = cleanAudioDelivery(plan.audio.delivery);
+  const voice = audioDelivery ? `${voiceGender} UGC creator voice, ${lowerFirst(stripEnding(audioDelivery))}` : `${voiceGender} UGC creator voice`;
   const referenceClause = context.referenceCount > 0
     ? "The product label, colors and print follow the attached reference images exactly; never re-letter, recolor or flip them."
     : "Keep every product detail grounded in the confirmed description and never invent unseen label text, colors or product details.";
   const cutsText = timed.map((cut, index) => {
     const line = [
-      `Cut ${index + 1} (${formatSeconds(cut.start)}-${formatSeconds(cut.end)}s) — ${cut.framing}, ${povPhrase(cut.pov, plan.skillSlug)}:`,
+      `Cut ${index + 1} (${formatSeconds(cut.start)}-${formatSeconds(cut.end)}s) — ${cutHeaderFraming(cut, plan.skillSlug)}:`,
       sentence(cut.action),
       microBeatSentence(cut),
       handsSentence(cut, index, plan.skillSlug),
@@ -290,8 +341,18 @@ function renderProduct(plan: PromptPlan, timed: TimedCut[], context: RenderConte
     "exactly as shown in the reference images",
     context.referenceCount > 0 ? "exactly as shown in the attached reference images" : "consistent with the confirmed product description"
   );
-  const suffix = `No face is shown in hands-only shots; any visible auxiliary person stays cropped to hands and forearms with mouth closed throughout. Shot on iPhone, casual handheld framing, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss — authentic UGC creator phone capture, NOT editorial product photography, NOT studio shoot, NOT magazine commercial. ${cameraSuffix(plan.cuts)} Deep focus throughout, 23mm-equivalent wide lens, real-time speed, mild digital smartphone sharpness with faint noise in shadows, no fisheye lens, no ultra-wide distortion. ${negativeTail(plan, productNegative, plan.skillSlug, context.referenceCount)}`;
+  const framingLabel = hasHandheldCut(plan.cuts) ? "casual handheld framing" : "natural phone-camera framing";
+  const suffix = `No face is shown in hands-only shots; any visible auxiliary person stays cropped to hands and forearms with mouth closed throughout. Shot on iPhone, ${framingLabel}, natural ambient light, phone-sensor grain and realistic textures preserved, no retouch, no professional gloss — authentic UGC creator phone capture, NOT editorial product photography, NOT studio shoot, NOT magazine commercial. ${cameraSuffix(plan.cuts)} Deep focus throughout, 23mm-equivalent wide lens, real-time speed, mild digital smartphone sharpness with faint noise in shadows, no fisheye lens, no ultra-wide distortion. ${negativeTail(plan, productNegative, plan.skillSlug, context.referenceCount)}`;
   const audio = `Audio: Off-screen ${voice}, NOT on-camera dialogue, NO lip-sync, no on-camera mouth movement, iPhone microphone audio with natural room tone: "${plan.audio.script.replace(/"/g, "'")}"${plan.audio.foley?.length || plan.audio.music ? ` ${optionalAudioDetails(plan)}` : ""}`;
+  const staticText = sentence(plan.staticDescription);
+  const staticLower = staticText.toLowerCase();
+  const hasScaleClause = /realistic real[- ]world scale|without enlargement|never scale (?:the )?product/.test(staticLower);
+  const hasReferenceClause = context.referenceCount > 0 && /@img\d|reference images?|re-letter|recolor/.test(staticLower);
+  const staticTail = [
+    hasScaleClause ? "" : "The product is rendered at realistic real-world scale relative to any hand, body or surface, without enlargement; never scale the product up or move the camera.",
+    hasReferenceClause ? "" : referenceClause,
+    referenceRolesClause(plan)
+  ].filter(Boolean).join(" ");
   return [
     style,
     "",
@@ -300,7 +361,7 @@ function renderProduct(plan: PromptPlan, timed: TimedCut[], context: RenderConte
     "Dynamic Description:",
     cutsText,
     "",
-    `Static Description: ${sentence(plan.staticDescription)} The product is rendered at realistic real-world scale relative to any hand, body or surface, without enlargement; never scale the product up or move the camera. ${referenceClause}`,
+    `Static Description: ${[staticText, staticTail].filter(Boolean).join(" ")}`,
     "",
     audio,
     "",

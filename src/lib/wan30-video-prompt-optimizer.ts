@@ -567,6 +567,7 @@ const WAN30_STRUCTURED_OUTPUT_RULES = [
   "- Each cut has ONE primary action and at most 3 short microBeats (ambient or kinetic detail). Never use the old '5+ micro-beats' rule and never stack multiple product actions into one cut.",
   "- Use only facts explicitly present in sourcePrompt/productBrief (or already preserved from a validated previousPrompt). Never guess label/packaging/tablet colors, counts, measurements, sizes, dosage, timeframes, ingredients, prices, discounts or claims. If a detail is unknown, refer to the product as shown in @imgN or omit it.",
   "- Reference images use unified @img1..@imgN in global upload order (never 图1, Image 1 or @actN). When multiple product photos are attached, reference EVERY product photo token @imgN at least once across the plan (primary product photo for hero identity; supplementary product photos for details, label/tablet/package appearance or confirmed facts); never silently use only the first product photo. Use an actor @imgN only when the selected style includes an on-camera presenter. Preserve quoted source dialogue verbatim unless the feedback explicitly changes it. For per-cut dialogue, provide the exact spokenLine and dialogueMode.",
+  "- Inspect every attached reference image once and include plan.referenceRoles mapping every @imgN token to its actual role: actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product. Keep the role mapping consistent across all cuts, props and staticDescription; never describe a label-reference token as tablet appearance or a tablet-detail token as the bottle hero. Treat facts-only / infographic images as factual reference only and never reproduce their layouts, icons, badges, checkmarks or promotional copy.",
   "- Maintain hand and prop continuity across cuts: caps/lids removed stay gone; products, boxes, tablets, glasses and props never vanish or appear without an explicit plan transition; assign left/right hand roles and park idle hands.",
   "- Follow the selected enhancement skill's creative intent when present, but still return only the base style's plan; never return enhancement metadata.",
   "- Vary action sentences and spoken lines across cuts; never repeat the same sentence, action or dialogue line in multiple cuts.",
@@ -787,6 +788,7 @@ function structuredRepairMessages(
 ): PlatformTextMessage[] {
   const quantityIssue = issues.some((issue) => /unconfirmed product quantity\/measurement/i.test(issue));
   const missingReferenceIssue = issues.some((issue) => /missing product reference|attached but never referenced/i.test(issue));
+  const roleIssue = issues.some((issue) => /plan\.referenceRoles|declared purpose|missing @img|missing referenceRoles/i.test(issue));
   const details = [
     ...issues.map((issue, index) => `${index + 1}. ${issue}`),
     ...(violations?.length ? [formatSkillContractViolations(violations)] : []),
@@ -795,6 +797,9 @@ function structuredRepairMessages(
       : []),
     ...(missingReferenceIssue
       ? ["Add every missing product @imgN token to a relevant Cut action/microBeat or the Static Description as a supporting product reference; keep the primary product @imgN as the hero and do not drop uploaded product photos."]
+      : []),
+    ...(roleIssue
+      ? ["Inspect each attached image and return plan.referenceRoles mapping every @imgN token to its true purpose. Use the same role mapping consistently in every field; mark infographic/marketing images as facts-only or supporting-product, label images as product-label, tablet/detail images as product-detail, and keep actor tokens as actor."]
       : []),
     ...(reason.includes("repeated_sections") && !issues.length
       ? ["Every Cut must use a distinct action, micro-beat and spoken line; remove repeated sentences across the prompt."]
@@ -815,18 +820,30 @@ function mockPromptPlan(input: Wan30PromptOptimizationInput, template: PromptSki
   const speaker = "she" as const;
   const safeLine = quoted[0] ?? "A simple daily essential for your routine.";
   const baseLight = "soft neutral morning daylight from a window on the left";
+  const mockReferenceRoles: NonNullable<PromptPlan["referenceRoles"]> = {};
+  const mockProductTokens: string[] = [];
+  input.referenceImages.forEach((_, index) => {
+    const token = `@img${index + 1}`;
+    if ((input.referenceRoles?.[index] ?? "product") === "actor") {
+      mockReferenceRoles[token] = "actor";
+    } else {
+      mockReferenceRoles[token] = mockProductTokens.length === 0 ? "product-hero" : "supporting-product";
+      mockProductTokens.push(token);
+    }
+  });
   if (template.renderer === "product") {
     return {
       skillSlug: template.skillSlug,
       light: baseLight,
       summary: "A four-cut product showcase moves from a clean introduction through two distinct demonstrations to a settled result.",
+      ...(Object.keys(mockReferenceRoles).length ? { referenceRoles: mockReferenceRoles } : {}),
       cuts: [
         { framing: "MEDIUM-WIDE", pov: "STATIC", action: "The product rests on a clean counter in soft neutral light.", microBeats: ["the daylight shifts gently across the surface", "a soft highlight settles on the product"] },
         { framing: "MEDIUM", pov: "STATIC", action: "Cropped hands lift the cap away and keep it out of frame while the product stays steady.", microBeats: ["a small highlight moves across the package"], hands: { left: "steadies the product", right: "lifts the cap out of frame" }, productState: "opened" },
         { framing: "MACRO", pov: "MACRO", action: "A close product detail shows the mechanism in use with one clean action.", microBeats: ["surface texture stays sharp and steady"], productState: "in use" },
         { framing: "THREE-QUARTER MEDIUM-WIDE", pov: "STATIC", action: "The opened product settles in a clean final hero frame.", microBeats: ["a soft window highlight settles on the shoulder"], hands: { left: "rests beside the product" }, productState: "result state" }
       ],
-      staticDescription: "Clean pale counter with natural morning light from the left and minimal background props.",
+      staticDescription: `Clean pale counter with natural morning light from the left and minimal background props.${mockProductTokens.length ? ` Product references: ${mockProductTokens.join(", ")}.` : ""}`,
       audio: { speaker, script: quoted.length ? quoted.join(" ") : "A simple daily essential for your routine. Keep it within easy reach. A clean, straightforward finish. Ready when you are.", music: null }
     };
   }
