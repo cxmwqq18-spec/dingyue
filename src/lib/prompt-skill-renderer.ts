@@ -406,7 +406,6 @@ function renderTutorial(plan: PromptPlan, timed: TimedCut[]): string {
       microBeatSentence(cut),
       handsSentence(cut, index, plan.skillSlug),
       expressionSentence(cut),
-      cut.spokenLine ? spokenLineSentence(cut, speaker) : "",
       productStateSentence(cut),
       caption,
       index < timed.length - 1 ? "Hard cut to." : ""
@@ -446,7 +445,6 @@ function renderUnboxing(plan: PromptPlan, timed: TimedCut[]): string {
       handsSentence(cut, index, plan.skillSlug),
       boxSentence,
       expressionSentence(cut),
-      cut.spokenLine ? spokenLineSentence(cut, plan.audio.speaker) : "",
       productStateSentence(cut),
       index < timed.length - 1 ? "Hard cut to." : ""
     ].filter(Boolean).join(" ");

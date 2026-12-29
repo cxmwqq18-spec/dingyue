@@ -214,9 +214,13 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
     ? record.props.map((item) => cleanText(item, 100)).filter(Boolean).slice(0, 6)
     : [];
   const spokenLineRaw = typeof record.spokenLine === "string" ? record.spokenLine.trim().slice(0, 800) : "";
-  const dialogueMode = normalizeDialogueMode(record.dialogueMode);
+  let dialogueMode = normalizeDialogueMode(record.dialogueMode);
+  if (spokenLineRaw && !dialogueMode) {
+    if (skillSlug === "higgsfield-ugc-review-local") dialogueMode = "on_camera";
+    else if (skillSlug === "higgsfield-ugc-try-on-local") dialogueMode = index === 3 || index === 5 ? "voiceover" : "on_camera";
+    else if (skillSlug === "higgsfield-ugc-tutorial-local" || skillSlug === "higgsfield-ugc-unboxing-local") dialogueMode = "on_camera";
+  }
   if (spokenLineRaw && dialogueMode === "silent") issues.push(`${path}.spokenLine cannot be combined with dialogueMode "silent"`);
-  if (spokenLineRaw && !dialogueMode && skillSlug !== "higgsfield-ugc-product-local") issues.push(`${path}.dialogueMode is required when spokenLine is present`);
   const expression = cleanText(record.expression, 180);
 
   const stepNumberRaw = Number(record.stepNumber);
