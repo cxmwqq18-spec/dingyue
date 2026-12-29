@@ -154,6 +154,27 @@ assert.ok(
   validatePromptSkillContract(capReappearsLater, baseContext).some((item) => item.ruleId === "cap_lid_rule_violation"),
   "a cap that returns in a later Cut is still rejected",
 );
+const passivePropGlass = validPrompt.replace(
+  "A hand sets the open bottle down beside a mug and withdraws;",
+  "A hand sets the open bottle down beside a mug and withdraws;",
+).replace(
+  "One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame and is never seen again.",
+  "One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame and is never seen again. One tablet drops into the open palm. Props: glass of water.",
+);
+assert.equal(
+  validatePromptSkillContract(passivePropGlass, baseContext).some((item) => item.ruleId === "action_overload"),
+  false,
+  "a passive props list mentioning a glass of water is not counted as a third product action",
+);
+const ambientMovement = validPrompt.replace(
+  "five subtle environmental beats",
+  "five subtle environmental beats and gentle natural movement of steam",
+);
+assert.equal(
+  validatePromptSkillContract(ambientMovement, baseContext).some((item) => item.ruleId === "static_camera_leak"),
+  false,
+  "environment motion inside a locked-off shot is not camera movement",
+);
 
 const overloaded = validPrompt.replace(
   "One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame and is never seen again.",

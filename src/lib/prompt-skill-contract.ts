@@ -47,7 +47,7 @@ const SKILL_CUT_RULES: Record<string, { min: number; max: number; hardCutMode: "
   "higgsfield-ugc-unboxing-local": { min: 4, max: 4, hardCutMode: "exact" },
 };
 
-const STATIC_CAMERA_FORBIDDEN = /\b(?:handheld|micro[- ]?shake|shake|shakes|shaking|wobble|wobbles|wobbling|breathing wobble|slight movement|natural movement|subtle movement)\b|\b(?:camera|frame)\b[^.]{0,30}\b(?:drift|drifts|drifting|sway|sways|swaying|wobble|wobbles|wobbling|shake|shakes|shaking|move|moves|moving)\b/i;
+const STATIC_CAMERA_FORBIDDEN = /\b(?:handheld|micro[- ]?shake|shake|shakes|shaking|wobble|wobbles|wobbling|breathing wobble)\b|\b(?:camera|frame)\b[^.]{0,30}\b(?:drift|drifts|drifting|sway|sways|swaying|wobble|wobbles|wobbling|shake|shakes|shaking|move|moves|moving|movement)\b/i;
 
 const NEGATION_PATTERN = /\b(?:avoid|avoids|avoiding|without|never|not|no|none|nor|cannot|can't|can’t|won't|won’t|do not|don't|don’t|dont|exclude|refuse|prohibit|forbid|prevent)\b|避免|不要|禁止|不得|不出现|不写|不做|无|别/i;
 
@@ -262,7 +262,7 @@ function validatePovAndHands(prompt: string, cuts: ParsedCut[], context: PromptS
 function validateCapLidRule(cuts: ParsedCut[], context: PromptSkillContractContext, violations: PromptSkillViolation[]): void {
   const slug = context.skillSlug ?? "";
   if (slug !== "higgsfield-ugc-product-local" && slug !== "higgsfield-ugc-tutorial-local") return;
-  const capSetDownOrReturn = /\b(?:sets?|setting|lays?|placing|places?|puts?|putting|drops?)\s+(?:the\s+)?(?:cap|lid)\b|\b(?:cap|lid)\s+(?:rocks?|settles?|rests?|lay|lays?|returns?|reappears?|is back|back on)\b|\b(?:screw|screws|screwing|twist|twists|twisting|replace|replaces|reattach|reattaching|re-?cap)\b[^.]{0,35}\b(?:cap|lid)\b[^.]{0,20}\b(?:back|on|onto)\b|\b(?:cap|lid)\s+back\b/i;
+  const capSetDownOrReturn = /\b(?:sets?|setting|lays?|placing|places?|puts?|putting|drops?)\s+(?:the\s+)?(?:cap|lid)\b|\b(?:cap|lid)\s+(?:returns?|reappears?|is back|back on)\b|\b(?:screw|screws|screwing|twist|twists|twisting|replace|replaces|reattach|reattaching|re-?cap)\b[^.]{0,35}\b(?:cap|lid)\b[^.]{0,20}\b(?:back|on|onto)\b|\b(?:cap|lid)\s+back\b/i;
   for (const cut of cuts) {
     const match = capSetDownOrReturn.exec(cut.text);
     if (!match) continue;
@@ -279,18 +279,21 @@ function validateCapLidRule(cuts: ParsedCut[], context: PromptSkillContractConte
 }
 
 function actionGroups(text: string): string[] {
+  // Props are staging context, not actions: "Props: glass of water" must not
+  // count as a water-pouring interaction and push a two-action Cut over budget.
+  const actionText = text.replace(/\bProps:[^.\n]*\.?/gi, " ");
   const groups: Array<[string, RegExp]> = [
     ["opening", /\b(?:unscrew|uncap|twist[^.]{0,25}(?:cap|lid)|remove[^.]{0,20}(?:cap|lid)|lift[^.]{0,20}(?:cap|lid)|open(?:s|ing)? the (?:bottle|cap|jar|tube|container)|cap (?:comes|twists|lifts) off)\b/i],
     ["dispensing", /\b(?:tablet|pill|capsule|powder|liquid|cream|serum|product|contents?)\b[^.]{0,35}\b(?:slides?|pours?|drops?|dispenses?|comes? out|sprays?|squeezes?)\b|\b(?:tilt|tilts|tip|tips|pour|pours|squeeze|squeezes|press|presses|pump|pumps|spray|sprays)\b[^.]{0,30}\b(?:tablet|pill|liquid|cream|serum|container|bottle)\b/i],
     ["recap", /\b(?:screw|screws|screwing|twist|twists|put|puts|replace|replaces)\b[^.]{0,25}\b(?:cap|lid)\b[^.]{0,15}\b(?:back|on|onto)\b|\b(?:cap|lid)\b[^.]{0,15}\b(?:back on)\b/i],
     ["label_pointer", /\b(?:tap|taps|point|points|trace|traces)\b[^.]{0,30}\b(?:label|wordmark|line|text|logo)\b/i],
     ["tablet_manipulation", /\b(?:rotate|rotates|turn|turns|roll|rolls|nudge|nudges)\b[^.]{0,30}\b(?:tablet|pill|capsule)\b|\b(?:tablet|pill|capsule)\b[^.]{0,30}\b(?:rotate|rotates|turn|turns|roll|rolls|nudge|nudges)\b/i],
-    ["glass_water", /\b(?:lift|lifts|raise|raises|pick|picks|set|sets|put|puts|nudge|nudges)\b[^.]{0,25}\b(?:glass|water)\b|\bglass of water\b/i],
+    ["glass_water", /\b(?:lift|lifts|raise|raises|pick|picks|set|sets|put|puts|nudge|nudges)\b[^.]{0,25}\b(?:glass|water)\b/i],
     ["cap_tap", /\b(?:tap|taps|double[- ]tap|double[- ]taps)\b[^.]{0,20}\b(?:cap|lid)\b/i],
   ];
   return groups.filter(([, pattern]) => {
-    const match = pattern.exec(text);
-    return Boolean(match && !isNegatedAt(text, match.index ?? 0));
+    const match = pattern.exec(actionText);
+    return Boolean(match && !isNegatedAt(actionText, match.index ?? 0));
   }).map(([name]) => name);
 }
 
