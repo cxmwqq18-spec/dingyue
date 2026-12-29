@@ -25,7 +25,7 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
-const { loadFullPromptSkillFile } = jiti("../src/lib/prompt-skill-files.ts");
+const { loadRuntimePromptSkillFile } = jiti("../src/lib/prompt-skill-files.ts");
 const { parsePromptVersions } = jiti("../src/lib/prompt-version-parser.ts");
 const { WAN30_PROMPT_SKILL_MD, WAN30_OPTIMIZER_SYSTEM_PREFIX } = jiti("../src/lib/wan30-prompt-skill.ts");
 const { WAN30_VIDEO_TYPES } = jiti("../src/lib/wan30-video-prompt-types.ts");
@@ -316,12 +316,12 @@ assert.match(captured[0].messages[0].content, /never output @actN/);
 
 // 9) Product Review Video: structured skill uses ONE model call and returns
 // the model-authored final prompt directly (no plan renderer, no repair call).
-const reviewSkillFile = await loadFullPromptSkillFile("higgsfield-ugc-review-local");
+const reviewSkillFile = await loadRuntimePromptSkillFile("higgsfield-ugc-review-local");
 assert.ok(reviewSkillFile);
 const reviewSkill = {
   slug: "higgsfield-ugc-review-local",
   title: "Product Review Video",
-  version: `test+full-${reviewSkillFile.sha256.slice(0, 12)}`,
+  version: `test+runtime-${reviewSkillFile.sha256.slice(0, 12)}`,
   skillMd: reviewSkillFile.content
 };
 const reviewInput = {

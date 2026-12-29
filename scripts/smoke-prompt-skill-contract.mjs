@@ -22,15 +22,15 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { validatePromptSkillContract } = jiti("../src/lib/prompt-skill-contract.ts");
-const { loadFullPromptSkillFile } = jiti("../src/lib/prompt-skill-files.ts");
+const { loadRuntimePromptSkillFile } = jiti("../src/lib/prompt-skill-files.ts");
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
 
-const productSkill = await loadFullPromptSkillFile("higgsfield-ugc-product-local");
+const productSkill = await loadRuntimePromptSkillFile("higgsfield-ugc-product-local");
 assert.ok(productSkill);
 const fullSkill = {
   slug: "higgsfield-ugc-product-local",
   title: "Product Showcase Video",
-  version: `test+full-${productSkill.sha256.slice(0, 12)}`,
+  version: `test+runtime-${productSkill.sha256.slice(0, 12)}`,
   skillMd: productSkill.content,
 };
 

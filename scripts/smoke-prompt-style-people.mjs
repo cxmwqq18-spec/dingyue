@@ -71,9 +71,10 @@ assert.deepEqual(
     "higgsfield-brand-film-local",
     "higgsfield-ugc-product-local"
   ],
-  "on-camera styles must come first; Product Showcase stays the product-first default at the end"
+  "on-camera styles must come first; review remains the default style"
 );
-assert.equal(UNIFIED_PROMPT_STYLES.find((style) => style.slug === "higgsfield-ugc-product-local")?.isDefault, true, "Product Showcase remains the default style");
+assert.equal(UNIFIED_PROMPT_STYLES.find((style) => style.slug === "higgsfield-ugc-review-local")?.isDefault, true, "Product Review is the default style");
+assert.equal(UNIFIED_PROMPT_STYLES.find((style) => style.slug === "higgsfield-ugc-product-local")?.isDefault, false, "Product Showcase is no longer the default style");
 assert.equal(promptPeopleLabel("higgsfield-ugc-product-local"), "On camera: No presenter (no face shown) · hands optional · off-screen voiceover · no on-screen text or captions");
 assert.equal(promptPeopleLabel("higgsfield-ugc-review-local"), "On camera: Creator speaks to camera (face shown)");
 assert.equal(promptPeopleLabel("higgsfield-ugc-tutorial-local"), "On camera: Presenter demonstrates step by step (face shown) · step captions on screen");

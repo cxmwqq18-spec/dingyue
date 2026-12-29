@@ -36,7 +36,7 @@ assert.equal(choice.resolveActivePromptStyleSlug(active, "relaxed_daily"), "higg
 assert.equal(choice.resolveActivePromptStyleSlug(active, "higgsfield-ugc-review-local"), "higgsfield-ugc-review-local");
 assert.equal(choice.resolveActivePromptStyleSlug(active, "ugc_review"), "higgsfield-ugc-review-local", "legacy alias resolves to active style");
 assert.equal(choice.resolveActivePromptStyleSlug(active, "higgsfield-ad-multiplier-local"), "higgsfield-ugc-product-local", "operation cannot be sent as base style");
-assert.equal(choice.resolveActivePromptStyleSlug([], "professional"), "higgsfield-ugc-product-local");
+assert.equal(choice.resolveActivePromptStyleSlug([], "professional"), "higgsfield-ugc-review-local", "built-in fallback uses the default review style");
 assert.equal(choice.resolveActivePromptStyleSlug([{ slug: "higgsfield-brand-film-local", isDefault: true, kind: "style" }], "professional"), "higgsfield-brand-film-local", "uses the active site default");
 
 assert.equal(choice.resolveActivePromptOperationSlug(active, "higgsfield-ad-multiplier-local"), "higgsfield-ad-multiplier-local");

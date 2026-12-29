@@ -12,8 +12,9 @@ import path from "node:path";
  * the deployment package. Runtime resolves the active slug to the full files
  * instead of the lossy `docs/skills/packs` summary.
  */
-export const PROMPT_SKILL_FILES_VERSION = "full-skills-2026-12-29-v1";
+export const PROMPT_SKILL_FILES_VERSION = "runtime-skills-2026-12-29-v2";
 export const PROMPT_SKILL_FULL_MAX_CHARS = 260_000;
+export const PROMPT_SKILL_RUNTIME_MAX_CHARS = 20_000;
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
@@ -43,6 +44,7 @@ export type PromptSkillTemplate = {
 };
 
 const cache = new Map<string, LoadedPromptSkillFile>();
+const runtimeCache = new Map<string, LoadedPromptSkillFile>();
 const templateCache = new Map<string, PromptSkillTemplate>();
 
 export function promptSkillFilesRoot(): string {
@@ -52,6 +54,7 @@ export function promptSkillFilesRoot(): string {
 
 export function clearPromptSkillFileCache(): void {
   cache.clear();
+  runtimeCache.clear();
   templateCache.clear();
 }
 
@@ -118,6 +121,55 @@ export async function loadFullPromptSkillFile(slug: string): Promise<LoadedPromp
     hasOutputContract: outputContractMd !== null,
   };
   cache.set(slug, loaded);
+  return loaded;
+}
+
+
+/**
+ * Slim runtime skill package sent to the optimizer. It contains only the
+ * main SKILL.md plus the authoritative output-contract.md. The long offline
+ * references/craft.md stays out of the model context so optimization is fast,
+ * focused and free of contradictory legacy board instructions.
+ */
+export async function loadRuntimePromptSkillFile(slug: string): Promise<LoadedPromptSkillFile | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  const cached = runtimeCache.get(slug);
+  if (cached) return cached;
+
+  const root = promptSkillFilesRoot();
+  const skillDir = path.resolve(root, slug);
+  if (!skillDir.startsWith(`${path.resolve(root)}${path.sep}`)) return null;
+
+  const skillMd = await readOptionalText(path.join(skillDir, "SKILL.md"));
+  if (skillMd === null) return null;
+  const outputContractMd = await readOptionalText(path.join(skillDir, "references", "output-contract.md"));
+  const parts = [
+    `===== Runtime skill: skills/${slug}/SKILL.md =====`,
+    skillMd.trim(),
+    "Runtime note: the offline references/craft.md is intentionally omitted from this optimization context; follow the authoritative final output contract below.",
+  ];
+  if (outputContractMd !== null) {
+    parts.push(
+      `===== Authoritative final output contract: skills/${slug}/references/output-contract.md =====`,
+      outputContractMd.trim(),
+    );
+  }
+  const content = parts.join("\n\n");
+  if (content.length > PROMPT_SKILL_RUNTIME_MAX_CHARS) {
+    throw new Error("prompt_skill_runtime_file_too_large");
+  }
+
+  const loaded: LoadedPromptSkillFile = {
+    slug,
+    content,
+    sha256: crypto.createHash("sha256").update(content).digest("hex"),
+    skillChars: skillMd.length,
+    craftChars: 0,
+    outputContractChars: outputContractMd?.length ?? 0,
+    hasCraftReference: false,
+    hasOutputContract: outputContractMd !== null,
+  };
+  runtimeCache.set(slug, loaded);
   return loaded;
 }
 

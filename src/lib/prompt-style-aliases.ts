@@ -29,17 +29,19 @@ export type UnifiedPromptStyle = {
 };
 
 export const UNIFIED_PROMPT_STYLES: readonly UnifiedPromptStyle[] = [
-  { slug: "higgsfield-ugc-review-local", title: "Product Review Video", summary: "A creator reviews your product on camera.", isDefault: false, kind: "style", people: "on-camera-creator", peopleHint: "Creator speaks to camera (face shown)" },
+  { slug: "higgsfield-ugc-review-local", title: "Product Review Video", summary: "A creator reviews your product on camera.", isDefault: true, kind: "style", people: "on-camera-creator", peopleHint: "Creator speaks to camera (face shown)" },
   { slug: "higgsfield-ugc-tutorial-local", title: "How-To Demo Video", summary: "Step-by-step product demo with captions.", isDefault: false, kind: "style", people: "on-camera-hands-presenter", peopleHint: "Presenter demonstrates step by step (face shown) · step captions on screen" },
   { slug: "higgsfield-ugc-unboxing-local", title: "Unboxing Video", summary: "Creator opens and reveals the product.", isDefault: false, kind: "style", people: "on-camera-creator", peopleHint: "Creator opens the package on camera (face shown)" },
   { slug: "higgsfield-ugc-try-on-local", title: "Clothing Try-On", summary: "Same creator tries on the product.", isDefault: false, kind: "style", people: "on-camera-model", peopleHint: "Creator wears and styles the product on camera (face shown)" },
   { slug: "higgsfield-ugc-website-local", title: "Website Demo Video", summary: "Host presents your website or app.", isDefault: false, kind: "style", people: "on-camera-presenter", peopleHint: "Presenter talks through the website or app (face shown)" },
   { slug: "higgsfield-brand-film-local", title: "Brand Story Video", summary: "Cinematic brand or storefront film.", isDefault: false, kind: "style", people: "presenter-optional", peopleHint: "Presenter optional (face shown when a presenter is used) · cinematic brand film" },
-  { slug: "higgsfield-ugc-product-local", title: "Product Showcase Video", summary: "Product-first demo with voiceover; no presenter on screen.", isDefault: true, kind: "style", people: "no-presenter-hands-optional", peopleHint: "No presenter (no face shown) · hands optional · off-screen voiceover · no on-screen text or captions" },
+  { slug: "higgsfield-ugc-product-local", title: "Product Showcase Video", summary: "Product-first demo with voiceover; no presenter on screen.", isDefault: false, kind: "style", people: "no-presenter-hands-optional", peopleHint: "No presenter (no face shown) · hands optional · off-screen voiceover · no on-screen text or captions" },
   { slug: "higgsfield-ad-multiplier-local", title: "Multiple Ad Versions", summary: "Make several versions of one idea.", isDefault: false, kind: "operation", people: "inherit", peopleHint: "Works on top of your selected video style (same on-camera rule)" },
   { slug: "higgsfield-marketing-adapt-video-local", title: "Adapt a Reference Ad", summary: "Borrow a reference ad's structure.", isDefault: false, kind: "operation", people: "inherit", peopleHint: "Works on top of your selected video style (same on-camera rule)" },
   { slug: "higgsfield-marketing-hook-variants-local", title: "Different Video Openings", summary: "Rewrite only the opening hook.", isDefault: false, kind: "operation", people: "inherit", peopleHint: "Works on top of your selected video style (same on-camera rule)" }
 ];
+
+export const DEFAULT_PROMPT_STYLE_SLUG = "higgsfield-ugc-review-local";
 
 export const UNIFIED_PROMPT_STYLE_ORDER: Record<string, number> = Object.fromEntries(UNIFIED_PROMPT_STYLES.map((style, index) => [style.slug, index]));
 

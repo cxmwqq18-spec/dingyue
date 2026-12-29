@@ -23,6 +23,7 @@ const jiti = createJiti(import.meta.url, {
 
 const {
   loadFullPromptSkillFile,
+  loadRuntimePromptSkillFile,
   clearPromptSkillFileCache,
   PROMPT_SKILL_FILES_VERSION,
   PROMPT_SKILL_FULL_MAX_CHARS,
@@ -55,7 +56,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(skillsRoot, "manifest.json
 const activePackManifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "docs/skills/packs/manifest.json"), "utf8"));
 const activeSlugs = new Set(activePackManifest.skills.map((entry) => entry.slug));
 
-assert.equal(PROMPT_SKILL_FILES_VERSION, "full-skills-2026-12-29-v1");
+assert.equal(PROMPT_SKILL_FILES_VERSION, "runtime-skills-2026-12-29-v2");
 assert.ok(PROMPT_SKILL_FULL_MAX_CHARS >= 250_000);
 assert.equal(manifest.skillCount, 17, "17 complete local skill directories are bundled");
 assert.equal(manifest.activeSkillCount, 10, "10 of them are active workspace skills");
@@ -105,6 +106,13 @@ for (const entry of manifest.skills.filter((item) => item.activeInWorkspace)) {
 assert.equal(await loadFullPromptSkillFile("../secrets"), null, "path traversal slug is rejected");
 assert.equal(await loadFullPromptSkillFile("higgsfield-does-not-exist"), null);
 
+const productRuntime = await loadRuntimePromptSkillFile("higgsfield-ugc-product-local");
+assert.ok(productRuntime, "runtime product skill must load");
+assert.ok(productRuntime.content.includes("Authoritative final output contract: skills/higgsfield-ugc-product-local/references/output-contract.md"));
+assert.ok(!productRuntime.content.includes("Full skill reference: skills/higgsfield-ugc-product-local/references/craft.md"), "runtime package must exclude the huge offline craft.md");
+assert.ok(productRuntime.content.length < 15_000, "runtime package stays concise for faster optimization");
+assert.equal(productRuntime.hasCraftReference, false);
+assert.equal(productRuntime.hasOutputContract, true);
 const validated = validateWan30OptimizationInput({
   sourcePrompt: "15秒 9:16 1080P 产品展示，瓶装产品放在台面。",
   videoTypeId: "ugc_review",
@@ -115,11 +123,11 @@ const validated = validateWan30OptimizationInput({
   skill: {
     slug: "higgsfield-ugc-product-local",
     title: "Product Showcase Video",
-    version: `test+full-${product.sha256.slice(0, 12)}`,
-    skillMd: product.content,
+    version: `test+runtime-${productRuntime.sha256.slice(0, 12)}`,
+    skillMd: productRuntime.content,
   },
 });
-assert.equal(validated.skill?.skillMd.length, product.content.length, "optimizer accepts full skill > old 60k cap");
+assert.equal(validated.skill?.skillMd.length, productRuntime.content.length, "optimizer accepts slim runtime skill package");
 
 let captured = null;
 globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
@@ -145,18 +153,20 @@ globalThis.__dingyuePlatformTextProviderTestHook = async (input) => {
 };
 const result = await optimizeWan30VideoPrompt(validated);
 assert.ok(captured.messages[0].content.startsWith("You are the e-commerce video prompt optimizer for this platform.\nFollow the complete selected local skill package below exactly."));
-assert.ok(captured.messages[0].content.includes("ONE visible hand"));
-assert.ok(captured.messages[0].content.includes("Cap / lid rules"));
+assert.ok(captured.messages[0].content.includes("Authoritative final output contract"));
+assert.ok(captured.messages[0].content.includes("Runtime skill: skills/higgsfield-ugc-product-local/SKILL.md"));
+assert.ok(!captured.messages[0].content.includes("Full skill reference: skills/higgsfield-ugc-product-local/references/craft.md"), "runtime model prompt must omit full craft.md");
+assert.ok(captured.messages[0].content.length < 40_000, "runtime model context must stay lean");
 const capturedPayload = JSON.parse(captured.messages[1].content);
 assert.equal(capturedPayload.preflight.skillSlug, "higgsfield-ugc-product-local");
 assert.equal(capturedPayload.preflight.lockedTimeline.length, 4);
-assert.match(result.optimizerVersion, /\+full-[a-f0-9]{12}$/u);
+assert.match(result.optimizerVersion, /\+runtime-[a-f0-9]{12}$/u);
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 
 const deployScript = fs.readFileSync("scripts/deploy-aidreamcapes-release.mjs", "utf8");
 assert.match(deployScript, /sourcePaths = \[[^\]]*"skills"/u, "release archive must include the skills directory");
 const promptSkillsSource = fs.readFileSync("src/lib/prompt-skills.ts", "utf8");
-assert.match(promptSkillsSource, /loadFullPromptSkillFile/u, "resolver must load the full file package");
+assert.match(promptSkillsSource, /loadRuntimePromptSkillFile/u, "resolver must load the slim runtime skill package");
 
 clearPromptSkillFileCache();
 console.log("smoke-prompt-skill-full-files: all assertions passed");

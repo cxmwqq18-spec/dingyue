@@ -24,8 +24,8 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
   "higgsfield-ugc-product-local": {
     description: "Put your product front and center in a product-first demo. Use an off-screen voiceover with optional hands-on shots; no on-camera presenter is shown.",
     bestFor: [
-      "A product-first video where the product stays the star",
-      "Narrated demos when you want a simple voiceover and subtle hands-on shots"
+      "A product-first video where packaging and label stay the star",
+      "Quick product showcase without an on-camera presenter"
     ],
     examples: [
       {
@@ -36,16 +36,17 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
     ]
   },
   "higgsfield-ugc-review-local": {
-    description: "A creator speaks directly to the camera, reviews your product, and demonstrates it in a real-life setting.",
+    description: "A creator speaks directly to the camera, reviews your product and can demonstrate use, visible results, and before/after comparisons.",
     bestFor: [
-      "Creator-style reviews and shop visits",
+      "Creator-style reviews, demos and shop visits",
+      "Showing product use, consumption, or a requested before/after result",
       "When you want a natural first-person recommendation in a real setting"
     ],
     examples: [
       {
-        input: "Creator review of this bottle, 15s vertical, focus on one-hand opening",
+        input: "Creator review of this supplement, 30s vertical: show taking one tablet with water as directed, then a before/after comparison. Use only confirmed usage and results; add real comparison photos if available.",
         output:
-          "Style & Mood: UGC iPhone aesthetic — handheld selfie framing in a lived-in room. Narrative Summary: a creator introduces the bottle, demonstrates the one-hand lid, and shares a natural closing recommendation..."
+          "Style & Mood: UGC iPhone aesthetic — handheld selfie framing in a lived-in room. Narrative Summary: a creator introduces the product, demonstrates the confirmed use, shows the requested before/after result, and closes with a natural recommendation..."
       }
     ]
   },

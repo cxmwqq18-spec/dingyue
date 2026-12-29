@@ -18,7 +18,7 @@ const jiti = createJiti(import.meta.url, {
   alias: { "@": sourceRoot, "server-only": path.join(sourceRoot, "lib/storefront-context/types.ts") }
 });
 
-const { loadFullPromptSkillFile, clearPromptSkillFileCache } = jiti("../src/lib/prompt-skill-files.ts");
+const { loadRuntimePromptSkillFile, clearPromptSkillFileCache } = jiti("../src/lib/prompt-skill-files.ts");
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
 const optimizerSource = await (await import("node:fs/promises")).readFile("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
 assert.doesNotMatch(optimizerSource, /renderPromptFromPlan/, "production optimizer must not use a template renderer");
@@ -26,12 +26,12 @@ assert.doesNotMatch(optimizerSource, /prompt-skill-plan/, "production optimizer 
 
 const SOURCE = "15秒 9:16 1080p 产品展示，台面放在窗边，英文画外音 \"Keep the morning simple and steady.\"";
 const PNG_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-const productSkillFile = await loadFullPromptSkillFile("higgsfield-ugc-product-local");
+const productSkillFile = await loadRuntimePromptSkillFile("higgsfield-ugc-product-local");
 assert.ok(productSkillFile);
 const productSkill = {
   slug: "higgsfield-ugc-product-local",
   title: "Product Showcase Video",
-  version: `test+full-${productSkillFile.sha256.slice(0, 12)}`,
+  version: `test+runtime-${productSkillFile.sha256.slice(0, 12)}`,
   skillMd: productSkillFile.content
 };
 
@@ -87,6 +87,7 @@ assert.equal(productResult.optimizedPrompt, finalPrompt.trim(), "model-written p
 assert.ok(productResult.suggestions?.length >= 1);
 assert.ok(captured[0].messages[0].content.includes("Single-call final prompt output rules"));
 assert.ok(captured[0].messages[0].content.includes("Authoritative final output contract"));
+assert.ok(captured[0].messages[0].content.length < 35_000, "runtime skill package must stay compact");
 assert.ok(!captured[0].messages[0].content.includes("Structured prompt-plan output rules"));
 assert.ok(captured[0].messages[0].content.includes("skills/higgsfield-ugc-product-local/references/output-contract.md"));
 const productPayload = JSON.parse(captured[0].messages[1].content[0].text);
@@ -144,7 +145,7 @@ for (const slug of [
   "higgsfield-ugc-website-local",
   "higgsfield-brand-film-local"
 ]) {
-  const skillFile = await loadFullPromptSkillFile(slug);
+  const skillFile = await loadRuntimePromptSkillFile(slug);
   assert.ok(skillFile, `${slug} full skill loads`);
   assert.equal(skillFile.hasOutputContract, true, `${slug} must include its authoritative output contract`);
   const styleCaptured = [];
@@ -173,6 +174,17 @@ for (const slug of [
   assert.ok(styleResult.optimizedPrompt.includes(slug), `${slug} model output must be returned unchanged`);
   assert.ok(styleResult.suggestions?.length >= 1);
 }
+
+// Review skill runtime contract supports requested use/consumption, result and before/after comparisons.
+const reviewRuntime = await loadRuntimePromptSkillFile("higgsfield-ugc-review-local");
+assert.ok(reviewRuntime, "review runtime skill loads");
+assert.match(reviewRuntime.content, /USE \/ CONSUMPTION/);
+assert.match(reviewRuntime.content, /BEFORE\/AFTER COMPARISON/);
+assert.match(reviewRuntime.content, /split-screen/);
+assert.match(reviewRuntime.content, /Do not automatically ban consumption/);
+assert.ok(reviewRuntime.content.length < 15_000, "review runtime package stays compact for faster optimization");
+assert.ok(!reviewRuntime.content.includes("Full skill reference:"), "review runtime excludes offline craft.md");
+assert.ok(reviewRuntime.content.includes("Runtime note: the offline references/craft.md is intentionally omitted"));
 
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 clearPromptSkillFileCache();

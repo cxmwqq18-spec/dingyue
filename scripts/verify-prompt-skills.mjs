@@ -24,7 +24,7 @@ loadRuntimeEnv();
 const PACK_DIR = path.join('docs', 'skills', 'packs');
 const asJson = process.argv.slice(2).includes('--json');
 const SITE_ID = 'site_aidreamcapes';
-const DEFAULT_SLUG = 'higgsfield-ugc-product-local';
+const DEFAULT_SLUG = 'higgsfield-ugc-review-local';
 const MIN_CHARS = 200;
 const MAX_CHARS = 60_000;
 

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { loadFullPromptSkillFile } from "@/lib/prompt-skill-files";
+import { loadRuntimePromptSkillFile } from "@/lib/prompt-skill-files";
 import { WAN30_PROMPT_SKILL_MD, WAN30_PROMPT_SKILL_VERSION } from "@/lib/wan30-prompt-skill";
 import type { Wan30PromptSkillRef } from "@/lib/wan30-video-prompt-optimizer";
 import { normalizePromptStyleSlug, promptStyleKind, UNIFIED_PROMPT_STYLES, UNIFIED_PROMPT_STYLE_ORDER, type PromptPeopleMode, type PromptStyleKind } from "@/lib/prompt-style-aliases";
@@ -58,9 +58,10 @@ export async function listActivePromptSkills(siteId: string): Promise<PromptSkil
 }
 
 /**
- * Replace the legacy compressed DB `skillMd` with the complete local skill
- * package (SKILL.md + references/craft.md) bundled with the release. The DB
- * row still controls activation, ordering, default selection and display copy.
+ * Replace the legacy compressed DB `skillMd` with the slim runtime skill
+ * package (SKILL.md + authoritative output-contract.md) bundled with the
+ * release. The DB row still controls activation, ordering, default selection
+ * and display copy; the huge offline craft.md is intentionally not injected.
  */
 async function resolveFullSkillContent(row: {
   slug: string;
@@ -69,8 +70,8 @@ async function resolveFullSkillContent(row: {
   version: string;
 }): Promise<Wan30PromptSkillRef> {
   const slug = normalizePromptStyleSlug(row.slug) || row.slug;
-  const full = await loadFullPromptSkillFile(slug);
-  if (!full) {
+  const runtime = await loadRuntimePromptSkillFile(slug);
+  if (!runtime) {
     if (slug.startsWith("higgsfield-")) throw new Error("prompt_skill_file_missing");
     return { slug, title: row.title, skillMd: row.skillMd, version: row.version };
   }
@@ -78,8 +79,8 @@ async function resolveFullSkillContent(row: {
   return {
     slug,
     title: row.title,
-    skillMd: full.content,
-    version: `${baseVersion}+full-${full.sha256.slice(0, 12)}`,
+    skillMd: runtime.content,
+    version: `${baseVersion}+runtime-${runtime.sha256.slice(0, 12)}`,
   };
 }
 
