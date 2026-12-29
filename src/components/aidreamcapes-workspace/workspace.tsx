@@ -2852,7 +2852,9 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       ...actorUrls.map((url) => ({ url, role: "actor" as const })),
       ...productUrls.map((url) => ({ url, role: "product" as const }))
     ];
-    return references.slice(0, 4);
+    // Match the optimizer API ceiling (12) so every uploaded product photo is
+    // considered; the composer already bounds photos to the selected model.
+    return references.slice(0, 12);
   }
 
   function loadOptimizerConversations(medium: "video" | "image"): OptimizerConversation[] {

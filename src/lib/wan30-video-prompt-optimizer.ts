@@ -17,7 +17,7 @@ import { splitLegacyCombinedOptimizerPrompt } from "@/lib/prompt-optimizer-histo
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
-export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 4;
+export const WAN30_PROMPT_OPTIMIZATION_MAX_REFERENCES = 12;
 /** gpt-5.6 with the full skill runs ~40-80s; the provider default is 30s. */
 const WAN30_OPTIMIZER_TIMEOUT_MS = 180_000;
 /** Structured plan output is short; bound each plan/repair call so jobs fail fast. */
@@ -566,7 +566,7 @@ const WAN30_STRUCTURED_OUTPUT_RULES = [
   "- Put dialogue only in spokenLine (per-cut skills) or audio.script (voiceover-only skills). Never wrap quotes or repeat spoken dialogue inside action, microBeats, hands, expression, productState, props, summary or staticDescription.",
   "- Each cut has ONE primary action and at most 3 short microBeats (ambient or kinetic detail). Never use the old '5+ micro-beats' rule and never stack multiple product actions into one cut.",
   "- Use only facts explicitly present in sourcePrompt/productBrief (or already preserved from a validated previousPrompt). Never guess label/packaging/tablet colors, counts, measurements, sizes, dosage, timeframes, ingredients, prices, discounts or claims. If a detail is unknown, refer to the product as shown in @imgN or omit it.",
-  "- Reference images use unified @img1..@imgN in global upload order (never 图1, Image 1 or @actN). Preserve quoted source dialogue verbatim unless the feedback explicitly changes it. For per-cut dialogue, provide the exact spokenLine and dialogueMode.",
+  "- Reference images use unified @img1..@imgN in global upload order (never 图1, Image 1 or @actN). When multiple product photos are attached, reference EVERY product photo token @imgN at least once across the plan (primary product photo for hero identity; supplementary product photos for details, label/tablet/package appearance or confirmed facts); never silently use only the first product photo. Use an actor @imgN only when the selected style includes an on-camera presenter. Preserve quoted source dialogue verbatim unless the feedback explicitly changes it. For per-cut dialogue, provide the exact spokenLine and dialogueMode.",
   "- Maintain hand and prop continuity across cuts: caps/lids removed stay gone; products, boxes, tablets, glasses and props never vanish or appear without an explicit plan transition; assign left/right hand roles and park idle hands.",
   "- Follow the selected enhancement skill's creative intent when present, but still return only the base style's plan; never return enhancement metadata.",
   "- Vary action sentences and spoken lines across cuts; never repeat the same sentence, action or dialogue line in multiple cuts.",
@@ -654,10 +654,10 @@ function generationMessages(input: Wan30PromptOptimizationInput, structuredTempl
       return {
         label: `@img${index + 1}`,
         role: role === "actor"
-          ? "actor/presenter portrait reference (identity, face/hands, clothing; use only through its unified @imgN token)"
+          ? "actor/presenter portrait reference (identity, face/hands, clothing; use only through its unified @imgN token when the style has an on-camera presenter)"
           : index === input.referenceImages.findIndex((__, productIndex) => (input.referenceRoles?.[productIndex] ?? "product") !== "actor")
             ? "primary product photo reference (appearance, colors, label, proportions)"
-            : "supplementary product/reference photo (angle, scene or usage)"
+            : "supplementary product/reference photo (angle, detail, tablet/package appearance or brand/usage reference; must still be referenced through its @imgN token)"
       };
     }),
     // 已确认的产品事实：优化后的提示词必须与这些事实一致，不得虚构参数。
@@ -786,11 +786,15 @@ function structuredRepairMessages(
   violations?: PromptSkillViolation[]
 ): PlatformTextMessage[] {
   const quantityIssue = issues.some((issue) => /unconfirmed product quantity\/measurement/i.test(issue));
+  const missingReferenceIssue = issues.some((issue) => /missing product reference|attached but never referenced/i.test(issue));
   const details = [
     ...issues.map((issue, index) => `${index + 1}. ${issue}`),
     ...(violations?.length ? [formatSkillContractViolations(violations)] : []),
     ...(quantityIssue
       ? ["For any unconfirmed quantity/measurement, delete the number and unit from every plan field; use 'a tablet' or describe the action without a count/dose, and do not substitute another number."]
+      : []),
+    ...(missingReferenceIssue
+      ? ["Add every missing product @imgN token to a relevant Cut action/microBeat or the Static Description as a supporting product reference; keep the primary product @imgN as the hero and do not drop uploaded product photos."]
       : []),
     ...(reason.includes("repeated_sections") && !issues.length
       ? ["Every Cut must use a distinct action, micro-beat and spoken line; remove repeated sentences across the prompt."]
@@ -990,6 +994,7 @@ function validateStructuredCandidate(text: string, input: Wan30PromptOptimizatio
     sourcePrompt: input.sourcePrompt,
     referenceCount: input.referenceImages.length,
     requiredDialogues: sourceDialogues(input.sourcePrompt),
+    ...(input.referenceRoles ? { referenceRoles: input.referenceRoles } : {}),
     ...(input.productBrief ? { productBrief: input.productBrief } : {}),
     ...(input.previousPrompt ? { previousPrompt: input.previousPrompt } : {})
   });

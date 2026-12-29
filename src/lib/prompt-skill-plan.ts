@@ -60,6 +60,7 @@ export type PromptPlanValidationContext = {
   };
   previousPrompt?: string;
   referenceCount: number;
+  referenceRoles?: Array<"actor" | "product">;
   requiredDialogues?: string[];
 };
 
@@ -467,10 +468,22 @@ function validatePlanReferences(plan: PromptPlan, context: PromptPlanValidationC
     ])
   ].join("\n");
   if (/@act\d{1,3}\b/i.test(planText)) issues.push("legacy @actN reference tokens are not allowed; use unified @imgN tokens");
+  const usedIndexes = new Set<number>();
   for (const match of planText.matchAll(/@img(\d{1,2})\b/gi)) {
     const index = Number(match[1]);
     if (!Number.isInteger(index) || index < 1 || index > context.referenceCount) {
       issues.push(`reference ${match[0]} is out of range (only ${context.referenceCount} reference image(s) are attached)`);
+    } else {
+      usedIndexes.add(index);
+    }
+  }
+  const productIndexes = Array.from({ length: context.referenceCount }, (_, index) => index + 1)
+    .filter((index) => (context.referenceRoles?.[index - 1] ?? "product") !== "actor");
+  if (productIndexes.length > 1) {
+    for (const index of productIndexes) {
+      if (!usedIndexes.has(index)) {
+        issues.push(`product reference @img${index} is attached but never referenced in the plan; use every uploaded product photo token at least once (primary product as hero, supplementary photos for details, label/tablet/package appearance or confirmed facts)`);
+      }
     }
   }
 }

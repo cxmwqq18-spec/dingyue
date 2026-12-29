@@ -328,6 +328,21 @@ expectPlanError({
   ...productPlan,
   summary: "A showcase that references @img2 only."
 }, "higgsfield-ugc-product-local", SOURCE, /out of range/);
+const multiProductContext = {
+  ...contexts["higgsfield-ugc-product-local"],
+  referenceCount: 5,
+  referenceRoles: ["actor", "product", "product", "product", "product"]
+};
+assert.throws(
+  () => validatePromptSkillPlan({ ...productPlan, summary: "A showcase that only references @img2." }, multiProductContext),
+  (error) => error instanceof PromptSkillPlanError && /product reference @img3 is attached but never referenced/.test(error.message),
+  "multiple uploaded product photos cannot collapse to @img2 only"
+);
+assert.doesNotThrow(() => validatePromptSkillPlan({
+  ...productPlan,
+  summary: "A showcase using @img2 for the hero bottle, with @img3, @img4 and @img5 as supporting product references.",
+  staticDescription: `${productPlan.staticDescription} Supporting product photos @img3, @img4 and @img5 inform the tablet and label details.`
+}, { ...multiProductContext, skillSlug: "higgsfield-ugc-product-local" }), "every uploaded product photo must be referenced; actor portrait stays optional");
 const quotedSource = '15秒 9:16 产品展示，英文画外音 "Keep the morning simple and steady."';
 assert.throws(
   () => validatePromptSkillPlan(productPlan, {
