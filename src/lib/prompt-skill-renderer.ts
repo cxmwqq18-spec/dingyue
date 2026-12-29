@@ -150,13 +150,17 @@ function cameraCadence(cuts: PromptPlanCut[], skillSlug: string): string {
     if (cuts.every((cut) => cut.pov === "SELFIE")) return selfiePhrase;
     return "handheld first-person POV camera, slight natural micro-shake from the operator's grip, phone object NEVER visible";
   }
-  const sequence = cuts.map((cut) => {
+  const labels = cuts.map((cut) => {
     if (cut.pov === "STATIC") return "STATIC locked-off";
     if (cut.pov === "MACRO") return "MACRO locked-off";
     if (cut.pov === "SELFIE") return "SELFIE handheld";
     return "FIRST-PERSON-POV handheld";
-  }).join(", hard-cuts to ");
-  return `MIXED: ${sequence} — POV alternates per cut`;
+  });
+  if ((skillSlug === "higgsfield-ugc-review-local" || skillSlug === "higgsfield-ugc-try-on-local") && cuts.length > 4) {
+    const countWord = cuts.length === 8 ? "eight" : String(cuts.length);
+    return `MIXED: starts ${labels[0]}, then hard-cuts through the remaining beats — POV alternates per cut across the ${countWord} beats`;
+  }
+  return `MIXED: ${labels.join(", hard-cuts to ")} — POV alternates per cut`;
 }
 
 function cameraSuffix(cuts: PromptPlanCut[]): string {
@@ -471,7 +475,7 @@ function renderUnboxing(plan: PromptPlan, timed: TimedCut[]): string {
 
 function renderWebsite(plan: PromptPlan, context: RenderContext): string {
   const cut = plan.cuts[0];
-  const framing = cut?.framing ? sentence(lowerFirst(stripEnding(cut.framing).toLowerCase())) : "medium shot.";
+  const framingToken = (cut?.framing.match(/\b(THREE-QUARTER MEDIUM-WIDE|MEDIUM-WIDE|MEDIUM CLOSE-UP|TIGHT CLOSE-UP|CLOSE-UP|FULL-BODY|WAIST-UP|WIDE|MEDIUM|MACRO)\b/i)?.[1] ?? "MEDIUM").toLowerCase();
   const action = cut ? sentence(cut.action) : "";
   const beats = cut ? microBeatSentence(cut) : "";
   const hands = cut ? handsSentence(cut, 0, plan.skillSlug) : "";
@@ -481,7 +485,7 @@ function renderWebsite(plan: PromptPlan, context: RenderContext): string {
   const negative = negativeTail(plan, "Avoid AI-tell phrases, generic praise, unconfirmed claims, invented UI or browser content, captions, subtitles, watermarks, and extra people.");
   return [
     `Subject: ${sentence(plan.subject ?? "One consistent adult host")}`,
-    `Framing: ${framing} Vertical 9:16 frame; the creator occupies about two-thirds of the frame with the head centered horizontally and vertically, eyeline into the lens, hands kept out of the bottom 15% caption safe-zone.`,
+    `Framing: ${framingToken} (vertical 9:16) — the creator occupies about two-thirds of the frame with the head centered horizontally and vertically, eyeline into the lens, hands kept out of the bottom 15% caption safe-zone.`,
     `Setting: ${sentence(plan.staticDescription)}`,
     `Action and delivery: ${[action, beats, hands, cut?.expression ? expressionSentence(cut) : "", delivery].filter(Boolean).join(" ")}`,
     `Spoken line (verbatim, English): "${plan.audio.script.replace(/"/g, "'")}"`,
