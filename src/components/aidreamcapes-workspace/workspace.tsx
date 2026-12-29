@@ -412,7 +412,9 @@ const OPTIMIZER_SLOW_HINT_SECONDS = 120;
 
 function isTransientOptimizerNetworkError(error: unknown): boolean {
   const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
-  return /failed to fetch|networkerror|load failed|network request failed|fetch failed|connection reset|econnreset|etimedout/i.test(detail);
+  // A deploy briefly restarts the server; polling should keep retrying instead
+  // of surfacing the request wrapper's generic non-JSON 502/503 message.
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed|connection reset|econnreset|etimedout|couldn't complete this request|service unavailable|bad gateway|gateway timeout/i.test(detail);
 }
 
 function formatOptimizerElapsed(totalSeconds: number): string {
