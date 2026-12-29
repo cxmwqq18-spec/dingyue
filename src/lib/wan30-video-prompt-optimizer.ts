@@ -1241,10 +1241,8 @@ async function generateAndValidate(input: Wan30PromptOptimizationInput, idempote
       return;
     }
     lastReason = error instanceof Error ? error.message : lastReason;
-    if (error instanceof PromptSkillContractError) {
-      lastViolations = error.violations;
-      lastPlanIssues = [];
-    }
+    lastPlanIssues = [];
+    if (error instanceof PromptSkillContractError) lastViolations = error.violations;
   };
 
   try {

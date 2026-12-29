@@ -161,8 +161,10 @@ function normalizeHands(raw: unknown, path: string, issues: string[]): { left?: 
     return undefined;
   }
   const record = raw as Record<string, unknown>;
-  const left = cleanText(record.left, 140);
-  const right = cleanText(record.right, 140);
+  const left = cleanText(record.left, 201);
+  const right = cleanText(record.right, 201);
+  if (left.length > 200) issues.push(`${path}.left must be <= 200 characters`);
+  if (right.length > 200) issues.push(`${path}.right must be <= 200 characters`);
   if (record.left !== undefined && typeof record.left !== "string") issues.push(`${path}.left must be a string`);
   if (record.right !== undefined && typeof record.right !== "string") issues.push(`${path}.right must be a string`);
   return left || right ? { ...(left ? { left } : {}), ...(right ? { right } : {}) } : undefined;
@@ -620,10 +622,11 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   validatePlanRepetition(plan, issues);
   validatePlanReferences(plan, context, issues);
   validatePlanFactLanguage(plan, context, issues);
-  const dialogueText = [
-    plan.audio.script,
-    ...plan.cuts.map((cut) => cut.spokenLine ?? "")
-  ].join("\n");
+  const dialogueText = (
+    context.template.usesPerCutDialogue
+      ? plan.cuts.map((cut) => cut.spokenLine ?? "")
+      : [plan.audio.script, ...plan.cuts.map((cut) => cut.spokenLine ?? "")]
+  ).join("\n");
   const requiredDialogues = context.requiredDialogues ?? sourceQuotedLines(context.sourcePrompt);
   for (const required of requiredDialogues) {
     if (!required.trim() || dialogueText.includes(required.trim())) continue;
