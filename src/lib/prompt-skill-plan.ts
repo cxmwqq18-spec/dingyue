@@ -177,8 +177,10 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
     return { framing: "", pov: "STATIC", action: "", microBeats: [] };
   }
   const record = raw as Record<string, unknown>;
-  const framing = cleanText(record.framing, 80).toUpperCase();
-  if (!framing) issues.push(`${path}.framing is required`);
+  const framingRaw = cleanText(record.framing, 300);
+  if (!framingRaw) issues.push(`${path}.framing is required`);
+  if (skillSlug !== "higgsfield-ugc-website-local" && framingRaw.length > 80) issues.push(`${path}.framing must be <= 80 characters; use a short framing label`);
+  const framing = framingRaw.slice(0, 80).toUpperCase();
   const pov = normalizePov(record.pov);
   if (!pov) issues.push(`${path}.pov must be STATIC, SELFIE, FIRST_PERSON_POV, or MACRO`);
   const action = cleanText(record.action, MAX_ACTION_CHARS + 1);
@@ -222,11 +224,21 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
     issues.push(`${path} is FIRST_PERSON_POV and cannot assign both hands to product actions; one hand holds the off-frame phone`);
   }
 
-  const productState = cleanText(record.productState, 200);
+  const productState = cleanText(record.productState, 241);
+  if (productState.length > 240) issues.push(`${path}.productState must be <= 240 characters`);
   const props = Array.isArray(record.props)
-    ? record.props.map((item) => cleanText(item, 100)).filter(Boolean).slice(0, 6)
+    ? record.props.map((item) => cleanText(item, 121)).filter(Boolean).slice(0, 6)
     : [];
-  const spokenLineRaw = typeof record.spokenLine === "string" ? record.spokenLine.trim().slice(0, 800) : "";
+  for (const [propIndex, prop] of props.entries()) {
+    if (prop.length > 120) issues.push(`${path}.props[${propIndex}] must be <= 120 characters`);
+  }
+  let spokenLineRaw = typeof record.spokenLine === "string" ? record.spokenLine.trim().slice(0, 801) : "";
+  for (let strip = 0; strip < 2; strip += 1) {
+    const wrapped = /^(["“”'‘’])([\s\S]*)\1$/u.exec(spokenLineRaw);
+    if (!wrapped) break;
+    spokenLineRaw = wrapped[2].trim();
+  }
+  if (spokenLineRaw.length > 800) issues.push(`${path}.spokenLine must be <= 800 characters`);
   let dialogueMode = normalizeDialogueMode(record.dialogueMode);
   if (spokenLineRaw && !dialogueMode) {
     if (skillSlug === "higgsfield-ugc-review-local") dialogueMode = "on_camera";
@@ -234,11 +246,13 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
     else if (skillSlug === "higgsfield-ugc-tutorial-local" || skillSlug === "higgsfield-ugc-unboxing-local") dialogueMode = "on_camera";
   }
   if (spokenLineRaw && dialogueMode === "silent") issues.push(`${path}.spokenLine cannot be combined with dialogueMode "silent"`);
-  const expression = cleanText(record.expression, 180);
+  const expression = cleanText(record.expression, 261);
+  if (expression.length > 260) issues.push(`${path}.expression must be <= 260 characters`);
 
   const stepNumberRaw = Number(record.stepNumber);
   const stepNumber = Number.isInteger(stepNumberRaw) && stepNumberRaw > 0 ? stepNumberRaw : undefined;
-  const stepHeading = cleanText(record.stepHeading, 80);
+  const stepHeading = cleanText(record.stepHeading, 101);
+  if (stepHeading.length > 100) issues.push(`${path}.stepHeading must be <= 100 characters`);
   const wardrobeRaw = typeof record.wardrobeState === "string" ? record.wardrobeState.trim().toLowerCase() : "";
   const wardrobeState = wardrobeRaw === "pre_wear" || wardrobeRaw === "pre-wear" ? "pre_wear" : wardrobeRaw === "wearing" ? "wearing" : undefined;
   const bagRaw = typeof record.bagState === "string" ? record.bagState.trim().toLowerCase() : "";
@@ -574,11 +588,16 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   const record = raw as Record<string, unknown>;
   const skillSlug = cleanText(record.skillSlug, 100) || context.skillSlug;
   if (skillSlug !== context.skillSlug) issues.push(`plan.skillSlug must be "${context.skillSlug}"`);
-  const subject = cleanText(record.subject, 400);
-  const light = cleanText(record.light, 400);
-  const summary = cleanText(record.summary, 700);
-  const staticDescription = cleanText(record.staticDescription, 900);
-  const captionStyle = cleanText(record.captionStyle, 120);
+  const subject = cleanText(record.subject, 501);
+  const light = cleanText(record.light, 501);
+  const summary = cleanText(record.summary, 801);
+  const staticDescription = cleanText(record.staticDescription, 1401);
+  const captionStyle = cleanText(record.captionStyle, 161);
+  if (subject.length > 500) issues.push("plan.subject must be <= 500 characters");
+  if (light.length > 500) issues.push("plan.light must be <= 500 characters");
+  if (summary.length > 800) issues.push("plan.summary must be <= 800 characters");
+  if (staticDescription.length > 1400) issues.push("plan.staticDescription must be <= 1400 characters");
+  if (captionStyle.length > 160) issues.push("plan.captionStyle must be <= 160 characters");
   const register = normalizeRegister(record.register);
   if (!summary) issues.push("plan.summary is required");
   if (!light) issues.push("plan.light is required");
@@ -602,10 +621,16 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   const audioRecord = rawAudio && typeof rawAudio === "object" && !Array.isArray(rawAudio) ? rawAudio as Record<string, unknown> : {};
   const speaker = normalizeSpeaker(audioRecord.speaker) ?? (context.skillSlug === "higgsfield-ugc-website-local" ? "she" : null);
   if (!speaker && context.skillSlug !== "higgsfield-brand-film-local") issues.push("plan.audio.speaker must be she or he");
-  let script = typeof audioRecord.script === "string" ? audioRecord.script.trim().slice(0, 4000) : "";
-  const delivery = cleanText(audioRecord.delivery, 260);
-  const foley = Array.isArray(audioRecord.foley) ? audioRecord.foley.map((item) => cleanText(item, 180)).filter(Boolean).slice(0, 8) : [];
-  const music = typeof audioRecord.music === "string" ? cleanText(audioRecord.music, 200) : null;
+  let script = typeof audioRecord.script === "string" ? audioRecord.script.trim().slice(0, 4001) : "";
+  if (script.length > 4000) issues.push("plan.audio.script must be <= 4000 characters");
+  const delivery = cleanText(audioRecord.delivery, 501);
+  if (delivery.length > 500) issues.push("plan.audio.delivery must be <= 500 characters");
+  const foley = Array.isArray(audioRecord.foley) ? audioRecord.foley.map((item) => cleanText(item, 241)).filter(Boolean).slice(0, 8) : [];
+  for (const [foleyIndex, item] of foley.entries()) {
+    if (item.length > 240) issues.push(`plan.audio.foley[${foleyIndex}] must be <= 240 characters`);
+  }
+  const music = typeof audioRecord.music === "string" ? cleanText(audioRecord.music, 241) : null;
+  if (music && music.length > 240) issues.push("plan.audio.music must be <= 240 characters");
   const normalizedMusic = music && !/^(?:none|no music|off)$/i.test(music) ? music : null;
   if (!script && context.skillSlug === "higgsfield-ugc-product-local") {
     script = cuts.map((cut) => cut.spokenLine?.trim()).filter(Boolean).join(" ").slice(0, 4000);
@@ -614,8 +639,11 @@ export function validatePromptSkillPlan(raw: unknown, context: PromptPlanValidat
   if (scriptRequired && !script) issues.push(`plan.audio.script is required for ${context.skillSlug}`);
 
   const negative = Array.isArray(record.negative)
-    ? record.negative.map((item) => cleanText(item, 240)).filter(Boolean).slice(0, 8)
+    ? record.negative.map((item) => cleanText(item, 301)).filter(Boolean).slice(0, 8)
     : [];
+  for (const [negativeIndex, item] of negative.entries()) {
+    if (item.length > 300) issues.push(`plan.negative[${negativeIndex}] must be <= 300 characters`);
+  }
 
   const plan: PromptPlan = {
     skillSlug,
