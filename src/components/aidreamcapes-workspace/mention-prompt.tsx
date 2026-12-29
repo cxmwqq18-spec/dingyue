@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ImageIcon, Music, UserRound, Video } from "lucide-react";
+import { compactMentionLabel } from "@/lib/mention-label";
 import styles from "./mention-prompt.module.css";
 
 export type MentionKind = "image" | "video" | "audio" | "actor";
@@ -193,7 +194,6 @@ function createChip(reference: MentionReference): HTMLElement {
   chip.dataset.mentionToken = tokenFromKind(reference.kind);
   chip.dataset.mentionIndex = String(referenceTokenIndex(reference));
   chip.dataset.mentionKind = reference.kind ?? "image";
-  chip.title = reference.label;
   chip.setAttribute("translate", "no");
   const sources = [reference.url, reference.fallbackUrl].filter((url): url is string => Boolean(url));
   if (sources.length) {
@@ -216,7 +216,10 @@ function createChip(reference: MentionReference): HTMLElement {
     chip.append(createPersonFallbackIcon(styles.chipFallbackIcon));
   }
   const label = document.createElement("span");
-  label.textContent = `@${reference.label || `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`}`;
+  const fallbackLabel = `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`;
+  const fullLabel = reference.label || fallbackLabel;
+  chip.title = fullLabel;
+  label.textContent = `@${compactMentionLabel(fullLabel, fallbackLabel)}`;
   chip.append(label);
   return chip;
 }
@@ -689,10 +692,13 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
         <div className={styles.menu} style={anchor ? { left: anchor.left, top: anchor.top } : undefined} role="listbox" aria-label="Reference an image">
           {filtered.length ? filtered.map((reference, index) => {
             const used = value.split(referenceToken(reference)).length - 1;
+            const fallbackToken = `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`;
+            const fullLabel = reference.label || fallbackToken;
+            const displayLabel = compactMentionLabel(fullLabel, fallbackToken);
             return (
-              <button key={`${reference.kind ?? "image"}:${reference.index}:${referenceTokenIndex(reference)}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }}>
+              <button key={`${reference.kind ?? "image"}:${reference.index}:${referenceTokenIndex(reference)}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }} title={fullLabel}>
                 <ReferenceOptionThumb reference={reference} />
-                <span className={styles.optionCopy}><span>@{reference.label || `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+                <span className={styles.optionCopy}><span>@{displayLabel}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );
           }) : <div className={styles.menuEmpty}>
