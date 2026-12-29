@@ -30,6 +30,7 @@ The skill remains an eight-Cut Product Review/Demo style, but its eight beats ar
 
 - **No usage/result requested**: follow the standard review arc (hook → situation → product reveal/demo → detail → experience/evidence → second detail/context → natural close).
 - **Consumption/use requested** (open, take/eat, drink with water, apply, etc.): include an explicit `USE / CONSUMPTION` beat showing the requested action. Use only the usage details supplied by the user/product brief; never invent a dose, frequency, ingredient or medical instruction the user did not provide.
+- **Consumption completion is mandatory**: whenever a food, drink or supplement is consumed (tablet/capsule/pill/food/sip), the Cuts must explicitly show the item leaving the hand, entering the mouth, the mouth closing, the swallow/sip, and the hand visibly empty afterward. Never stop at "lifts the tablet to her mouth" or leave a tablet in the palm/fingers. Allow enough time or split the action across adjacent Cuts; do not begin a spoken line until the item is in the mouth and the hand is empty. A later tablet/food/drink requires an explicit new dispensing/serving action. Static Description and Avoid must match the final consumed/empty state (no leftover tablet counted twice).
 - **Before/after or visible result requested**: include explicit `BEFORE` and `AFTER` / `RESULT` beats. Preserve the same person's identity while allowing the requested visible change in shape, posture, styling or setting. Show the requested comparison with a clear visual device — left/right split-screen, side-by-side comparison, time-lapse, flash/wipe transition, or matched before/after framing — as directed by the brief. Use the requested transformation/effect; do not turn it into another label-reading shot.
 - **Real comparison references**: when real before/after photos are attached, refer to them through their `@imgN` tokens and keep their roles consistent. Do not copy infographic layouts or promotional text.
 - Only avoid *invented or unrequested* claims. Do not automatically ban consumption, opened packaging, visible result or before/after comparison when the user explicitly asks for them.
@@ -45,7 +46,7 @@ Dynamic Description:
 Cut 1 (0-Xs) — [framing + POV]: [hook already in action; optionally BEFORE state or product reveal; one primary action and at most 3 brief micro-beats]; She says: "verbatim hook line". Hard cut to.
 Cut 2 (Xs-Ys) — [different framing + POV]: [situation/need or product reveal; exact spoken line]. Hard cut to.
 Cut 3 (Ys-Zs) — [framing + POV]: [PRODUCT USE / DEMO: requested action, hand/product continuity, visible state change; exact spoken line]. Hard cut to.
-Cut 4 (Zs-As) — [different framing + POV]: [detail, reaction or transition beat; exact spoken line if any]. Hard cut to.
+Cut 4 (Zs-As) — [different framing + POV]: [detail, reaction or consumption-completion beat: when the action is eating/drinking/taking a tablet, explicitly show the item entering the mouth, mouth closing, swallow and hand becoming visibly empty; otherwise detail/reaction; exact spoken line only after the action completes]. Hard cut to.
 Cut 5 (As-Bs) — [framing + POV]: [RESULT / AFTER state when requested, otherwise experience/evidence; exact spoken line]. Hard cut to.
 Cut 6 (Bs-Cs) — [framing + POV]: [BEFORE/AFTER COMPARISON, split-screen or result proof when requested, otherwise second detail; exact spoken line if any]. Hard cut to.
 Cut 7 (Cs-Ds) — [framing + POV]: [new angle/environment or comparison context; exact spoken line]. Hard cut to.
@@ -56,7 +57,7 @@ Reference roles: [only when references are attached: `@imgN = ...` for every tok
 
 Audio: [She | He] speaks to camera, iPhone microphone audio with natural room tone: "[complete script; every on-camera line matches inline Cut lines verbatim and is distributed naturally]"[; subtle action foley][; Music only if explicitly requested].
 
-Avoid: [one concise list of real risks for this brief: product/label appearance drift, extra people/hands/limbs, impossible physics, lip-sync outside speaking Cuts, on-screen text/subtitles/watermarks, invented dosage/claims or fake proof not supplied by the user, unrequested music or unrelated effects. Do not ban requested consumption or before/after changes here.]
+Avoid: [one concise list of real risks for this brief: product/label appearance drift, extra people/hands/limbs, impossible physics, lip-sync outside speaking Cuts, on-screen text/subtitles/watermarks, invented dosage/claims or fake proof not supplied by the user, unrequested music or unrelated effects. When consumption is shown, explicitly forbid a tablet/food/drink remaining in the hand after swallowing and any unexplained reappearance without a new dispensing action. Do not ban requested consumption or before/after changes here.]
 ```
 
 ## Timing and adaptation
