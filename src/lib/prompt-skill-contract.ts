@@ -262,19 +262,43 @@ function validatePovAndHands(prompt: string, cuts: ParsedCut[], context: PromptS
 function validateCapLidRule(cuts: ParsedCut[], context: PromptSkillContractContext, violations: PromptSkillViolation[]): void {
   const slug = context.skillSlug ?? "";
   if (slug !== "higgsfield-ugc-product-local" && slug !== "higgsfield-ugc-tutorial-local") return;
-  const capSetDownOrReturn = /\b(?:sets?|setting|lays?|placing|places?|puts?|putting|drops?)\s+(?:the\s+)?(?:cap|lid)\b|\b(?:cap|lid)\s+(?:rocks?|settles?|rests?|lay|lays?|returns?|reappears?|is back|back on)\b|\b(?:screw|screws|screwing|twist|twists|twisting|replace|replaces|reattach|reattaching|re-?cap)\b[^.]{0,35}\b(?:cap|lid)\b[^.]{0,20}\b(?:back|on|onto)\b|\b(?:cap|lid)\s+(?:back|on)\b/i;
+  // A sealed cap in Cut 1 ("Cap on, sealed, upright") is the required starting
+  // state; the rule only forbids placing/retaining/reattaching it after removal.
+  const capRemoval = /\b(?:unscrew(?:s|ed|ing)?|uncap(?:s|ped|ping)?|(?:twist|twists|twisting|turn|turns|turning)[^.]{0,30}\b(?:cap|lid)\b[^.]{0,25}\b(?:off|open)|(?:remove|removes|removed|removing|lift|lifts|lifted|lifting|pull|pulls|pulled|pulling|pop|pops|popped|popping)[^.]{0,25}\b(?:cap|lid)\b[^.]{0,20}\b(?:off|open|away|frame)?|(?:cap|lid)\s+(?:comes?|lifts?|twists?|pulls?|pops?)\s+(?:off|open)|(?:cap|lid)\s+disappears?\b)/i;
+  const capOffState = /\b(?:cap|lid)\s*(?:is\s+)?(?:off|removed|gone|disappeared)\b/i;
+  const capOnState = /\b(?:cap|lid)\s*(?:is\s+)?(?:still\s+)?(?:on|sealed|closed|attached|secured)\b(?=\s*(?:[,;.]|$))/i;
+  const capHardReturn = /\b(?:cap|lid)\s+(?:is\s+)?(?:back|returned|reappears?|reappearing|reattached|re-?attached)\b|\b(?:cap|lid)\s+back\s+on\b|\b(?:screw|screws|screwing|twist|twists|twisting|replace|replaces|reattach|reattaching|re-?cap)\b[^.]{0,35}\b(?:cap|lid)\b[^.]{0,20}\b(?:back|on|onto)\b/i;
+  const capAfterRemovalAction = /\b(?:sets?|setting|lays?|placing|places?|puts?|putting|drops?)\s+(?:the\s+)?(?:cap|lid)\b|\b(?:cap|lid)\s+(?:rocks?|settles?|rests?|lay|lays?)\b/i;
+  let capRemoved = false;
   for (const cut of cuts) {
-    const match = capSetDownOrReturn.exec(cut.text);
-    if (!match) continue;
-    if (isNegatedAt(cut.text, match.index ?? 0)) continue;
-    violations.push({
-      ruleId: "cap_lid_rule_violation",
-      severity: "high",
-      cut: cut.number,
-      excerpt: excerpt(cut.text, match.index),
-      message: `Cut ${cut.number} describes placing, retaining or reattaching a cap/lid; the skill requires the cap to disappear after removal and allows only one opening + one usage action per Cut.`,
-      fix: `Remove the cap set-down/re-attachment from Cut ${cut.number}; after removal the cap ceases to exist, and each Cut may contain only one opening + one usage action.`,
-    });
+    const removedBeforeCut = capRemoved;
+    const removalIndexes = [
+      ...positiveMatches(cut.text, capRemoval).map((match) => match.index ?? -1),
+      ...positiveMatches(cut.text, capOffState).map((match) => match.index ?? -1)
+    ].filter((index) => index >= 0);
+    const firstRemovalIndex = removalIndexes.length ? Math.min(...removalIndexes) : -1;
+    const hardReturn = positiveMatches(cut.text, capHardReturn)[0];
+    const afterRemovalIndex = firstRemovalIndex >= 0 && !removedBeforeCut
+      ? positiveMatches(cut.text, capAfterRemovalAction)
+          .map((match) => match.index ?? -1)
+          .find((index) => index > firstRemovalIndex)
+      : undefined;
+    const retainedAfterRemoval = removedBeforeCut
+      ? positiveMatches(cut.text, capAfterRemovalAction)[0] ?? positiveMatches(cut.text, capOnState)[0]
+      : positiveMatches(cut.text, capOnState)
+          .find((match) => firstRemovalIndex >= 0 && (match.index ?? -1) > firstRemovalIndex);
+    const violationIndex = hardReturn?.index ?? afterRemovalIndex ?? retainedAfterRemoval?.index;
+    if (violationIndex !== undefined) {
+      violations.push({
+        ruleId: "cap_lid_rule_violation",
+        severity: "high",
+        cut: cut.number,
+        excerpt: excerpt(cut.text, violationIndex),
+        message: `Cut ${cut.number} describes placing, retaining or reattaching a cap/lid; the skill requires the cap to disappear after removal and allows only one opening + one usage action per Cut.`,
+        fix: `Remove the cap set-down/re-attachment from Cut ${cut.number}; after removal the cap ceases to exist, and each Cut may contain only one opening + one usage action.`,
+      });
+    }
+    if (firstRemovalIndex >= 0) capRemoved = true;
   }
 }
 

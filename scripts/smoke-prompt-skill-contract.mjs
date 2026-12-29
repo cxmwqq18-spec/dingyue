@@ -137,6 +137,24 @@ const capReturn = validPrompt.replace(
 );
 assert.ok(validatePromptSkillContract(capReturn, baseContext).some((item) => item.ruleId === "cap_lid_rule_violation"));
 
+const sealedIntroState = validPrompt.replace(
+  "The product rests on a kitchen counter in natural window light with five subtle environmental beats and no hands or speaking person.",
+  "Product state: Cap on, sealed, upright, label side toward the lens; exactly one bottle in view. The scene holds in natural window light with subtle environmental beats and no hands or speaking person.",
+);
+assert.equal(
+  validatePromptSkillContract(sealedIntroState, baseContext).some((item) => item.ruleId === "cap_lid_rule_violation"),
+  false,
+  "a sealed cap in the Cut 1 starting state is valid",
+);
+const capReappearsLater = validPrompt.replace(
+  "A hand sets the open bottle down beside a mug and withdraws;",
+  "Product state: Cap back on, sealed, upright. A hand sets the bottle down beside a mug and withdraws;",
+);
+assert.ok(
+  validatePromptSkillContract(capReappearsLater, baseContext).some((item) => item.ruleId === "cap_lid_rule_violation"),
+  "a cap that returns in a later Cut is still rejected",
+);
+
 const overloaded = validPrompt.replace(
   "One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame and is never seen again.",
   "One hand steadies the product base while the other twists the cap off and lifts it away — the cap disappears off-frame. The other hand tilts the bottle so a tablet slides out into an open palm, rotates the tablet between the thumb and fingers, then taps beside the label.",
