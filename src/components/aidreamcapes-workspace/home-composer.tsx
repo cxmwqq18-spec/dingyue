@@ -3,6 +3,7 @@
 import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
+import { isUrlImportedProductImage } from "@/lib/mention-label";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
 import type { ActorAsset, ActorLook, TaskInput, WorkspaceCatalog } from "@/lib/aidreamcapes-workspace/types";
 import { actorLooks, resolveActorLook, resolveActorLookFallbackImage, resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
@@ -471,12 +472,13 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     try { sessionStorage.setItem(referenceNamesKey, JSON.stringify(referenceNames)); } catch { /* Private browser modes may disable storage. */ }
   }, [referenceNames, referenceNamesKey, referenceNamesReady]);
   const mentionReferences = useMemo(() => {
-    // Labels follow the real asset names so typing `@` searches what the
-    // customer sees in Assets instead of an opaque imgN index. Duplicates get a
-    // numeric suffix to keep the menu unambiguous.
+    // Picked library assets keep their readable asset names, while product
+    // URL-imported photos use their unified @imgN token instead of the
+    // UUID-derived storage filename. Duplicates get a numeric suffix so the
+    // menu stays unambiguous.
     const used = new Set<string>();
-    const named = (url: string, fallback: string) => {
-      const base = referenceNames[url] || referenceName(url, fallback);
+    const named = (url: string, fallback: string, useTokenLabel = false) => {
+      const base = useTokenLabel ? fallback : referenceNames[url] || referenceName(url, fallback);
       let label = base;
       let suffix = 2;
       while (used.has(label)) label = `${base}-${suffix++}`;
@@ -499,7 +501,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
         const fallback = `img${actorCount + index + 1}`;
         const label = imageMode && presenter && url === presenterPortraitUrl
           ? named(presenter.name || fallback, fallback)
-          : named(url, fallback);
+          : named(url, fallback, isUrlImportedProductImage(url));
         return {
           index: index + 1,
           tokenIndex: actorCount + index + 1,

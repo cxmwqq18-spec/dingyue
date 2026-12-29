@@ -2,6 +2,20 @@
 export const MENTION_LABEL_MAX_CHARS = 32;
 
 /**
+ * Product URL imports store their image under a UUID-prefixed `*-product-link`
+ * filename. Those assets should display the unified @imgN token instead of the
+ * storage filename in mention chips and menus.
+ */
+export function isUrlImportedProductImage(url: string): boolean {
+  const rawPath = (url || "").split(/[?#]/)[0];
+  let path = rawPath;
+  try {
+    path = decodeURIComponent(rawPath);
+  } catch { /* Use the raw path when it contains malformed escapes. */ }
+  return /(?:^|\/)[^/]*-product-link\.[a-z0-9]{2,5}$/i.test(path);
+}
+
+/**
  * Keep a reference label compact enough for inline prompt chips without
  * losing the full name from search, tooltips or serialized @imgN tokens.
  */

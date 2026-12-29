@@ -14,7 +14,7 @@ Module._load = function load(request, ...args) {
 const jiti = createJiti(import.meta.url, {
   alias: { "@": sourceRoot, "server-only": path.join(sourceRoot, "lib/storefront-context/types.ts") }
 });
-const { compactMentionLabel, MENTION_LABEL_MAX_CHARS } = jiti("../src/lib/mention-label.ts");
+const { compactMentionLabel, isUrlImportedProductImage, MENTION_LABEL_MAX_CHARS } = jiti("../src/lib/mention-label.ts");
 
 assert.equal(MENTION_LABEL_MAX_CHARS, 32);
 const longTitle = "Phenylmine Weight Management Supplement – Appetite, Energy & Focus Activator – Complete Daily Formula for Men & Women – 60 Tablets";
@@ -42,4 +42,18 @@ assert.match(source, /chip\.title = fullLabel/, "chip hover title keeps the full
 assert.match(source, /label\.textContent = `@\$\{compactMentionLabel\(fullLabel, fallbackLabel\)\}`/, "chip text must use the compact label");
 assert.match(source, /reference\.label\.toLowerCase\(\)\.includes\(needle\)/, "mention search must still match the full label");
 
-console.log(JSON.stringify({ ok: true, maxChars: MENTION_LABEL_MAX_CHARS, sample: compact }));
+const productLinkUrl = "/api/local-assets/sites/site_aidreamcapes/customers/cust_aidreamcapes_mqq9gas9_i1vjal/assets/8ef41990-827a-4453-9bf7-042d997be8e7-product-link.jpg";
+assert.equal(isUrlImportedProductImage(productLinkUrl), true, "product URL import storage filenames are detected");
+assert.equal(isUrlImportedProductImage(`${productLinkUrl}?preview=1`), true, "query strings do not hide URL imports");
+assert.equal(isUrlImportedProductImage("/api/local-assets/sites/site_aidreamcapes/customers/c1/assets/uploaded-front.png"), false, "ordinary uploaded filenames stay labeled");
+assert.equal(isUrlImportedProductImage("https://cdn.example.com/assets/0000-product-link.webp"), true, "full CDN URLs are supported");
+
+const composer = fs.readFileSync("src/components/aidreamcapes-workspace/home-composer.tsx", "utf8");
+assert.match(composer, /import \{ isUrlImportedProductImage \} from "@\/lib\/mention-label"/);
+assert.match(composer, /const named = \(url: string, fallback: string, useTokenLabel = false\) => \{/, "mention naming helper accepts token-only mode");
+assert.match(composer, /useTokenLabel \? fallback : referenceNames\[url\] \|\| referenceName\(url, fallback\)/, "URL-imported product photos resolve to the unified imgN token");
+assert.match(composer, /named\(url, fallback, isUrlImportedProductImage\(url\)\)/, "image mention labels opt into @imgN for product URL imports");
+const exportMatch = /\.\.\.images,/.test(composer) && /return \[\.\.\.actors, \.\.\.images/.test(composer);
+assert.equal(exportMatch, true, "image labels continue to follow the unified token order");
+
+console.log(JSON.stringify({ ok: true, maxChars: MENTION_LABEL_MAX_CHARS, sample: compact, productLinkUrl: "@imgN" }));
