@@ -398,6 +398,13 @@
 .optimizerRun { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--composer-accent, #6b4dff) 45%, var(--line, #e3e6ec)); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font-size: 12px; font-weight: 600; cursor: pointer; }
 .optimizerRun:hover:not(:disabled) { border-color: var(--composer-accent, #6b4dff); }
 .optimizerRun:disabled { opacity: .5; cursor: not-allowed; }
+.optimizerHistoryButton { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--line, #e3e6ec); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.optimizerHistoryButton:hover:not(:disabled) { border-color: color-mix(in srgb, var(--composer-accent, #6b4dff) 40%, var(--line, #e3e6ec)); background: color-mix(in srgb, var(--composer-accent, #6b4dff) 6%, var(--surface, #fff)); }
+.optimizerHistoryButton:focus-visible { outline: 2px solid var(--composer-accent, #6b4dff); outline-offset: 2px; }
+.optimizerHistoryButton:disabled { opacity: .5; cursor: not-allowed; }
+.optimizerHistoryButtonCurrent { border-color: color-mix(in srgb, var(--composer-accent, #6b4dff) 36%, var(--line, #e3e6ec)); background: color-mix(in srgb, var(--composer-accent, #6b4dff) 9%, var(--surface, #fff)); }
+.optimizerHistoryButtonCurrent svg { color: var(--composer-accent, #6b4dff); }
+.optimizerHistoryCount { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, var(--composer-accent, #6b4dff) 12%, transparent); color: var(--composer-accent, #6b4dff); font-size: 10px; font-weight: 700; line-height: 1; }
 .optimizerHint { min-width: 0; overflow: hidden; color: var(--muted, #73777d); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) {
   .optimizerPanel { flex-wrap: wrap; justify-content: flex-start; }
@@ -476,6 +483,7 @@
   .composer .optimizerSkill { max-width: none; min-width: 0; font-size: 12px; }
   .optimizerSkillName { overflow: hidden; text-overflow: ellipsis; }
   .composer .optimizerGuideButton { min-height: 40px; padding: 0 12px; }
+  .composer .optimizerHistoryButton { flex: 1 1 auto; justify-content: center; min-height: 40px; padding: 0 12px; }
   .composer .optimizerRun { flex: 1 1 100%; justify-content: center; min-height: 40px; padding: 0 12px; }
 
   .optimizedUndo { min-height: 40px; padding: 0 4px; }

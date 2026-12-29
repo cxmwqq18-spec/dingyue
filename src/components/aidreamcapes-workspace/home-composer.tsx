@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Film, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Film, History, ImageIcon, LayoutGrid, Link2, Loader2, Monitor, Music, Ratio, Sparkles, Timer, Upload, UserRound, Video, WandSparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { familyForChannel, resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { isUrlImportedProductImage } from "@/lib/mention-label";
@@ -111,6 +111,14 @@ export interface HomeComposerProps {
   onPromptOperationChange?: (slug: string) => void;
   /** 用 Wan3.0 skill 或静态广告工作流优化当前提示词；缺省时隐藏优化按钮。 */
   onOptimizePrompt?: () => void;
+  /** Reopen the latest saved optimization result without starting a new model run. */
+  onViewLastOptimization?: () => void;
+  /** True when at least one saved optimization result exists for this composer mode. */
+  hasOptimizationResult?: boolean;
+  /** True when the current prompt already matches a saved optimized prompt. */
+  optimizationResultMatchesPrompt?: boolean;
+  /** Number of saved optimization conversations shown as a small badge. */
+  optimizationHistoryCount?: number;
   /** AI Image：静态广告工作流（产品图 / 评价广告 / 研究广告 / 标题变体 / 调尺寸 / 本地化）。 */
   imageAdWorkflowSlug?: string;
   onImageAdWorkflowChange?: (slug: string) => void;
@@ -354,7 +362,7 @@ function DurationSelect({ value, min, max, tiers, disabled = false, onChange, ar
   />;
 }
 
-export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
+export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onPromptChange, catalog, actors = [], modelId, onModelChange, aspect, onAspectChange, duration, onDurationChange, resolution, onResolutionChange, videoReferenceUrls, onVideoReferenceUpload, onVideoReferenceRemove, onVideoReferenceMove, videoReferenceFiles = [], onVideoFileUpload, onVideoFileRemove, onVideoFileMove, audioReferenceFiles = [], onAudioFileUpload, onAudioFileRemove, onAudioFileMove, imageInput, onImageInputChange, onImageReferenceUpload, onImageReferenceRemove, onImageReferenceMove, onAddImageReferenceUrl, pendingReferences = [], siteId, customerId, csrfToken, onOpenRecreate, onOpenSkills, recreateLabel, onClearRecreate, skillLabel, onClearSkill, onImageGenerate, imageGenerateDisabled = false, imageGenerateLabel = "Generate image", onContinue, videoTypeId, onVideoTypeChange, promptSkills = [], promptSkillSlug = "", onPromptSkillChange, onOptimizePrompt, onViewLastOptimization, hasOptimizationResult = false, optimizationResultMatchesPrompt = false, optimizationHistoryCount = 0, imageAdWorkflowSlug = DEFAULT_STATIC_AD_WORKFLOW_SLUG, onImageAdWorkflowChange, promptOptimizing = false, optimizedNotice = false, onUndoPromptOptimize, creditsNote, imageCreditsNote, presenterId, presenter, presenterLookId, mentionActors, mentionActorLookIds, onPresenterChange, hidePresenterButton = false, stepLabels, placeholderOverride, onImportUrl, onLogin, disabled = false, canUpload = false, loginHref }: HomeComposerProps) {
   const activeTab: HomeComposerTab = tab === "AI Video" || tab === "AI Image" ? tab : "AI Video Agent";
   const imageMode = activeTab === "AI Image";
   const videoMode = activeTab === "AI Video";
@@ -782,6 +790,20 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     }
   }, [importEnabled, imageMode, videoMode, videoFileMax, audioFileMax, imageRefMax, referenceLimit, onVideoReferenceUpload, onVideoFileUpload, onAudioFileUpload, onImageReferenceUpload, videoReferenceFiles.length, audioReferenceFiles.length, imageInput.assetUrls.length, videoReferenceUrls.length]);
   const { active: promptDropActive, dropProps: promptDropProps } = useFileDropZone(importComposerFiles, !importEnabled);
+  const optimizerHistoryButton = onViewLastOptimization && hasOptimizationResult ? (
+    <button
+      type="button"
+      className={`${styles.optimizerHistoryButton} ${optimizationResultMatchesPrompt ? styles.optimizerHistoryButtonCurrent : ""}`}
+      disabled={disabled || promptOptimizing}
+      onClick={onViewLastOptimization}
+      title={optimizationResultMatchesPrompt ? "Open the optimized prompt for this text without running it again" : "Open your last optimized prompt without running it again"}
+      aria-label={optimizationResultMatchesPrompt ? "View optimized prompt" : "View last result"}
+    >
+      {optimizationResultMatchesPrompt ? <Check size={14} aria-hidden="true" /> : <History size={14} aria-hidden="true" />}
+      <span>{optimizationResultMatchesPrompt ? "View optimized prompt" : "View last result"}</span>
+      {optimizationHistoryCount > 1 ? <span className={styles.optimizerHistoryCount}>{optimizationHistoryCount}</span> : null}
+    </button>
+  ) : null;
 
   return <>
   <section className={styles.composer} aria-label="Create your next project">
@@ -900,6 +922,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
                 buttonClassName={styles.optimizerSkill}
               />
             </span>}
+            {optimizerHistoryButton}
             {onOptimizePrompt && <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Improve the image prompt for the selected ad type" aria-label="Prompt optimization">
               {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
               <span>{promptOptimizing ? "Optimizing…" : "Prompt optimization"}</span>
@@ -934,6 +957,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
           {basePromptStyles.length > 0 && <button type="button" className={styles.optimizerGuideButton} disabled={disabled} onClick={() => setSkillGuideOpen(true)} aria-haspopup="dialog" aria-label="Open video style guide" title="Compare video styles, best uses and example prompts">
             <BookOpen size={14} aria-hidden="true" /><span>Style guide</span>
           </button>}
+          {optimizerHistoryButton}
           <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={onOptimizePrompt} title="Improve the prompt for the selected video style" aria-label="Prompt optimization">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Prompt optimization"}</span>
