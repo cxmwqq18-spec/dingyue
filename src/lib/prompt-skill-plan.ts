@@ -202,9 +202,14 @@ function normalizeCut(raw: unknown, index: number, skillSlug: string, issues: st
       if (cameraLanguage) issues.push(`${path}.hands.${role} must not contain camera-mode language "${cameraLanguage}"`);
     }
   }
-  const handsText = `${hands?.left ?? ""} ${hands?.right ?? ""}`;
-  const twoActiveHandsInFirstPerson = pov === "FIRST_PERSON_POV" && Boolean(hands?.left && hands?.right) && !/\bphone\b/i.test(handsText);
-  const normalizedPov: PromptPlanPov = twoActiveHandsInFirstPerson && skillSlug === "higgsfield-ugc-product-local" ? "STATIC" : (pov ?? "STATIC");
+  const handsText = `${hands?.left ?? ""} ${hands?.right ?? ""} ${action} ${microBeats.join(" ")}`;
+  const mentionsLeftHand = /\bleft\s+(?:hand|palm|thumb|index|fingertip)/i.test(handsText);
+  const mentionsRightHand = /\bright\s+(?:hand|palm|thumb|index|fingertip)/i.test(handsText);
+  const mentionsBothHands = /\b(?:both hands|two hands|two-handed)\b/i.test(handsText);
+  const twoHandRoles = Boolean(hands?.left && hands?.right) || mentionsBothHands || (mentionsLeftHand && mentionsRightHand);
+  const twoActiveHandsInFirstPerson = pov === "FIRST_PERSON_POV" && twoHandRoles && !/\bphone\b/i.test(handsText);
+  const productTwoHandsInFirstPerson = pov === "FIRST_PERSON_POV" && twoHandRoles;
+  const normalizedPov: PromptPlanPov = productTwoHandsInFirstPerson && skillSlug === "higgsfield-ugc-product-local" ? "STATIC" : (pov ?? "STATIC");
   if (twoActiveHandsInFirstPerson && skillSlug !== "higgsfield-ugc-product-local") {
     issues.push(`${path} is FIRST_PERSON_POV and cannot assign both hands to product actions; one hand holds the off-frame phone`);
   }

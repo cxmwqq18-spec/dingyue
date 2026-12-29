@@ -395,7 +395,7 @@ export async function createAsyncJob<Result = unknown>(params: CreateAsyncJobPar
 /** A queued/running job with no updates for this long means its runner died (e.g. a service restart mid-run). */
 const STALLED_RUNNING_MS = 15 * 60 * 1000;
 /** Optimizer jobs write a heartbeat every 10s; 60s without one means the runner is gone. */
-const HEARTBEAT_STALE_MS = 60 * 1000;
+const HEARTBEAT_STALE_MS = 180 * 1000;
 
 export async function getAsyncJob(jobId: string): Promise<AsyncJobSnapshot | undefined> {
   pruneExpiredJobs();
