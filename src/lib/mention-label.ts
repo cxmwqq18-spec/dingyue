@@ -1,5 +1,45 @@
-/** Maximum characters shown for an inline @ reference chip/menu label. */
-export const MENTION_LABEL_MAX_CHARS = 32;
+/** Maximum characters shown for a reference file/name portion in @ chips and menus. */
+export const MENTION_LABEL_MAX_CHARS = 16;
+
+export type MentionDisplayLabel = {
+  /** Canonical token shown first: @img2, @vid1, @aud1. */
+  token: string;
+  /** Compact file/name portion, or empty when the reference has no distinct name. */
+  shortName: string;
+  /** Resource name as supplied by the picker/upload (untruncated). */
+  fullName: string;
+  /** Inline chip/menu text: `@img2 · Phenylmine…` or just `@img2`. */
+  text: string;
+  /** Hover tooltip text containing the full resource name. */
+  title: string;
+};
+
+/**
+ * Build the hybrid reference label used by the prompt editor: the canonical
+ * `@imgN` token stays visible, followed by a compact file/name label. Long
+ * names are ellipsized, while `title` keeps the full name for hover tooltips.
+ */
+export function mentionDisplayLabel(token: string, label: string, fallback = ""): MentionDisplayLabel {
+  const normalizedToken = token.startsWith("@") ? token.trim() : `@${token.trim()}`;
+  const tokenBare = normalizedToken.slice(1);
+  const fallbackLabel = (fallback || "").replace(/\s+/g, " ").trim() || tokenBare;
+  const fullName = (label || "").replace(/\s+/g, " ").trim() || fallbackLabel;
+  const comparable = fullName.toLowerCase();
+  const isTokenOnly = comparable === normalizedToken.toLowerCase()
+    || comparable === tokenBare.toLowerCase()
+    || comparable === fallbackLabel.toLowerCase();
+  if (isTokenOnly) {
+    return { token: normalizedToken, shortName: "", fullName, text: normalizedToken, title: normalizedToken };
+  }
+  const shortName = compactMentionLabel(fullName, fallbackLabel);
+  return {
+    token: normalizedToken,
+    shortName,
+    fullName,
+    text: `${normalizedToken} · ${shortName}`,
+    title: `${normalizedToken} · ${fullName}`
+  };
+}
 
 /**
  * Product URL imports store their image under a UUID-prefixed `*-product-link`

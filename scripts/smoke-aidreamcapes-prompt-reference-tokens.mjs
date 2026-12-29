@@ -18,6 +18,7 @@ function mockRequire(id) {
   if (id === 'react') return { useCallback: () => {}, useEffect: () => {}, useMemo: () => {}, useRef: () => {}, useState: () => {} };
   if (id === 'lucide-react') return { ImageIcon: () => null, Music: () => null, UserRound: () => null, Video: () => null };
   if (id === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null, Fragment: Symbol('f') };
+  if (id === '@/lib/mention-label') return { mentionDisplayLabel: (token, label, fallback = '') => ({ token, shortName: '', fullName: label || fallback, text: token, title: token }) };
   throw new Error(`Unexpected module: ${id}`);
 }
 new Function('require', 'module', 'exports', transpiled)(mockRequire, mod, mod.exports);

@@ -185,10 +185,11 @@ function referenceName(url: string, fallback: string): string {
   try {
     const base = decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || "");
     let name = base.replace(/\.[a-z0-9]{2,5}$/i, "");
+    if (!name || /^(?:download|image|file|asset|media|blob)$/i.test(name) || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name)) return fallback;
     name = name.replace(/^[0-9a-f]{8,}[-_]/i, "");
     name = name.replace(/[-_](r\d+|\d{3,4}w)$/i, "");
     name = name.replace(/[\s_]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "");
-    return name ? name.slice(0, 32) : fallback;
+    return name ? name.slice(0, 160) : fallback;
   } catch {
     return fallback;
   }
@@ -460,7 +461,7 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
       if (saved && typeof saved === "object") {
         const labels = Object.fromEntries(
           Object.entries(saved as Record<string, unknown>)
-            .filter(([url, label]) => url.length <= 2048 && typeof label === "string" && label.length <= 80)
+            .filter(([url, label]) => url.length <= 2048 && typeof label === "string" && label.length <= 160)
         ) as Record<string, string>;
         if (Object.keys(labels).length) setReferenceNames((current) => ({ ...labels, ...current }));
       }

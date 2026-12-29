@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ImageIcon, Music, UserRound, Video } from "lucide-react";
-import { compactMentionLabel } from "@/lib/mention-label";
+import { mentionDisplayLabel } from "@/lib/mention-label";
 import styles from "./mention-prompt.module.css";
 
 export type MentionKind = "image" | "video" | "audio" | "actor";
@@ -217,9 +217,9 @@ function createChip(reference: MentionReference): HTMLElement {
   }
   const label = document.createElement("span");
   const fallbackLabel = `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`;
-  const fullLabel = reference.label || fallbackLabel;
-  chip.title = fullLabel;
-  label.textContent = `@${compactMentionLabel(fullLabel, fallbackLabel)}`;
+  const display = mentionDisplayLabel(referenceToken(reference), reference.label, fallbackLabel);
+  chip.title = display.title;
+  label.textContent = display.text;
   chip.append(label);
   return chip;
 }
@@ -693,12 +693,11 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
           {filtered.length ? filtered.map((reference, index) => {
             const used = value.split(referenceToken(reference)).length - 1;
             const fallbackToken = `${tokenFromKind(reference.kind)}${referenceTokenIndex(reference)}`;
-            const fullLabel = reference.label || fallbackToken;
-            const displayLabel = compactMentionLabel(fullLabel, fallbackToken);
+            const display = mentionDisplayLabel(referenceToken(reference), reference.label, fallbackToken);
             return (
-              <button key={`${reference.kind ?? "image"}:${reference.index}:${referenceTokenIndex(reference)}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }} title={fullLabel}>
+              <button key={`${reference.kind ?? "image"}:${reference.index}:${referenceTokenIndex(reference)}`} type="button" role="option" aria-selected={index === activeIndex} className={`${styles.option} ${index === activeIndex ? styles.optionActive : ""}`} onMouseDown={(event) => { event.preventDefault(); insertReference(reference); }} title={display.title}>
                 <ReferenceOptionThumb reference={reference} />
-                <span className={styles.optionCopy}><span>@{displayLabel}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
+                <span className={styles.optionCopy}><span>{display.text}</span><small>{reference.status === "uploading" ? "Uploading…" : reference.kind === "video" ? "Video reference" : reference.kind === "audio" ? "Audio reference" : reference.kind === "actor" ? "Actor on camera" : `Referenced ${used} ${used === 1 ? "time" : "times"}`}</small></span>
               </button>
             );
           }) : <div className={styles.menuEmpty}>
