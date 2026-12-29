@@ -495,7 +495,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
                 <div className="truncate font-mono text-[12px] text-[#18212f]">{entry.upstreamModelId || "(未知)"}</div>
                 <div><StatusPill label={platformAiProviderTypeLabel(entry.providerType)} tone={entry.providerType === "video" ? "neutral" : "good"} /></div>
                 <div className="truncate font-mono text-[11px] text-[#667085]">{entry.apiProtocol}</div>
-                <div className="min-w-0 text-[11px] leading-5">{entry.billingMode ? <><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={entry.billingExpr}>{entry.billingMode === "per_second" ? "Per second" : "Per request"}</span>{entry.billingExpr ? <div className="mt-0.5 break-all font-mono text-[10px] text-[#98a2b3]">{entry.billingExpr}</div> : null}</> : <span className="text-[#98a2b3]">—</span>}</div>
+                <div className="min-w-0 text-[11px] leading-5">{entry.billingMode ? <><span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]" title={entry.billingExpr}>{entry.billingMode === "per_second" ? "按秒计费" : "按次计费"}</span>{entry.billingExpr ? <div className="mt-0.5 break-all font-mono text-[10px] text-[#98a2b3]">{entry.billingExpr}</div> : null}</> : <span className="text-[#98a2b3]">—</span>}</div>
                 <div><StatusPill label={actionLabel[entry.action]} tone={entry.action === "create" ? "good" : entry.action === "remove" ? "warn" : "neutral"} /></div>
                 <div className="text-[12px] leading-5 text-[#8a94a6]">{entry.needsReview ? "需人工确认能力：" : ""}{entry.reason}</div>
               </WorkbenchTableRow>
@@ -520,7 +520,7 @@ export function PlatformAiRelayPanel({ initialPayload }: { initialPayload?: Rela
             {pricingPager.pageItems.map((sample) => (
               <WorkbenchTableRow className="md:grid-cols-[minmax(200px,1.2fr)_minmax(120px,0.6fr)_minmax(260px,1.6fr)]" key={`pricing:${sample.modelName}`}>
                 <div className="truncate font-mono text-[12px] text-[#18212f]">{sample.modelName}</div>
-                <div><StatusPill label={sample.billingMode === "per_second" ? "Per second" : "Per request"} tone={sample.billingMode === "per_second" ? "warn" : "neutral"} /></div>
+                <div><StatusPill label={sample.billingMode === "per_second" ? "按秒计费" : "按次计费"} tone={sample.billingMode === "per_second" ? "warn" : "neutral"} /></div>
                 <div className="break-all font-mono text-[11px] text-[#667085]">{sample.billingExpr || "—"}</div>
               </WorkbenchTableRow>
             ))}

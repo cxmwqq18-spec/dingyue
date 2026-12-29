@@ -366,9 +366,69 @@ function providerCapabilityText(provider: AiProviderRow) {
   return "Chat Completions";
 }
 
-/** 上游计费形态的展示文案；未同步过元数据的通道不展示。 */
+/** 上游计费形态的展示文案；按秒与按次在后台列表和详情里统一用中文标识。 */
 function billingModeLabel(mode?: "per_request" | "per_second") {
-  return mode === "per_second" ? "Per second" : "Per request";
+  return mode === "per_second" ? "按秒计费" : "按次计费";
+}
+
+function billingModePillClass(mode?: "per_request" | "per_second") {
+  return mode === "per_second"
+    ? "border-[#c7d7fb] bg-[#eef4ff] text-[#245bd3]"
+    : "border-[#f1d3a4] bg-[#fff7ea] text-[#a35a12]";
+}
+
+function providerBillingDurations(provider: AiProviderRow): number[] {
+  return [...new Set((provider.videoDurations ?? []).map(Number).filter((value) => Number.isSafeInteger(value) && value > 0))]
+    .sort((left, right) => left - right);
+}
+
+function providerBillingResolutions(provider: AiProviderRow): string[] {
+  return [...new Set((provider.videoResolutions ?? [...AI_PROVIDER_VIDEO_RESOLUTION_DEFAULTS]).map((value) => String(value).trim()).filter(Boolean))];
+}
+
+/** 列表价格下方的计费摘要：按秒显示连续范围，按次显示固定秒数与分辨率档位。 */
+function providerBillingHint(provider: AiProviderRow) {
+  if (provider.providerType !== "video") return "";
+  if (provider.billingMode === "per_second") {
+    const min = Number(provider.minDuration);
+    const max = Number(provider.maxDuration);
+    if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min > 0 && max >= min) return `${min}–${max} 秒可选`;
+    const durations = providerBillingDurations(provider);
+    return durations.length ? `${durations.join("/")} 秒档位` : "连续时长";
+  }
+  const durations = providerBillingDurations(provider);
+  const resolutions = providerBillingResolutions(provider);
+  const durationText = !durations.length
+    ? "时长未配置"
+    : durations.length <= 4
+      ? `${durations.join("/")} 秒`
+      : `${durations[0]}–${durations[durations.length - 1]} 秒（${durations.length} 档）`;
+  return `固定 ${durationText}${resolutions.length ? ` · ${resolutions.join("/")}` : ""}`;
+}
+
+function providerBillingTitle(provider: AiProviderRow) {
+  if (provider.providerType !== "video") return "";
+  const durations = providerBillingDurations(provider);
+  const resolutions = providerBillingResolutions(provider);
+  const resolutionText = resolutions.length ? resolutions.join("/") : "未配置";
+  if (provider.billingMode === "per_second") {
+    const min = Number(provider.minDuration);
+    const max = Number(provider.maxDuration);
+    const rangeText = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min > 0 && max >= min
+      ? `${min}–${max} 秒内任意整秒可生成`
+      : `可选时长 ${durations.join("/")} 秒`;
+    return `按秒计费：${rangeText} · 分辨率 ${resolutionText}`;
+  }
+  return `按次计费：固定 ${durations.join("/")} 秒档位 · 分辨率 ${resolutionText}`;
+}
+
+function providerBillingSummary(providers: AiProviderRow[]) {
+  const video = providers.filter((provider) => provider.providerType === "video");
+  if (!video.length) return "";
+  const perSecond = video.filter((provider) => provider.billingMode === "per_second").length;
+  const perRequest = video.length - perSecond;
+  if (perSecond && perRequest) return `按秒 ${perSecond} 个 / 按次 ${perRequest} 个`;
+  return perSecond ? "全部按秒计费" : "全部按次计费";
 }
 
 /** 列表上的价格摘要：显示基础价与已配置的档位数量。 */
@@ -548,6 +608,8 @@ function ProviderDetailDrawer({ provider, group, onClose, onEdit }: { provider: 
             <div className="mb-3 rounded-lg border border-[#e5eaf1] bg-[#f8fafc] px-3 py-2 text-[12px] leading-5 text-[#475467]">{protocolText(provider.status.protocol)} · {providerCapabilityText(provider)}</div>
             <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {provider.providerType === "video" ? <>
+                <DetailField label="计费方式">{billingModeLabel(provider.billingMode)}</DetailField>
+                <DetailField label="计费规格">{providerBillingHint(provider)}</DetailField>
                 <DetailField label="计费时长">{providerDurationText(provider)}</DetailField>
                 <DetailField label="可选时长档位">{(provider.videoDurations ?? [6, 10, 15]).join(" / ")} 秒</DetailField>
                 <DetailField label="连续时长范围">{provider.billingMode === "per_second" && provider.minDuration && provider.maxDuration ? `${provider.minDuration}–${provider.maxDuration} 秒` : "按固定档位"}</DetailField>
@@ -1380,6 +1442,11 @@ function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prior
               <span className="truncate text-[13.5px] font-semibold text-[#18212f]">{provider.label}</span>
               {provider.variantLabel ? <span className="rounded-full border border-[#e5eaf1] bg-[#f8fafc] px-2 py-0.5 text-[10px] font-medium text-[#667085]">{provider.variantLabel}</span> : null}
               {provider.isDefaultVariant ? <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[10px] font-medium text-[#245bd3]">默认</span> : null}
+              {provider.providerType === "video" ? <span
+                aria-label={`计费方式：${billingModeLabel(provider.billingMode)}`}
+                className={`inline-flex h-[20px] items-center whitespace-nowrap rounded-full border px-2 text-[10px] font-semibold ${billingModePillClass(provider.billingMode)}`}
+                title={providerBillingTitle(provider)}
+              >{billingModeLabel(provider.billingMode)}</span> : null}
             </span>
             {provider.modelType && provider.modelType !== provider.label ? <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[#98a2b3]">{provider.modelType}</span> : null}
           </span>
@@ -1417,7 +1484,10 @@ function ProviderSummaryRow({ provider, actions, deleteDisabled, deleting, prior
         {provider.status.configured ? null : <StatusPill label="配置缺失" tone="warn" />}
         {provider.priceEnabled && (!provider.priceReviewedAt || Date.now() - new Date(provider.priceReviewedAt).getTime() > 30 * 86400_000) ? <StatusPill label="价格待复核" tone="warn" /> : null}
       </div>
-      <div className="text-[11.5px] leading-4 text-[#667085]">{providerPriceText(provider)}</div>
+      <div className="min-w-0 text-[11.5px] leading-4 text-[#667085]">
+        <div>{providerPriceText(provider)}</div>
+        {provider.providerType === "video" ? <div className="mt-1 text-[10px] leading-4 text-[#8a94a6]" title={providerBillingTitle(provider)}>{providerBillingHint(provider)}</div> : null}
+      </div>
       <div className="flex items-center justify-end gap-1.5">
         <button aria-haspopup="dialog" className="admin_btn inline-flex h-[30px] items-center px-2.5 text-[12px] text-[#667085]" onClick={actions.onDetail} type="button">详情</button>
         <button className="admin_btn inline-flex h-[30px] items-center px-2.5 text-[12px]" onClick={actions.onEdit} type="button">编辑配置</button>
@@ -2193,6 +2263,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
             const expanded = expandedFamilyKeys.has(group.id);
             const samples = channels.reduce((n, c) => n + (c.channelStats?.all?.samples ?? 0), 0);
             const ok = channels.reduce((n, c) => n + (c.channelStats?.all?.ok ?? 0), 0);
+            const billingSummary = providerBillingSummary(channels);
             return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white shadow-[0_10px_24px_-32px_rgba(15,23,42,0.25)] transition hover:border-[#d5dfec]" key={group.id}>
               <div className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
@@ -2204,7 +2275,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     <span className="font-mono text-[10px] text-[#98a2b3]">{group.providerType}/{group.key}</span>
                     {group.enabled && group.enabledChannels === 0 ? <StatusPill label="客户不可见：无启用通道" tone="warn" /> : null}
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${samples ? `近7天成功率 ${Math.round((ok / samples) * 100)}%（${samples} 单）` : "暂无样本"} · ${group.enabledChannels} 个启用 / 共 ${group.channels} 个模型`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}{hiddenChannels ? ` · 隐藏 ${hiddenChannels} 个已下线模型` : ""}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${samples ? `近7天成功率 ${Math.round((ok / samples) * 100)}%（${samples} 单）` : "暂无样本"} · ${group.enabledChannels} 个启用 / 共 ${group.channels} 个模型`}{typeof group.fromCredits === "number" ? ` · 起 ${group.fromCredits} 分${group.toCredits !== group.fromCredits ? `（最高 ${group.toCredits} 分）` : ""}` : " · 未定价"}{group.priceMode !== "inherit" ? ` · 组价策略 ${group.priceMode}` : ""}{hiddenChannels ? ` · 隐藏 ${hiddenChannels} 个已下线模型` : ""}{billingSummary ? ` · ${billingSummary}` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button aria-expanded={expanded} className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => toggleFamilyExpanded(group.id)} type="button">{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{expanded ? "收起模型" : `展开模型（${channels.length}）`}</button>
@@ -2226,6 +2297,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
           }) : <div className="rounded-[8px] border border-dashed border-[#dbe3ef] px-5 py-10 text-center text-[13px] text-[#98a2b3]">没有匹配的模型族。检查筛选条件，或新增一个模型通道。</div>) : (pagedFamilies.length ? pagedFamilies.map((family) => {
             const expanded = expandedFamilyKeys.has(family.key);
             const familyProviders = orderFamilyChannels(family.channels.map((channel) => status.providers.find((provider) => provider.id === channel.id)).filter((provider): provider is AiProviderRow => Boolean(provider)));
+            const billingSummary = providerBillingSummary(familyProviders);
             return <article className="overflow-hidden rounded-xl border border-[#e5eaf1] bg-white" key={family.key}>
               <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
@@ -2235,7 +2307,7 @@ export function PlatformAiProviderPanel({ initialStatus }: { initialStatus: AiPr
                     {family.recognized ? null : <StatusPill label="未识别" tone="warn" />}
                     <span className="font-mono text-[10px] text-[#98a2b3]">{family.key}</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${family.enabledChannels} 个启用 / 共 ${family.totalChannels} 个模型`}{typeof family.fromCredits === "number" ? ` · 起 ${family.fromCredits} 分${family.toCredits !== family.fromCredits ? `（最高 ${family.toCredits} 分）` : ""}` : " · 未定价"}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8a94a6]">{`${family.enabledChannels} 个启用 / 共 ${family.totalChannels} 个模型`}{typeof family.fromCredits === "number" ? ` · 起 ${family.fromCredits} 分${family.toCredits !== family.fromCredits ? `（最高 ${family.toCredits} 分）` : ""}` : " · 未定价"}{billingSummary ? ` · ${billingSummary}` : ""}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button aria-expanded={expanded} className="admin_btn inline-flex h-[32px] items-center gap-1 px-3 text-[12px]" onClick={() => toggleFamilyExpanded(family.key)} type="button">{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{expanded ? "收起模型" : `展开模型（${family.channels.length}）`}</button>
