@@ -54,6 +54,16 @@ assert(videoRecoveryScript.includes("Safety:") && videoRecoveryScript.includes("
 assert(adminVideoRecoveryRoute.includes("requireSiteMutation") && adminVideoRecoveryRoute.includes("recoverVideoProviderOutput"), "site admin process recovery route should restore existing video outputs from the backend");
 assert(adminVideoRecoveryRoute.includes('roles: ["owner", "admin"]') && adminVideoRecoveryRoute.includes('publishCustomerJobEventForJob("result"'), "site admin video recovery should require admin mutation auth and notify the workspace");
 assert(adminProcessesClient.includes("恢复视频") && adminProcessesClient.includes("recoverVideoProcess") && adminProcessesClient.includes("/recover-video"), "admin process console should expose video recovery without requiring a terminal command");
+const workerRecovery = read("src/lib/stores/workspace-worker-recovery.ts");
+const creditReconciler = read("src/lib/stores/workspace-credit-reconciler.ts");
+const recoveryContinuation = read("src/lib/aidreamcapes-workspace/recovery-continuation.ts");
+assert(workerRecovery.includes("WORKSPACE_RECOVERY_FOLLOW_UP_DELAY_MS = WORKSPACE_RECOVERY_MIN_AGE_MS + 15_000"), "worker recovery should re-scan after the boot guard window so recent restarts are not missed");
+assert(workerRecovery.includes("export async function scanOrphanedWorkspaceJobs") && workerRecovery.includes("options.requireProviderTaskId"), "worker recovery should expose a provider-task-only scan for periodic reconciliation");
+assert(creditReconciler.includes('await scanOrphanedWorkspaceJobs({ requireProviderTaskId: true })'), "credit reconciliation should resume orphaned provider tasks before the stall watchdog can fail them");
+assert(videoRecovery.includes("syncWorkspaceTaskAfterRecovery") && read("src/lib/aidreamcapes-workspace/runner.ts").includes("refreshRecoveredWorkspaceTask"), "recovered video output should refresh the linked workspace task version");
+assert(recoveryContinuation.includes("scheduleRecoveredWorkspaceTaskContinuation") && recoveryContinuation.includes("continueDirectTask"), "recovered direct tasks should advance to final render without a browser");
+assert(videoRecoveryRoute.includes("scheduleRecoveredWorkspaceTaskContinuation(b.result.job)") || videoRecoveryRoute.includes("scheduleRecoveredWorkspaceTaskContinuation(result.job)"), "internal recovery route should schedule workspace continuation");
+assert(adminVideoRecoveryRoute.includes("scheduleRecoveredWorkspaceTaskContinuation(result.job)"), "admin recovery route should schedule workspace continuation");
 
 const config = read("src/lib/video-frame-config.ts");
 assert(config.includes("DEFAULT_VIDEO_FRAME_LIMIT = 30"), "video frame default limit should be 30");

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { releaseStaleActiveGenerationJobsRelational, releaseWorkspaceTaskHoldRemainingTx } from "@/lib/stores/job-store";
 import { getTask, saveTask, saveTaskWithHoldRelease } from "@/lib/aidreamcapes-workspace/store";
+import { scanOrphanedWorkspaceJobs } from "@/lib/stores/workspace-worker-recovery";
 
 const SITE_ID = "site_aidreamcapes";
 const DEFAULT_INTERVAL_MS = 5 * 60_000;
@@ -143,9 +144,18 @@ export async function reconcileWorkspaceCredits(options: {
   };
   if (mode === "off") return report;
 
-  // 1. Stale generation jobs: use the existing per-customer watchdog so
-  // delivered video slots can be reconciled and timed-out reservations
-  // refunded through the same lock/idempotency path as normal settlement.
+  // 1. Stale generation jobs: resume accepted provider tasks whose in-process
+  // runner vanished before the stall watchdog expires, then use the existing
+  // per-customer watchdog so delivered video slots can be reconciled and
+  // timed-out reservations refunded through the same lock/idempotency path as
+  // normal settlement.
+  if (mode === "apply") {
+    try {
+      await scanOrphanedWorkspaceJobs({ requireProviderTaskId: true });
+    } catch (error) {
+      console.error("workspace_credit_reconciliation_recovery_failed", error instanceof Error ? error.message : String(error));
+    }
+  }
   const jobCutoff = new Date(nowMs - ACTIVE_JOB_LOOKBACK_MS);
   const staleJobScopes = await prisma.$queryRaw<Array<{ customerId: string; count: bigint }>>`
     SELECT "customerId", count(*)::bigint AS count

@@ -22,6 +22,13 @@ const WORKSPACE_RECOVERY_MIN_AGE_MS = 2 * 60_000;
 // The dispatch endpoint is this same process, which is not listening yet while
 // instrumentation runs; re-dispatch shortly after boot instead.
 const WORKSPACE_RECOVERY_REDISPATCH_DELAY_MS = 30_000;
+// A job whose progress heartbeat was refreshed just before boot falls inside
+// WORKSPACE_RECOVERY_MIN_AGE_MS and is skipped by the initial scan. Scan once
+// more after that guard window has passed; without it the job stays orphaned
+// until the progress-stall watchdog refunds it even though the provider task
+// is still running upstream.
+const WORKSPACE_RECOVERY_FOLLOW_UP_DELAY_MS = WORKSPACE_RECOVERY_MIN_AGE_MS + 15_000;
+let recoveryFollowUpScheduled = false;
 
 function providerTaskIdFromResult(resultJson: unknown): string {
   if (!resultJson || typeof resultJson !== "object" || Array.isArray(resultJson)) return "";
@@ -160,7 +167,7 @@ function scheduleOrphanRedispatch(jobId: string): void {
   timer.unref?.();
 }
 
-export async function recoverInterruptedWorkspaceJobs(): Promise<void> {
+export async function scanOrphanedWorkspaceJobs(options: { requireProviderTaskId?: boolean } = {}): Promise<void> {
   try {
     const cutoff = new Date(Date.now() - WORKSPACE_RECOVERY_MIN_AGE_MS);
     const orphans = await prisma.generationJob.findMany({
@@ -178,7 +185,7 @@ export async function recoverInterruptedWorkspaceJobs(): Promise<void> {
       try {
         const providerTaskId = providerTaskIdFromResult(orphan.resultJson);
         if (!providerTaskId) {
-          await settleOrphanFailed(orphan.id);
+          if (!options.requireProviderTaskId) await settleOrphanFailed(orphan.id);
           continue;
         }
         // The provider task may still be executing upstream. Reset the claim
@@ -200,4 +207,19 @@ export async function recoverInterruptedWorkspaceJobs(): Promise<void> {
   } catch (error) {
     console.error("workspace_worker_recovery_scan_failed", error instanceof Error ? error.message : String(error));
   }
+}
+
+function scheduleRecoveryFollowUp() {
+  if (recoveryFollowUpScheduled) return;
+  recoveryFollowUpScheduled = true;
+  const timer = setTimeout(() => {
+    void scanOrphanedWorkspaceJobs();
+  }, WORKSPACE_RECOVERY_FOLLOW_UP_DELAY_MS);
+  // The HTTP server keeps the process alive; do not let the timer hold it.
+  timer.unref?.();
+}
+
+export async function recoverInterruptedWorkspaceJobs(): Promise<void> {
+  await scanOrphanedWorkspaceJobs();
+  scheduleRecoveryFollowUp();
 }

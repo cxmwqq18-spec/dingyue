@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSiteMutation } from "@/lib/api-auth";
 import { publishCustomerJobEventForJob } from "@/lib/customer-job-events";
 import { StoreError } from "@/lib/server-store";
+import { scheduleRecoveredWorkspaceTaskContinuation } from "@/lib/aidreamcapes-workspace/recovery-continuation";
 import { recoverVideoProviderOutput } from "@/lib/video-provider-result-recovery";
 import type { WorkerOutputSlot } from "@/lib/worker";
 import type { NextRequest } from "next/server";
@@ -59,6 +60,7 @@ export async function POST(
       timing: timingFromResult(result.job.resultJson),
       alreadyProcessed: result.alreadyProcessed
     });
+    scheduleRecoveredWorkspaceTaskContinuation(result.job);
     return NextResponse.json({
       ok: true,
       job: result.job,

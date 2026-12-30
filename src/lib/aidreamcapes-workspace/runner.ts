@@ -281,7 +281,7 @@ export async function executeAction(task: StoredTask, baseUrls: WorkerBaseUrls):
   }
 }
 
-export async function refreshTask(task: StoredTask): Promise<StoredTask> {
+export async function refreshTask(task: StoredTask, options: { refreshFailedJobs?: boolean } = {}): Promise<StoredTask> {
   if (task.status === "cancelled") return task;
   // The active action owns the aggregate revision until its durable result is
   // attached. Read-side job refresh must not race a paid job attachment.
@@ -308,10 +308,10 @@ export async function refreshTask(task: StoredTask): Promise<StoredTask> {
         if (result.status === "done" && result.clipUrl) shot.refImgs.composite = result.clipUrl;
       }
     }
-    for (const version of shot.versions.filter(v => v.generationJobId && ["pending", "run"].includes(v.status))) {
+    for (const version of shot.versions.filter(v => v.generationJobId && (["pending", "run"].includes(v.status) || (options.refreshFailedJobs === true && v.status === "fail")))) {
       const result = await refreshShotGeneration({ siteId: task.siteId, customerId: task.customerId, generationJobId: version.generationJobId! });
       const before = JSON.stringify(version);
-      Object.assign(version, result);
+      Object.assign(version, result, { error: "error" in result ? result.error : undefined });
       if (JSON.stringify(version) !== before) {
         changed = true;
         if (shot.curVer === version.vid) { shot.genStatus = version.status; shot.error = version.error; }
@@ -321,6 +321,15 @@ export async function refreshTask(task: StoredTask): Promise<StoredTask> {
   if (!changed) return task;
   try { return await saveTask(task, task.revision); }
   catch (error) { if (error instanceof WorkspaceError && error.code === "revision_conflict") return getTask(task.siteId, task.customerId, task.taskId); throw error; }
+}
+
+// A recovered provider output can attach to a task version the watchdog
+// already marked failed. Refresh failed versions when explicitly asked so the
+// library card and editor show the recovered clip instead of the stale error.
+export async function refreshRecoveredWorkspaceTask(args: { siteId: string; customerId: string; taskId: string }): Promise<StoredTask | undefined> {
+  if (args.siteId !== "site_aidreamcapes") return undefined;
+  const task = await getTask(args.siteId, args.customerId, args.taskId);
+  return refreshTask(task, { refreshFailedJobs: true });
 }
 
 /**

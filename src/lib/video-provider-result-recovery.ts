@@ -393,6 +393,23 @@ function existingProviderTaskIdFromResult(resultJson: unknown) {
   return "";
 }
 
+async function syncWorkspaceTaskAfterRecovery(job: { id: string; siteId: string; customerId: string; requestJson: unknown }): Promise<void> {
+  if (job.siteId !== "site_aidreamcapes") return;
+  const workspace = recordValue(recordValue(job.requestJson)?.workspace);
+  const taskId = textValue(workspace?.taskId);
+  if (!taskId) return;
+  try {
+    const { refreshRecoveredWorkspaceTask } = await import("@/lib/aidreamcapes-workspace/runner");
+    await refreshRecoveredWorkspaceTask({ siteId: job.siteId, customerId: job.customerId, taskId });
+  } catch (error) {
+    console.error("video_recovery_workspace_task_sync_failed", {
+      jobId: job.id,
+      taskId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+}
+
 export async function recoverVideoProviderOutput(params: {
   siteId: string;
   jobId: string;
@@ -414,6 +431,7 @@ export async function recoverVideoProviderOutput(params: {
       status: "succeeded",
       outputs: existingOutputs
     });
+    await syncWorkspaceTaskAfterRecovery({ id: job.id, siteId: job.siteId, customerId: job.customerId, requestJson: job.requestJson });
     return {
       ...result,
       provider: null,
@@ -536,6 +554,7 @@ export async function recoverVideoProviderOutput(params: {
       recoveredAt
     }
   });
+  await syncWorkspaceTaskAfterRecovery({ id: job.id, siteId: job.siteId, customerId: job.customerId, requestJson: job.requestJson });
   return {
     ...settled,
     provider: provider ? { id: provider.id, label: provider.label, protocol } : null,

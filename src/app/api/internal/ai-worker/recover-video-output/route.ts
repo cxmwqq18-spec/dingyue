@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { publishCustomerJobEventForJob } from "@/lib/customer-job-events";
 import { StoreError } from "@/lib/server-store";
+import { scheduleRecoveredWorkspaceTaskContinuation } from "@/lib/aidreamcapes-workspace/recovery-continuation";
 import { recoverVideoProviderOutput } from "@/lib/video-provider-result-recovery";
 import type { WorkerOutputSlot } from "@/lib/worker";
 
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
       timing: timingFromResult(result.job.resultJson),
       alreadyProcessed: result.alreadyProcessed
     });
+    scheduleRecoveredWorkspaceTaskContinuation(result.job);
     return NextResponse.json({
       ok: true,
       job: result.job,
