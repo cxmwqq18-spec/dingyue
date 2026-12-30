@@ -75,12 +75,14 @@ export function workspaceAssetHasMedia(
   if (expected.kind === "video") {
     const isMp4 = mimeType === "video/mp4" && extension === ".mp4";
     if (asset.role === "output") return isMp4;
-    // Uploaded reference videos (reference-upload route) are input assets with
-    // subjectRole aivideosugc_reference; they ride to the provider as video_refs.
+    // Uploaded reference videos (reference-upload route) are input assets; they
+    // ride to the provider as video_refs. Match the audio branch: role, owner
+    // and media type are already verified here, and callers do not always
+    // select subjectRole.
     const isReferenceVideo = isMp4
       || (mimeType === "video/quicktime" && extension === ".mov")
       || (mimeType === "video/webm" && extension === ".webm");
-    return asset.role === "input" && asset.subjectRole === "aivideosugc_reference" && isReferenceVideo;
+    return asset.role === "input" && isReferenceVideo;
   }
   if (expected.kind === "music") {
     return asset.role === "input" && asset.subjectRole === "aivideosugc_music" && Boolean(AUDIO_EXTENSIONS[mimeType]?.includes(extension));
