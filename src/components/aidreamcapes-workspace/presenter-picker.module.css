@@ -6,6 +6,7 @@
   place-items: center;
   padding: 24px;
   background: rgba(10, 12, 20, .55);
+  overscroll-behavior: none;
 }
 
 .dialog {
@@ -20,6 +21,7 @@
   background: var(--surface, #fff);
   color: var(--ink, #101623);
   box-shadow: 0 24px 60px rgba(10, 12, 20, .28);
+  overscroll-behavior: contain;
 }
 
 .head {
@@ -71,6 +73,8 @@
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-right: 2px;
 }
 

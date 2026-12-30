@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, UserRound, X } from "lucide-react";
 import type { ActorAsset, ActorLook } from "@/lib/aidreamcapes-workspace/types";
 import { actorDefaultLook, actorLooks, actorSearchText, resolveActorLook } from "@/lib/aidreamcapes-workspace/actor-looks";
@@ -36,6 +36,45 @@ export function PresenterPicker({ open, actors = [], selectedId, selectedLookId,
     if (actorLooks(actor).length > 1) { setPreviewActorId(actor.actorId); return; }
     onSelect(actor, actorDefaultLook(actor));
   };
+
+  // The picker is a fixed overlay inside the composer DOM. Lock the underlying
+  // page while it is open so wheel/touch scrolling in the actor grid never
+  // scrolls Recent videos or the rest of the workspace behind the dialog.
+  useEffect(() => {
+    if (!open) return;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousBodyOverflow = body.style.overflow;
+    const previousBodyPaddingRight = body.style.paddingRight;
+    const previousBodyOverscroll = body.style.overscrollBehavior;
+    const previousHtmlOverscroll = html.style.overscrollBehavior;
+    const startScrollY = window.scrollY;
+    const startScrollX = window.scrollX;
+    const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    html.style.overscrollBehavior = "none";
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+    const preventBackgroundScroll = (event: WheelEvent | TouchEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-presenter-scroll]")) return;
+      event.preventDefault();
+    };
+    window.addEventListener("wheel", preventBackgroundScroll, { passive: false });
+    window.addEventListener("touchmove", preventBackgroundScroll, { passive: false });
+    return () => {
+      window.removeEventListener("wheel", preventBackgroundScroll);
+      window.removeEventListener("touchmove", preventBackgroundScroll);
+      body.style.overflow = previousBodyOverflow;
+      body.style.paddingRight = previousBodyPaddingRight;
+      body.style.overscrollBehavior = previousBodyOverscroll;
+      html.style.overscrollBehavior = previousHtmlOverscroll;
+      if (Math.abs(window.scrollY - startScrollY) > 1 || Math.abs(window.scrollX - startScrollX) > 1) {
+        window.scrollTo({ top: startScrollY, left: startScrollX, behavior: "auto" });
+      }
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const group = (title: string, list: ActorAsset[], empty: string) => (
@@ -86,7 +125,7 @@ export function PresenterPicker({ open, actors = [], selectedId, selectedLookId,
             <button aria-selected={tab === value} className={`${styles.tab} ${tab === value ? styles.tabActive : ""}`} key={value} onClick={() => setTab(value)} role="tab" type="button">{label}<span className={styles.count}>{count}</span></button>
           ))}
         </div>
-        <div className={styles.body}>
+        <div className={styles.body} data-presenter-scroll>
           {tab === "builtin"
             ? group("Built-in actors", filter(builtin), "No built-in actor matches this search.")
             : group("My actors", filter(owned), "You haven't created an actor yet.")}
