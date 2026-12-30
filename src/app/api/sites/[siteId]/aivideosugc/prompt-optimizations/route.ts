@@ -17,6 +17,7 @@ import { resolvePromptSkill } from "@/lib/prompt-skills";
 import { isPromptStyleOperation, normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 import { promptOptimizerJobView, runPromptOptimizerJob } from "@/lib/prompt-optimizer-job";
 import { readSiteReferenceImage } from "@/lib/wan30-prompt-reference-files";
+import { normalizeReviewBriefPayload } from "@/lib/prompt-review-brief";
 
 const JOB_KIND = "wan30_video_prompt_optimization";
 // Per-customer optimization quota is temporarily disabled for open testing;
@@ -39,6 +40,7 @@ type RequestBody = {
   previousPrompt?: unknown;
   skillSlug?: unknown;
   operationSlug?: unknown;
+  reviewBrief?: unknown;
 };
 
 /** 确认过的产品简介：标题/描述/价格/规格，作为优化器的事实锚点。 */
@@ -72,6 +74,16 @@ function parseProductBrief(value: unknown): Wan30PromptOptimizationInput["produc
     ...(variants?.length ? { variants } : {})
   };
   return Object.keys(brief).length ? brief : undefined;
+}
+
+/** Optional structured Review brief (usage / before-after), validated and bounded. */
+function parseReviewBrief(value: unknown): Wan30PromptOptimizationInput["reviewBrief"] {
+  if (value === undefined || value === null) return undefined;
+  try {
+    return normalizeReviewBriefPayload(value);
+  } catch {
+    throw new WorkspaceError("wan30_prompt_optimization_review_brief_invalid", 400);
+  }
 }
 
 /**
@@ -202,6 +214,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const references = parseReferences(body.referenceUrls, siteId, customerId);
     const referenceRoles = parseReferenceRoles(body.referenceRoles, references.length);
     const productBrief = parseProductBrief(body.productBrief);
+    const reviewBrief = parseReviewBrief(body.reviewBrief);
     let requestedOutputCount: number | undefined;
     if (body.requestedOutputCount !== undefined && body.requestedOutputCount !== null && body.requestedOutputCount !== "") {
       const count = Number(body.requestedOutputCount);
@@ -250,7 +263,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const feedbackHash = feedback ? crypto.createHash("sha256").update(feedback).digest("hex") : null;
     const previousPromptHash = previousPrompt ? crypto.createHash("sha256").update(previousPrompt).digest("hex") : null;
     const requestFingerprint = crypto.createHash("sha256").update(JSON.stringify({
-      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief,
+      siteId, customerId, promptHash, videoTypeId, durationSeconds, aspectRatio, resolution, references, referenceRoles, productBrief, reviewBrief,
       requestedOutputCount: requestedOutputCount ?? null,
       feedbackHash, previousPromptHash,
       skillSlug: skill.slug, skillVersion: skill.version,
@@ -290,6 +303,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         ...(requestedOutputCount ? { requestedOutputCount } : {}),
         ...(feedback ? { hasFeedback: true } : {}),
         ...(previousPrompt ? { hasPreviousPrompt: true } : {}),
+        ...(reviewBrief ? { reviewBrief: { usageMode: reviewBrief.usage?.mode ?? "not-shown", beforeAfterMode: reviewBrief.beforeAfter?.mode ?? "none", authenticity: reviewBrief.authenticity ?? "natural-ugc" } } : {}),
         skillSlug: skill.slug,
         skillTitle: skill.title,
         skillVersion: skill.version,
@@ -308,6 +322,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         referenceImages,
         ...(referenceRoles ? { referenceRoles } : {}),
         productBrief,
+        ...(reviewBrief ? { reviewBrief } : {}),
         skill,
         operationSkill,
         ...(requestedOutputCount ? { requestedOutputCount } : {}),

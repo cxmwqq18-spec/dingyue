@@ -19,6 +19,7 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { loadRuntimePromptSkillFile, clearPromptSkillFileCache } = jiti("../src/lib/prompt-skill-files.ts");
+const { buildReviewBriefPayload, normalizeReviewBriefPayload } = jiti("../src/lib/prompt-review-brief.ts");
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
 const optimizerSource = await (await import("node:fs/promises")).readFile("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
 assert.doesNotMatch(optimizerSource, /renderPromptFromPlan/, "production optimizer must not use a template renderer");
@@ -196,6 +197,29 @@ assert.match(optimizerSource, /continuity anchor/);
 assert.ok(reviewRuntime.content.length < 15_000, "review runtime package stays compact for faster optimization");
 assert.ok(!reviewRuntime.content.includes("Full skill reference:"), "review runtime excludes offline craft.md");
 assert.ok(reviewRuntime.content.includes("Runtime note: the offline references/craft.md is intentionally omitted"));
+
+// Structured Review brief helpers + all UGC runtime contracts carry anti-AI flavor rules.
+assert.equal(buildReviewBriefPayload({ usageMode: "not-shown", usageDetails: "", beforeAfterMode: "none", beforeAfterDetails: "" }), undefined);
+assert.deepEqual(buildReviewBriefPayload({
+  usageMode: "shown",
+  usageDetails: "open the cap, take one tablet with water",
+  beforeAfterMode: "split-screen",
+  beforeAfterDetails: "same person, slimmer waist after four weeks"
+}), {
+  authenticity: "natural-ugc",
+  usage: { mode: "shown", details: "open the cap, take one tablet with water" },
+  beforeAfter: { mode: "split-screen", details: "same person, slimmer waist after four weeks" }
+});
+assert.deepEqual(normalizeReviewBriefPayload({ usage: { mode: "shown", details: "one tablet with water" }, beforeAfter: { mode: "sequential", details: "before then after" }, authenticity: "natural-ugc" }), {
+  usage: { mode: "shown", details: "one tablet with water" },
+  beforeAfter: { mode: "sequential", details: "before then after" },
+  authenticity: "natural-ugc"
+});
+assert.throws(() => normalizeReviewBriefPayload({ usage: { mode: "bad" } }), /review_brief_invalid/);
+for (const slug of ["higgsfield-ugc-product-local","higgsfield-ugc-review-local","higgsfield-ugc-try-on-local","higgsfield-ugc-tutorial-local","higgsfield-ugc-unboxing-local","higgsfield-ugc-website-local"]) {
+  const runtimeFile = await loadRuntimePromptSkillFile(slug);
+  assert.ok(runtimeFile?.content.includes("Anti-AI-flavor / real UGC authenticity"), `${slug} must include anti-AI flavor rules`);
+}
 
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 clearPromptSkillFileCache();

@@ -12,6 +12,7 @@ import { ensurePromptOptimizationSuggestions, isPromptOptimizationSuggestionAllo
 import { formatSkillContractViolations, validatePromptSkillContract, type PromptSkillViolation } from "@/lib/prompt-skill-contract";
 import { buildPromptOptimizationPreflight } from "@/lib/prompt-optimization-preflight";
 import { splitLegacyCombinedOptimizerPrompt } from "@/lib/prompt-optimizer-history-cleanup";
+import { normalizeReviewBriefPayload, type ReviewBriefPayload } from "@/lib/prompt-review-brief";
 
 export const WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH = 10000;
 export const WAN30_PROMPT_OPTIMIZATION_MAX_OUTPUT_LENGTH = 30000;
@@ -52,6 +53,8 @@ export type Wan30PromptOptimizationInput = {
   feedback?: string;
   /** Previously selected optimized prompt used as the revision base. */
   previousPrompt?: string;
+  /** Optional structured Review brief collected before optimization (usage / before-after intent). */
+  reviewBrief?: ReviewBriefPayload;
   /** Confirmed product facts from the product-links importer. When present the
    * optimizer states these facts verbatim instead of guessing, and the
    * unverified-claim validator allows the sourced price. */
@@ -165,6 +168,7 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
   if (rawPreviousPrompt.length > 20000) throw new Error("wan30_prompt_optimization_previous_prompt_too_long");
   const previousPrompt = rawPreviousPrompt ? (splitLegacyCombinedOptimizerPrompt(rawPreviousPrompt).at(-1) ?? rawPreviousPrompt) : "";
   if (feedback && !previousPrompt) throw new Error("wan30_prompt_optimization_previous_prompt_required");
+  const reviewBrief = normalizeReviewBriefPayload(input.reviewBrief);
   return {
     ...input,
     sourcePrompt,
@@ -173,6 +177,7 @@ export function validateWan30OptimizationInput(input: Wan30PromptOptimizationInp
     aspectRatio: input.aspectRatio.trim(),
     resolution,
     referenceImages: input.referenceImages,
+    ...(reviewBrief ? { reviewBrief } : { reviewBrief: undefined }),
     ...(requestedOutputCount ? { requestedOutputCount } : { requestedOutputCount: undefined }),
     ...(feedback ? { feedback } : { feedback: undefined }),
     ...(previousPrompt ? { previousPrompt } : { previousPrompt: undefined })
@@ -569,6 +574,7 @@ const WAN30_STRUCTURED_OUTPUT_RULES = [
   "- Reference tokens: use unified @img1..@imgN only in global upload order (never @actN, 图N, Image N). Inspect every attached image and fill referenceRoles mapping every attached @imgN to its actual role: actor | product-hero | product-label | product-detail | product-scene | facts-only | supporting-product. Keep the mapping semantically consistent everywhere in optimizedPrompt (Cut descriptions, Static Description, Props and Audio). Never use a facts-only/infographic image as the appearance reference for the bottle, packaging, garment, tablet or other product; never reproduce infographic layouts, icons, checkmarks, badges or promotional copy. Reference every attached product photo token at least once somewhere in optimizedPrompt; use an actor @imgN only for the person/identity/hands actually shown by the selected style.",
   "- Use only facts explicitly present in sourcePrompt/productBrief (or already preserved from a validated previousPrompt). Never guess label/packaging/tablet/garment colors, counts, measurements, sizes, dosage, timeframes, ingredients, prices, discounts, claims, certifications or reviews.",
   "- Quality and concision: keep the final prompt clear, specific and non-repetitive. State Style & Mood, camera cadence, lighting and negative constraints once each; never repeat identical fixed sentences or duplicate negative lists. Never use the phrase 'auxiliary person'; for hands-only/product scenes say only the same creator's hands/forearms appear (mouth closed; no face or extra person). Give each Cut one primary action and at most 3 brief micro-beats only when useful; never stack multiple product actions into one short Cut. Keep product facts from being repeated across Cuts.",
+  "- If reviewBrief is present: treat it as the user's explicit structured brief. usage.mode='shown' requires showing the requested use/eating action completely (item enters mouth, mouth closes, swallow/sip, empty hand); beforeAfter.mode='split-screen' requires one left/right before-after comparison, mode='sequential' requires separate before then after states; use only the details supplied in reviewBrief/sourcePrompt and never invent dosage, timeframes, numbers or unconfirmed results; mode 'not-shown'/'none' means do not add that feature by default. authenticity='natural-ugc' means lived-in real home, natural phone framing, restrained performance and non-ad dialogue.",
   "- If an older line inside SKILL.md/craft.md conflicts with its authoritative output-contract section, the output-contract section wins.",
   "- Suggestions: 2-3 context-specific plain-English next-step suggestions with 2-4 simple everyday word labels and one clear imperative sentence each (max 180 chars). Base them on concrete weaknesses/opportunities in THIS prompt; never suggest changing duration/aspect/resolution/language or adding claims, prices or offers. Suggestion feedback must preserve confirmed facts.",
   "- If previousPrompt and/or feedback is present: treat the selected prompt as the revision base, apply the user's feedback faithfully, keep confirmed facts, source dialogues, reference tokens and settings intact, and return one complete fresh optimizedPrompt.",
@@ -684,6 +690,7 @@ function generationMessages(input: Wan30PromptOptimizationInput, structuredTempl
     requestedOutputCount: input.requestedOutputCount ?? 1,
     ...(preflight ? { preflight } : {}),
     ...(structured && structuredTemplate ? { outputContract: "Use the authoritative final output contract in the selected skill. Write the complete final prompt directly in optimizedPrompt. No plan JSON or downstream renderer." } : {}),
+    ...(input.reviewBrief ? { reviewBrief: input.reviewBrief } : {}),
     ...(structured ? (() => {
       const requiredDialogues = sourceDialogues(input.sourcePrompt);
       return requiredDialogues.length ? {
