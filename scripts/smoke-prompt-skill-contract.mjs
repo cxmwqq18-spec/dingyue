@@ -247,13 +247,14 @@ assert.equal(goodExactCardViolations.some((item) => item.ruleId === "reference_c
 
 const reviewContractSource = fs.readFileSync("skills/higgsfield-ugc-review-local/references/output-contract.md", "utf8");
 assert.match(reviewContractSource, /Exact-card layout \(mandatory with `show-exact-cards`\)/);
-assert.match(reviewContractSource, /Never use a bottom-right picture-in-picture overlay over the card/);
+assert.match(reviewContractSource, /never use a bottom-right picture-in-picture overlay over the card/i);
+assert.match(reviewContractSource, /same full-card zero-overlap layout/);
 const reviewBriefSource = fs.readFileSync("src/lib/prompt-review-brief.ts", "utf8");
-assert.match(reviewBriefSource, /full-screen\/full-frame unmodified exact cards/);
+assert.match(reviewBriefSource, /unmodified exact card/);
 assert.match(reviewBriefSource, /with zero overlap/);
 const optimizerSource = fs.readFileSync("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
 assert.match(optimizerSource, /Exact reference-card layout:/);
-assert.match(optimizerSource, /never place a picture-in-picture presenter over the card/i);
+assert.match(optimizerSource, /never place a picture-in-picture presenter over it/i);
 
 // Integration: single structured skill call returns the model-authored prompt
 // directly. Code parses and checks hard reference constraints only; it never
