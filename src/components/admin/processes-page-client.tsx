@@ -238,6 +238,7 @@ export function ProcessesPageClient({
     const recoveryInput = window.prompt(
       [
         "从上游供应商拉取已生成的视频并恢复到前台。",
+        "成功恢复后会按原任务价格重新扣费；客户可用积分不足时不会交付。",
         "",
         "请输入上游 provider task id 或完整 video URL：",
         process.providerTaskId ? "" : "当前本地 job 没有记录 provider task id，必须粘贴上游 task id 或视频地址。"
@@ -279,12 +280,14 @@ export function ProcessesPageClient({
       );
       const result = response.data;
       if (!response.ok) {
-        setMessage(result.error ?? "视频恢复失败。");
+        setMessage(result.error === "insufficient_credits"
+          ? "视频恢复失败：客户可用积分不足，未完成重新扣费，视频未交付。"
+          : result.error ?? "视频恢复失败。");
         return;
       }
       setMessage(result.skipped
         ? `视频 ${process.shortId} 已经处理过，列表已刷新。`
-        : `已恢复 ${process.shortId}：${result.mimeType ?? "video"}，${result.downloadedBytes ?? 0} bytes。`);
+        : `已恢复 ${process.shortId}：${result.mimeType ?? "video"}，${result.downloadedBytes ?? 0} bytes，已重新扣费。`);
       setReloadKey((key) => key + 1);
     } catch (recoverError) {
       setMessage(processLoadError(recoverError));

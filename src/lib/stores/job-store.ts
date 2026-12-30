@@ -2036,12 +2036,39 @@ export async function settleGenerationJobRelational(params: {
     const previousBilling = previousResult.billingSettlement && typeof previousResult.billingSettlement === "object" && !Array.isArray(previousResult.billingSettlement)
       ? previousResult.billingSettlement as Record<string, unknown>
       : {};
-    const consumeAmount = canRecoverExpiredSuccess ? 0 : Math.min(job.creditsReserved, deliveredOutputs * unitCreditCost);
-    const releaseAmount = canRecoverExpiredSuccess
-      ? Math.max(0, Math.trunc(Number(previousBilling.creditsReleased) || job.creditsReserved))
-      : Math.max(0, job.creditsReserved - consumeAmount);
+    const previousReleasedCredits = Math.max(0, Math.trunc(Number(previousBilling.creditsReleased) || 0));
+    // A job that was failed by the stale watchdog already refunded its full
+    // reservation. Delivering its recovered provider output is still a paid
+    // result, so charge the customer's available balance again atomically;
+    // if the balance is insufficient the job stays failed and no video is
+    // attached, letting the customer top up and the recovery retry later.
+    const consumeAmount = Math.min(job.creditsReserved, deliveredOutputs * unitCreditCost);
+    const releaseAmount = Math.max(0, job.creditsReserved - consumeAmount);
     let ledger: Prisma.CreditLedgerGetPayload<object> | undefined;
-    if (!canRecoverExpiredSuccess && job.creditsReserved > 0 && params.status === "succeeded" && consumeAmount > 0) {
+    if (canRecoverExpiredSuccess) {
+      if (consumeAmount > 0) {
+        const updated = await tx.creditBalance.updateMany({
+          where: {
+            siteId: job.siteId,
+            customerId: job.customerId,
+            balance: { gte: consumeAmount }
+          },
+          data: { balance: { decrement: consumeAmount } }
+        });
+        if (updated.count !== 1) throw new StoreError("insufficient_credits", 402);
+        ledger = await tx.creditLedger.create({
+          data: {
+            id: uid("led"),
+            siteId: job.siteId,
+            customerId: job.customerId,
+            amount: -consumeAmount,
+            type: "consume",
+            sourceType: "generation_job",
+            sourceId: job.id
+          }
+        });
+      }
+    } else if (job.creditsReserved > 0 && params.status === "succeeded" && consumeAmount > 0) {
       const updated = await tx.creditBalance.updateMany({
         where: { siteId: job.siteId, customerId: job.customerId, reserved: { gte: job.creditsReserved } },
         data: {
@@ -2074,7 +2101,7 @@ export async function settleGenerationJobRelational(params: {
           }
         });
       }
-    } else if (!canRecoverExpiredSuccess && job.creditsReserved > 0) {
+    } else if (job.creditsReserved > 0) {
       const updated = await tx.creditBalance.updateMany({
         where: { siteId: job.siteId, customerId: job.customerId, reserved: { gte: job.creditsReserved } },
         data: { balance: { increment: job.creditsReserved }, reserved: { decrement: job.creditsReserved } }
@@ -2113,7 +2140,13 @@ export async function settleGenerationJobRelational(params: {
             unitCreditCost,
             creditsReserved: job.creditsReserved,
             creditsConsumed: consumeAmount,
-            creditsReleased: releaseAmount
+            creditsReleased: releaseAmount,
+            ...(canRecoverExpiredSuccess && consumeAmount > 0
+              ? {
+                  recoveryRechargeCredits: consumeAmount,
+                  previousCreditsReleased: previousReleasedCredits
+                }
+              : {})
           },
           providerTrace: params.providerTrace ?? [],
           costTrace: params.costTrace ?? {},

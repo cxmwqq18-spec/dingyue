@@ -1,6 +1,7 @@
 import "server-only";
 import {
   customerAssetStorageKey,
+  deleteCustomerAssetFileShared,
   extensionForCustomerAssetMime,
   writeCustomerAssetFileShared
 } from "@/lib/customer-asset-storage";
@@ -518,42 +519,51 @@ export async function recoverVideoProviderOutput(params: {
     purpose: "output"
   });
   const recoveredAt = new Date().toISOString();
-  const settled = await settleGenerationJobRelational({
-    jobId,
-    siteId,
-    requestId: `video-recovery:${jobId}`,
-    status: "succeeded",
-    outputs: [{ storageKey, mimeType: downloaded.mimeType }],
-    outputSlots: [{
-      index: 1,
+  let settled: Awaited<ReturnType<typeof settleGenerationJobRelational>>;
+  try {
+    settled = await settleGenerationJobRelational({
+      jobId,
+      siteId,
+      requestId: `video-recovery:${jobId}`,
       status: "succeeded",
-      stage: "video_result_received",
-      progress: 100,
-      storageKey,
-      mimeType: downloaded.mimeType,
-      error: "",
-      providerTaskId: providerTaskId || undefined,
-      updatedAt: recoveredAt
-    }],
-    providerTrace: provider ? [{ provider: provider.label || provider.id, attempts: 0 }] : [],
-    costTrace: status ? {
-      estimatedCostUsd: 0,
-      providerCreditCost: typeof status.creditCost === "number" ? status.creditCost : undefined,
-      providerCurrency: provider && protocol === "huitu-openapi" && typeof status.creditCost === "number" ? HUITU_OPENAPI_PROVIDER_CURRENCY : undefined
-    } : { estimatedCostUsd: 0 },
-    timing: {
-      recoveredAt,
-      downloadedAt: recoveredAt,
-      storedAt: recoveredAt,
-      ...(statusError instanceof Error ? { recoveryStatusError: statusError.message.slice(0, 240) } : {})
-    },
-    recovery: {
-      source: "video_provider_result_recovery",
-      providerTaskId: providerTaskId || undefined,
-      resultUrl: sanitizedRecoveryUrl(downloadUrl),
-      recoveredAt
-    }
-  });
+      outputs: [{ storageKey, mimeType: downloaded.mimeType }],
+      outputSlots: [{
+        index: 1,
+        status: "succeeded",
+        stage: "video_result_received",
+        progress: 100,
+        storageKey,
+        mimeType: downloaded.mimeType,
+        error: "",
+        providerTaskId: providerTaskId || undefined,
+        updatedAt: recoveredAt
+      }],
+      providerTrace: provider ? [{ provider: provider.label || provider.id, attempts: 0 }] : [],
+      costTrace: status ? {
+        estimatedCostUsd: 0,
+        providerCreditCost: typeof status.creditCost === "number" ? status.creditCost : undefined,
+        providerCurrency: provider && protocol === "huitu-openapi" && typeof status.creditCost === "number" ? HUITU_OPENAPI_PROVIDER_CURRENCY : undefined
+      } : { estimatedCostUsd: 0 },
+      timing: {
+        recoveredAt,
+        downloadedAt: recoveredAt,
+        storedAt: recoveredAt,
+        ...(statusError instanceof Error ? { recoveryStatusError: statusError.message.slice(0, 240) } : {})
+      },
+      recovery: {
+        source: "video_provider_result_recovery",
+        providerTaskId: providerTaskId || undefined,
+        resultUrl: sanitizedRecoveryUrl(downloadUrl),
+        recoveredAt
+      }
+    });
+  } catch (error) {
+    // The output was downloaded before settlement was rejected (for example
+    // insufficient_credits). Remove the unattached file so a later retry does
+    // not leave orphaned copies in customer storage.
+    await deleteCustomerAssetFileShared(storageKey).catch(() => undefined);
+    throw error;
+  }
   await syncWorkspaceTaskAfterRecovery({ id: job.id, siteId: job.siteId, customerId: job.customerId, requestJson: job.requestJson });
   return {
     ...settled,

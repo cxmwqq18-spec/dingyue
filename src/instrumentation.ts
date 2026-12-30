@@ -16,5 +16,9 @@ export async function register() {
     // must never purge assets while the current service is serving them.
     const { scheduleWorkspaceVideoRetentionSweeps } = await import("@/lib/aidreamcapes-workspace/retention");
     scheduleWorkspaceVideoRetentionSweeps();
+    // Failed video jobs refunded by the watchdog can still finish upstream;
+    // poll them with backoff and recover completed outputs after recharge.
+    const { scheduleFailedVideoProviderRecovery } = await import("@/lib/stores/video-provider-recovery-sweep");
+    scheduleFailedVideoProviderRecovery();
   }
 }
