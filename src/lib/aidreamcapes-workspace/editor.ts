@@ -7,6 +7,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readClip, readTaskMusic } from "./media-render";
 import { assertTaskMusicSelectionRights } from "./music-catalog";
+import { readCustomerAssetFileByStorageKey } from "@/lib/stores/asset-store";
+import { prisma } from "@/lib/prisma";
+import sharp from "sharp";
+import { defaultOverlayLayer, MAX_OVERLAY_LAYERS, type OverlayLayer, type OverlayLayerKind, type OverlayLayerStyle } from "./overlay-layers";
 import { isWorkspaceStabilityMockMode } from "./stability";
 import { readMockShotClip } from "./mock-runtime";
 import { AIVIDEOSUGC_SITE_ID, WorkspaceError, type SubtitleBackdrop, type SubtitleCue, type SubtitleStyle, type SubtitleTextColor, type SubtitleTextPosition, type SubtitleTextSize, type VideoAspect, type VideoRender, type WorkspaceTask } from "./types";
@@ -42,6 +46,7 @@ export interface VideoEditSettings {
   subtitleColor?: SubtitleTextColor;
   subtitleBackdrop?: SubtitleBackdrop;
   overlay: { text: string; cta: string };
+  overlayLayers: OverlayLayer[];
   audio: { nativeGain: number; musicGain: number; mixMusic: boolean };
 }
 
@@ -117,6 +122,72 @@ function cleanOverlayText(value: unknown, max: number, code: string): string {
   return text;
 }
 
+function overlayNumber(value: unknown, fallback: number, min: number, max: number, code: string): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) throw new WorkspaceError(code, 422);
+  return Math.round(value * 1000) / 1000;
+}
+
+function overlayColor(value: unknown, fallback: string, code: string): string {
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) throw new WorkspaceError(code, 422);
+  return value.toLowerCase();
+}
+
+function normalizeOverlayLayers(value: unknown, fallback: OverlayLayer[]): OverlayLayer[] {
+  const code = "workspace_edit_overlay_layers_invalid";
+  const source = value === undefined ? fallback : value;
+  if (!Array.isArray(source) || source.length > MAX_OVERLAY_LAYERS) throw new WorkspaceError(code, 422);
+  const ids = new Set<string>();
+  const kinds = new Set<OverlayLayerKind>();
+  const allowedKeys = ["id", "kind", "text", "subtext", "assetId", "x", "y", "width", "fontSize", "color", "backgroundColor", "backgroundOpacity", "borderColor", "borderWidth", "padding", "opacity", "style", "start", "end"];
+  return source.map((candidate) => {
+    const raw = plainObject(candidate, code);
+    assertExactKeys(raw, allowedKeys, code);
+    const kind = raw.kind;
+    if (kind !== "brand" && kind !== "cta" && kind !== "logo") throw new WorkspaceError(code, 422);
+    if (kinds.has(kind)) throw new WorkspaceError(code, 422);
+    kinds.add(kind);
+    const defaults = defaultOverlayLayer(kind);
+    const id = raw.id === undefined ? defaults.id : raw.id;
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(id) || ids.has(id)) throw new WorkspaceError(code, 422);
+    ids.add(id);
+    const text = cleanOverlayText(raw.text === undefined ? defaults.text : raw.text, kind === "brand" ? 120 : kind === "cta" ? 60 : 0, kind === "brand" ? "workspace_edit_overlay_brand_text_invalid" : "workspace_edit_overlay_cta_text_invalid");
+    const subtext = kind === "brand" ? cleanOverlayText(raw.subtext === undefined ? defaults.subtext : raw.subtext, 100, "workspace_edit_overlay_brand_subtext_invalid") : "";
+    const assetId = kind === "logo" ? raw.assetId : "";
+    if (kind === "logo" && (typeof assetId !== "string" || !/^[a-zA-Z0-9_-]{1,180}$/.test(assetId))) throw new WorkspaceError("workspace_edit_overlay_asset_invalid", 422);
+    if (kind === "brand" && !text) throw new WorkspaceError("workspace_edit_overlay_brand_text_invalid", 422);
+    if (kind === "cta" && !text) throw new WorkspaceError("workspace_edit_overlay_cta_text_invalid", 422);
+    const style = raw.style === undefined ? defaults.style : raw.style;
+    const allowedStyles: OverlayLayerStyle[] = kind === "brand" ? ["plain", "box"] : kind === "cta" ? ["solid", "outline"] : ["plain"];
+    if (typeof style !== "string" || !allowedStyles.includes(style as OverlayLayerStyle)) throw new WorkspaceError(code, 422);
+    const start = raw.start === undefined ? undefined : overlayNumber(raw.start, 0, 0, 3600, code);
+    const end = raw.end === undefined ? undefined : overlayNumber(raw.end, 0, 0, 3600, code);
+    if (start !== undefined && end !== undefined && end <= start) throw new WorkspaceError(code, 422);
+    return {
+      id,
+      kind,
+      text,
+      subtext,
+      assetId: typeof assetId === "string" ? assetId : "",
+      x: overlayNumber(raw.x, defaults.x, 0, 1, code),
+      y: overlayNumber(raw.y, defaults.y, 0, 1, code),
+      width: overlayNumber(raw.width, defaults.width, 0.05, 0.8, code),
+      fontSize: overlayNumber(raw.fontSize, defaults.fontSize, 0.015, 0.2, code),
+      color: overlayColor(raw.color, defaults.color, code),
+      backgroundColor: overlayColor(raw.backgroundColor, defaults.backgroundColor, code),
+      backgroundOpacity: overlayNumber(raw.backgroundOpacity, defaults.backgroundOpacity, 0, 1, code),
+      borderColor: overlayColor(raw.borderColor, defaults.borderColor, code),
+      borderWidth: overlayNumber(raw.borderWidth, defaults.borderWidth, 0, 12, code),
+      padding: overlayNumber(raw.padding, defaults.padding, 0, 48, code),
+      opacity: overlayNumber(raw.opacity, defaults.opacity, 0.05, 1, code),
+      style: style as OverlayLayerStyle,
+      ...(start !== undefined ? { start } : {}),
+      ...(end !== undefined ? { end } : {})
+    };
+  });
+}
+
 /** Pure compiler for persisted edit settings. It performs no filesystem, provider, or ledger work. */
 export function compileVideoEdit(task: WorkspaceTask, value: unknown): CompiledVideoEdit {
   assertEditTask(task);
@@ -153,7 +224,7 @@ export function compileVideoEdit(task: WorkspaceTask, value: unknown): CompiledV
   }
 
   const patch = value === undefined ? {} : plainObject(value, "workspace_edit_patch_invalid");
-  assertExactKeys(patch, ["clips", "order", "subtitleStyle", "subtitleSize", "subtitlePosition", "subtitleColor", "subtitleBackdrop", "overlay", "audio"], "workspace_edit_patch_invalid");
+  assertExactKeys(patch, ["clips", "order", "subtitleStyle", "subtitleSize", "subtitlePosition", "subtitleColor", "subtitleBackdrop", "overlay", "overlayLayers", "audio"], "workspace_edit_patch_invalid");
   if (patch.clips !== undefined) {
     if (!Array.isArray(patch.clips) || patch.clips.length > clipByShot.size) throw new WorkspaceError("workspace_edit_clips_invalid", 422);
     const seen = new Set<string>();
@@ -219,6 +290,7 @@ export function compileVideoEdit(task: WorkspaceTask, value: unknown): CompiledV
     text: cleanOverlayText(overlayPatch.text === undefined ? previousOverlay.text : overlayPatch.text, 140, "workspace_edit_text_invalid"),
     cta: cleanOverlayText(overlayPatch.cta === undefined ? previousOverlay.cta : overlayPatch.cta, 100, "workspace_edit_cta_invalid"),
   };
+  const overlayLayers = normalizeOverlayLayers(patch.overlayLayers, prior?.overlayLayers ?? []);
 
   const previousAudio = prior?.audio || { nativeGain: 1, musicGain: 0, mixMusic: false };
   const audioPatch = patch.audio === undefined ? {} : plainObject(patch.audio, "workspace_edit_audio_invalid");
@@ -235,10 +307,14 @@ export function compileVideoEdit(task: WorkspaceTask, value: unknown): CompiledV
   if (!Number.isFinite(duration) || duration < MIN_OUTPUT_SECONDS || duration > MAX_OUTPUT_SECONDS) {
     throw new WorkspaceError("workspace_edit_duration_invalid", 422, { duration, minimum: MIN_OUTPUT_SECONDS, maximum: MAX_OUTPUT_SECONDS });
   }
+  for (const layer of overlayLayers) {
+    if (layer.start !== undefined && layer.start > duration + 0.02) throw new WorkspaceError("workspace_edit_overlay_timing_invalid", 422);
+    if (layer.end !== undefined && layer.end > duration + 0.02) throw new WorkspaceError("workspace_edit_overlay_timing_invalid", 422);
+  }
   const [width, height] = aspect === "9:16" ? [720, 1280] : aspect === "1:1" ? [720, 720] : [1280, 720];
   return {
     sourceRenderId,
-    settings: { clips: clipsInSourceOrder.map(({ shotId, inPoint, outPoint, speed }) => ({ shotId, inPoint, outPoint, speed })), order, subtitleStyle, ...(subtitleSize ? { subtitleSize } : {}), ...(subtitlePosition ? { subtitlePosition } : {}), ...(subtitleColor ? { subtitleColor } : {}), ...(subtitleBackdrop ? { subtitleBackdrop } : {}), overlay, audio },
+    settings: { clips: clipsInSourceOrder.map(({ shotId, inPoint, outPoint, speed }) => ({ shotId, inPoint, outPoint, speed })), order, subtitleStyle, ...(subtitleSize ? { subtitleSize } : {}), ...(subtitlePosition ? { subtitlePosition } : {}), ...(subtitleColor ? { subtitleColor } : {}), ...(subtitleBackdrop ? { subtitleBackdrop } : {}), overlay, overlayLayers, audio },
     clips: orderedClips.map(({ shotId, inPoint, outPoint, speed, vid, clipUrl, sourceDuration }) => ({ shotId, inPoint, outPoint, speed, vid, clipUrl, sourceDuration })),
     duration,
     aspect,
@@ -380,6 +456,7 @@ function remapCaptions(task: EditedWorkspaceTask, compiled: CompiledVideoEdit, c
     order: current.clips.map((clip) => clip.shotId),
     subtitleStyle: task.input.options.subtitleStyle ?? "classic",
     overlay: { text: "", cta: "" },
+    overlayLayers: [],
     audio: { nativeGain: 1, musicGain: 0, mixMusic: false },
   };
   const currentDuration = current.editDuration || currentSettings.clips.reduce((total, clip) => total + (clip.outPoint - clip.inPoint) / clip.speed, 0);
@@ -475,6 +552,124 @@ function outputVideoFilter(dir: string, compiled: CompiledVideoEdit, cues: Subti
   return filters.join(",");
 }
 
+function overlayEnable(layer: OverlayLayer, duration: number): string {
+  if (layer.start === undefined && layer.end === undefined) return "";
+  const start = layer.start ?? 0;
+  const end = layer.end ?? duration;
+  return `:enable='between(t,${fixed(start)},${fixed(end)})'`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;")
+    .replace(/'/gu, "&apos;");
+}
+
+function estimateOverlayTextWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (const char of [...text]) {
+    if (/\s/u.test(char)) width += fontSize * 0.34;
+    else if (/[\u2e80-\uffef]/u.test(char)) width += fontSize;
+    else width += fontSize * 0.6;
+  }
+  return Math.max(fontSize, width);
+}
+
+async function renderTextOverlayLayerImage(layer: OverlayLayer, compiled: CompiledVideoEdit): Promise<Buffer> {
+  const width = compiled.width;
+  const height = compiled.height;
+  const x = layer.x * width;
+  const y = layer.y * height;
+  const refScale = width / 720;
+  const fontSize = Math.max(12, layer.fontSize * height);
+  const borderWidth = Math.max(0, layer.borderWidth * refScale);
+  const padding = Math.max(0, layer.padding * refScale);
+  const isCta = layer.kind === "cta";
+  const subtext = layer.kind === "brand" ? layer.subtext.trim() : "";
+  const subFontSize = Math.max(10, fontSize * 0.62);
+  const mainWidth = estimateOverlayTextWidth(layer.text, fontSize);
+  const subWidth = subtext ? estimateOverlayTextWidth(subtext, subFontSize) : 0;
+  const contentWidth = Math.max(mainWidth, subWidth);
+  const lineGap = subtext ? Math.max(2, fontSize * 0.16) : 0;
+  const contentHeight = fontSize * 1.15 + (subtext ? subFontSize * 1.15 + lineGap : 0);
+  const hasBox = isCta ? layer.style === "solid" || layer.style === "outline" : layer.style === "box";
+  const boxWidth = contentWidth + padding * 2;
+  const boxHeight = contentHeight + padding * 2;
+  const boxX = x - boxWidth / 2;
+  const boxY = y - boxHeight / 2;
+  const strokeWidth = isCta
+    ? layer.style === "outline" ? Math.max(2, layer.borderWidth * refScale || 2) : borderWidth
+    : borderWidth;
+  const rect = hasBox
+    ? `<rect x="${fixed(boxX)}" y="${fixed(boxY)}" width="${fixed(boxWidth)}" height="${fixed(boxHeight)}" rx="${fixed(isCta ? Math.min(boxHeight / 2, 999) : Math.max(4, padding * 0.5))}" fill="${layer.backgroundColor}" fill-opacity="${fixed(layer.backgroundOpacity)}"${isCta && layer.style === "outline" ? ` stroke="${layer.borderColor}" stroke-width="${fixed(Math.max(2, layer.borderWidth * refScale || 2))}"` : ""}/>`
+    : "";
+  const mainBaseline = subtext
+    ? y - lineGap / 2 - fontSize * 0.02
+    : y;
+  const subBaseline = y + lineGap / 2 + subFontSize * 0.78;
+  const textAttrs = `text-anchor="middle" dominant-baseline="central" font-family="Arial, 'DejaVu Sans', sans-serif" font-weight="${isCta ? 700 : 700}"`;
+  const stroke = strokeWidth > 0
+    ? ` stroke="${layer.borderColor}" stroke-width="${fixed(strokeWidth * 2)}" paint-order="stroke" stroke-linejoin="round"`
+    : "";
+  const mainText = `<text x="${fixed(x)}" y="${fixed(mainBaseline)}" ${textAttrs} font-size="${fixed(fontSize)}" fill="${layer.color}"${layer.style === "outline" && isCta ? "" : stroke}>${escapeXml(layer.text)}</text>`;
+  const subText = subtext ? `<text x="${fixed(x)}" y="${fixed(subBaseline)}" ${textAttrs} font-size="${fixed(subFontSize)}" fill="${layer.color}"${layer.style === "outline" && isCta ? "" : stroke}>${escapeXml(subtext)}</text>` : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><g opacity="${fixed(layer.opacity)}">${rect}${mainText}${subText}</g></svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+async function renderLogoOverlayLayerImage(task: WorkspaceTask, layer: OverlayLayer, compiled: CompiledVideoEdit): Promise<Buffer> {
+  const asset = await prisma.assetUpload.findFirst({
+    where: { id: layer.assetId, siteId: task.siteId, customerId: task.customerId, subjectRole: "workspace_overlay", deletedAt: null }
+  });
+  if (!asset || !asset.mimeType.startsWith("image/")) throw new WorkspaceError("workspace_edit_overlay_asset_missing", 422);
+  const read = await readCustomerAssetFileByStorageKey({ siteId: task.siteId, customerId: task.customerId, asset: asset as never });
+  const targetWidth = Math.max(12, Math.round(layer.width * compiled.width));
+  const resized = await sharp(read.bytes).resize({ width: targetWidth, withoutEnlargement: false }).png().toBuffer();
+  const metadata = await sharp(resized).metadata();
+  const logoWidth = metadata.width ?? targetWidth;
+  const logoHeight = metadata.height ?? targetWidth;
+  const left = Math.round(layer.x * compiled.width - logoWidth / 2);
+  const top = Math.round(layer.y * compiled.height - logoHeight / 2);
+  const opacity = Math.max(0.05, Math.min(1, layer.opacity));
+  const input = opacity < 0.999
+    ? await sharp(resized).ensureAlpha(opacity).png().toBuffer()
+    : resized;
+  return sharp({ create: { width: compiled.width, height: compiled.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input, left, top }])
+    .png()
+    .toBuffer();
+}
+
+async function composeOverlayLayers(task: WorkspaceTask, compiled: CompiledVideoEdit, dir: string, basePath: string, finalPath: string) {
+  const layers = compiled.settings.overlayLayers ?? [];
+  if (!layers.length) return;
+  const layerFiles: Array<{ filePath: string; layer: OverlayLayer }> = [];
+  for (const layer of layers) {
+    const png = layer.kind === "logo"
+      ? await renderLogoOverlayLayerImage(task, layer, compiled)
+      : await renderTextOverlayLayerImage(layer, compiled);
+    const filePath = path.join(dir, `overlay-${layer.id}.png`);
+    await fs.writeFile(filePath, png, { mode: 0o600, flag: "wx" });
+    layerFiles.push({ filePath, layer });
+  }
+  const args: string[] = ["-i", basePath];
+  for (const entry of layerFiles) args.push("-i", entry.filePath);
+  const chains: string[] = [];
+  let current = "0:v";
+  layerFiles.forEach(({ layer }, index) => {
+    const inputIndex = index + 1;
+    const next = `v${index}`;
+    const enable = overlayEnable(layer, compiled.duration);
+    chains.push(`[${current}][${inputIndex}:v]overlay=x=0:y=0${enable}[${next}]`);
+    current = next;
+  });
+  args.push("-filter_complex", chains.join(";"), "-map", `[${current}]`, "-map", "0:a:0", "-t", fixed(compiled.duration), "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", finalPath);
+  await ffmpeg(args);
+}
+
 /** Re-render a completed task with local FFmpeg only. Every output gets a new immutable render directory. */
 export async function renderEditedVideo(task: WorkspaceTask, compiled: CompiledVideoEdit): Promise<EditedVideoRender> {
   assertEditTask(task);
@@ -537,7 +732,9 @@ export async function renderEditedVideo(task: WorkspaceTask, compiled: CompiledV
 
     const style = subtitleAssStyle(compiled.settings);
     const videoFilter = outputVideoFilter(dir, compiled, cues, style);
+    const hasOverlayLayers = (compiled.settings.overlayLayers ?? []).length > 0;
     const finalPath = path.join(dir, "final.mp4");
+    const basePath = hasOverlayLayers ? path.join(dir, "base.mp4") : finalPath;
     if (compiled.settings.audio.mixMusic) {
       if (!task.input.musicUrl && !task.musicSelection) throw new WorkspaceError("workspace_edit_music_source_missing", 422);
       const music = await readTaskMusic(task);
@@ -546,12 +743,13 @@ export async function renderEditedVideo(task: WorkspaceTask, compiled: CompiledV
       await fs.writeFile(musicPath, music, { mode: 0o600, flag: "wx" });
       const videoChain = videoFilter ? `[0:v:0]${videoFilter}[v];` : "[0:v:0]null[v];";
       const audioChain = `[1:a:0]volume=${fixed(compiled.settings.audio.musicGain)}[music];[0:a:0][music]amix=inputs=2:duration=first:dropout_transition=2[a]`;
-      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-stream_loop", "-1", "-i", musicPath, "-filter_complex", `${videoChain}${audioChain}`, "-map", "[v]", "-map", "[a]", "-t", fixed(compiled.duration), "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", finalPath]);
+      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-stream_loop", "-1", "-i", musicPath, "-filter_complex", `${videoChain}${audioChain}`, "-map", "[v]", "-map", "[a]", "-t", fixed(compiled.duration), "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", basePath]);
     } else if (videoFilter) {
-      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-vf", videoFilter, "-map", "0:v:0", "-map", "0:a:0", "-t", fixed(compiled.duration), "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", finalPath]);
+      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-vf", videoFilter, "-map", "0:v:0", "-map", "0:a:0", "-t", fixed(compiled.duration), "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", basePath]);
     } else {
-      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-map", "0:v:0", "-map", "0:a:0", "-t", fixed(compiled.duration), "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart", finalPath]);
+      await ffmpeg(["-i", path.join(dir, "joined.mp4"), "-map", "0:v:0", "-map", "0:a:0", "-t", fixed(compiled.duration), "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart", basePath]);
     }
+    if (hasOverlayLayers) await composeOverlayLayers(task, compiled, dir, basePath, finalPath);
 
     const finalInfo = await inspectVideo(finalPath);
     const finalStream = finalInfo.streams.find((stream) => stream.codec_type === "video");

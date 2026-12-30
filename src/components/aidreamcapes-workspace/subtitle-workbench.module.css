@@ -227,3 +227,23 @@
   padding-top: 10px;
   background: linear-gradient(to top, var(--surface, #fff) 78%, transparent);
 }
+
+/* Horizontal editor mode tabs: subtitle stays in its own tab; brand/CTA/logo
+   use independent panels without touching subtitle action state. */
+.editTabs { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid #eef0f5; overflow-x: auto; scrollbar-width: none; flex: none; }
+.editTabs::-webkit-scrollbar { display: none; }
+.editTab { flex: none; appearance: none; border: none; background: none; margin-bottom: -1px; padding: 7px 10px 8px; font: inherit; font-size: 12px; font-weight: 600; color: #73777d; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.editTab:hover { color: #34394b; }
+.editTabActive, .editTabActive:hover { color: #6035ff; border-bottom-color: #6035ff; }
+.overlayActionBar { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.overlayActionRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.overlayDirty { font-size: 11px; color: #9aa0ad; }
+.overlayGenerateBtn { margin-top: 0; flex: 1; min-width: 150px; }
+.overlaySuccess { margin: 0; border: 1px solid #cbe7d5; border-radius: 10px; background: #f3fbf5; color: #26734a; padding: 8px 11px; font-size: 12px; }
+.validation { margin: 0; font-size: 11px; color: #a03f4a; }
+.previewContent { position: relative; flex: none; max-width: 100%; max-height: 100%; display: flex; overflow: hidden; border-radius: 10px; background: #000; }
+.previewContent .preview { width: 100%; height: 100%; max-height: none; border-radius: 10px; object-fit: contain; }
+:global([class*="workspace_dark"]) .editTabs { border-bottom-color: #2a2f3a; }
+:global([class*="workspace_dark"]) .editTab { color: #9aa2b2; }
+:global([class*="workspace_dark"]) .editTabActive { color: #b9a5ff; border-bottom-color: #6035ff; }
+:global([class*="workspace_dark"]) .overlaySuccess { border-color: #234c3b; background: #14261e; color: #83d6a8; }
