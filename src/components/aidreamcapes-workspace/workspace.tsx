@@ -487,6 +487,31 @@ function optimizerErrorMessage(code?: string): string {
   }
   return raw;
 }
+async function writeTextToClipboard(value: string): Promise<boolean> {
+  const text = value;
+  if (!text) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* Fall back for restricted clipboard permissions or insecure contexts. */ }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 /** Library page size: one screen of cards plus a pager. */
 const LIBRARY_PAGE_SIZE = 12;
 /**
@@ -893,6 +918,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // AI Image 静态广告工作流（产品图 / 评价广告 / 研究广告 / 标题变体 / 调尺寸 / 本地化）。
   const [imageAdWorkflowSlug, setImageAdWorkflowSlug] = useState<string>(DEFAULT_STATIC_AD_WORKFLOW_SLUG);
   const [copiedOptimizedPrompt, setCopiedOptimizedPrompt] = useState(false);
+  const [copiedHistoryPromptId, setCopiedHistoryPromptId] = useState<string | null>(null);
   // Snapshot of the references a run optimized against: if the photos are added,
   // removed or reordered after the result is adopted, ask for a re-optimize.
   const [optimizedRefsSnapshot, setOptimizedRefsSnapshot] = useState<string[] | null>(null);
@@ -5491,7 +5517,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
                     <h3>Optimized prompt</h3>
                     {skillTitle ? <p className={styles.optimizerResultMeta}>{skillTitle}</p> : null}
                   </div>
-                  <button type="button" className={styles.optimizerCopy} onClick={() => { void navigator.clipboard?.writeText(displayedPrompt); setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }}>
+                  <button type="button" className={styles.optimizerCopy} onClick={() => { void writeTextToClipboard(displayedPrompt).then((copied) => { if (!copied) return; setCopiedOptimizedPrompt(true); window.setTimeout(() => setCopiedOptimizedPrompt(false), 1600); }); }}>
                     {copiedOptimizedPrompt ? <Check size={13} /> : <Copy size={13} />}<span>{copiedOptimizedPrompt ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
@@ -5532,16 +5558,34 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               {previousConversations.length ? <div className={styles.optimizerSideSection}>
                 <div className={styles.optimizerSideHead}><span>Earlier prompts</span><span>{previousConversations.length} saved</span></div>
                 <div className={styles.optimizerHistoryList}>
-                  {previousConversations.map((conversation) => <button
-                    key={conversation.id}
-                    type="button"
-                    className={styles.optimizerHistoryItem}
-                    disabled={promptOptimizing}
-                    onClick={() => openOptimizerConversation(conversation, imageOptimization ? "image" : "video", { viewingPreviousBrief: true })}
-                  >
-                    <strong title={conversation.sourcePrompt}>{optimizerConversationTitle(conversation.sourcePrompt)}</strong>
-                    <span>{`${conversation.batches.length} version${conversation.batches.length === 1 ? "" : "s"} · ${shortDate(new Date(conversation.updatedAt).toISOString())}`}</span>
-                  </button>)}
+                  {previousConversations.map((conversation) => <div key={conversation.id} className={styles.optimizerHistoryItem}>
+                    <button
+                      type="button"
+                      className={styles.optimizerHistoryOpen}
+                      disabled={promptOptimizing}
+                      onClick={() => openOptimizerConversation(conversation, imageOptimization ? "image" : "video", { viewingPreviousBrief: true })}
+                    >
+                      <strong title={conversation.sourcePrompt}>{optimizerConversationTitle(conversation.sourcePrompt)}</strong>
+                      <span>{`${conversation.batches.length} version${conversation.batches.length === 1 ? "" : "s"} · ${shortDate(new Date(conversation.updatedAt).toISOString())}`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.optimizerHistoryCopy} ${copiedHistoryPromptId === conversation.id ? styles.optimizerHistoryCopyDone : ""}`}
+                      disabled={!conversation.sourcePrompt.trim()}
+                      onClick={() => {
+                        const promptText = conversation.sourcePrompt.trim();
+                        void writeTextToClipboard(promptText).then((copied) => {
+                          if (!copied) return;
+                          setCopiedHistoryPromptId(conversation.id);
+                          window.setTimeout(() => setCopiedHistoryPromptId((current) => current === conversation.id ? null : current), 1600);
+                        });
+                      }}
+                      title={copiedHistoryPromptId === conversation.id ? "Copied" : "Copy prompt"}
+                      aria-label={copiedHistoryPromptId === conversation.id ? "Copied earlier prompt" : "Copy earlier prompt"}
+                    >
+                      {copiedHistoryPromptId === conversation.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                    </button>
+                  </div>)}
                 </div>
               </div> : null}
               {!imageOptimization && includedStyleSlug === "higgsfield-ugc-review-local" ? <div className={styles.optimizerSideSection}>

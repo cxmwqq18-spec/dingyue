@@ -55,6 +55,12 @@ assert.match(workspace, /openExistingOptimizerResult\("image", imageSource\)/, "
 assert.match(workspace, /onViewLastOptimization: \(\) => openLatestOptimizerResult/, "composer receives the history-view action");
 assert.match(workspace, /optimizationResultMatchesPrompt/);
 assert.doesNotMatch(workspace, /setPromptBeforeOptimize\(null\);\n    setOptimizerFeedback\(""\);\n    setOptimizerVariantIndex\(0\);\n    setCopiedOptimizedPrompt\(false\);\n    setPromptOptimizer\(\{\n      status: "succeeded",\n      sourcePrompt: conversation\.sourcePrompt/, "opening an existing result must preserve Undo original");
+assert.match(workspace, /async function writeTextToClipboard/, "earlier prompt copy must support clipboard fallback");
+assert.match(workspace, /Copy earlier prompt/, "earlier prompt cards must expose a copy control");
+assert.match(workspace, /optimizerHistoryCopyDone/, "copy control must show copied feedback");
+const optimizerCss = fs.readFileSync("src/components/aidreamcapes-workspace/workspace.module.css", "utf8");
+assert.match(optimizerCss, /\.optimizerHistoryCopy\s*\{/);
+assert.match(optimizerCss, /\.optimizerHistoryOpen\s*\{/);
 
 const composer = fs.readFileSync("src/components/aidreamcapes-workspace/home-composer.tsx", "utf8");
 assert.match(composer, /optimizerHistoryButton/);
@@ -68,4 +74,4 @@ assert.match(css, /\.optimizerHistoryButton\s*\{/);
 assert.match(css, /\.optimizerHistoryButtonCurrent\s*\{/);
 assert.match(css, /\.optimizerHistoryCount\s*\{/);
 
-console.log(JSON.stringify({ ok: true, suite: "prompt-optimizer-history-view", checks: 16 }));
+console.log(JSON.stringify({ ok: true, suite: "prompt-optimizer-history-view", checks: 21 }));

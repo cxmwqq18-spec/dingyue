@@ -640,10 +640,17 @@ textarea.input { resize: vertical; min-height: 100px; }
 .optimizerHistoryList::-webkit-scrollbar { width: 6px; }
 .optimizerHistoryList::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
 .optimizerHistoryList::-webkit-scrollbar-track { background: transparent; }
-.optimizerHistoryItem { display: grid; gap: 2px; width: 100%; padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
-.optimizerHistoryItem:disabled { opacity: .55; cursor: default; }
-.optimizerHistoryItem strong { font-size: 11.5px; }
-.optimizerHistoryItem span { overflow: hidden; font-size: 10.5px; line-height: 1.35; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.optimizerHistoryItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; width: 100%; padding: 8px 7px 8px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); text-align: left; }
+.optimizerHistoryOpen { display: grid; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.optimizerHistoryOpen:disabled { opacity: .55; cursor: default; }
+.optimizerHistoryOpen:focus-visible { outline: 2px solid var(--accent, #6035ff); outline-offset: 3px; border-radius: 4px; }
+.optimizerHistoryOpen strong { font-size: 11.5px; }
+.optimizerHistoryOpen span { overflow: hidden; font-size: 10.5px; line-height: 1.35; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.optimizerHistoryCopy { display: inline-grid; place-items: center; width: 25px; height: 25px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease; }
+.optimizerHistoryCopy:hover:not(:disabled) { border-color: #b39dff; color: #5720ff; }
+.optimizerHistoryCopy:focus-visible { outline: 2px solid var(--accent, #6035ff); outline-offset: 2px; }
+.optimizerHistoryCopy:disabled { opacity: .45; cursor: not-allowed; }
+.optimizerHistoryCopyDone { border-color: #b39dff; color: #5720ff; }
 .optimizerHistoryItemActive { border-color: color-mix(in srgb, #6035ff 72%, var(--line)); background: color-mix(in srgb, #6035ff 12%, var(--surface)); }
 .optimizerRefineHelp { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .optimizerSuggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -678,6 +685,7 @@ textarea.input { resize: vertical; min-height: 100px; }
   .optimizerVariantFields > div { grid-template-columns: 1fr; gap: 2px; }
   .optimizerResultHead { flex-direction: column; }
   .optimizerCopy { align-self: flex-start; }
+  .optimizerHistoryCopy { width: 32px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .optimizerProgressBar, .optimizerSkeleton span { animation: none; transform: none; } }
 
@@ -947,6 +955,8 @@ textarea.input { resize: vertical; min-height: 100px; }
 :global([class*="workspace_dark"]) .optimizerSummary > span { color: #c9bfff; }
 :global([class*="workspace_dark"]) .optimizerVersionCardActive,
 :global([class*="workspace_dark"]) .optimizerHistoryItemActive { border-color: color-mix(in srgb, var(--accent, #a394ff) 70%, transparent); background: color-mix(in srgb, var(--accent, #a394ff) 16%, transparent); }
+:global([class*="workspace_dark"]) .optimizerHistoryCopy:hover:not(:disabled),
+:global([class*="workspace_dark"]) .optimizerHistoryCopyDone { border-color: var(--accent, #a394ff); color: var(--accent, #a394ff); }
 :global([class*="workspace_dark"]) .optimizerVersionCardActive .optimizerVersionRadio { border-color: var(--accent, #a394ff); background: var(--accent, #a394ff); color: #0b1220; }
 :global([class*="workspace_dark"]) .optimizerCountOptionActive { background: var(--accent, #a394ff); color: #0b1220; }
 :global([class*="workspace_dark"]) .optimizerFooter { background: transparent; }
