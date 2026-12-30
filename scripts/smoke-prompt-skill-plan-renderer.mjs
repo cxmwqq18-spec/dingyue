@@ -179,13 +179,15 @@ for (const slug of [
 const reviewRuntime = await loadRuntimePromptSkillFile("higgsfield-ugc-review-local");
 assert.ok(reviewRuntime, "review runtime skill loads");
 assert.match(reviewRuntime.content, /USE \/ CONSUMPTION/);
-assert.match(reviewRuntime.content, /Consumption completion is mandatory/);
+assert.match(reviewRuntime.content, /Physical action completion & common-sense continuity/);
 assert.match(reviewRuntime.content, /hand visibly empty/);
+assert.match(reviewRuntime.content, /not just medicine/);
 assert.match(reviewRuntime.content, /BEFORE\/AFTER COMPARISON/);
 assert.match(reviewRuntime.content, /split-screen/);
 assert.match(reviewRuntime.content, /Do not automatically ban consumption/);
-assert.match(optimizerSource, /Consumption completion rule/);
-assert.match(optimizerSource, /Never stop at 'lifts the tablet to her mouth'/);
+assert.match(optimizerSource, /Physical action completion \/ common-sense continuity rule/);
+assert.match(optimizerSource, /never stop halfway or leave an object stuck in the hand/);
+assert.match(optimizerSource, /not just medicine/);
 assert.ok(reviewRuntime.content.length < 15_000, "review runtime package stays compact for faster optimization");
 assert.ok(!reviewRuntime.content.includes("Full skill reference:"), "review runtime excludes offline craft.md");
 assert.ok(reviewRuntime.content.includes("Runtime note: the offline references/craft.md is intentionally omitted"));
