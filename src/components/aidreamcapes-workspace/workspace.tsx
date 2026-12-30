@@ -1126,7 +1126,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             setComposerRequestedOutputCount(0);
           }
           if (Object.keys(prompts).length) setPromptByTab((current) => ({ ...current, ...prompts }));
-          if (validArray(draft.videoReferenceUrls, 9)) setVideoReferenceUrls(draft.videoReferenceUrls as string[]);
+          if (validArray(draft.videoReferenceUrls, 12)) setVideoReferenceUrls(draft.videoReferenceUrls as string[]);
           if (validArray(draft.videoReferenceFiles, 4)) setVideoReferenceFiles(draft.videoReferenceFiles as string[]);
           if (validArray(draft.audioReferenceFiles, 4)) setAudioReferenceFiles(draft.audioReferenceFiles as string[]);
           // A Home entry that already names an actor keeps that actor; a saved
@@ -1158,7 +1158,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           composerOperationSlug,
           composerRequestedOutputCount,
           promptByTab: homePrompts,
-          videoReferenceUrls: videoReferenceUrls.slice(0, 9),
+          videoReferenceUrls: videoReferenceUrls.slice(0, 12),
           videoReferenceFiles: videoReferenceFiles.slice(0, 4),
           audioReferenceFiles: audioReferenceFiles.slice(0, 4),
           composerActorId,
@@ -5782,12 +5782,35 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
     setComposerAspect(item.input.options.aspect);
     setComposerDuration(item.input.options.duration);
     setComposerResolution(item.input.options.resolution ?? "");
-    setVideoReferenceUrls(Object.values(item.input.images).flat().slice(0, 4));
+    const restoredVariationActor = item.input.actorId
+      ? catalog?.actors.find((actor) => actor.actorId === item.input.actorId)
+      : undefined;
+    const variationActorImages = new Set([
+      ...(restoredVariationActor ? [restoredVariationActor.imageUrl, restoredVariationActor.portraitFallbackUrl] : []),
+      ...(restoredVariationActor ? actorLooks(restoredVariationActor).flatMap((look) => [look.imageUrl, look.portraitFallbackUrl]) : [])
+    ].filter((url): url is string => Boolean(url)));
+    const variationProductImages = Array.from(new Set(
+      Object.values(item.input.images)
+        .flat()
+        .filter((url): url is string => typeof url === "string" && url.length > 0 && !variationActorImages.has(url))
+    ));
+    const variationModel = homeComposerVideoOptions(
+      catalog,
+      item.input.modelId ?? composerModel,
+      item.input.options.aspect,
+      item.input.options.duration,
+      item.input.options.resolution ?? ""
+    ).model;
+    const variationReferenceLimit = variationModel?.referenceImageMax ?? 12;
+    setVideoReferenceUrls(variationProductImages.slice(0, variationReferenceLimit));
     setVideoReferenceFiles(item.input.referenceVideos ?? []);
     setAudioReferenceFiles(item.input.referenceAudios ?? []);
     if (item.input.actorId) {
       setComposerActorId(item.input.actorId);
       setComposerActorLookId(item.input.actorLookId ?? "");
+    } else {
+      setComposerActorId("");
+      setComposerActorLookId("");
     }
     setComposerSkillSlug(baseStyle);
     setComposerOperationSlug(operation === "variations" ? "higgsfield-ad-multiplier-local" : "higgsfield-marketing-hook-variants-local");
