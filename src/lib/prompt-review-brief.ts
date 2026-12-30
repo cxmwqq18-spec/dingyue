@@ -191,7 +191,7 @@ export function reviewBriefConflictNotes(
     }
   }
   if (brief.referenceDisplay === "show-exact-cards") {
-    notes.push("Structured brief asks to show @img3/@img4/@img5 reference images: display the original uploaded images only as unmodified static cards/overlays while the presenter explains; never redraw, re-letter, re-layout or recreate their icons/checkmarks; this overrides generic 'never show facts-only images' wording.");
+    notes.push("Structured brief asks to show @img3/@img4/@img5 reference images: display the original uploaded images as full-screen/full-frame unmodified exact cards as large as possible while preserving their original aspect ratio — all four corners, every text line, icon and bottom disclaimer must be fully visible. Never redraw, re-letter, re-layout or recreate their icons/checkmarks. Never use a bottom-right picture-in-picture presenter over the card and never let the presenter, face, hair, shoulders, hands, captions or UI cover any part of the card. A small bottom-right presenter inset is allowed only inside a clearly reserved empty area below/outside the card with zero overlap; if the card is tall or leaves no clear corner, use stacked split-screen (card upper panel, presenter in a separate lower panel) or full-screen card with voiceover only. Explicitly state no-overlap and full-card visibility in every card Cut and Avoid; this overrides generic 'never show facts-only images' wording.");
   }
   if (brief.beforeAfter?.mode && brief.beforeAfter.mode !== "none") {
     if (brief.claims?.mode === "none") {

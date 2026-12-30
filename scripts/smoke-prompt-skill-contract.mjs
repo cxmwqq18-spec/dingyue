@@ -216,6 +216,45 @@ assert.equal(
   "negated claims in the negative tail are not false positives",
 );
 
+// Exact reference-card layout: no presenter PIP over the card; the card stays full and readable.
+const badExactCardPrompt = [
+  "Style & Mood: UGC iPhone aesthetic — static picture-in-picture card composites with the creator in the bottom-right corner (Cuts 5–7).",
+  "Dynamic Description:",
+  "Cut 5 (8-10s) — STATIC picture-in-picture composite POV: the uploaded @img3 image is shown whole and uncropped as a static card across the upper frame while the same creator (@img1) settles live into the bottom-right corner. She says: \"Block cravings, feel full.\"",
+  "Avoid: cropping the @img3 card; on-screen text.",
+].join("\n");
+const badExactCardViolations = validatePromptSkillContract(badExactCardPrompt, {
+  skillSlug: "higgsfield-ugc-review-local",
+  durationSeconds: 15,
+  sourcePrompt: "Show the exact reference cards while the creator explains.",
+  referenceDisplay: "show-exact-cards",
+});
+assert.ok(badExactCardViolations.some((item) => item.ruleId === "reference_card_occluded"), "picture-in-picture presenter over an exact card must be rejected");
+
+const goodExactCardPrompt = [
+  "Style & Mood: UGC iPhone aesthetic — full-frame exact-card layout with a small bottom-right presenter inset in a reserved clear area; social media vertical format.",
+  "Dynamic Description:",
+  "Cut 5 (8-10s) — STATIC full-frame exact-card layout with a small bottom-right presenter inset in a clearly reserved clear area: the uploaded @img3 card is shown full-screen/edge-to-edge at its original aspect ratio, whole and uncropped, with all four corners, every text line and bottom disclaimer fully visible. No part of the creator, face, hair, shoulders, hands, captions or any overlay may overlap or cover any part of the card; the presenter inset sits in the bottom-right corner of the empty lower margin below the card with zero overlap. She says: \"Block cravings, feel full.\"",
+  "Avoid: picture-in-picture overlay over the card; cropping, covering or overlapping the card; on-screen text.",
+].join("\n");
+const goodExactCardViolations = validatePromptSkillContract(goodExactCardPrompt, {
+  skillSlug: "higgsfield-ugc-review-local",
+  durationSeconds: 15,
+  sourcePrompt: "Show the exact reference cards while the creator explains.",
+  referenceDisplay: "show-exact-cards",
+});
+assert.equal(goodExactCardViolations.some((item) => item.ruleId === "reference_card_occluded"), false, "full-frame card with a reserved no-overlap presenter inset is accepted");
+
+const reviewContractSource = fs.readFileSync("skills/higgsfield-ugc-review-local/references/output-contract.md", "utf8");
+assert.match(reviewContractSource, /Exact-card layout \(mandatory with `show-exact-cards`\)/);
+assert.match(reviewContractSource, /Never use a bottom-right picture-in-picture overlay over the card/);
+const reviewBriefSource = fs.readFileSync("src/lib/prompt-review-brief.ts", "utf8");
+assert.match(reviewBriefSource, /full-screen\/full-frame unmodified exact cards/);
+assert.match(reviewBriefSource, /with zero overlap/);
+const optimizerSource = fs.readFileSync("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
+assert.match(optimizerSource, /Exact reference-card layout:/);
+assert.match(optimizerSource, /never place a picture-in-picture presenter over the card/i);
+
 // Integration: single structured skill call returns the model-authored prompt
 // directly. Code parses and checks hard reference constraints only; it never
 // rewrites prompt text and never performs a repair/critic model call.

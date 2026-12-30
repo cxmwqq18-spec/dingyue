@@ -22,6 +22,7 @@ export type PromptSkillContractContext = {
   durationSeconds: number;
   sourcePrompt: string;
   previousPrompt?: string;
+  referenceDisplay?: "facts-only" | "show-exact-cards";
   productBrief?: {
     title?: string;
     description?: string;
@@ -338,6 +339,43 @@ function validatePropContinuity(cuts: ParsedCut[], context: PromptSkillContractC
   }
 }
 
+const EXACT_CARD_DISPLAY_PATTERN = /\b(?:@img\d+[^.\n]{0,120}\b(?:card|image|overlay)\b|\b(?:static|exact|unmodified|uploaded|reference|infographic)\s+(?:card|image|overlay)s?\b)/i;
+const EXACT_CARD_FULL_VISIBILITY = /\b(?:full[- ]screen|full[- ]frame|full[- ]width|edge[- ]to[- ]edge|all four corners|four corners|whole and uncropped|fully visible|entire card|complete card|unobstructed|unoccluded)\b/i;
+const EXACT_CARD_NO_OVERLAP = /\b(?:zero|no|without|never|not)\b[^.!?\n]{0,180}\b(?:overlap(?:s|ping)?|occlud\w*|cover(?:s|ing|ed)?|obstruct\w*)\b|\b(?:non[- ]?overlapping|overlap[- ]free|unobstructed)\b/i;
+const CARD_PIP_PATTERN = /\bpicture[- ]in[- ]picture\b|\bPIP\b/i;
+const CARD_PRESENTER_CORNER_PATTERN = /\b(?:creator|presenter|host|actor|speaker|she|he|her|his)\b[^.!?\n]{0,160}\b(?:bottom[- ]right|lower[- ]right)\b|\b(?:bottom[- ]right|lower[- ]right)\b[^.!?\n]{0,160}\b(?:creator|presenter|host|actor|inset|panel)\b/i;
+
+/**
+ * Exact/reference cards must be readable, not hidden under a presenter PIP.
+ * The preferred layout is a full-screen/full-frame card with any bottom-right
+ * presenter inset confined to a clearly reserved clear area below the card;
+ * if there is no such area, use a stacked split-screen or voiceover only.
+ */
+function validateReferenceCardLayout(prompt: string, cuts: ParsedCut[], context: PromptSkillContractContext, violations: PromptSkillViolation[]): void {
+  const explicitExactCards = context.referenceDisplay === "show-exact-cards";
+  const mentionsCard = explicitExactCards || EXACT_CARD_DISPLAY_PATTERN.test(prompt);
+  if (!mentionsCard) return;
+  const cardDisplay = explicitExactCards || /\b(?:@img\d+[^.\n]{0,120}\b(?:static card|card|image shown|shown whole|uncropped)|(?:static|exact|unmodified|uploaded|reference|infographic)\s+(?:static\s+)?card)/i.test(prompt);
+  if (!cardDisplay) return;
+  const pip = positiveMatches(prompt, CARD_PIP_PATTERN)[0];
+  const presenterCorner = positiveMatches(prompt, CARD_PRESENTER_CORNER_PATTERN)[0];
+  const fullVisibility = EXACT_CARD_FULL_VISIBILITY.test(prompt);
+  const noOverlap = EXACT_CARD_NO_OVERLAP.test(prompt);
+  const hasProblem = Boolean(pip) || Boolean(presenterCorner && !noOverlap) || !fullVisibility;
+  if (!hasProblem) return;
+  const offendingCut = cuts.find((cut) => positiveMatches(cut.text, CARD_PIP_PATTERN).length > 0 || positiveMatches(cut.text, CARD_PRESENTER_CORNER_PATTERN).length > 0);
+  const evidenceText = offendingCut?.text ?? prompt;
+  const evidenceMatch = positiveMatches(evidenceText, CARD_PIP_PATTERN)[0] ?? positiveMatches(evidenceText, CARD_PRESENTER_CORNER_PATTERN)[0];
+  violations.push({
+    ruleId: "reference_card_occluded",
+    severity: "high",
+    ...(offendingCut ? { cut: offendingCut.number } : {}),
+    excerpt: evidenceMatch ? excerpt(evidenceText, evidenceMatch.index) : excerpt(prompt, 0),
+    message: "Exact/reference card layout is unsafe: the card must be fully visible, but picture-in-picture overlay, a bottom-right presenter without a no-overlap guard, or missing full-card visibility wording can cover its text and corners.",
+    fix: "Show the exact card full-screen/full-frame as large as possible with its original aspect ratio, whole and uncropped, all four corners, every text line and bottom disclaimer fully visible. Never use bottom-right picture-in-picture over the card and never let the presenter, face, hair, shoulders, hands, captions or UI cover any part of it. A small bottom-right presenter inset is allowed only inside a clearly reserved empty area below/outside the card with zero overlap; if no clear corner exists, use stacked split-screen (card in the upper panel, presenter in a separate lower panel) or show the full-screen card with voiceover only. State the no-overlap and full-card visibility rule explicitly in the card Cuts and Avoid.",
+  });
+}
+
 function validateCutOneNoDemo(cuts: ParsedCut[], context: PromptSkillContractContext, violations: PromptSkillViolation[]): void {
   if (context.skillSlug !== "higgsfield-ugc-product-local") return;
   const first = cuts.find((cut) => cut.number === 1);
@@ -404,6 +442,7 @@ export function validatePromptSkillContract(prompt: string, context: PromptSkill
   validateCapLidRule(cuts, context, violations);
   validateActionBudget(cuts, context, violations);
   validatePropContinuity(cuts, context, violations);
+  validateReferenceCardLayout(prompt, cuts, context, violations);
   validateCutOneNoDemo(cuts, context, violations);
   validateClaimLedger(prompt, context, violations);
   return violations;
