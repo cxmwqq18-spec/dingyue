@@ -26,7 +26,6 @@ import { MediaPicker } from "./media-picker";
 import { prefetchCustomerAssetPage } from "@/components/app/customer-assets-client-cache";
 import { VideoTemplatePicker } from "./video-template-picker";
 import type { ConfirmedProductBrief, ImportedProductAsset } from "./product-url-import";
-import { EMPTY_REVIEW_BRIEF_FORM, type ReviewBriefForm } from "@/lib/prompt-review-brief";
 import styles from "./home-composer.module.css";
 
 export type HomeComposerTab = "AI Video Agent" | "AI Video" | "AI Image";
@@ -111,7 +110,7 @@ export interface HomeComposerProps {
   promptOperationSlug?: string;
   onPromptOperationChange?: (slug: string) => void;
   /** 用 Wan3.0 skill 或静态广告工作流优化当前提示词；缺省时隐藏优化按钮。 */
-  onOptimizePrompt?: (reviewBrief?: ReviewBriefForm) => void;
+  onOptimizePrompt?: () => void;
   /** Reopen the latest saved optimization result without starting a new model run. */
   onViewLastOptimization?: () => void;
   /** True when at least one saved optimization result exists for this composer mode. */
@@ -449,7 +448,6 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
     </button>
   );
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
-  const [reviewBrief, setReviewBrief] = useState<ReviewBriefForm>(EMPTY_REVIEW_BRIEF_FORM);
   const [skillGuideOpen, setSkillGuideOpen] = useState(false);
   const closeSkillGuide = useCallback(() => setSkillGuideOpen(false), []);
   // Kept so the composer can show which template produced the current prompt.
@@ -960,121 +958,12 @@ export function HomeComposer({ tab, showTabs = true, onTabChange, prompt, onProm
             <BookOpen size={14} aria-hidden="true" /><span>Style guide</span>
           </button>}
           {optimizerHistoryButton}
-          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={() => onOptimizePrompt?.(!imageMode && selectedPromptStyleSlug === "higgsfield-ugc-review-local" ? reviewBrief : undefined)} title="Improve the prompt for the selected video style" aria-label="Prompt optimization">
+          <button type="button" className={styles.optimizerRun} disabled={disabled || promptOptimizing || !promptValue.trim()} onClick={() => onOptimizePrompt?.()} title="Improve the prompt for the selected video style" aria-label="Prompt optimization">
             {promptOptimizing ? <Loader2 size={14} className={styles.spin} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
             <span>{promptOptimizing ? "Optimizing…" : "Prompt optimization"}</span>
           </button>
         </div>}
         {selectedPeopleHint && <p className={styles.optimizerPeopleHint} role="note"><UserRound size={12} aria-hidden="true" /><span>{selectedPeopleHint}</span></p>}
-        {!imageMode && selectedPromptStyleSlug === "higgsfield-ugc-review-local" && <div className={styles.reviewBrief} aria-label="Review details (optional)">
-          <div className={styles.reviewBriefHead}><strong>Review details</strong><span>Optional structured brief — prevents contradictions before the prompt is written</span></div>
-          <div className={styles.reviewBriefGrid}>
-            <label className={styles.reviewBriefField}>
-              <span>Use / eating</span>
-              <select
-                value={reviewBrief.usageMode}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, usageMode: event.target.value as ReviewBriefForm["usageMode"] }))}
-              >
-                <option value="not-shown">Not shown</option>
-                <option value="shown">Show use / eating</option>
-              </select>
-            </label>
-            {reviewBrief.usageMode === "shown" && <>
-              <label className={styles.reviewBriefField}>
-                <span>Where it comes from</span>
-                <select
-                  value={reviewBrief.usageSource}
-                  disabled={disabled || promptOptimizing}
-                  onChange={(event) => setReviewBrief((current) => ({ ...current, usageSource: event.target.value as ReviewBriefForm["usageSource"] }))}
-                >
-                  <option value="from-bottle">Open bottle/package on camera</option>
-                  <option value="pre-placed">Already out on the table</option>
-                </select>
-              </label>
-              <label className={styles.reviewBriefField}>
-                <span>Use action time</span>
-                <select
-                  value={reviewBrief.usagePace}
-                  disabled={disabled || promptOptimizing}
-                  onChange={(event) => setReviewBrief((current) => ({ ...current, usagePace: event.target.value as ReviewBriefForm["usagePace"] }))}
-                >
-                  <option value="natural">Natural pace</option>
-                  <option value="extra-time">Give each step extra time</option>
-                </select>
-              </label>
-              <label className={`${styles.reviewBriefField} ${styles.reviewBriefWide}`}>
-                <span>How is it used? (confirmed only)</span>
-                <input
-                  type="text"
-                  value={reviewBrief.usageDetails}
-                  maxLength={300}
-                  disabled={disabled || promptOptimizing}
-                  onChange={(event) => setReviewBrief((current) => ({ ...current, usageDetails: event.target.value }))}
-                  placeholder="e.g. open the cap, take one tablet with water"
-                />
-              </label>
-            </>}
-            <label className={styles.reviewBriefField}>
-              <span>Before / after</span>
-              <select
-                value={reviewBrief.beforeAfterMode}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, beforeAfterMode: event.target.value as ReviewBriefForm["beforeAfterMode"] }))}
-              >
-                <option value="none">Not requested</option>
-                <option value="split-screen">Left / right split screen</option>
-                <option value="sequential">Sequential before → after</option>
-              </select>
-            </label>
-            {reviewBrief.beforeAfterMode !== "none" && <label className={`${styles.reviewBriefField} ${styles.reviewBriefWide}`}>
-              <span>What should change? (confirmed only)</span>
-              <input
-                type="text"
-                value={reviewBrief.beforeAfterDetails}
-                maxLength={300}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, beforeAfterDetails: event.target.value }))}
-                placeholder="e.g. same person, loose waistband after the routine"
-              />
-            </label>}
-            <label className={styles.reviewBriefField}>
-              <span>Reference images (@img3–@img5)</span>
-              <select
-                value={reviewBrief.referenceDisplay}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, referenceDisplay: event.target.value as ReviewBriefForm["referenceDisplay"] }))}
-              >
-                <option value="facts-only">Facts only — do not show</option>
-                <option value="show-exact-cards">Show original images as cards</option>
-              </select>
-            </label>
-            <label className={styles.reviewBriefField}>
-              <span>After-use claim</span>
-              <select
-                value={reviewBrief.claimMode}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, claimMode: event.target.value as ReviewBriefForm["claimMode"] }))}
-              >
-                <option value="confirmed-facts">Confirmed product facts only</option>
-                <option value="personal-feeling">Personal feeling only</option>
-                <option value="none">No outcome claim</option>
-              </select>
-            </label>
-            {reviewBrief.claimMode !== "none" && <label className={`${styles.reviewBriefField} ${styles.reviewBriefWide}`}>
-              <span>{reviewBrief.claimMode === "personal-feeling" ? "Personal feeling wording" : "Confirmed claim wording"}</span>
-              <input
-                type="text"
-                value={reviewBrief.claimDetails}
-                maxLength={300}
-                disabled={disabled || promptOptimizing}
-                onChange={(event) => setReviewBrief((current) => ({ ...current, claimDetails: event.target.value }))}
-                placeholder={reviewBrief.claimMode === "personal-feeling" ? "e.g. I feel steady and less snacky — my own impression" : "e.g. only facts explicitly shown on the label or product info"}
-              />
-            </label>}
-          </div>
-          <p className={styles.reviewBriefHint}>Natural lived-in UGC is always applied. Add real before/after or reference photos with Add photos and refer to them as @img1, @img2… Only include confirmed usage, ingredients and results; never invent a sealed bottle becoming a loose tablet without a shown source.</p>
-        </div>}
         </>}
         </>}
       </div>}

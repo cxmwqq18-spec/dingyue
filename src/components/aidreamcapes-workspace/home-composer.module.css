@@ -517,16 +517,3 @@
 .optimizerPeopleHint { display: flex; flex: 1 0 100%; min-width: 0; align-items: flex-start; gap: 5px; margin: 0; color: var(--muted, #73777d); font-size: 11px; line-height: 1.4; }
 .optimizerPeopleHint > span { flex: 1 1 auto; min-width: 0; }
 .optimizerPeopleHint svg { flex: none; margin-top: 2px; }
-
-/* Optional structured Review brief (usage / before-after) */
-.reviewBrief { display: grid; flex: 1 0 100%; gap: 8px; padding: 10px 12px; border: 1px solid var(--line, #e3e6ec); border-radius: 10px; background: var(--canvas, #f8f9fc); }
-.reviewBriefHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--ink, #101623); font-size: 12px; }
-.reviewBriefHead span { color: var(--muted, #73777d); font-size: 11px; }
-.reviewBriefGrid { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
-.reviewBriefField { display: grid; gap: 4px; min-width: 160px; color: var(--muted, #73777d); font-size: 11px; }
-.reviewBriefField.reviewBriefWide { flex: 1 1 260px; }
-.reviewBriefField select, .reviewBriefField input { width: 100%; min-height: 30px; padding: 5px 8px; border: 1px solid var(--line, #d8dbe4); border-radius: 7px; background: var(--surface, #fff); color: var(--ink, #101623); font: inherit; font-size: 12px; }
-.reviewBriefField select:focus, .reviewBriefField input:focus { outline: none; border-color: #7a51f0; box-shadow: 0 0 0 3px color-mix(in srgb, #7a51f0 16%, transparent); }
-.reviewBriefField select:disabled, .reviewBriefField input:disabled { opacity: .65; }
-.reviewBriefHint { margin: 0; color: var(--muted, #73777d); font-size: 11px; line-height: 1.4; }
-@media (max-width: 680px) { .reviewBrief { padding: 8px 10px; } .reviewBriefGrid { flex-direction: column; align-items: stretch; } .reviewBriefField, .reviewBriefField.reviewBriefWide { min-width: 0; flex: 1 1 auto; } }
