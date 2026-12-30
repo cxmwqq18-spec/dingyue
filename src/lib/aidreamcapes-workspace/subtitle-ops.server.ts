@@ -4,7 +4,7 @@ import { sceneSchema, WORKSPACE_LANGUAGES } from "./catalogs";
 import { validateCaptionLines } from "./captions";
 import { compileVideoEdit, removeEditedRender, renderEditedVideo } from "./editor";
 import { resolveTaskRenderFile } from "./media-render";
-import { clampCuesToSpeech, measureSpeechWindows } from "./speech-windows";
+import { transcribeRenderedAudio } from "./speech-transcription.server";
 import { structuredDecision } from "./provider";
 import { getTask, saveTask, type StoredTask } from "./store";
 import { isSubtitleOpId, type SubtitleOpId, type SubtitleOpPlan, type SubtitleOpSettings } from "./subtitle-ops";
@@ -131,38 +131,6 @@ function subtitleSpeechCues(task: StoredTask): SubtitleCue[] | undefined {
   return shotCues.length ? shotCues : undefined;
 }
 
-/**
- * Snap the model's caption lines onto the measured speech cues. The text model
- * writes the wording but cannot hear the video, so its timings drift from the
- * audio; clamping every line to the cue it overlaps makes lip-sync hold even
- * when the model ignores the instruction. Lines outside any speech are dropped
- * and speech without a matching line keeps its own measured text.
- */
-function snapPlanLinesToSpeech(lines: SubtitleCue[], cues: SubtitleCue[]): SubtitleCue[] {
-  const ordered = [...cues].sort((a, b) => a.start - b.start);
-  const mapped = ordered.map((cue) => {
-    const overlapping = lines.filter((line) => Math.min(line.end, cue.end) - Math.max(line.start, cue.start) > 0.3);
-    if (!overlapping.length) return [cue];
-    const weight = overlapping.reduce((sum, line) => sum + Math.max(line.text.length, 1), 0);
-    const snapped: SubtitleCue[] = [];
-    let cursor = cue.start;
-    for (let lineIndex = 0; lineIndex < overlapping.length; lineIndex++) {
-      const line = overlapping[lineIndex];
-      const span = (cue.end - cue.start) * (Math.max(line.text.length, 1) / weight);
-      const end = lineIndex === overlapping.length - 1 ? cue.end : Math.min(cue.end, Math.max(cursor + 0.2, cursor + span));
-      if (end <= cursor) continue;
-      snapped.push({ start: round3(cursor), end: round3(end), text: line.text });
-      cursor = end;
-    }
-    return snapped;
-  }).flat();
-  // Keep cues sequential and non-overlapping after snapping.
-  for (let index = 1; index < mapped.length; index++) {
-    if (mapped[index].start < mapped[index - 1].end) mapped[index - 1].end = Math.max(mapped[index - 1].start + 0.2, mapped[index].start - 0.01);
-  }
-  return mapped;
-}
-
 function buildSubtitleOpContext(task: StoredTask, opId: SubtitleOpId, duration: number): Record<string, unknown> {
   const schema = sceneSchema(task.sceneId);
   const language = task.storyboard?.lang ?? task.input.options.language;
@@ -228,29 +196,41 @@ export async function runSubtitleOp(args: { siteId: string; customerId: string; 
   let task = await getTask(args.siteId, args.customerId, args.taskId);
   assertSubtitleOpTask(task, args);
   const suppliedLines = Boolean(settings.lines?.length);
-  const decision = suppliedLines || (settings.text && args.opId !== "captions_polish")
-    ? null
-    : await structuredDecision(`${SUBTITLE_OP_CONTRACT}\n\n${SUBTITLE_OP_INTENT[args.opId]}`, buildSubtitleOpContext(task, args.opId, editedDuration(task)));
-  // Measured lines supplied by the caller win: their timings are already the
-  // ground truth, so neither the text model nor the snapping pass may move them.
-  // Customer-written promo/copy text replaces the text model entirely; caption
-  // dialogue still comes from the model so it can follow the actual speech.
-  let plan: SubtitleOpPlan = suppliedLines
-    ? { style: "classic", lines: validateCaptionLines(settings.lines!, editedDuration(task)) }
-    : decision
-      ? validateSubtitleOpPlan(decision, editedDuration(task))
-      : { style: "classic", lines: planLinesFromCustomText(settings.text!.trim(), editedDuration(task)) };
-  // Lip-sync guarantee: for dialogue captions, clamp the plan onto the measured
-  // speech timings so lines appear and disappear with the actual voice track.
-  const speechCues = !suppliedLines && args.opId === "captions_polish" ? subtitleSpeechCues(task) : undefined;
-  if (speechCues?.length) plan = { style: plan.style, lines: snapPlanLinesToSpeech(plan.lines, speechCues) };
-  // No measured speech cues means the plan's timing is a guess (the text model
-  // cannot hear the video, and a caller may hand over drifted timings). Trim it
-  // against the rendered audio so a caption never hangs over a real silent gap.
-  if (!speechCues?.length && args.opId === "captions_polish") {
+  const duration = editedDuration(task);
+  const verifiedSpeechCues = !suppliedLines && args.opId === "captions_polish" ? subtitleSpeechCues(task) : undefined;
+  let plan: SubtitleOpPlan;
+  if (args.opId === "captions_polish" && !suppliedLines) {
+    // Real spoken dialogue is the only source of truth for captions. Never
+    // ask a text model to invent captions from a visual prompt: transcribe
+    // the rendered audio first, and only fall back to verified task speech
+    // cues when speech recognition itself is unavailable.
     const current = resolveTaskRenderFile(task, "video", task.video!.renderId);
-    const windows = await measureSpeechWindows(current.path, editedDuration(task));
-    if (windows.length) plan = { style: plan.style, lines: clampCuesToSpeech(plan.lines, windows) };
+    let recognized: SubtitleCue[] = [];
+    try {
+      recognized = await transcribeRenderedAudio(current.path, task.input.options.language, duration);
+    } catch (error) {
+      if (verifiedSpeechCues?.length) recognized = verifiedSpeechCues;
+      else throw error;
+    }
+    if (!recognized.length) {
+      if (verifiedSpeechCues?.length) recognized = verifiedSpeechCues;
+      else throw new WorkspaceError("workspace_no_speech_detected", 422);
+    }
+    plan = {
+      style: task.input.options.subtitleStyle ?? "classic",
+      lines: validateCaptionLines(recognized.map((cue) => ({ start: cue.start, end: cue.end, text: cue.text })), duration)
+    };
+  } else {
+    const decision = suppliedLines || (settings.text && args.opId !== "captions_polish")
+      ? null
+      : await structuredDecision(`${SUBTITLE_OP_CONTRACT}\n\n${SUBTITLE_OP_INTENT[args.opId]}`, buildSubtitleOpContext(task, args.opId, duration));
+    // Measured lines supplied by the caller win; customer-written promo/copy
+    // text replaces the text model entirely.
+    plan = suppliedLines
+      ? { style: "classic", lines: validateCaptionLines(settings.lines!, duration) }
+      : decision
+        ? validateSubtitleOpPlan(decision, duration)
+        : { style: "classic", lines: planLinesFromCustomText(settings.text!.trim(), duration) };
   }
   // Customer overrides win over the plan's style choice; unchosen dimensions stay automatic.
   const style = settings.style ?? plan.style;

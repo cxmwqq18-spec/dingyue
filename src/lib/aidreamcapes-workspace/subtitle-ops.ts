@@ -122,6 +122,9 @@ export function subtitleOpErrorText(error: unknown): string {
   if (code === "workspace_subtitle_op_plan_invalid") return "The AI returned an unusable plan for this video. Please try again.";
   if (code.startsWith("workspace_storyboard_provider")) return "The AI service isn't available right now. Please try again later.";
   if (code === "workspace_video_processing_failed") return "The new version couldn't be rendered. Please try again.";
+  if (code === "workspace_speech_recognition_unavailable") return "Speech recognition is not available right now, so subtitles cannot be matched to the actual dialogue.";
+  if (code === "workspace_no_speech_detected") return "No spoken dialogue was detected in this video's audio, so synced subtitles could not be generated.";
+  if (code === "workspace_speech_recognition_failed") return "The video's speech could not be transcribed right now. Please try again.";
   if (code.startsWith("workspace_caption_")) return "The planned subtitles didn't fit this video. Please try again.";
   if (code.startsWith("workspace_subtitle_op")) return "This action didn't finish. Please try again.";
   if (code) return "This action didn't finish. Please try again.";
