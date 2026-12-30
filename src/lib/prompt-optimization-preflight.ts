@@ -21,7 +21,7 @@ export type PromptOptimizationPreflight = {
 
 const CUT_RATIOS: Record<string, number[]> = {
   "higgsfield-ugc-product-local": [2.5, 4.5, 4, 4],
-  "higgsfield-ugc-review-local": [1, 1, 1, 1, 1, 1, 1, 1],
+  "higgsfield-ugc-review-local": [0.9, 0.85, 1.1, 1.4, 1.0, 0.9, 0.9, 0.95],
   "higgsfield-ugc-try-on-local": [1.9, 2.3, 1.9, 1.4, 1.9, 1.4, 2.3, 1.9],
   "higgsfield-ugc-tutorial-local": [3.5, 4, 4, 3.5],
   "higgsfield-ugc-unboxing-local": [3.5, 4.5, 3, 4],
@@ -35,6 +35,7 @@ const COMMON_CONTINUITY: string[] = [
   "Use only label, packaging, color, size and material facts explicitly present in sourcePrompt/productBrief. Never invent or change a label color (for example, do not call a white/teal label 'blue').",
   "Match description detail to framing: a tight close-up or MACRO may include only what that frame can actually see; do not require eyes/shoulders/body reaction inside a product-only tight frame.",
   "Keep every Cut time span contiguous, ordered, >= 0.5s, and totaling exactly durationSeconds; place 'Hard cut to.' between every adjacent Cut and never after the final Cut.",
+  "Physical action completion & common-sense continuity: every shown action must visibly reach its normal real-world result within the Cuts — eating/drinking/tablet must leave the hand, enter the mouth, close the mouth, swallow/sip and leave the hand empty; applying must transfer to the target; pouring must change source and target levels; opening/closing, cutting, wiping, placing, throwing away and body actions must show their real result. Never stop at a half-action like 'lifts the tablet to her mouth' or leave an item stuck in hand; if time is short, split the action across adjacent Cuts or simplify. A later appearance of a consumed/applied/placed item needs an explicit new dispensing/serving/applying action. Static Description must match the final state and object count.",
 ];
 
 const PRODUCT_FACTS_DIALOGUE: string[] = [
@@ -98,18 +99,20 @@ export function buildPromptOptimizationPreflight(skillSlug: string | undefined, 
     );
   } else if (skillSlug === "higgsfield-ugc-review-local") {
     performanceRules.push(
-      "One fixed on-camera creator from the reference: same face, hair, clothing, hands and voice in every Cut.",
-      "Write 2-3 concrete micro-behaviors and one changing expression per Cut; never repeat the same expression and never settle for generic 'smiles/looks at the camera'.",
-      "Include at least ONE natural unguarded micro-beat (self-correction, recovered eye-flick, post-laugh settle or quick re-found composure) and ONE brief playful/improv beat.",
+      "One fixed on-camera creator from @img1: same face, hair, hands and ordinary clothing; body/appearance state changes only when the brief explicitly requests a before/after result.",
+      "Natural, restrained performance: at most ONE small purposeful gesture or expression per Cut; allow neutral/relaxed faces, pauses and looking at the product or slightly away. Never choreograph every Cut with laughs, eyebrow flashes, eye-rolls, head tilts, shrugs, nose wrinkles, conspiratorial grins or 'recovered/re-found composure'.",
+      "Do not force a playful/improv beat or a changing expression in every Cut. Real UGC can be ordinary, unpolished and calm.",
       "Every Cut opens with motion in its first clause; Cut 1 frame one is already mid-action (0.1s hook law).",
-      "Keep the creator's hands/tablet/product state continuous across hard cuts; do not show an unexplained hand swap or a product/tablet disappearing.",
+      "Keep hands/tablet/product/glass state continuous across hard cuts; every physical action must finish with its observable result (consumption: item enters mouth, mouth closes, swallow/sip, empty hand; applying/pouring/opening/placing/cleaning: visible transfer or state change). If an action cannot fit, split it across adjacent Cuts.",
+      "Avoid AI-ad staging: no beige showroom apartment, no perfect symmetry or spotless counter, no constant perfect smile/eye contact, no influencer glam or glossy lighting; use lived-in everyday spaces, ordinary props, available window light, natural skin texture and phone-camera framing.",
     );
     dialogueRules.push(
-      "Each speaking Cut puts its exact quoted line inside Dynamic Description and repeats the same line in the Audio line; leave one 1-2s silent/detail beat (for 15s Review: 7 spoken Cuts + 1 silent macro/label beat).",
-      "15s English total about 30-40 words. Per speaking Cut, keep roughly 1.5-2.8 words/second; Cut 1 (about 1.9s) gets a short hook line of about 5-6 words, never a long sentence plus two bracket sounds.",
-      "First spoken word is the hook; no greetings or warm-up words. Put 1-3 bracketed non-verbal sounds only at the Audio start.",
-      "No repeated sentence, claim, label fact or selling point across Cuts; do not recite label text; no AI-tell phrases or generic praise.",
-      "End with a natural CTA that fits the last Cut's word budget and a mid-motion/loop-ready final frame.",
+      "Each speaking Cut puts its exact quoted line inside Dynamic Description and repeats the same line in the Audio line; leave one 1-2s silent/detail beat when appropriate.",
+      "15s English total about 30-40 words and 30s about 60-75 words. Per speaking Cut keep roughly 1.5-2.5 words/second; Cut 1 gets a short hook of about 5-8 words; never cram a long sentence into a short Cut.",
+      "First spoken word is the hook; no greetings or warm-up words. Use natural contractions, short/varied sentences and plain conversational phrasing — not an ad script. No symmetrical punchline in every Cut; avoid AI-ad phrases such as 'Then watch this simple routine', 'It's built around...', 'game-changer', 'elevate', 'unlock', 'transform', 'Tap the link below and check...' and repeated label recitation.",
+      "Allow ordinary spoken imperfections: a brief aside, self-correction, natural pause or plain CTA like 'link's below' when it fits.",
+      "No repeated sentence, claim, label fact or selling point across Cuts; no AI-tell phrases or generic praise.",
+      "End with a natural, brief CTA that fits the last Cut's word budget.",
       ...PRODUCT_FACTS_DIALOGUE,
     );
   } else if (skillSlug === "higgsfield-ugc-try-on-local") {

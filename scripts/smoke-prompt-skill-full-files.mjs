@@ -37,11 +37,15 @@ assert.equal(reviewPreflight.expectedCutCount, 8);
 assert.equal(reviewPreflight.expectedHardCuts, 7);
 assert.deepEqual(
   reviewPreflight.lockedTimeline.map((slot) => [slot.start, slot.end]),
-  [[0, 1.9], [1.9, 3.8], [3.8, 5.6], [5.6, 7.5], [7.5, 9.4], [9.4, 11.3], [11.3, 13.1], [13.1, 15]],
+  [[0, 1.7], [1.7, 3.3], [3.3, 5.3], [5.3, 8], [8, 9.8], [9.8, 11.5], [11.5, 13.2], [13.2, 15]],
 );
-assert.ok(reviewPreflight.performanceRules.some((rule) => /unguarded/i.test(rule)));
+assert.ok(reviewPreflight.performanceRules.some((rule) => /Natural, restrained performance/i.test(rule)));
+assert.ok(!reviewPreflight.performanceRules.some((rule) => /Write 2-3 concrete micro-behaviors|Include at least ONE natural unguarded/i.test(rule)), "AI-tell micro-acting must be removed from preflight");
+assert.ok(reviewPreflight.performanceRules.some((rule) => /Avoid AI-ad staging/i.test(rule)));
 assert.ok(reviewPreflight.dialogueRules.some((rule) => /30-40/.test(rule)));
+assert.ok(reviewPreflight.dialogueRules.some((rule) => /real person talking to a friend|not an ad script|natural contractions/i.test(rule)));
 assert.ok(reviewPreflight.continuityRules.some((rule) => /label color/i.test(rule)));
+assert.ok(reviewPreflight.continuityRules.some((rule) => /Physical action completion/.test(rule)));
 const productPreflight = buildPromptOptimizationPreflight("higgsfield-ugc-product-local", 15);
 assert.ok(productPreflight);
 assert.equal(productPreflight.expectedCutCount, 4);

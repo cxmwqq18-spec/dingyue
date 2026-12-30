@@ -35,6 +35,18 @@ The skill remains an eight-Cut Product Review/Demo style, but its eight beats ar
 - **Real comparison references**: when real before/after photos are attached, refer to them through their `@imgN` tokens and keep their roles consistent. Do not copy infographic layouts or promotional text.
 - Only avoid *invented or unrequested* claims. Do not automatically ban consumption, opened packaging, visible result or before/after comparison when the user explicitly asks for them.
 
+## Anti-AI-flavor / real UGC authenticity
+
+The goal is a believable everyday phone video, not a polished AI ad. Apply these rules to every prompt:
+
+- **Dialogue**: write like one real person talking to a friend. Use contractions, uneven short sentences, plain wording and occasional natural pauses/self-correction. Do not write an ad script: no symmetrical slogan punchlines in every Cut, no every-line payoff cadence, no AI marketing clichés such as "Then watch this simple routine", "It's built around…", "game-changer", "must-have", "elevate", "unlock", "transform", "Take it to the next level", or "Tap the link below and check the full label". Keep one natural hook and one brief, human CTA (for example "If you want to see the label, link's below").
+- **Performance**: keep the creator ordinary and restrained. At most ONE small purposeful gesture or expression per Cut; allow neutral/relaxed faces, pauses, looking down at the product or slightly away. Never force a smile/laugh/eyebrow flash/head tilt/eye-roll/shrug/nose wrinkle in every Cut. Do not use stock AI-acting phrases such as "conspiratorial grin", "mock-exasperated eye-roll", "recovered eye-flick", "re-found composure", "half-smile holding" or "tiny head shake" unless the user explicitly requests them.
+- **Place and props**: use a normal lived-in home space with a few ordinary everyday items and natural window light. Avoid beige showroom/apartment staging, perfect symmetry, spotless empty counters, a slim arc floor lamp plus framed print as a default set, influencer glam or studio polish. Slight clutter or an imperfect counter is more authentic than a showroom.
+- **Camera**: natural phone framing and ordinary handheld movement/reframe. Do not over-design every Cut with 45° macro inserts, slow push-ins, exact symmetry or polished split-screens; use those only when the brief needs them.
+- **Person and skin**: preserve the same real @img1 identity, but keep natural skin texture, ordinary casual clothing, minimal makeup and human asymmetry. No beauty filter, face smoothing, plastic skin, over-neat hair or perfect influencer expression.
+- **Audio**: natural phone-microphone room tone, short breaths and spoken pauses. No polished announcer/ad voice, perfect rhythm or fake continuous enthusiasm.
+- **Real comparison**: use real before/after photos as `@imgN` when supplied; if no real comparison reference exists, keep any body-change visuals clearly illustrative and restrained rather than presenting them as verified proof.
+
 ## Final prompt template (follow exactly; adapt beat purposes when usage/before-after is requested)
 
 ```text

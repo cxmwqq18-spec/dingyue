@@ -5536,7 +5536,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
               {!imageOptimization && includedStyleSlug === "higgsfield-ugc-review-local" ? <div className={styles.optimizerSideSection}>
                 <div className={styles.optimizerSideHead}><span>Use &amp; before/after tips</span></div>
                 <p className={styles.optimizerRefineHelp}>To show use or a before/after change, include it in your original prompt: how the product is used (for example, open it and take one tablet with water), what should change (before → after or left/right), and any confirmed result.</p>
-                <p className={styles.optimizerRefineHelp}>Add real before/after photos first with Add photos and refer to them as @img1, @img2… Only include confirmed usage and results. To edit the original prompt, close this dialog and start a new optimization.</p>
+                <p className={styles.optimizerRefineHelp}>Add real before/after photos first with Add photos and refer to them as @img1, @img2… Only include confirmed usage and results. For natural UGC, write ordinary everyday details and a real room rather than a polished ad script. To edit the original prompt, close this dialog and start a new optimization.</p>
               </div> : null}
               <div className={styles.optimizerRefine}>
                 <div className={styles.optimizerSideHead}><span>Adjust this prompt</span></div>

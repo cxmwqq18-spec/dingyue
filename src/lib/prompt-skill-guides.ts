@@ -36,7 +36,7 @@ export const PROMPT_SKILL_GUIDES: Record<string, PromptSkillGuide> = {
     ]
   },
   "higgsfield-ugc-review-local": {
-    description: "A creator speaks directly to the camera, reviews your product and can demonstrate use, visible results, and before/after comparisons.",
+    description: "A natural, unpolished creator speaks directly to the camera in a lived-in setting, reviews your product and can demonstrate use, visible results, and before/after comparisons.",
     bestFor: [
       "Creator-style reviews, demos and shop visits",
       "Showing product use, consumption, or a requested before/after result",
