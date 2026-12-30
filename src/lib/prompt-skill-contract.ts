@@ -344,6 +344,9 @@ const EXACT_CARD_FULL_VISIBILITY = /\b(?:full[- ]screen|full[- ]frame|full[- ]wi
 const EXACT_CARD_NO_OVERLAP = /\b(?:zero|no|without|never|not)\b[^.!?\n]{0,180}\b(?:overlap(?:s|ping)?|occlud\w*|cover(?:s|ing|ed)?|obstruct\w*)\b|\b(?:non[- ]?overlapping|overlap[- ]free|unobstructed)\b/i;
 const CARD_PIP_PATTERN = /\bpicture[- ]in[- ]picture\b|\bPIP\b/i;
 const CARD_PRESENTER_CORNER_PATTERN = /\b(?:creator|presenter|host|actor|speaker|she|he|her|his)\b[^.!?\n]{0,160}\b(?:bottom[- ]right|lower[- ]right)\b|\b(?:bottom[- ]right|lower[- ]right)\b[^.!?\n]{0,160}\b(?:creator|presenter|host|actor|inset|panel)\b/i;
+const CARD_PRESENTER_INSET_PATTERN = /\b(?:presenter|creator|host|actor)\b[^.!?\n]{0,100}\binset\b|\binset\b[^.!?\n]{0,100}\b(?:presenter|creator|host|actor)\b/i;
+const CARD_PRESENTER_SCALE_GUARD = /\b\d{1,2}\s*%\s*(?:of\s+)?(?:the\s+)?(?:frame\s*)?(?:width|height)\b|\b(?:max(?:imum)?|at most|no (?:wider|taller|more) than)\b[^.!?\n]{0,100}\b\d{1,2}\s*%/i;
+const CARD_APPEARANCE_GUARD = /\b(?:original\s+(?:background|color|colour|palette)|preserve[^.!?\n]{0,80}(?:background|color|colour|palette)|no\s+(?:recolor|re-colour|tint|color grade|colour grade|grade|grain|blur|relight)|flat\s+(?:digital\s+)?(?:colors?|colours?|background))\b/i;
 
 /**
  * Exact/reference cards must be readable, not hidden under a presenter PIP.
@@ -359,21 +362,41 @@ function validateReferenceCardLayout(prompt: string, cuts: ParsedCut[], context:
   if (!cardDisplay) return;
   const pip = positiveMatches(prompt, CARD_PIP_PATTERN)[0];
   const presenterCorner = positiveMatches(prompt, CARD_PRESENTER_CORNER_PATTERN)[0];
+  const presenterInset = positiveMatches(prompt, CARD_PRESENTER_INSET_PATTERN)[0];
   const fullVisibility = EXACT_CARD_FULL_VISIBILITY.test(prompt);
   const noOverlap = EXACT_CARD_NO_OVERLAP.test(prompt);
   const hasProblem = Boolean(pip) || Boolean(presenterCorner && !noOverlap) || !fullVisibility;
-  if (!hasProblem) return;
-  const offendingCut = cuts.find((cut) => positiveMatches(cut.text, CARD_PIP_PATTERN).length > 0 || positiveMatches(cut.text, CARD_PRESENTER_CORNER_PATTERN).length > 0);
-  const evidenceText = offendingCut?.text ?? prompt;
-  const evidenceMatch = positiveMatches(evidenceText, CARD_PIP_PATTERN)[0] ?? positiveMatches(evidenceText, CARD_PRESENTER_CORNER_PATTERN)[0];
-  violations.push({
-    ruleId: "reference_card_occluded",
-    severity: "high",
-    ...(offendingCut ? { cut: offendingCut.number } : {}),
-    excerpt: evidenceMatch ? excerpt(evidenceText, evidenceMatch.index) : excerpt(prompt, 0),
-    message: "Exact/reference card layout is unsafe: the card must be fully visible, but picture-in-picture overlay, a bottom-right presenter without a no-overlap guard, or missing full-card visibility wording can cover its text and corners.",
-    fix: "Maximize the exact card in its clear area with its original aspect ratio, whole and uncropped, all four corners, every text line and bottom disclaimer fully visible; use full-frame display when no presenter is shown. Never use bottom-right picture-in-picture over the card and never let the presenter, face, hair, shoulders, hands, captions or UI cover any part of it. A small bottom-right presenter inset is allowed only inside a reserved clear area below/outside the card with zero overlap; if no clear corner exists, use stacked split-screen or full-frame card with voiceover only. State the full layout once in the first card Cut, use a short 'same full-card zero-overlap layout' phrase later, and keep prohibitions once in Avoid.",
-  });
+  if (hasProblem) {
+    const offendingCut = cuts.find((cut) => positiveMatches(cut.text, CARD_PIP_PATTERN).length > 0 || positiveMatches(cut.text, CARD_PRESENTER_CORNER_PATTERN).length > 0);
+    const evidenceText = offendingCut?.text ?? prompt;
+    const evidenceMatch = positiveMatches(evidenceText, CARD_PIP_PATTERN)[0] ?? positiveMatches(evidenceText, CARD_PRESENTER_CORNER_PATTERN)[0];
+    violations.push({
+      ruleId: "reference_card_occluded",
+      severity: "high",
+      ...(offendingCut ? { cut: offendingCut.number } : {}),
+      excerpt: evidenceMatch ? excerpt(evidenceText, evidenceMatch.index) : excerpt(prompt, 0),
+      message: "Exact/reference card layout is unsafe: the card must be fully visible, but picture-in-picture overlay, a bottom-right presenter without a no-overlap guard, or missing full-frame visibility wording can cover its text and corners.",
+      fix: "Build a full-frame exact-card canvas: maximize the card with its original aspect ratio, whole and uncropped, all four corners, every text line and bottom disclaimer fully visible; use full-frame display when no presenter is shown. Never use bottom-right picture-in-picture over the card and never let the presenter, face, hair, shoulders, hands, captions or UI cover any part of it. A bottom-right presenter inset is allowed only below the card's actual bottom edge in a reserved clear safe area with zero overlap, maximum 24% frame width, maximum 28% frame height, 4% margin, at least 8% frame-height gap; if no clear safe area exists, use stacked split-screen or full-frame card with voiceover only. State the full layout once in the first card Cut, use a short 'same full-frame exact-card zero-overlap layout' phrase later, and keep prohibitions once in Avoid.",
+    });
+  }
+  if (presenterInset && !CARD_PRESENTER_SCALE_GUARD.test(prompt)) {
+    violations.push({
+      ruleId: "reference_card_presenter_scale",
+      severity: "high",
+      excerpt: excerpt(prompt, presenterInset.index),
+      message: "Exact/reference card prompt places a presenter inset but does not quantify its maximum size/safe area, so the presenter can still become too large or crowd the card.",
+      fix: "Constrain the presenter inset inside the reserved bottom-right safe area below the card: maximum 24% frame width, maximum 28% frame height, anchored bottom-right with 4% margin, at least 8% frame-height clear gap below the card, zero overlap, fixed size/position across card Cuts.",
+    });
+  }
+  if (!CARD_APPEARANCE_GUARD.test(prompt)) {
+    violations.push({
+      ruleId: "reference_card_appearance",
+      severity: "high",
+      excerpt: excerpt(prompt, 0),
+      message: "Exact/reference card prompt does not explicitly protect the card's original background/colors from tint, recolor, color grading, grain, blur or relight.",
+      fix: "Preserve the exact original card background color/gradient and colors with no tint, recolor, color grade, grain, blur, relight, border or shadow; for a landscape card extend only the card's own original background to frame edges with no kitchen/live background around it. Keep the UGC iPhone natural-window-light/grain look only on live-action footage and presenter inset, exempting exact cards.",
+    });
+  }
 }
 
 function validateCutOneNoDemo(cuts: ParsedCut[], context: PromptSkillContractContext, violations: PromptSkillViolation[]): void {

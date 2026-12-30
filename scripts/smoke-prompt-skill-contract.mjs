@@ -232,10 +232,10 @@ const badExactCardViolations = validatePromptSkillContract(badExactCardPrompt, {
 assert.ok(badExactCardViolations.some((item) => item.ruleId === "reference_card_occluded"), "picture-in-picture presenter over an exact card must be rejected");
 
 const goodExactCardPrompt = [
-  "Style & Mood: UGC iPhone aesthetic — full-frame exact-card layout with a small bottom-right presenter inset in a reserved clear area; social media vertical format.",
+  "Style & Mood: UGC iPhone aesthetic — full-frame exact-card canvas with a small bottom-right presenter inset in a reserved clear area; social media vertical format.",
   "Dynamic Description:",
-  "Cut 5 (8-10s) — STATIC full-frame exact-card layout with a small bottom-right presenter inset in a clearly reserved clear area: the uploaded @img3 card is shown full-screen/edge-to-edge at its original aspect ratio, whole and uncropped, with all four corners, every text line and bottom disclaimer fully visible. No part of the creator, face, hair, shoulders, hands, captions or any overlay may overlap or cover any part of the card; the presenter inset sits in the bottom-right corner of the empty lower margin below the card with zero overlap. She says: \"Block cravings, feel full.\"",
-  "Avoid: picture-in-picture overlay over the card; cropping, covering or overlapping the card; on-screen text.",
+  "Cut 5 (8-10s) — STATIC full-frame exact-card layout with a small bottom-right presenter inset in a clearly reserved clear safe area: the uploaded @img3 card is shown full-screen/edge-to-edge at its original aspect ratio, whole and uncropped, with all four corners, every text line and bottom disclaimer fully visible; preserve its exact original background color and white/teal palette with no tint, recolor, color grade, grain, blur or relight, and extend only the card's own original background color to the frame edges. No part of the creator, face, hair, shoulders, hands, captions or any overlay may overlap or cover any part of the card; the presenter inset sits in the bottom-right corner of the empty lower margin below the card with zero overlap, maximum 24% of frame width and maximum 28% of frame height, with 4% margin and at least 8% of frame height clear gap below the card. She says: \"Block cravings, feel full.\"",
+  "Avoid: picture-in-picture overlay over the card; cropping, covering, recoloring or tinting the card; on-screen text.",
 ].join("\n");
 const goodExactCardViolations = validatePromptSkillContract(goodExactCardPrompt, {
   skillSlug: "higgsfield-ugc-review-local",
@@ -244,17 +244,36 @@ const goodExactCardViolations = validatePromptSkillContract(goodExactCardPrompt,
   referenceDisplay: "show-exact-cards",
 });
 assert.equal(goodExactCardViolations.some((item) => item.ruleId === "reference_card_occluded"), false, "full-frame card with a reserved no-overlap presenter inset is accepted");
+assert.equal(goodExactCardViolations.some((item) => item.ruleId === "reference_card_presenter_scale"), false, "quantified presenter safe area is accepted");
+assert.equal(goodExactCardViolations.some((item) => item.ruleId === "reference_card_appearance"), false, "explicit original-card background/color lock is accepted");
+
+const incompleteExactCardPrompt = [
+  "Style & Mood: UGC iPhone aesthetic — full-frame exact-card layout with a small bottom-right presenter inset for the three ingredient Cuts; 9:16 vertical format.",
+  "Dynamic Description:",
+  "Cut 4 (5.3-8s) — STATIC full-frame exact-card layout with a small bottom-right presenter inset in a clearly reserved clear area: the original @img3 image is shown as an unmodified exact static card full-width at its original aspect ratio, whole and uncropped, all four corners, every text line, icon and bottom disclaimer visible; no part of the creator, face, hair or hands may overlap or cover any part of the card. She says: \"L-Phenylalanine.\"",
+].join("\n");
+const incompleteViolations = validatePromptSkillContract(incompleteExactCardPrompt, {
+  skillSlug: "higgsfield-ugc-review-local",
+  durationSeconds: 15,
+  sourcePrompt: "Show the exact reference cards while the creator explains.",
+  referenceDisplay: "show-exact-cards",
+});
+assert.ok(incompleteViolations.some((item) => item.ruleId === "reference_card_presenter_scale"), "unquantified presenter inset size must be rejected");
+assert.ok(incompleteViolations.some((item) => item.ruleId === "reference_card_appearance"), "missing card background/color lock must be rejected");
 
 const reviewContractSource = fs.readFileSync("skills/higgsfield-ugc-review-local/references/output-contract.md", "utf8");
 assert.match(reviewContractSource, /Exact-card layout \(mandatory with `show-exact-cards`\)/);
 assert.match(reviewContractSource, /never use a bottom-right picture-in-picture overlay over the card/i);
-assert.match(reviewContractSource, /same full-card zero-overlap layout/);
+assert.match(reviewContractSource, /same full-frame exact-card zero-overlap layout/);
+assert.match(reviewContractSource, /maximum 24% of frame width, maximum 28% of frame height/);
+assert.match(reviewContractSource, /no recolor, tint, color grade, grain, blur, relight/);
 const reviewBriefSource = fs.readFileSync("src/lib/prompt-review-brief.ts", "utf8");
 assert.match(reviewBriefSource, /unmodified exact card/);
 assert.match(reviewBriefSource, /with zero overlap/);
+assert.match(reviewBriefSource, /maximum 24% frame width, maximum 28% frame height/);
 const optimizerSource = fs.readFileSync("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
 assert.match(optimizerSource, /Exact reference-card layout:/);
-assert.match(optimizerSource, /never place a picture-in-picture presenter over it/i);
+assert.match(optimizerSource, /never use bottom-right picture-in-picture over it/i);
 
 // Integration: single structured skill call returns the model-authored prompt
 // directly. Code parses and checks hard reference constraints only; it never
