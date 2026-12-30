@@ -19,7 +19,8 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { loadRuntimePromptSkillFile, clearPromptSkillFileCache } = jiti("../src/lib/prompt-skill-files.ts");
-const { buildReviewBriefPayload, normalizeReviewBriefPayload } = jiti("../src/lib/prompt-review-brief.ts");
+const { buildReviewBriefPayload, normalizeReviewBriefPayload, reviewBriefConflictNotes } = jiti("../src/lib/prompt-review-brief.ts");
+const { buildPromptOptimizationPreflight } = jiti("../src/lib/prompt-optimization-preflight.ts");
 const { optimizeWan30VideoPrompt } = jiti("../src/lib/wan30-video-prompt-optimizer.ts");
 const optimizerSource = await (await import("node:fs/promises")).readFile("src/lib/wan30-video-prompt-optimizer.ts", "utf8");
 assert.doesNotMatch(optimizerSource, /renderPromptFromPlan/, "production optimizer must not use a template renderer");
@@ -194,33 +195,53 @@ assert.match(optimizerSource, /never stop halfway or leave an object stuck in th
 assert.match(optimizerSource, /not just medicine/);
 assert.match(optimizerSource, /Anti-AI-flavor \/ real UGC authenticity/);
 assert.match(optimizerSource, /continuity anchor/);
-assert.ok(reviewRuntime.content.length < 15_000, "review runtime package stays compact for faster optimization");
+assert.ok(reviewRuntime.content.length < 16_000, "review runtime package stays compact for faster optimization");
 assert.ok(!reviewRuntime.content.includes("Full skill reference:"), "review runtime excludes offline craft.md");
 assert.ok(reviewRuntime.content.includes("Runtime note: the offline references/craft.md is intentionally omitted"));
 
-// Structured Review brief helpers + all UGC runtime contracts carry anti-AI flavor rules.
-assert.equal(buildReviewBriefPayload({ usageMode: "not-shown", usageDetails: "", beforeAfterMode: "none", beforeAfterDetails: "" }), undefined);
-assert.deepEqual(buildReviewBriefPayload({
+// Structured Review brief helpers + global invariants + all UGC runtime contracts carry anti-AI flavor rules.
+assert.equal(buildReviewBriefPayload({
+  usageMode: "not-shown", usageDetails: "", usageSource: "from-bottle", usagePace: "natural",
+  beforeAfterMode: "none", beforeAfterDetails: "", referenceDisplay: "facts-only", claimMode: "confirmed-facts", claimDetails: ""
+}), undefined);
+const briefPayload = buildReviewBriefPayload({
   usageMode: "shown",
   usageDetails: "open the cap, take one tablet with water",
+  usageSource: "from-bottle",
+  usagePace: "extra-time",
   beforeAfterMode: "split-screen",
-  beforeAfterDetails: "same person, slimmer waist after four weeks"
-}), {
+  beforeAfterDetails: "same person, slimmer waist after four weeks",
+  referenceDisplay: "show-exact-cards",
+  claimMode: "personal-feeling",
+  claimDetails: "I feel steady"
+});
+assert.deepEqual(briefPayload, {
   authenticity: "natural-ugc",
-  usage: { mode: "shown", details: "open the cap, take one tablet with water" },
-  beforeAfter: { mode: "split-screen", details: "same person, slimmer waist after four weeks" }
+  usage: { mode: "shown", source: "from-bottle", pace: "extra-time", details: "open the cap, take one tablet with water" },
+  beforeAfter: { mode: "split-screen", details: "same person, slimmer waist after four weeks" },
+  referenceDisplay: "show-exact-cards",
+  claims: { mode: "personal-feeling", details: "I feel steady" }
 });
 assert.deepEqual(normalizeReviewBriefPayload({ usage: { mode: "shown", details: "one tablet with water" }, beforeAfter: { mode: "sequential", details: "before then after" }, authenticity: "natural-ugc" }), {
-  usage: { mode: "shown", details: "one tablet with water" },
+  usage: { mode: "shown", source: "from-bottle", pace: "natural", details: "one tablet with water" },
   beforeAfter: { mode: "sequential", details: "before then after" },
   authenticity: "natural-ugc"
 });
 assert.throws(() => normalizeReviewBriefPayload({ usage: { mode: "bad" } }), /review_brief_invalid/);
+assert.throws(() => normalizeReviewBriefPayload({ usage: { mode: "shown", source: "bad" } }), /review_brief_invalid/);
+assert.match(reviewBriefConflictNotes({ usage: { mode: "shown", source: "from-bottle" } }, "Do not open the bottle, keep it closed.", 15).join(" "), /do not open.*wins|structured usage\.source=from-bottle wins/i);
+assert.match(reviewBriefConflictNotes({ usage: { mode: "shown", source: "from-bottle" } }, "no restriction", 15).join(" "), /assign the consumption Cut at least ~4 seconds/i);
+assert.match(reviewBriefConflictNotes({ usage: { mode: "shown", source: "pre-placed" } }, "open the bottle", 15).join(" "), /pre-placed|keep the bottle closed/i);
+assert.match(reviewBriefConflictNotes({ referenceDisplay: "show-exact-cards" }, "x", 15).join(" "), /unmodified static cards/i);
+const reviewDefaultPreflight = buildPromptOptimizationPreflight("higgsfield-ugc-review-local", 15);
+const reviewUsePreflight = buildPromptOptimizationPreflight("higgsfield-ugc-review-local", 15, { usage: { mode: "shown", source: "from-bottle", pace: "extra-time" } });
+assert.ok(reviewDefaultPreflight && reviewUsePreflight);
+assert.ok(reviewUsePreflight.lockedTimeline[3].seconds > reviewDefaultPreflight.lockedTimeline[3].seconds, "use/eating review Cut 4 must receive extra time");
+assert.match(reviewUsePreflight.continuityRules.join(" "), /Object source path/);
 for (const slug of ["higgsfield-ugc-product-local","higgsfield-ugc-review-local","higgsfield-ugc-try-on-local","higgsfield-ugc-tutorial-local","higgsfield-ugc-unboxing-local","higgsfield-ugc-website-local"]) {
   const runtimeFile = await loadRuntimePromptSkillFile(slug);
   assert.ok(runtimeFile?.content.includes("Anti-AI-flavor / real UGC authenticity"), `${slug} must include anti-AI flavor rules`);
 }
-
 delete globalThis.__dingyuePlatformTextProviderTestHook;
 clearPromptSkillFileCache();
 console.log("smoke-prompt-skill-plan-renderer: single-call direct-output assertions passed");

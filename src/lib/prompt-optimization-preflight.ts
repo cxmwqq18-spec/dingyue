@@ -1,3 +1,5 @@
+import type { ReviewBriefPayload } from "@/lib/prompt-review-brief";
+
 /**
  * Compact, deterministic preflight plan injected into the optimizer's user
  * payload. It gives the model a concrete Cut skeleton and the performance /
@@ -27,6 +29,10 @@ const CUT_RATIOS: Record<string, number[]> = {
   "higgsfield-ugc-unboxing-local": [3.5, 4.5, 3, 4],
 };
 
+// Review Cuts with an explicit on-camera use/eating beat: give Cut 4 enough
+// time for tablet->mouth->water->swallow instead of squeezing it into ~2.7s.
+const REVIEW_CONSUMPTION_RATIOS = [0.8, 0.75, 1.15, 2.15, 0.9, 0.7, 0.75, 0.8];
+
 const COMMON_CONTINUITY: string[] = [
   "Use exactly ONE product instance in every Cut; never duplicate the bottle/garment/shoe/packaging.",
   "Each Cut has ONE primary product interaction at most. Name both hands' roles; park the idle hand. Total simultaneous visible hand roles never exceed 2; SELFIE cuts have only one free hand (the other is the off-frame camera grip).",
@@ -36,6 +42,7 @@ const COMMON_CONTINUITY: string[] = [
   "Match description detail to framing: a tight close-up or MACRO may include only what that frame can actually see; do not require eyes/shoulders/body reaction inside a product-only tight frame.",
   "Keep every Cut time span contiguous, ordered, >= 0.5s, and totaling exactly durationSeconds; place 'Hard cut to.' between every adjacent Cut and never after the final Cut.",
   "Physical action completion & common-sense continuity: every shown action must visibly reach its normal real-world result within the Cuts — eating/drinking/tablet must leave the hand, enter the mouth, close the mouth, swallow/sip and leave the hand empty; applying must transfer to the target; pouring must change source and target levels; opening/closing, cutting, wiping, placing, throwing away and body actions must show their real result. Never stop at a half-action like 'lifts the tablet to her mouth' or leave an item stuck in hand; if time is short, split the action across adjacent Cuts or simplify. A later appearance of a consumed/applied/placed item needs an explicit new dispensing/serving/applying action. Static Description must match the final state and object count.",
+  "Object source path: never let an item appear from a sealed/closed container without a visible opening/dispensing action. If a tablet/food/item is pre-placed, state clearly it was already out before recording and keep the container closed; if taken from the container, show the opening/dispensing action and keep the removed cap/lid out of frame afterward.",
 ];
 
 const PRODUCT_FACTS_DIALOGUE: string[] = [
@@ -75,10 +82,12 @@ function buildTimeline(ratios: number[], durationSeconds: number) {
  * Build the preflight contract for the selected full skill. Returns null for
  * built-in / unknown styles where no native local cut skeleton applies.
  */
-export function buildPromptOptimizationPreflight(skillSlug: string | undefined, durationSeconds: number): PromptOptimizationPreflight | null {
+export function buildPromptOptimizationPreflight(skillSlug: string | undefined, durationSeconds: number, reviewBrief?: ReviewBriefPayload): PromptOptimizationPreflight | null {
   if (!skillSlug?.startsWith("higgsfield-")) return null;
 
-  const ratios = CUT_RATIOS[skillSlug];
+  const ratios = skillSlug === "higgsfield-ugc-review-local" && reviewBrief?.usage?.mode === "shown"
+    ? REVIEW_CONSUMPTION_RATIOS
+    : CUT_RATIOS[skillSlug];
   const timeline = ratios ? buildTimeline(ratios, durationSeconds) : [];
   const performanceRules: string[] = [];
   const dialogueRules: string[] = [];
