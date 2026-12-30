@@ -23,6 +23,7 @@ const SUBTITLE_OP_CONTRACT = [
   "- Lines are sequential, never overlapping, and stay within durationSeconds.",
   "- Each line must be readable in 1-6 seconds and hold at most 60 characters.",
   "- Base the caption text on the actual spoken dialogue of the video — voiceover narration included — sentence by sentence; fix obvious speech-to-text mistakes and do not copy filler words.",
+  "- Cover the ENTIRE spoken timeline from 0 to durationSeconds. When script/creativeDirection contains timestamped cuts or dialogue beyond the opening cuts, caption every spoken line through the final cut; never stop after the first few cuts or leave the second half uncaptioned.",
   "- Sync with the speech is mandatory: a line may only be on screen while its speech is spoken, appearing exactly when the words start and disappearing when they end — never earlier.",
   "- When measuredSpeechCues are supplied they are ground truth measured from the rendered audio: give each cue exactly one caption line and copy the cue's start and end verbatim. Split a cue into two consecutive lines only if its text exceeds 60 characters, dividing the cue's time window. Never show a line before its speech starts, never keep it on screen after the speech ends, and never place lines inside silent gaps.",
   "- When measuredSpeechCues are missing and shots are supplied, time the lines along the shot boundaries.",
@@ -39,6 +40,14 @@ const SUBTITLE_OP_INTENT: Record<SubtitleOpId, string> = {
 /** Custom promo/copy text is burned verbatim, so it never reaches a text model. */
 const CUSTOM_TEXT_MAX_LINES = 12;
 const CUSTOM_TEXT_MAX_CHARS = 60;
+/**
+ * Subtitle planning must see the complete source prompt/script. The workspace
+ * prompt ceiling is 10,000 characters; the old 2,000-character slice cut long
+ * direct-video prompts mid-Cut and produced captions for only the opening.
+ */
+const SUBTITLE_OP_SOURCE_MAX_CHARS = 12_000;
+const SUBTITLE_OP_SHOT_VISUAL_MAX_CHARS = 1_600;
+const SUBTITLE_OP_SHOT_VOICEOVER_MAX_CHARS = 2_000;
 
 /**
  * Turn customer-written promo/copy text into evenly timed caption lines: the
@@ -160,14 +169,14 @@ function buildSubtitleOpContext(task: StoredTask, opId: SubtitleOpId, duration: 
   const scriptParts: string[] = [];
   for (const [key, value] of Object.entries(task.input.fields)) {
     const text = Array.isArray(value) ? value.join(", ") : value;
-    if (typeof text === "string" && text.trim()) scriptParts.push(`${key}: ${text.trim().slice(0, 2000)}`);
+    if (typeof text === "string" && text.trim()) scriptParts.push(`${key}: ${text.trim().slice(0, SUBTITLE_OP_SOURCE_MAX_CHARS)}`);
   }
   const shots = (task.storyboard?.shots ?? []).map((shot, index) => ({
     index: index + 1,
     start: round3(shot.start),
     end: round3(shot.end),
-    visual: shot.visual.slice(0, 400),
-    voiceover: shot.voiceover.slice(0, 400)
+    visual: shot.visual.slice(0, SUBTITLE_OP_SHOT_VISUAL_MAX_CHARS),
+    voiceover: shot.voiceover.slice(0, SUBTITLE_OP_SHOT_VOICEOVER_MAX_CHARS)
   }));
   const speechCues = opId === "captions_polish" ? subtitleSpeechCues(task) : undefined;
   return {
@@ -180,7 +189,7 @@ function buildSubtitleOpContext(task: StoredTask, opId: SubtitleOpId, duration: 
     aspect: task.input.options.aspect,
     style: task.input.options.subtitleStyle,
     script: scriptParts,
-    creativeDirection: task.input.creativeDirection?.trim().slice(0, 2000) || undefined,
+    creativeDirection: task.input.creativeDirection?.trim().slice(0, SUBTITLE_OP_SOURCE_MAX_CHARS) || undefined,
     shots: shots.length ? shots : undefined,
     ...(speechCues ? { measuredSpeechCues: speechCues, measuredSpeechCuesNote: "Timings measured from the rendered audio — ground truth for lip sync. Copy each cue's start and end verbatim." } : {})
   };
