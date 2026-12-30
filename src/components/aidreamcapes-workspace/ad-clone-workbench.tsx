@@ -168,7 +168,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const [error, setError] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [latestTaskId, setLatestTaskId] = useState("");
-  const [quoteTick, setQuoteTick] = useState(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -307,7 +306,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       })();
     }, 350);
     return () => window.clearTimeout(handle);
-  }, [api, customerId, video?.url, videoTooLong, promptText, channelId, duration, aspect, resolution, imageUrls.length, quoteTick]);
+  }, [api, customerId, video?.url, videoTooLong, promptText, channelId, duration, aspect, resolution, imageUrls.length]);
 
   async function uploadVideo(file: File) {
     setError("");
@@ -341,25 +340,20 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   }
 
   function applyVideoMeta(url: string, element: HTMLVideoElement) {
+    if (!video || video.url !== url) return;
     const seconds = element.duration;
+    const width = element.videoWidth;
+    const height = element.videoHeight;
     if (!Number.isFinite(seconds) || seconds <= 0) {
-      setVideo((current) => {
-        if (!current || current.url !== url || current.duration > 0) return current;
-        setVideoError("We couldn't read this video's length. Export it as an MP4 (H.264) and upload again.");
-        return current;
-      });
+      if (video.duration === 0) setVideoError("We couldn't read this video's length. Export it as an MP4 (H.264) and upload again.");
       return;
     }
-    setVideo((current) => {
-      if (!current || current.url !== url) return current;
-      if (current.duration === seconds && current.width === element.videoWidth && current.height === element.videoHeight) return current;
-      return { ...current, duration: seconds, width: element.videoWidth, height: element.videoHeight };
-    });
-    if (seconds > MAX_REFERENCE_SECONDS + 0.5) {
-      setVideoError(`This clip is ${Math.round(seconds)}s. Reference videos must be ${MAX_REFERENCE_SECONDS} seconds or shorter — trim it and upload again.`);
-    } else {
-      setVideoError("");
+    if (video.duration !== seconds || video.width !== width || video.height !== height) {
+      setVideo({ ...video, duration: seconds, width, height });
     }
+    setVideoError(seconds > MAX_REFERENCE_SECONDS + 0.5
+      ? `This clip is ${Math.round(seconds)}s. Reference videos must be ${MAX_REFERENCE_SECONDS} seconds or shorter — trim it and upload again.`
+      : "");
     setStatus((current) => (current.startsWith("Reading") ? "" : current));
   }
 
