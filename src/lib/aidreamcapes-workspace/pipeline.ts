@@ -201,14 +201,26 @@ export function snapshotShot(shot: ShotSnapshot): ShotSnapshot {
 export function compileShot(args: { sceneId: SceneId; input: TaskInput; shot: StoryboardShot; storyboard: Storyboard; actors?: ActorAsset[]; voiceSnapshot?: ActorVoiceSnapshot }): string {
   const { input, shot, storyboard } = args, schema = sceneSchema(args.sceneId);
   // Direct composer mode sends the customer's prompt verbatim. No template,
-  // style fragment, reference label or language sentence is appended. The only
-  // backend-only addition is the voice-binding hard spec: when a voice
-  // reference audio rides with the task, the upstream model must be told to
-  // clone the presenter's voice from it. Never rendered in the frontend prompt.
+  // style fragment or language sentence is appended. Two backend-only specs
+  // may ride along: the reference-video/image mapping (so @vidN/@imgN tokens
+  // resolve to the supplied reference order) and the voice-binding hard spec
+  // for a supplied voice reference audio. Neither is rendered in the frontend.
   if (input.direct) {
     const prompt = text(shot.visual);
-    if (!(input.referenceAudios ?? []).some((url) => typeof url === "string" && url)) return prompt;
-    return `${prompt}\n\nVoice requirement: the character shown in Image 1 is the on-camera presenter. That character must speak with the exact voice from the supplied voice reference audio — clone that speaker's timbre, pitch, accent, pace and speaking style, and deliver every spoken line with this single cloned voice. Do not add a narrator, background music, sound-effect vocals or any other voice.`;
+    const additions: string[] = [];
+    const referenceVideos = (input.referenceVideos ?? []).filter((url): url is string => typeof url === "string" && Boolean(url.trim()));
+    if (referenceVideos.length) {
+      const imageCount = Object.values(input.images).reduce((total, urls) => total + (Array.isArray(urls) ? urls.length : 0), 0);
+      const videoMap = referenceVideos.map((_, index) => `@vid${index + 1} = supplied reference video ${index + 1} (video_refs order)`).join("; ");
+      const imageMap = imageCount
+        ? ` ${Array.from({ length: imageCount }, (_, index) => `@img${index + 1} = supplied reference image ${index + 1}`).join("; ")}.`
+        : "";
+      additions.push(`Reference mapping: ${videoMap}.${imageMap} Keep the reference video's pacing, camera work and action timing unless the user explicitly asks to change them.`);
+    }
+    if ((input.referenceAudios ?? []).some((url) => typeof url === "string" && url)) {
+      additions.push("Voice requirement: the character shown in Image 1 is the on-camera presenter. That character must speak with the exact voice from the supplied voice reference audio — clone that speaker's timbre, pitch, accent, pace and speaking style, and deliver every spoken line with this single cloned voice. Do not add a narrator, background music, sound-effect vocals or any other voice.");
+    }
+    return additions.length ? `${prompt}\n\n${additions.join("\n\n")}` : prompt;
   }
   if (!text(shot.visual) || !text(shot.environment) || !Number.isFinite(shot.duration) || shot.duration <= 0 || Math.abs(shot.end - shot.start - shot.duration) > 0.01) throw new WorkspaceError("workspace_shot_invalid");
   if (storyboard.lang !== input.options.language) throw new WorkspaceError("workspace_language_rewrite_required");

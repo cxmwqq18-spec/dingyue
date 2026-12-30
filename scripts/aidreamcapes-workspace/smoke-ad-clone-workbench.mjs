@@ -34,6 +34,8 @@ transpile('src/lib/aidreamcapes-workspace/types.ts', 'types.js');
 transpile('src/lib/aidreamcapes-workspace/catalogs.ts', 'catalogs.js');
 transpile('src/lib/aidreamcapes-workspace/capabilities.ts', 'capabilities.js', [['@/lib/types', './types.js']]);
 transpile('src/lib/ai-channel-smart-core.ts', 'smart-core.js');
+transpile('src/lib/aidreamcapes-workspace/actor-looks.ts', 'actor-looks.js');
+const actorImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 transpile('src/lib/aidreamcapes-workspace/families.ts', 'families.js', [
   ['./capabilities', './capabilities.js'],
   ['./types', './types.js'],
@@ -42,7 +44,8 @@ transpile('src/lib/aidreamcapes-workspace/families.ts', 'families.js', [
 transpile(path.join(root, 'ad-clone-workbench.tsx'), 'ad-clone-workbench.js', [
   ['./ad-clone-workbench.module.css', './styles.js'],
   ['@/lib/client-csrf', './csrf.js'],
-  ['@/lib/aidreamcapes-workspace/families', './families.js']
+  ['@/lib/aidreamcapes-workspace/families', './families.js'],
+  ['@/lib/aidreamcapes-workspace/actor-looks', './actor-looks.js']
 ]);
 
 fs.writeFileSync(path.join(folder, 'entry.js'), `
@@ -54,7 +57,8 @@ createRoot(document.getElementById('app')).render(React.createElement(AdCloneWor
   customerId: window.guest ? undefined : 'fixture-customer',
   csrfToken: 'fixture-csrf',
   loginHref: '/login',
-  onOpenTask: (taskId) => { window.openedTask = taskId; }
+  onOpenTask: (taskId) => { window.openedTask = taskId; },
+  onOpenSubtitles: (taskId) => { window.openedSubtitles = taskId; }
 }));
 `);
 await new Promise((resolve, reject) => {
@@ -86,14 +90,18 @@ const catalog = {
     { id: 'text_to_video', name: 'Text to video', summary: 'Describe any idea.', tags: [], needsActor: false, structureField: 'description', styleDefault: 'natural', styleOptions: [{ value: 'natural', label: 'Natural' }], sections: [{ id: 'idea', label: 'Your idea', fields: [{ id: 'description', label: 'Describe your video', hint: '', type: 'textarea', required: true }] }], refImagePolicy: [], cover: 'product', productNoun: 'idea', version: '1' },
     { id: 'process_demo', name: 'Product demo', summary: 'Show how it works.', tags: [], needsActor: false, structureField: 'steps', styleDefault: 'professional', styleOptions: [{ value: 'professional', label: 'Professional' }], sections: [{ id: 'product', label: 'Your product', fields: [{ id: 'productImages', label: 'Product images', hint: '', type: 'images', required: true, refKind: 'product', min: 1, max: 4 }, { id: 'steps', label: 'How to use it', hint: '', type: 'textarea', required: true }] }], refImagePolicy: ['product'], cover: 'product', productNoun: 'product', version: '1' }
   ],
-  actors: [], models: [channel], families: [family], familyPickerEnabled: true, defaultFamilyKey: 'seedance-2-5',
+  actors: [{
+    actorId: 'actor-1', name: 'Maya', imageUrl: actorImage, gender: 'female', ageRange: '25-30',
+    identityPrompt: 'Maya, natural presenter', scene: 'Kitchen',
+    voice: { voiceId: 'v1', gender: 'female', timbre: 'warm', language: 'en', vocalProfile: 'warm', refAudio: '', speed: 1, pitch: 1 }
+  }], models: [channel], families: [family], familyPickerEnabled: true, defaultFamilyKey: 'seedance-2-5',
   languages: [{ value: 'en', label: 'English' }], aspects: ['9:16', '1:1', '16:9'],
   durations: [{ value: 10, label: '10s', credits: 120, generationAvailable: true }],
   limitations: [], imageReferenceMax: 4
 };
 
 let taskState = null;
-const calls = { quote: [], taskPost: [], actions: [] };
+const calls = { quote: [], taskPost: [], actions: [], consents: [] };
 const unexpected = [];
 const errors = [];
 
@@ -135,11 +143,27 @@ try {
     if (suffix === '/catalog' && method === 'GET') return reply({ catalog });
     if (suffix === '/reference-upload' && method === 'POST') {
       const text = request.postData() ?? '';
-      if (text.includes('video/mp4')) return reply({ asset: { id: 'video-1', url: `${prefix}/assets/video-1/download`, mimeType: 'video/mp4', size: 100 } }, 201);
+      if (text.includes('video/mp4')) {
+        return reply({
+          asset: {
+            id: 'video-1', url: `${prefix}/assets/video-1/download`, mimeType: 'video/mp4', size: 100,
+            durationSeconds: 12.4, width: 720, height: 1280, hasAudio: true
+          }
+        }, 201);
+      }
       return reply({ asset: { id: 'image-1', url: `${prefix}/assets/image-1/download`, mimeType: 'image/png', size: 100 } }, 201);
     }
     if (/^\/assets\/(video-1|image-1)\/download$/.test(suffix)) {
       return route.fulfill({ status: 200, contentType: suffix.includes('image') ? 'image/png' : 'video/mp4', body: Buffer.from('') });
+    }
+    if (suffix === '/clones/consents' && method === 'POST') {
+      const body = request.postDataJSON();
+      assert.equal(body.workflow, 'ad_reference');
+      assert.equal(body.scope, 'ad_reference');
+      assert.equal(body.rightsConfirmed, true);
+      assert.equal(body.sourceAssetId, 'video-1');
+      calls.consents.push(body);
+      return reply({ consent: { id: 'consent-1', revision: 1 } }, 201);
     }
     if (suffix === '/generation-quote' && method === 'POST') {
       const body = request.postDataJSON();
@@ -199,27 +223,50 @@ try {
   await page.evaluate(() => { document.querySelector('video')?.dispatchEvent(new Event('loadedmetadata')); });
   await page.waitForFunction(() => document.body.innerText.includes('12.4s'));
   await page.getByLabel('Describe the changes').fill('Replace the product from 0-5s with the product in @img1.');
+  // Timed editor: only the valid composed prompt reaches quote/task.
+  await page.getByRole('button', { name: '+ Add timed change' }).click();
+  await page.getByLabel('Timed change 1 start second').fill('6');
+  await page.getByLabel('Timed change 1 end second').fill('10');
+  await page.getByLabel('Timed change 1 description').fill('Show @img1 in a close-up.');
+  // Presenter library picker adds the actor portrait as @img1.
+  await page.getByLabel(/Or add a presenter from the library/).selectOption('actor-1');
+  await page.getByText('@img1 · Maya').waitFor();
+  await page.getByRole('checkbox').check();
   await page.getByText('Estimated cost: 120 credits').waitFor();
+  const composed = 'Replace the product from 0-5s with the product in @img1.\nFrom 6s to 10s: Show @img1 in a close-up.';
   await page.getByRole('button', { name: /Generate remix/ }).click();
   await page.getByRole('heading', { name: 'Your remix' }).waitFor();
   assert.equal(calls.taskPost.length, 1);
   const posted = calls.taskPost[0];
-  assert.equal(posted.sceneId, 'text_to_video');
+  assert.equal(posted.sceneId, 'process_demo');
   assert.equal(posted.input.direct, true);
-  assert.equal(posted.input.creativeDirection, 'Replace the product from 0-5s with the product in @img1.');
+  assert.equal(posted.input.creativeDirection, composed);
   assert.deepEqual(posted.input.referenceVideos, [`${prefix}/assets/video-1/download`]);
+  assert.deepEqual(posted.input.images.productImages, [actorImage]);
   assert.equal(posted.input.modelId, 'chan-1');
   assert.equal(posted.input.options.duration, 12);
   assert.equal(posted.input.options.aspect, '9:16');
   assert.equal(posted.input.options.resolution, '720p');
-  assert.equal(posted.input.fields.description, 'Replace the product from 0-5s with the product in @img1.');
+  assert.equal(posted.input.fields.steps, composed);
+  assert.equal(calls.consents.length, 1);
+  assert.equal(calls.consents[0].sourceAssetId, 'video-1');
   assert.deepEqual(calls.actions.map((action) => action.action), ['storyboard', 'generate_shot', 'render']);
   assert.equal(calls.quote.at(-1).videoInputCount, 1);
+  assert.equal(calls.quote.at(-1).imageInputCount, 1);
   assert.equal(calls.quote.at(-1).direct, true);
   const resultVideo = await page.locator('section[aria-label="Your remix"] video').getAttribute('src');
   assert.equal(resultVideo, 'http://localhost/result.mp4');
+  await page.getByRole('button', { name: 'Add subtitles & captions' }).click();
+  assert.equal(await page.evaluate(() => window.openedSubtitles), 'task-1');
   await page.getByRole('button', { name: 'Open in Library' }).click();
   assert.equal(await page.evaluate(() => window.openedTask), 'task-1');
+  await page.getByRole('heading', { name: 'Recent remixes' }).waitFor();
+  const storedHistory = await page.evaluate(() => window.localStorage.getItem('aidreamcapes-video-remix-history:site_aidreamcapes:fixture-customer'));
+  assert.match(storedHistory ?? '', /task-1/);
+  await page.getByRole('button', { name: 'Remix again' }).click();
+  await page.waitForFunction(() => !document.querySelector('section[aria-label="Your remix"]'));
+  assert.equal(await page.getByLabel('Describe the changes').inputValue(), 'Replace the product from 0-5s with the product in @img1.');
+  assert.equal(await page.getByLabel('Timed change 1 description').inputValue(), 'Show @img1 in a close-up.');
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log('video-remix-workbench smoke OK');

@@ -37,6 +37,7 @@ import { aidreamcapesV2ResponsivePosterSrc } from "@/lib/aidreamcapes-v2-respons
 import actorDirectory from "./actors.json";
 import { actorLooks, normalizeActor, resolveActorLook } from "./actor-looks";
 import { isValidActorLookId } from "./actor-looks";
+import { probeReferenceVideoAsset, referenceVideoMaxSecondsFor } from "./reference-video";
 
 type LiveActorScene = { lookId: string; label?: string; scene?: string; imageSrc: string; isDefault?: boolean; order?: number; style?: string; description?: string; action?: string; ambient?: string; portraitPrompt?: string };
 type LiveActorEntry = { legacyImageSrc?: string; scenes: Map<string, LiveActorScene>; goodAt?: string[]; bio?: string };
@@ -866,6 +867,25 @@ export async function submitShotGeneration(args: {
   const videoLimit = Math.max(0, Math.min(8, provider.maxVideoInputs ?? 0));
   if (videoUrls.length > videoLimit) throw new WorkspaceError("workspace_video_reference_unsupported", 422);
   const videoAssetIds = await Promise.all(videoUrls.map((url) => assetIdForReference({ ...args, url, kind: "video" })));
+  if (videoAssetIds.length && !isWorkspaceStabilityMockMode()) {
+    const assets = await prisma.assetUpload.findMany({
+      where: { id: { in: videoAssetIds }, siteId: args.siteId, customerId: args.customerId, deletedAt: null },
+      select: { id: true, storageKey: true, mimeType: true }
+    });
+    const byId = new Map(assets.map((asset) => [asset.id, asset] as const));
+    const maxReferenceSeconds = referenceVideoMaxSecondsFor(capability);
+    for (const assetId of videoAssetIds) {
+      const asset = byId.get(assetId);
+      if (!asset) throw new WorkspaceError("workspace_reference_not_owned", 403);
+      const info = await probeReferenceVideoAsset({ siteId: args.siteId, customerId: args.customerId, asset });
+      if (info.durationSeconds > maxReferenceSeconds + 0.5) {
+        throw new WorkspaceError("workspace_video_reference_too_long", 422, {
+          durationSeconds: info.durationSeconds,
+          maxSeconds: maxReferenceSeconds
+        });
+      }
+    }
+  }
   const prompt = compileShot({ sceneId, input: { ...args.input, options: { ...args.input.options, subtitle: false } }, shot: args.shot, storyboard: args.storyboard, actors: args.actors });
   // Direct mode sends the selected duration as one clip (a per-second channel
   // renders exactly the chosen second); legacy mode keeps the previous

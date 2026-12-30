@@ -5258,7 +5258,10 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             } catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't open your presenter."); }
           })();
         }} />}
-        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} onRemakeStructure={(structurePrompt) => {
+        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} onOpenSubtitles={(taskId) => {
+        setSubtitleNotice(taskId ? "Your finished remix is listed below — choose it in Subtitle Studio to add subtitles or on-screen copy." : "Choose a finished video below to add subtitles or on-screen copy.");
+        void navigate("subtitles");
+      }} onRemakeStructure={(structurePrompt) => {
         const navigation = navigate("home");
         setComposerTab("AI Video");
         writePromptAt("home:AI Video", structurePrompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH));
@@ -6065,6 +6068,9 @@ function DurationInput({ value, min, max, tiers, disabled, onChange, ariaLabel, 
 
 function humanError(code?: string) {
   if (!code) return "";
+  if (code === "workspace_reference_video_too_long") return "This video is longer than 30 seconds. Trim it to 30 seconds or less and upload again.";
+  if (code === "workspace_reference_video_invalid") return "We couldn't read this video. Export it as MP4 (H.264) and upload again.";
+  if (code === "workspace_video_reference_too_long") return "This reference video is longer than the selected model accepts. Trim it or choose another model.";
   if (code === "workspace_ffprobe_unavailable") return "The final assembly step hit a temporary server issue. Your generated clips are saved and no credits were charged for the assembly — open the task and retry the render.";
   if (code === "workspace_render_failed") return "The final assembly didn't finish. Your generated clips are saved — open the task and retry the render.";
   if (code.includes("local_worker_restarted") || code.includes("local_worker_recovered")) return "Generation was interrupted by a server restart. Please try again.";

@@ -117,9 +117,16 @@ export function assertOwnedCloneAsset(
   const prefix = `sites/${expected.siteId}/customers/${expected.customerId}/assets/`;
   const filename = key.startsWith(prefix) ? key.slice(prefix.length) : "";
   const mime = asset.mimeType.toLowerCase().split(";")[0].trim();
+  // Video Remix uploads reuse the reference-upload formats; the consent record
+  // still binds the exact customer-owned source asset used for the remix.
+  const referenceVideoExtensions: Record<string, string> = {
+    "video/mp4": ".mp4",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm"
+  };
   if (!filename || filename.includes("/") || filename === "." || filename === ".." || key.includes("\\") ||
       /[%\u0000-\u001f\u007f]/.test(key) || !["input", "output"].includes(asset.role) ||
-      mime !== "video/mp4" || !filename.toLowerCase().endsWith(".mp4")) {
+      !referenceVideoExtensions[mime] || !filename.toLowerCase().endsWith(referenceVideoExtensions[mime])) {
     throw new WorkspaceError("clone_ad_reference_source_invalid", 400);
   }
 }

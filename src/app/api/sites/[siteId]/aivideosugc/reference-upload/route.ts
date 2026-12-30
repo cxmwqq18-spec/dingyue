@@ -5,6 +5,7 @@ import { workspaceResponse, workspaceFailure } from "@/lib/aidreamcapes-workspac
 import { WorkspaceError } from "@/lib/aidreamcapes-workspace/types";
 import { customerAssetStorageKey, writeCustomerAssetFileShared, deleteCustomerAssetFileShared } from "@/lib/customer-asset-storage";
 import { createAssetUploadRelational } from "@/lib/stores/asset-store";
+import { probeReferenceVideoBytes, REFERENCE_VIDEO_MAX_SECONDS } from "@/lib/aidreamcapes-workspace/reference-video";
 
 const MAX_BYTES: Record<string, number> = { image: 10 * 1024 * 1024, video: 100 * 1024 * 1024, audio: 20 * 1024 * 1024 };
 const MIME_TYPES = new Set([
@@ -37,12 +38,34 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (declaredLength > MAX_BYTES[kind] + 128 * 1024 || value.size > MAX_BYTES[kind]) throw new WorkspaceError("workspace_reference_file_too_large", 413);
     const bytes = Buffer.from(await value.arrayBuffer());
     if (bytes.length !== value.size) throw new WorkspaceError("workspace_reference_file_invalid");
+    // Reference videos are probed from their bytes before storage: the browser
+    // metadata is only a preview hint, and the upstream accepts short clips.
+    const videoInfo = kind === "video" ? await probeReferenceVideoBytes(bytes) : undefined;
+    if (videoInfo && videoInfo.durationSeconds > REFERENCE_VIDEO_MAX_SECONDS + 0.5) {
+      throw new WorkspaceError("workspace_reference_video_too_long", 422, {
+        durationSeconds: videoInfo.durationSeconds,
+        maxSeconds: REFERENCE_VIDEO_MAX_SECONDS
+      });
+    }
     const customerId = auth.current.customer.id;
     const storageKey = customerAssetStorageKey({ siteId, customerId, fileName: `${randomUUID()}.${EXTENSIONS[mimeType]}` });
     await writeCustomerAssetFileShared({ storageKey, bytes, mimeType, purpose: "input" });
     try {
       const { asset } = await createAssetUploadRelational({ siteId, customerId, label: (value.name.replace(/\.[^.]+$/, "").trim() || "Reference").slice(0, 160), mimeType, role: "input", storageKey, subjectRole: "aivideosugc_reference" });
-      return workspaceResponse({ asset: { id: asset.id, url: `/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}/download`, mimeType, size: bytes.length } }, 201);
+      return workspaceResponse({
+        asset: {
+          id: asset.id,
+          url: `/api/sites/${siteId}/customers/${customerId}/assets/${asset.id}/download`,
+          mimeType,
+          size: bytes.length,
+          ...(videoInfo ? {
+            durationSeconds: videoInfo.durationSeconds,
+            width: videoInfo.width,
+            height: videoInfo.height,
+            hasAudio: videoInfo.hasAudio
+          } : {})
+        }
+      }, 201);
     } catch (error) {
       await deleteCustomerAssetFileShared(storageKey).catch(() => undefined);
       throw error;
