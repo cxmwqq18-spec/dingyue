@@ -4915,7 +4915,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         {view === "library" && <>
           <div className={styles.sectionHead}>
             <div className={styles.pageTitle}><h1>Your Library</h1><p>{libraryTab === "images" ? "Download the images you generated." : "Pick up where you left off or download a finished video."}</p></div>
-            <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate(libraryTab === "images" ? "images" : "agent")}><Plus size={16} /><span>{libraryTab === "images" ? "New image" : "New video"}</span></button>
+            <button className={`${styles.button} ${styles.primary}`} onClick={() => void navigate(libraryTab === "images" ? "images" : "home")}><Plus size={16} /><span>{libraryTab === "images" ? "New image" : "New video"}</span></button>
           </div>
           <div className={`${styles.choices} ${styles.libraryChoices}`} role="tablist" aria-label="Library type" style={{ marginBottom: 16 }}>
             <button type="button" role="tab" aria-selected={libraryTab === "videos"} className={`${styles.choice} ${libraryTab === "videos" ? styles.selected : ""}`} onClick={() => setLibraryTab("videos")}>Videos</button>
