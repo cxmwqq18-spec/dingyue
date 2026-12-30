@@ -721,7 +721,7 @@ export async function generateStoryboard(args: { siteId: string; sceneId: SceneI
   return compileStoryboard({ sceneId: args.sceneId, input, storyboard, actors: args.actors });
 }
 
-export async function assetIdForReference(args: { siteId: string; customerId: string; url: string; kind?: "image" | "audio" }): Promise<string> {
+export async function assetIdForReference(args: { siteId: string; customerId: string; url: string; kind?: "image" | "audio" | "video" }): Promise<string> {
   assertWorkspaceSite(args.siteId);
   const owner = { siteId: args.siteId, customerId: args.customerId };
   const downloadId = customerAssetIdFromDownloadUrl(args.url, owner);
@@ -737,7 +737,8 @@ export async function assetIdForReference(args: { siteId: string; customerId: st
     return asset.id;
   }
   const actors = await getWorkspaceActors(args.siteId);
-  const imageMatch = args.kind === "audio" ? undefined : actors.flatMap((actor) => actorLooks(actor).map((look) => ({ actor, look }))).find(({ look }) => look.imageUrl === args.url);
+  const wantsImage = args.kind === undefined || args.kind === "image";
+  const imageMatch = wantsImage ? actors.flatMap((actor) => actorLooks(actor).map((look) => ({ actor, look }))).find(({ look }) => look.imageUrl === args.url) : undefined;
   const imageActor = imageMatch?.actor;
   const voiceActor = args.kind === "audio" ? actors.find((candidate) => candidate.voice?.refAudio === args.url) : undefined;
   const reference = imageActor ? { actor: imageActor, kind: "image" as const, look: imageMatch?.look } : voiceActor ? { actor: voiceActor, kind: "audio" as const } : undefined;
@@ -859,6 +860,12 @@ export async function submitShotGeneration(args: {
   const audioUrls = (args.input.referenceAudios ?? []).slice(0, 1);
   if (audioUrls.length > capability.audioReferenceMax) throw new WorkspaceError("workspace_audio_reference_unsupported", 422);
   const audioAssetIds = await Promise.all(audioUrls.map((url) => assetIdForReference({ ...args, url, kind: "audio" })));
+  // Reference videos (up to 8) are transported to the provider as video_refs.
+  // The model publishes its own cap (maxVideoInputs); reject rather than drop.
+  const videoUrls = (args.input.referenceVideos ?? []).slice(0, 8);
+  const videoLimit = Math.max(0, Math.min(8, provider.maxVideoInputs ?? 0));
+  if (videoUrls.length > videoLimit) throw new WorkspaceError("workspace_video_reference_unsupported", 422);
+  const videoAssetIds = await Promise.all(videoUrls.map((url) => assetIdForReference({ ...args, url, kind: "video" })));
   const prompt = compileShot({ sceneId, input: { ...args.input, options: { ...args.input.options, subtitle: false } }, shot: args.shot, storyboard: args.storyboard, actors: args.actors });
   // Direct mode sends the selected duration as one clip (a per-second channel
   // renders exactly the chosen second); legacy mode keeps the previous
@@ -882,6 +889,7 @@ export async function submitShotGeneration(args: {
     modelFamily,
     resolution,
     imageInputCount: imageAssetIds.length,
+    videoInputCount: videoAssetIds.length,
     audioInputCount: audioAssetIds.length
   });
   if (args.expectedCredits === undefined || args.expectedCredits !== billedCredits) throw new WorkspaceError("workspace_price_quote_changed", 409);
@@ -907,9 +915,10 @@ export async function submitShotGeneration(args: {
     entryPoint: "customer_workspace", authContext: { kind: "customer", actorId: args.customerId }, baseUrls: args.baseUrls, idempotencyKey: args.idempotencyKey,
     skipWorkerDispatch: true, includeWorkerPayload: true, reserveFromTaskHold: args.holdTaskId ? { taskId: args.holdTaskId } : undefined, firstVideoTrial,
     params: { mode: "video", outputType: "video", videoThemeId: theme.id, assetIds: imageAssetIds,
-      // Reference audio rides in a dedicated list so the shared frame pipeline
-      // (frame limits, duration normalization, image pricing counts) is untouched.
+      // Reference audio/video ride in dedicated lists so the shared frame
+      // pipeline (frame limits, duration normalization, image pricing counts) is untouched.
       audioAssetIds,
+      videoAssetIds,
       // Billing must resolve the exact provider the shot was quoted on — the
       // modelType override alone re-resolves by priority and can land on a
       // different row with a different rate card (quote/charge mismatch 409).
@@ -1023,10 +1032,9 @@ export async function quoteComposerGeneration(args: {
     modelFamily: videoProviderModelFamilyForProvider(provider),
     resolution: args.resolution ?? "720p",
     imageInputCount: args.imageInputCount,
-    // Direct mode only sends the ordered image references plus the first
-    // reference audio to the relay; video references are not transported and
-    // stay unpriced. The composer and the task hold quote on that same basis.
-    videoInputCount: args.direct ? 0 : args.videoInputCount ?? 0,
+    // Reference videos now ride to the relay (video_refs), so they are priced
+    // in both direct and storyboard modes; the composer sends the same count.
+    videoInputCount: Math.max(0, Math.min(8, Math.trunc(args.videoInputCount ?? 0))),
     audioInputCount: Math.min(args.audioInputCount ?? 0, 1)
   });
   return { available: true, credits, providerId: provider.id };
@@ -1151,6 +1159,7 @@ export async function quoteWorkspaceAction(args: { siteId: string; action: "gene
     modelFamily: family,
     resolution: args.task.input.options.resolution ?? "720p",
     imageInputCount: quotedImageCount,
+    videoInputCount: Math.min(args.task.input.referenceVideos?.length ?? 0, 8),
     audioInputCount: Math.min(args.task.input.referenceAudios?.length ?? 0, 1)
   });
   // The approved per-shot price is 4 credits per second at 720p; higher

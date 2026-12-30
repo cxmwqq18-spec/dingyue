@@ -274,9 +274,10 @@ function requestedAssetIds(job: GenerationJob): string[] {
   const fields = recordValue(job.requestJson.fields);
   return Array.from(new Set([
     ...stringArray(job.requestJson.assetIds),
-    // Reference audio travels in a dedicated list (voice tone for video
-    // providers); it joins the input assets but never the image frame list.
+    // Reference audio/video travel in dedicated lists; they join the input
+    // assets but never the image frame list.
     ...stringArray(job.requestJson.audioAssetIds),
+    ...stringArray(job.requestJson.videoAssetIds),
     ...(isVideoWorkerJob(job) ? stringArray(fields.frameAssetIds) : [])
   ]));
 }

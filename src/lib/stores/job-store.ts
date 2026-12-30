@@ -755,6 +755,7 @@ async function resolveModelPricedCreditsForJob(
     siteAiApp: Prisma.SiteAiAppGetPayload<{ include: { aiApp: true } }>;
     requestedAssetIds: string[];
     audioAssetIds: string[];
+    videoAssetIds?: string[];
     videoTheme?: GenerationVideoTheme | null;
     durationSeconds?: number | null;
     resolution?: string | null;
@@ -821,9 +822,10 @@ async function resolveModelPricedCreditsForJob(
   let audioInputCount = 0;
   let audioInputSeconds = 0;
   const inputDurations = jsonObject<Record<string, unknown>>(params.requestJson?.inputDurations as Prisma.JsonValue | undefined);
-  if (params.requestedAssetIds.length || params.audioAssetIds.length) {
+  const videoAssetIds = params.videoAssetIds ?? [];
+  if (params.requestedAssetIds.length || params.audioAssetIds.length || videoAssetIds.length) {
     const assets = await tx.assetUpload.findMany({
-      where: { id: { in: [...params.requestedAssetIds, ...params.audioAssetIds] }, siteId: params.siteAiApp.siteId, deletedAt: null },
+      where: { id: { in: [...params.requestedAssetIds, ...params.audioAssetIds, ...videoAssetIds] }, siteId: params.siteAiApp.siteId, deletedAt: null },
       select: { id: true, mimeType: true }
     });
     for (const asset of assets) {
@@ -1607,6 +1609,7 @@ async function createGenerationJobInTx(tx: Tx, params: {
     siteAiApp,
     requestedAssetIds,
     audioAssetIds: stringArray(params.requestJson?.audioAssetIds),
+    videoAssetIds: stringArray(params.requestJson?.videoAssetIds),
     videoTheme,
     durationSeconds: requestedVideoDurationSeconds,
     resolution: requestedVideoResolution ?? requestedImageResolution ?? null,

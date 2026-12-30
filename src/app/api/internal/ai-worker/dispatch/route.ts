@@ -417,8 +417,8 @@ function openAiVideoContentEndpoint(baseUrl: string, taskId: string, options?: {
 // apply `face_processing` to reference images before uploading them upstream.
 // The legacy /v1/video/generations task format does not document that field,
 // and content-review rejections are otherwise surfaced only after submission.
-function yinglingJobUsesOpenAiVideos(baseUrl: string, audioUrlCount: number, model = "") {
-  return isYinglingApiBaseUrl(baseUrl) && (audioUrlCount > 0 || isSeedance2Model(model));
+function yinglingJobUsesOpenAiVideos(baseUrl: string, audioUrlCount: number, model = "", videoUrlCount = 0) {
+  return isYinglingApiBaseUrl(baseUrl) && (audioUrlCount > 0 || videoUrlCount > 0 || isSeedance2Model(model));
 }
 
 function isSeedance2Model(model: string) {
@@ -1117,6 +1117,10 @@ function isAudioReferenceAsset(asset: { mimeType?: string | null }): boolean {
   return String(asset.mimeType ?? "").toLowerCase().startsWith("audio/");
 }
 
+function isVideoReferenceAsset(asset: { mimeType?: string | null }): boolean {
+  return String(asset.mimeType ?? "").toLowerCase().startsWith("video/");
+}
+
 // Audio references ride along with video jobs but must never enter the image
 // frame pipeline (frame limits, URI preparation, and resizing assume images).
 function videoAudioAssets(payload: WorkerPayload): ImageInputAsset[] {
@@ -1126,7 +1130,13 @@ function videoAudioAssets(payload: WorkerPayload): ImageInputAsset[] {
 function videoFrameAssets(payload: WorkerPayload): ImageInputAsset[] {
   const fields = recordValue(payload.params.fields);
   const maxFrames = normalizeVideoFrameLimit(fields?.maxFrames ?? payload.params.maxFrames);
-  return inputAssets(payload).filter((asset) => !isAudioReferenceAsset(asset)).slice(0, maxFrames);
+  return inputAssets(payload).filter((asset) => !isAudioReferenceAsset(asset) && !isVideoReferenceAsset(asset)).slice(0, maxFrames);
+}
+
+// Reference videos ride to the provider as video_refs alongside the image
+// frames; they must never be resized/prepared as images.
+function videoReferenceAssets(payload: WorkerPayload): ImageInputAsset[] {
+  return inputAssets(payload).filter((asset) => isVideoReferenceAsset(asset));
 }
 
 // Reads the provider task persisted by a previous run of this job so a
@@ -2910,6 +2920,7 @@ async function createVideoTask(params: {
   prompt: string;
   imageUrls: string[];
   audioUrls: string[];
+  videoUrls: string[];
   referenceAssets: ImageInputAsset[];
   videoParams: { aspect_ratio: string; resolution: string; duration: string; size: string };
   protocol: VideoProviderProtocol;
@@ -2920,6 +2931,9 @@ async function createVideoTask(params: {
   onProviderCreateStarted?: () => Promise<void>;
 }) {
   throwIfLocalWorkerAborted(params.signal);
+  if (params.videoUrls.length && params.protocol !== "openai-videos") {
+    throw new Error("ai_provider_video_reference_unsupported");
+  }
   const firstImageUrl = params.imageUrls[0];
   if (params.protocol === "huitu-openapi") {
     const createTimeoutMs = videoProviderCreateTimeoutMs(params.timeoutMs);
@@ -2956,7 +2970,10 @@ async function createVideoTask(params: {
     return task.id;
   }
   const mediaBaseUrl = params.protocol === "lk888-media" ? params.baseUrl.replace(/\/api$/, "") : params.baseUrl;
-  const yinglingOpenAiVideos = yinglingJobUsesOpenAiVideos(params.baseUrl, params.audioUrls.length, params.model);
+  const yinglingOpenAiVideos = yinglingJobUsesOpenAiVideos(params.baseUrl, params.audioUrls.length, params.model, params.videoUrls.length);
+  if (params.videoUrls.length && !yinglingOpenAiVideos) {
+    throw new Error("ai_provider_video_reference_unsupported");
+  }
   const endpoint = params.protocol === "openai-videos"
     ? openAiVideoCreateEndpoint(params.baseUrl, { yinglingOpenAiVideos })
     : `${mediaBaseUrl}/v1/media/generate`;
@@ -3026,6 +3043,9 @@ async function createVideoTask(params: {
           : {}),
         ...(params.imageUrls.length ? { images: params.imageUrls } : {}),
         ...(params.audioUrls.length ? { audio_refs: params.audioUrls } : {}),
+        // Reference videos (probed against yingling /v1/videos: video_refs is
+        // accepted; audio_refs uses the same *_refs URL-list convention).
+        ...(params.videoUrls.length ? { video_refs: params.videoUrls } : {}),
         ...(params.videoParams.aspect_ratio ? { ratio: params.videoParams.aspect_ratio } : {})
       }
     : yinglingApi
@@ -3126,7 +3146,7 @@ async function pollVideoTask(params: {
   const startedAt = Date.now();
   let lastStatus = "";
   let firstPoll = true;
-  const yinglingOpenAiVideos = yinglingJobUsesOpenAiVideos(params.baseUrl, videoAudioAssets(params.payload).length, params.model);
+  const yinglingOpenAiVideos = yinglingJobUsesOpenAiVideos(params.baseUrl, videoAudioAssets(params.payload).length, params.model, videoReferenceAssets(params.payload).length);
   let providerFirstProgressAt = params.timing?.providerFirstProgressAt;
   const providerProgressTiming = (progress: unknown): Record<string, string> | undefined => {
     if (!Number.isFinite(Number(progress))) return undefined;
@@ -3481,6 +3501,13 @@ async function generateVideoWithProvider(params: {
   const audioAssetUrls = videoAudioAssets(params.payload)
     .map((asset) => providerReachableAssetUrl(asset).trim())
     .filter((url) => /^https?:\/\//i.test(url));
+  const videoReferenceInputs = videoReferenceAssets(params.payload);
+  const videoAssetUrls = videoReferenceInputs
+    .map((asset) => providerReachableAssetUrl(asset).trim())
+    .filter((url) => /^https?:\/\//i.test(url));
+  if (videoAssetUrls.length !== videoReferenceInputs.length) {
+    throw new Error("ai_provider_video_reference_url_required");
+  }
   if (params.payload.siteId === "site_aidreamcapes") {
     console.warn("local_ai_worker_video_audio_attached", { jobId: params.payload.jobId, audioCount: audioAssetUrls.length });
   }
@@ -3556,6 +3583,7 @@ async function generateVideoWithProvider(params: {
           prompt: taskPrompt,
           imageUrls: frameImageUrls,
           audioUrls: audioAssetUrls,
+          videoUrls: videoAssetUrls,
           referenceAssets: taskReferenceAssets,
           videoParams,
           protocol,
@@ -3683,7 +3711,7 @@ async function generateVideoWithProvider(params: {
     apiKey: providerApiKey,
     taskId,
     protocol,
-    yinglingOpenAiVideos: yinglingJobUsesOpenAiVideos(baseUrl, audioAssetUrls.length, model),
+    yinglingOpenAiVideos: yinglingJobUsesOpenAiVideos(baseUrl, audioAssetUrls.length, model, videoAssetUrls.length),
     signal: params.signal,
     timeoutMs
   });

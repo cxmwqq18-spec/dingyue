@@ -73,7 +73,14 @@ export function workspaceAssetHasMedia(
     return ["input", "output"].includes(asset.role) && Boolean(IMAGE_EXTENSIONS[mimeType]?.includes(extension));
   }
   if (expected.kind === "video") {
-    return asset.role === "output" && mimeType === "video/mp4" && extension === ".mp4";
+    const isMp4 = mimeType === "video/mp4" && extension === ".mp4";
+    if (asset.role === "output") return isMp4;
+    // Uploaded reference videos (reference-upload route) are input assets with
+    // subjectRole aivideosugc_reference; they ride to the provider as video_refs.
+    const isReferenceVideo = isMp4
+      || (mimeType === "video/quicktime" && extension === ".mov")
+      || (mimeType === "video/webm" && extension === ".webm");
+    return asset.role === "input" && asset.subjectRole === "aivideosugc_reference" && isReferenceVideo;
   }
   if (expected.kind === "music") {
     return asset.role === "input" && asset.subjectRole === "aivideosugc_music" && Boolean(AUDIO_EXTENSIONS[mimeType]?.includes(extension));

@@ -51,7 +51,7 @@ const ProductUrlImport = dynamic(() => import("./product-url-import").then(modul
 const MusicTrackPicker = dynamic(() => import("./music-track-picker").then(module => module.MusicTrackPicker), { loading: () => <p role="status">Loading music…</p> });
 
 const TwinWorkbench = dynamic(() => import("./twin-workbench").then((module) => module.TwinWorkbench), { loading: () => <p role="status">Loading personal profiles…</p> });
-const AdCloneWorkbench = dynamic(() => import("./ad-clone-workbench").then((module) => module.AdCloneWorkbench), { loading: () => <p role="status">Loading ad references…</p> });
+const AdCloneWorkbench = dynamic(() => import("./ad-clone-workbench").then((module) => module.AdCloneWorkbench), { loading: () => <p role="status">Loading video remix…</p> });
 const AnalyticsWorkbench = dynamic(() => import("./analytics-workbench").then((module) => module.AnalyticsWorkbench), { loading: () => <p role="status">Loading performance reports…</p> });
 const AgentChatWorkbench = dynamic(() => import("./agent-chat-workbench").then((module) => module.AgentChatWorkbench), { loading: () => <p role="status">Loading AI assistant…</p> });
 const SubtitleWorkbench = dynamic(() => import("./subtitle-workbench").then((module) => module.SubtitleWorkbench), { loading: () => <p role="status">Loading subtitle studio…</p> });
