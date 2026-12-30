@@ -61,7 +61,8 @@ export function normalizeTranscriptSegments(raw: RawSegment[], duration: number)
   const merged: RawSegment[] = [];
   for (const segment of split) {
     const last = merged[merged.length - 1];
-    if (last && [...last.text].length + 1 + [...segment.text].length <= MAX_CAPTION_CHARS && segment.end - last.start <= MAX_MERGED_SECONDS) {
+    const lastEndsSentence = last ? /[.!?。！？]$/u.test(last.text) : false;
+    if (last && !lastEndsSentence && [...last.text].length + 1 + [...segment.text].length <= MAX_CAPTION_CHARS && segment.end - last.start <= MAX_MERGED_SECONDS) {
       last.text = normalizeText(`${last.text} ${segment.text}`);
       last.end = segment.end;
       continue;
