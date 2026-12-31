@@ -50,3 +50,10 @@ export function adCloneSnapshotFromTask(task: { title?: string; input: TaskInput
     images
   };
 }
+/** Extract the customer asset id from a stored reference-video download URL. */
+export function adCloneAssetIdFromUrl(url: string | undefined): string {
+  if (!url) return "";
+  const match = /\/assets\/([^/?#]+)\/download(?:[?#]|$)/.exec(url);
+  if (!match?.[1]) return "";
+  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+}

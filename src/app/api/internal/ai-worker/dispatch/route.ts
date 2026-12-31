@@ -2655,24 +2655,26 @@ function videoProgressPercent(value: unknown) {
 
 function normalizeVideoStatusResponse(body: VideoStatusResponse): VideoStatusResponse {
   const data = recordValue(body.data);
-  if (!data) return body;
-  const merged = {
-    ...body,
-    ...data,
-    error: body.error ?? data.error,
-    message: body.message ?? (typeof data.message === "string" ? data.message : undefined)
-  } as VideoStatusResponse;
+  const merged = data
+    ? {
+        ...body,
+        ...data,
+        error: body.error ?? data.error,
+        message: body.message ?? (typeof data.message === "string" ? data.message : undefined)
+      } as VideoStatusResponse
+    : body;
   // Yingling/new-api returns upper-case states and percentage strings; normalise
   // them once so every consumer sees a lower-case state and numeric progress.
   const status = textValue(merged.status).trim().toLowerCase();
   const state = textValue(merged.state).trim().toLowerCase();
+  const failReason = textValue(recordValue(data)?.fail_reason);
   return {
     ...merged,
     ...(status ? { status } : {}),
     ...(state ? { state } : {}),
     progress: videoProgressPercent(merged.progress),
     // new-api reports the provider failure message in `fail_reason`.
-    error: textValue(merged.error) || textValue(recordValue(data)?.fail_reason) || body.error
+    error: (typeof merged.error === "string" ? merged.error.trim() : "") || failReason || merged.error
   } as VideoStatusResponse;
 }
 

@@ -6145,6 +6145,8 @@ function humanError(code?: string) {
   if (code === "workspace_video_reference_too_long") return "This reference video is longer than the selected model accepts. Trim it or choose another model.";
   if (code === "workspace_ffprobe_unavailable") return "The final assembly step hit a temporary server issue. Your generated clips are saved and no credits were charged for the assembly — open the task and retry the render.";
   if (code === "workspace_render_failed") return "The final assembly didn't finish. Your generated clips are saved — open the task and retry the render.";
+  if (code === "workspace_clip_media_invalid") return "The generated video file was invalid or incomplete. Please try again or choose another model.";
+  if (code === "workspace_clip_not_owned") return "One of the video clips is no longer available. Generate the shot again or choose another model.";
   if (code.includes("local_worker_restarted") || code.includes("local_worker_recovered")) return "Generation was interrupted by a server restart. Please try again.";
   if (code === "workspace_clip_retention_expired") return "This clip was deleted after its 15-day retention period ended. Generate the shot again to create a new version.";
   const providerFailureMessage = videoProviderFailureMessageFromError(code);

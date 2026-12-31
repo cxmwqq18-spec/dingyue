@@ -9,7 +9,7 @@ import { prepareCustomerImageUploadFile } from "@/lib/client-image-upload";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
 import { deriveTaskStatus, taskStatusInFlight } from "@/lib/aidreamcapes-workspace/task-status";
 import { videoProviderFailureMessageFromError } from "@/lib/video-provider-policy";
-import { adCloneSnapshotFromTask, isAdCloneTask, type AdClonePrefill } from "@/lib/aidreamcapes-workspace/ad-clone-task";
+import { adCloneAssetIdFromUrl, adCloneSnapshotFromTask, isAdCloneTask, type AdClonePrefill } from "@/lib/aidreamcapes-workspace/ad-clone-task";
 import type {
   ActorAsset,
   ActorLook,
@@ -375,7 +375,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const refreshRecentTasks = useCallback(async () => {
     if (!customerId) return;
     try {
-      const response = await api<{ tasks: WorkspaceTask[] }>("/tasks?limit=20");
+      const response = await api<{ tasks: WorkspaceTask[] }>("/tasks?limit=50");
       if (!mounted.current) return;
       setRecentTasks((response.tasks ?? []).filter(isAdCloneTask).slice(0, 3));
     } catch {
@@ -415,7 +415,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     pendingSnapshot.current = null;
     setVideo({
       url: prefill.videoUrl,
-      assetId: "",
+      assetId: adCloneAssetIdFromUrl(prefill.videoUrl),
       name: prefill.videoName || "Reference video",
       mimeType: "video/mp4",
       duration: 0,
@@ -1012,7 +1012,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       segments: [],
       video: {
         url: snapshot.videoUrl,
-        assetId: "",
+        assetId: adCloneAssetIdFromUrl(snapshot.videoUrl),
         name: snapshot.videoName || "Reference video",
         mimeType: "video/mp4",
         duration: 0,
