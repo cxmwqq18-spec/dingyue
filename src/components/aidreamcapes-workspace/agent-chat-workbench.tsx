@@ -1,13 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, MessageSquare, Plus, Send, Sparkles, Square, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Film, ImagePlus, Loader2, MessageSquare, Plus, RefreshCw, Send, Sparkles, Square, Trash2, WandSparkles, X } from "lucide-react";
 import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
-import type { AgentChatAttachment, AgentChatReference } from "@/lib/aidreamcapes-workspace/agent-chat-types";
+import type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptSuggestion, AgentChatReference } from "@/lib/aidreamcapes-workspace/agent-chat-types";
+import { writeAgentChatImport } from "@/lib/aidreamcapes-workspace/agent-chat-import";
+import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
+import { importablePromptFromContent, RichMessageContent } from "./agent-chat-message-content";
 import styles from "./agent-chat-workbench.module.css";
 
 type ConversationView = { id: string; title: string; createdAt: string; updatedAt: string };
-type MessageView = { id: string; role: "user" | "assistant"; content: string; createdAt: string; pending?: boolean; attachments?: AgentChatAttachment[]; references?: AgentChatReference[] };
+type ChatSkill = { slug: string; title: string; summary: string; isDefault?: boolean; kind?: "style" | "operation" };
+type MessageView = { id: string; role: "user" | "assistant"; content: string; createdAt: string; pending?: boolean; attachments?: AgentChatAttachment[]; references?: AgentChatReference[]; metadata?: AgentChatMessageMetadata };
+type RefineState = { messageId: string; prompt: string; skillSlug: string; feedback: string; suggestions?: AgentChatPromptSuggestion[] };
+type SendOptions = { skillSlug?: string; previousPrompt?: string; feedback?: string };
 
 const SUGGESTIONS = [
   "Find actors that fit a skincare UGC video.",
@@ -32,16 +38,45 @@ function humanError(code: string): string {
   if (code === "agent_chat_save_failed") return "Your message was sent but the reply couldn't be saved. Please try again.";
   if (code === "agent_chat_conversation_not_found") return "This conversation no longer exists.";
   if (code === "agent_chat_message_too_long") return "This message is too long. Please shorten it and try again.";
+  if (code === "agent_chat_feedback_too_long") return "That refinement note is too long. Please shorten it and try again.";
   if (code === "agent_chat_empty_message") return "Type a message before sending.";
   if (code === "agent_chat_attachment_type_unsupported") return "Only PNG, JPG or WebP images can be attached.";
   if (code === "agent_chat_attachment_too_large") return "That image is too large. Please use an image under 8MB.";
   if (code === "agent_chat_attachment_not_found") return "That image is no longer available. Please attach it again.";
   if (code === "agent_chat_attachments_invalid") return "You can attach up to 4 images to one message.";
   if (code === "agent_chat_attachment_required" || code === "agent_chat_attachment_invalid") return "That image could not be uploaded. Please try another file.";
+  if (code === "agent_chat_skill_unavailable") return "That prompt skill is no longer available. Pick another skill and try again.";
+  if (code === "agent_chat_skill_failed") return "The prompt skill couldn't finish this request. Try again or choose another skill.";
   return "This request couldn't be completed. Please try again.";
 }
 
-export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrfToken?: string }) {
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fall through to the legacy path */ }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    document.body.removeChild(area);
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+function promptTextFor(message: MessageView): string {
+  return message.metadata?.promptResult?.prompt?.trim() || importablePromptFromContent(message.content);
+}
+
+export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteId: string; basePath?: string; csrfToken?: string }) {
   const requestRoot = `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/chat`;
   const [conversations, setConversations] = useState<ConversationView[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -56,12 +91,20 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [liveMessageId, setLiveMessageId] = useState("");
   const [liveChars, setLiveChars] = useState(0);
+  const [skills, setSkills] = useState<ChatSkill[]>([]);
+  const [selectedSkillSlug, setSelectedSkillSlug] = useState("");
+  const [skillMenuOpen, setSkillMenuOpen] = useState(false);
+  const [copiedMessageId, setCopiedMessageId] = useState("");
+  const [refine, setRefine] = useState<RefineState | null>(null);
   const liveTargetRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const streamScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const skillMenuRef = useRef<HTMLDivElement | null>(null);
+  const refineInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const headers = useCallback(() => ({ ...customerJsonHeaders(siteId), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }), [siteId, csrfToken]);
+  const selectedSkill = skills.find((skill) => skill.slug === selectedSkillSlug);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -100,6 +143,57 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await customerFetch(siteId, `/api/sites/${encodeURIComponent(siteId)}/aivideosugc/prompt-skills`, { credentials: "same-origin", cache: "no-store", headers: headers() });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !Array.isArray(payload.skills)) return;
+        const list: ChatSkill[] = [];
+        for (const item of payload.skills as Array<Record<string, unknown>>) {
+          const slug = typeof item.slug === "string" ? item.slug : "";
+          const title = typeof item.title === "string" ? item.title : "";
+          if (!slug || !title) continue;
+          list.push({
+            slug,
+            title,
+            summary: typeof item.summary === "string" ? item.summary : "",
+            isDefault: item.isDefault === true,
+            ...(item.kind === "style" || item.kind === "operation" ? { kind: item.kind } : {})
+          });
+        }
+        if (!cancelled) setSkills(list);
+      } catch { /* skill selection stays optional when the endpoint is unavailable */ }
+    })();
+    return () => { cancelled = true; };
+  }, [siteId, headers]);
+
+  useEffect(() => {
+    if (selectedSkillSlug && skills.length && !skills.some((skill) => skill.slug === selectedSkillSlug)) {
+      setSelectedSkillSlug("");
+    }
+  }, [skills, selectedSkillSlug]);
+
+  useEffect(() => {
+    if (!skillMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (skillMenuRef.current && !skillMenuRef.current.contains(event.target as Node)) setSkillMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSkillMenuOpen(false); };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [skillMenuOpen]);
+
+  const refineMessageId = refine?.messageId ?? "";
+  useEffect(() => {
+    if (refineMessageId) refineInputRef.current?.focus();
+  }, [refineMessageId]);
 
   // Keep the newest message in view by scrolling the message list itself —
   // never the page: the conversation pane owns its own scroll position.
@@ -206,11 +300,81 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     setAttachments((current) => current.filter((item) => item.id !== id));
   }
 
-  async function send(text: string) {
-    const pendingAttachments = attachments;
+  async function copyMessage(message: MessageView) {
+    const text = promptTextFor(message);
+    if (!text) return;
+    const copied = await copyText(text);
+    if (!copied) {
+      setError("Could not copy this prompt. Select the text and copy it manually.");
+      return;
+    }
+    setCopiedMessageId(message.id);
+    window.setTimeout(() => setCopiedMessageId((current) => current === message.id ? "" : current), 1800);
+  }
+
+  function importToVideo(message: MessageView, fallbackAttachmentIds?: string[]) {
+    const prompt = promptTextFor(message);
+    if (!prompt) return;
+    if (prompt.length > WORKSPACE_PROMPT_MAX_LENGTH) {
+      setError(`This prompt is ${prompt.length.toLocaleString()} characters, over the video composer limit of ${WORKSPACE_PROMPT_MAX_LENGTH.toLocaleString()}. Shorten it and try again.`);
+      return;
+    }
+    const attachmentIds = message.metadata?.promptResult?.attachmentIds
+      ?? fallbackAttachmentIds
+      ?? message.attachments?.map((attachment) => attachment.id)
+      ?? [];
+    const imported = writeAgentChatImport(siteId, {
+      prompt,
+      attachmentIds,
+      skillSlug: message.metadata?.promptResult?.skillSlug ?? message.metadata?.skillSlug ?? selectedSkillSlug
+    });
+    if (!imported) {
+      setError("Couldn't move this prompt to the video composer. Allow browser storage and try again.");
+      return;
+    }
+    const prefix = basePath.replace(/\/+$/, "");
+    window.location.assign(`${prefix}/app/create/home`);
+  }
+
+  function openRefine(message: MessageView, feedback = "") {
+    const prompt = promptTextFor(message);
+    if (!prompt) return;
+    const preferredSkill = message.metadata?.promptResult?.skillSlug
+      ?? message.metadata?.skillSlug
+      ?? selectedSkillSlug
+      ?? skills.find((skill) => skill.kind !== "operation" && skill.isDefault)?.slug
+      ?? skills.find((skill) => skill.kind !== "operation")?.slug
+      ?? "";
+    setRefine({
+      messageId: message.id,
+      prompt,
+      skillSlug: preferredSkill,
+      feedback,
+      ...(message.metadata?.promptResult?.suggestions?.length ? { suggestions: message.metadata.promptResult.suggestions } : {})
+    });
+  }
+
+  function submitRefine() {
+    if (!refine || streaming) return;
+    const feedback = refine.feedback.trim() || "Polish this prompt and make it clearer and more natural.";
+    const chosenSkill = refine.skillSlug
+      || selectedSkillSlug
+      || skills.find((skill) => skill.kind !== "operation" && skill.isDefault)?.slug
+      || skills.find((skill) => skill.kind !== "operation")?.slug
+      || "";
+    setRefine(null);
+    void send(feedback, { skillSlug: chosenSkill, previousPrompt: refine.prompt, feedback });
+  }
+
+  async function send(text: string, options?: SendOptions) {
+    const isRefine = Boolean(options?.previousPrompt);
+    const pendingAttachments = isRefine ? [] : attachments;
     const content = text.trim() || (pendingAttachments.length ? "Please look at the attached image." : "");
     if (!content || streaming || uploading) return;
-    setError(""); setInput(""); setAttachments([]);
+    const effectiveSkillSlug = options?.skillSlug ?? selectedSkillSlug;
+    const effectiveSkill = skills.find((skill) => skill.slug === effectiveSkillSlug);
+    setError("");
+    if (!isRefine) { setInput(""); setAttachments([]); }
     let conversationId = activeId;
     // A dead connection between the browser and the origin can leave the
     // reader hanging forever without a `done` frame, so a read watchdog
@@ -237,11 +401,24 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
             && timeline[timeline.length - 2].role === "user"
             && timeline[timeline.length - 2].content === content
             && last?.role === "assistant";
-          if (paired && last.content.length > reply.length) {
-            reply = last.content;
-            liveTargetRef.current = reply.length;
-            setMessages((current) => current.map((item) => item.id === replyId ? { ...item, content: reply, pending: false } : item));
-            return reply;
+          if (paired && last.content.length >= reply.length) {
+            const hasNewContent = last.content.length > reply.length;
+            const hasStructuredData = Boolean(last.metadata || last.references?.length);
+            if (hasNewContent || hasStructuredData) {
+              reply = last.content.length > reply.length ? last.content : reply;
+              liveTargetRef.current = Math.max(liveTargetRef.current, reply.length);
+              setMessages((current) => current.map((item) => item.id === replyId
+                ? {
+                    ...item,
+                    content: last.content,
+                    pending: false,
+                    ...(last.metadata ? { metadata: last.metadata } : {}),
+                    ...(last.references?.length ? { references: last.references } : {}),
+                    ...(last.attachments?.length ? { attachments: last.attachments } : {})
+                  }
+                : item));
+              if (last.content.trim()) return last.content;
+            }
           }
         } catch { /* retry or keep the streamed reply */ }
       }
@@ -260,7 +437,21 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
       const placeholderId = `pending-${Date.now()}`;
       replyId = `${placeholderId}-a`;
       watchedId = conversationId;
-      setMessages((current) => [...current, { id: placeholderId, role: "user", content, createdAt: new Date().toISOString(), ...(pendingAttachments.length ? { attachments: pendingAttachments } : {}) }, { id: replyId, role: "assistant", content: "", createdAt: new Date().toISOString(), pending: true }]);
+      const userMetadata: AgentChatMessageMetadata | undefined = effectiveSkillSlug
+        ? { skillSlug: effectiveSkillSlug, ...(effectiveSkill ? { skillTitle: effectiveSkill.title } : {}) }
+        : undefined;
+      setMessages((current) => [
+        ...current,
+        {
+          id: placeholderId,
+          role: "user",
+          content,
+          createdAt: new Date().toISOString(),
+          ...(pendingAttachments.length ? { attachments: pendingAttachments } : {}),
+          ...(userMetadata ? { metadata: userMetadata } : {})
+        },
+        { id: replyId, role: "assistant", content: "", createdAt: new Date().toISOString(), pending: true }
+      ]);
       liveTargetRef.current = 0;
       setLiveChars(0);
       setLiveMessageId(replyId);
@@ -269,9 +460,16 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
       abortRef.current = controller;
       watchdog = window.setInterval(() => {
         if (Date.now() - lastActivity.current > 20_000) { stalled = true; controller.abort(); }
-      }, 5_000);      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      }, 5_000);
+      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}/messages`, {
         method: "POST", credentials: "same-origin", headers: headers(),
-        body: JSON.stringify({ content, ...(pendingAttachments.length ? { attachmentIds: pendingAttachments.map((item) => item.id) } : {}) }),
+        body: JSON.stringify({
+          content,
+          ...(pendingAttachments.length ? { attachmentIds: pendingAttachments.map((item) => item.id) } : {}),
+          ...(effectiveSkillSlug ? { skillSlug: effectiveSkillSlug } : {}),
+          ...(options?.previousPrompt ? { previousPrompt: options.previousPrompt } : {}),
+          ...(options?.feedback ? { feedback: options.feedback } : {})
+        }),
         signal: controller.signal
       });
       if (!response.ok || !response.body) {
@@ -292,13 +490,26 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
         for (const line of lines) {
           if (!line.startsWith("data:")) continue;
           try {
-            const event = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; code?: string; references?: AgentChatReference[] };
+            const event = JSON.parse(line.slice(5).trim()) as {
+              type: string;
+              text?: string;
+              code?: string;
+              references?: AgentChatReference[];
+              metadata?: AgentChatMessageMetadata;
+            };
             if (event.type === "delta" && event.text) {
               reply += event.text;
               liveTargetRef.current = reply.length;
               setMessages((current) => current.map((item) => item.id === replyId ? { ...item, content: reply, pending: false } : item));
-            } else if (event.type === "done" && Array.isArray(event.references) && event.references.length) {
-              setMessages((current) => current.map((item) => item.id === replyId ? { ...item, references: event.references } : item));
+            } else if (event.type === "done") {
+              setMessages((current) => current.map((item) => item.id === replyId
+                ? {
+                    ...item,
+                    pending: false,
+                    ...(Array.isArray(event.references) && event.references.length ? { references: event.references } : {}),
+                    ...(event.metadata ? { metadata: event.metadata } : {})
+                  }
+                : item));
             } else if (event.type === "error" && event.code) {
               failed = event.code;
             }
@@ -339,112 +550,287 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
   function stop() { abortRef.current?.abort(); }
 
   return (
-    <div className={styles.root}>
-      <aside className={styles.sidebar} aria-label="Conversations">
-        <button type="button" className={styles.newButton} onClick={() => void newConversation()} disabled={busy || streaming}><Plus size={15} /><span>New chat</span></button>
-        <div className={styles.list}>
-          {conversations.map((item) => <div key={item.id} className={`${styles.listItem} ${item.id === activeId ? styles.listItemActive : ""}`}>
-            <button type="button" className={styles.listButton} onClick={() => void openConversation(item.id)} title={item.title}><MessageSquare size={14} /><span>{item.title}</span></button>
-            <button type="button" className={styles.removeButton} aria-label={`Delete ${item.title}`} onClick={() => void removeConversation(item.id)}><Trash2 size={13} /></button>
-          </div>)}
-          {!conversations.length && !loading && <p className={styles.empty}>Your conversations will appear here.</p>}
-        </div>
-      </aside>
-      <section className={styles.pane}>
-        <div className={styles.stream} ref={streamScrollRef}>
-          {!messages.length && !loading && <div className={styles.welcome}>
-            <h2>AI Assistant</h2>
-            <p>Ask for video ideas, scripts, shot plans, or product marketing advice.</p>
-            <div className={styles.suggestions}>{SUGGESTIONS.map((item) => <button key={item} type="button" className={styles.suggestion} onClick={() => void send(item)}>{item}</button>)}</div>
-          </div>}
-          {messages.map((message) => {
-            const isLive = message.id === liveMessageId;
-            const revealedText = isLive && liveChars < message.content.length ? message.content.slice(0, liveChars) : message.content;
-            const showTyping = (message.pending && !message.content) || (isLive && message.content.length > 0 && liveChars === 0);
-            return (
-              <div key={message.id} className={`${styles.row} ${message.role === "user" ? styles.rowUser : ""}`}>
-                <div className={`${styles.messageColumn} ${message.role === "user" ? styles.messageColumnUser : ""}`}>
-                  {/* translate="no": browser page-translation rewrites these nodes
-                      mid-typewriter, so the reveal freezes after its first frame
-                      (a bubble stuck at two characters) until a full reload. */}
-                  <div translate="no" className={`notranslate ${styles.bubble} ${message.role === "user" ? styles.bubbleUser : styles.bubbleAssistant}`}>
-                    {message.attachments?.length ? (
-                      <div className={styles.messageImages}>
-                        {message.attachments.map((attachment) => (
-                          <img key={attachment.id} src={attachment.url} alt={attachment.name} loading="lazy" />
-                        ))}
+    <>
+      <div className={styles.root}>
+        <aside className={styles.sidebar} aria-label="Conversations">
+          <button type="button" className={styles.newButton} onClick={() => void newConversation()} disabled={busy || streaming}><Plus size={15} /><span>New chat</span></button>
+          <div className={styles.list}>
+            {conversations.map((item) => <div key={item.id} className={`${styles.listItem} ${item.id === activeId ? styles.listItemActive : ""}`}>
+              <button type="button" className={styles.listButton} onClick={() => void openConversation(item.id)} title={item.title}><MessageSquare size={14} /><span>{item.title}</span></button>
+              <button type="button" className={styles.removeButton} aria-label={`Delete ${item.title}`} onClick={() => void removeConversation(item.id)}><Trash2 size={13} /></button>
+            </div>)}
+            {!conversations.length && !loading && <p className={styles.empty}>Your conversations will appear here.</p>}
+          </div>
+        </aside>
+        <section className={styles.pane}>
+          <div className={styles.stream} ref={streamScrollRef}>
+            {!messages.length && !loading && <div className={styles.welcome}>
+              <h2>AI Assistant</h2>
+              <p>Ask for video ideas, scripts, shot plans, or use a prompt skill to turn your copy into a ready-to-use video prompt.</p>
+              <div className={styles.suggestions}>{SUGGESTIONS.map((item) => <button key={item} type="button" className={styles.suggestion} onClick={() => void send(item)}>{item}</button>)}</div>
+            </div>}
+            {messages.map((message, messageIndex) => {
+              const isLive = message.id === liveMessageId;
+              const revealedText = isLive && liveChars < message.content.length ? message.content.slice(0, liveChars) : message.content;
+              const showTyping = (message.pending && !message.content) || (isLive && message.content.length > 0 && liveChars === 0);
+              const promptResult = message.metadata?.promptResult;
+              const hasPromptResult = Boolean(promptResult?.prompt);
+              const revealComplete = !isLive || liveChars >= message.content.length;
+              const showActions = message.role === "assistant" && !message.pending && Boolean(message.content.trim()) && (hasPromptResult || revealComplete);
+              const previousUserAttachments = (() => {
+                if (message.role !== "assistant") return undefined;
+                for (let index = messageIndex - 1; index >= 0; index -= 1) {
+                  const candidate = messages[index];
+                  if (candidate.role === "user") return candidate.attachments?.map((attachment) => attachment.id) ?? [];
+                }
+                return undefined;
+              })();
+              return (
+                <div key={message.id} className={`${styles.row} ${message.role === "user" ? styles.rowUser : ""}`}>
+                  <div className={`${styles.messageColumn} ${message.role === "user" ? styles.messageColumnUser : ""}`}>
+                    {/* translate="no": browser page-translation rewrites these nodes
+                        mid-typewriter, so the reveal freezes after its first frame
+                        (a bubble stuck at two characters) until a full reload. */}
+                    <div translate="no" className={`notranslate ${styles.bubble} ${message.role === "user" ? styles.bubbleUser : styles.bubbleAssistant} ${hasPromptResult ? styles.bubblePrompt : ""}`}>
+                      {message.role === "user" && message.metadata?.skillTitle ? (
+                        <span className={styles.userSkillTag}><WandSparkles size={11} /><span>{message.metadata.skillTitle}</span></span>
+                      ) : null}
+                      {message.attachments?.length ? (
+                        <div className={styles.messageImages}>
+                          {message.attachments.map((attachment) => (
+                            <img key={attachment.id} src={attachment.url} alt={attachment.name} loading="lazy" />
+                          ))}
+                        </div>
+                      ) : null}
+                      {hasPromptResult && promptResult ? (
+                        <div className={styles.promptCard}>
+                          <div className={styles.promptCardHead}>
+                            <span className={styles.promptSkillBadge}><WandSparkles size={12} /><span>{promptResult.skillTitle}</span></span>
+                            <span className={styles.promptCardLabel}>Optimized prompt</span>
+                          </div>
+                          <div className={styles.promptText}>{promptResult.prompt}</div>
+                          {promptResult.suggestions?.length ? (
+                            <div className={styles.suggestionRow}>
+                              <span className={styles.suggestionLabel}>Next steps</span>
+                              {promptResult.suggestions.map((suggestion, suggestionIndex) => (
+                                <button
+                                  key={`${suggestion.label}-${suggestionIndex}`}
+                                  type="button"
+                                  className={styles.suggestionChip}
+                                  disabled={streaming}
+                                  onClick={() => openRefine(message, suggestion.feedback)}
+                                >
+                                  {suggestion.label}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : showTyping ? (
+                        <span className={styles.typingRow}><span className={styles.miniAvatar} aria-hidden="true"><Sparkles size={11} /></span><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span></span>
+                      ) : message.role === "assistant" ? (
+                        <RichMessageContent text={revealedText} />
+                      ) : (
+                        <span className={styles.text}>{revealedText}</span>
+                      )}
+                    </div>
+                    {message.role === "assistant" && message.references?.length ? (
+                      <div className={styles.referenceGrid} aria-label="Website references">
+                        {message.references.map((reference) => {
+                          const body = (
+                            <>
+                              <div className={styles.referenceMedia}>
+                                {reference.imageUrl ? <img src={reference.imageUrl} alt={reference.title} loading="lazy" /> : <span className={styles.referenceFallback}>{reference.badge?.slice(0, 1) || "AI"}</span>}
+                                <span className={styles.referenceBadge}>{reference.badge || reference.type}</span>
+                              </div>
+                              <div className={styles.referenceBody}>
+                                <strong>{reference.title}</strong>
+                                {reference.subtitle ? <span>{reference.subtitle}</span> : null}
+                                {reference.meta ? <small>{reference.meta}</small> : null}
+                              </div>
+                            </>
+                          );
+                          return reference.href
+                            ? <a key={reference.id} className={styles.referenceCard} href={reference.href} target="_blank" rel="noreferrer">{body}</a>
+                            : <div key={reference.id} className={styles.referenceCard}>{body}</div>;
+                        })}
                       </div>
                     ) : null}
-                    {showTyping
-                      ? <span className={styles.typingRow}><span className={styles.miniAvatar} aria-hidden="true"><Sparkles size={11} /></span><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span></span>
-                      : <span className={styles.text}>{revealedText}{isLive && liveChars < message.content.length ? <span className={styles.caret} aria-hidden="true" /> : null}</span>}
+                    {showActions ? (
+                      <div className={styles.messageActions}>
+                        <button type="button" className={styles.actionButton} onClick={() => void copyMessage(message)}>
+                          {copiedMessageId === message.id ? <Check size={13} /> : <Copy size={13} />}
+                          <span>{copiedMessageId === message.id ? "Copied" : "Copy"}</span>
+                        </button>
+                        <button type="button" className={`${styles.actionButton} ${styles.actionPrimary}`} onClick={() => importToVideo(message, previousUserAttachments)}>
+                          <Film size={13} />
+                          <span>Import to video</span>
+                        </button>
+                        <button type="button" className={styles.actionButton} onClick={() => openRefine(message)} disabled={streaming}>
+                          <WandSparkles size={13} />
+                          <span>Refine prompt</span>
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                  {message.role === "assistant" && message.references?.length ? (
-                    <div className={styles.referenceGrid} aria-label="Website references">
-                      {message.references.map((reference) => {
-                        const body = (
-                          <>
-                            <div className={styles.referenceMedia}>
-                              {reference.imageUrl ? <img src={reference.imageUrl} alt={reference.title} loading="lazy" /> : <span className={styles.referenceFallback}>{reference.badge?.slice(0, 1) || "AI"}</span>}
-                              <span className={styles.referenceBadge}>{reference.badge || reference.type}</span>
-                            </div>
-                            <div className={styles.referenceBody}>
-                              <strong>{reference.title}</strong>
-                              {reference.subtitle ? <span>{reference.subtitle}</span> : null}
-                              {reference.meta ? <small>{reference.meta}</small> : null}
-                            </div>
-                          </>
-                        );
-                        return reference.href
-                          ? <a key={reference.id} className={styles.referenceCard} href={reference.href} target="_blank" rel="noreferrer">{body}</a>
-                          : <div key={reference.id} className={styles.referenceCard}>{body}</div>;
-                      })}
-                    </div>
-                  ) : null}
+                </div>
+              );
+            })}
+            {streaming && <div translate="no" className={`notranslate ${styles.streamHint}`} role="status">
+              <span className={styles.hintAvatar} aria-hidden="true"><Sparkles size={13} /></span>
+              <span key={phraseIndex} className={styles.hintPhrase}>{TYPING_PHRASES[phraseIndex]}</span>
+              <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
+            </div>}
+          </div>
+          {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={styles.errorClose} onClick={() => setError("")} aria-label="Dismiss message">×</button></div>}
+          <div className={styles.composerArea}
+            onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+            onDrop={(event) => { if (event.dataTransfer.files?.length) { event.preventDefault(); void uploadFiles(event.dataTransfer.files); } }}>
+            {attachments.length > 0 || uploading ? (
+              <div className={styles.attachmentTray} aria-label="Attached images">
+                {attachments.map((attachment) => (
+                  <div key={attachment.id} className={styles.attachmentChip}>
+                    <img src={attachment.url} alt={attachment.name} />
+                    <span title={attachment.name}>{attachment.name}</span>
+                    <button type="button" onClick={() => removeAttachment(attachment.id)} aria-label={`Remove ${attachment.name}`} disabled={streaming}><X size={12} /></button>
+                  </div>
+                ))}
+                {uploading ? <span className={styles.uploading}>Uploading image…</span> : null}
+              </div>
+            ) : null}
+            <div className={styles.skillBar}>
+              <div className={styles.skillMenuWrap} ref={skillMenuRef}>
+                <button
+                  type="button"
+                  className={`${styles.skillTrigger} ${selectedSkill ? styles.skillTriggerActive : ""}`}
+                  onClick={() => setSkillMenuOpen((open) => !open)}
+                  disabled={streaming}
+                  aria-expanded={skillMenuOpen}
+                  aria-haspopup="listbox"
+                >
+                  <WandSparkles size={14} />
+                  <span>{selectedSkill ? selectedSkill.title : "Select skill"}</span>
+                  <ChevronDown size={14} />
+                </button>
+                {skillMenuOpen ? (
+                  <div className={styles.skillMenuPanel} role="listbox" aria-label="Prompt skills">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={!selectedSkill}
+                      className={`${styles.skillOption} ${!selectedSkill ? styles.skillOptionActive : ""}`}
+                      onClick={() => { setSelectedSkillSlug(""); setSkillMenuOpen(false); }}
+                    >
+                      <span className={styles.skillOptionTitle}>No skill</span>
+                      <small>General assistant chat</small>
+                    </button>
+                    {skills.map((skill) => (
+                      <button
+                        key={skill.slug}
+                        type="button"
+                        role="option"
+                        aria-selected={selectedSkill?.slug === skill.slug}
+                        className={`${styles.skillOption} ${selectedSkill?.slug === skill.slug ? styles.skillOptionActive : ""}`}
+                        onClick={() => { setSelectedSkillSlug(skill.slug); setSkillMenuOpen(false); }}
+                      >
+                        <span className={styles.skillOptionTitle}>
+                          <span>{skill.title}</span>
+                          {skill.isDefault ? <em>Default</em> : null}
+                          {skill.kind === "operation" ? <em>Enhance</em> : null}
+                        </span>
+                        <small>{skill.summary}</small>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              {selectedSkill ? (
+                <button type="button" className={styles.skillClear} onClick={() => setSelectedSkillSlug("")} disabled={streaming} aria-label={`Clear ${selectedSkill.title}`}><X size={12} /></button>
+              ) : null}
+              <span className={styles.skillHint}>{selectedSkill ? "The next message will be optimized with this skill." : "Optional: choose a prompt optimization skill."}</span>
+            </div>
+            <div className={styles.composer}>
+              <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(event) => void uploadFiles(event.target.files)} />
+              <button type="button" className={styles.attachButton} onClick={() => fileInputRef.current?.click()} disabled={streaming || uploading} aria-label="Attach image" title="Attach image"><ImagePlus size={17} /></button>
+              <textarea
+                className={styles.input} aria-label="Message the AI assistant" rows={2}
+                placeholder={selectedSkill ? `Describe what you want to create with ${selectedSkill.title}…` : "Ask for ideas, scripts, or attach an image…"}
+                maxLength={8000} value={input} disabled={streaming}
+                onChange={(event) => setInput(event.target.value)}
+                onPaste={handlePaste}
+                onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(input); } }}
+              />
+              {streaming
+                ? <button type="button" className={styles.stop} onClick={stop}><Square size={14} /><span>Stop</span></button>
+                : <button type="button" className={styles.send} onClick={() => void send(input)} disabled={(!input.trim() && !attachments.length) || busy || uploading}><Send size={15} /><span>Send</span></button>}
+            </div>
+            <p className={styles.help}>Enter to send · Shift+Enter for a new line · Paste or upload images</p>
+          </div>
+        </section>
+      </div>
+      {refine ? (
+        <div
+          className={styles.modalBackdrop}
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setRefine(null); }}
+        >
+          <div className={styles.refineModal} role="dialog" aria-modal="true" aria-labelledby="agent-chat-refine-title">
+            <div className={styles.refineHead}>
+              <div>
+                <h2 id="agent-chat-refine-title">Refine prompt</h2>
+                <p>Choose a skill and tell the assistant what to improve.</p>
+              </div>
+              <button type="button" className={styles.refineClose} onClick={() => setRefine(null)} aria-label="Close refine dialog"><X size={16} /></button>
+            </div>
+            <label className={styles.refineField}>
+              <span>Skill</span>
+              <select
+                value={refine.skillSlug}
+                onChange={(event) => setRefine((current) => current ? { ...current, skillSlug: event.target.value } : current)}
+                disabled={streaming}
+              >
+                <option value="">Default skill</option>
+                {skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.title}{skill.kind === "operation" ? " · Enhance" : ""}</option>)}
+              </select>
+            </label>
+            {refine.suggestions?.length ? (
+              <div className={styles.refineSuggestions}>
+                <span>Quick directions</span>
+                <div>
+                  {refine.suggestions.map((suggestion, index) => (
+                    <button
+                      key={`${suggestion.label}-${index}`}
+                      type="button"
+                      className={styles.suggestionChip}
+                      onClick={() => setRefine((current) => current ? { ...current, feedback: suggestion.feedback } : current)}
+                    >
+                      {suggestion.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-          {streaming && <div translate="no" className={`notranslate ${styles.streamHint}`} role="status">
-            <span className={styles.hintAvatar} aria-hidden="true"><Sparkles size={13} /></span>
-            <span key={phraseIndex} className={styles.hintPhrase}>{TYPING_PHRASES[phraseIndex]}</span>
-            <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
-          </div>}
-        </div>
-        {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={styles.errorClose} onClick={() => setError("")} aria-label="Dismiss message">×</button></div>}
-        <div className={styles.composerArea}
-          onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
-          onDrop={(event) => { if (event.dataTransfer.files?.length) { event.preventDefault(); void uploadFiles(event.dataTransfer.files); } }}>
-          {attachments.length > 0 || uploading ? (
-            <div className={styles.attachmentTray} aria-label="Attached images">
-              {attachments.map((attachment) => (
-                <div key={attachment.id} className={styles.attachmentChip}>
-                  <img src={attachment.url} alt={attachment.name} />
-                  <span title={attachment.name}>{attachment.name}</span>
-                  <button type="button" onClick={() => removeAttachment(attachment.id)} aria-label={`Remove ${attachment.name}`} disabled={streaming}><X size={12} /></button>
-                </div>
-              ))}
-              {uploading ? <span className={styles.uploading}>Uploading image…</span> : null}
+            ) : null}
+            <label className={styles.refineField}>
+              <span>Optimization direction</span>
+              <textarea
+                ref={refineInputRef}
+                rows={4}
+                maxLength={1500}
+                value={refine.feedback}
+                onChange={(event) => setRefine((current) => current ? { ...current, feedback: event.target.value } : current)}
+                placeholder="e.g. Make the opening hook stronger and keep the same dialogue."
+              />
+            </label>
+            <div className={styles.refineActions}>
+              <button type="button" className={styles.refineCancel} onClick={() => setRefine(null)}>Cancel</button>
+              <button type="button" className={`${styles.actionButton} ${styles.actionPrimary}`} onClick={submitRefine} disabled={streaming}>
+                {streaming ? <Loader2 size={14} className={styles.spin} /> : <RefreshCw size={14} />}
+                <span>Refine prompt</span>
+              </button>
             </div>
-          ) : null}
-          <div className={styles.composer}>
-            <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(event) => void uploadFiles(event.target.files)} />
-            <button type="button" className={styles.attachButton} onClick={() => fileInputRef.current?.click()} disabled={streaming || uploading} aria-label="Attach image" title="Attach image"><ImagePlus size={17} /></button>
-            <textarea
-              className={styles.input} aria-label="Message the AI assistant" rows={2}
-              placeholder="Ask for ideas, scripts, or attach an image…"
-              maxLength={8000} value={input} disabled={streaming}
-              onChange={(event) => setInput(event.target.value)}
-              onPaste={handlePaste}
-              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(input); } }}
-            />
-            {streaming
-              ? <button type="button" className={styles.stop} onClick={stop}><Square size={14} /><span>Stop</span></button>
-              : <button type="button" className={styles.send} onClick={() => void send(input)} disabled={(!input.trim() && !attachments.length) || busy || uploading}><Send size={15} /><span>Send</span></button>}
           </div>
-          <p className={styles.help}>Enter to send · Shift+Enter for a new line · Paste or upload images</p>
         </div>
-      </section>
-    </div>
+      ) : null}
+    </>
   );
 }

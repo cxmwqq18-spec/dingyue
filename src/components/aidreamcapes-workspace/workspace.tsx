@@ -43,6 +43,7 @@ import { LibraryReferenceReel, type LibraryReelItem } from "./library-reference-
 import { WorkspaceSelect } from "./workspace-select";
 import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
 import { entryCookieName, readWorkspaceEntry } from "@/lib/aidreamcapes-workspace/entry-transfer";
+import { clearAgentChatImport, readAgentChatImport } from "@/lib/aidreamcapes-workspace/agent-chat-import";
 import { deriveTaskStatus, taskStatusInFlight, type DerivedTaskStatus } from "@/lib/aidreamcapes-workspace/task-status";
 const EmbeddedInspirations = dynamic(() => import("./inspirations-embedded").then(module => module.EmbeddedInspirations), { loading: () => <p role="status">Loading inspirations…</p> });
 const WorkspaceHelpDialog = dynamic(() => import("./help-dialog").then(module => module.WorkspaceHelpDialog));
@@ -1547,6 +1548,22 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         }
       } catch { /* The SSR transfer remains usable when tab storage is blocked. */ }
       document.cookie = `${entryCookieName(entryView)}=; Path=${basePath}/app/create; Max-Age=0; SameSite=Lax`;
+      if (entryView === "home") {
+        const imported = readAgentChatImport(siteId);
+        if (imported) {
+          clearAgentChatImport(siteId);
+          setComposerTab("AI Video");
+          setPromptByTab((current) => ({ ...current, "home:AI Video": imported.prompt }));
+          const importedSkill = normalizePromptStyleSlug(imported.skillSlug);
+          if (importedSkill && !isPromptStyleOperation(importedSkill)) setComposerSkillSlug(importedSkill);
+          if (imported.attachmentIds?.length && customer?.id) {
+            const importedUrls = imported.attachmentIds.slice(0, 4).map((id) =>
+              `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customer.id)}/assets/${encodeURIComponent(id)}/download?preview=1`
+            );
+            setVideoReferenceUrls(importedUrls);
+          }
+        }
+      }
       const canonical = new URL(window.location.href);
       canonical.pathname = staticViewHref(basePath, entryView);
       // The Library mirrors its page number in ?page= so back/forward and
@@ -4821,7 +4838,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
         {view === "agent" && step === "delivery" && !directTask && customer && task?.video?.status === "done" && <VideoPostEditor siteId={siteId} task={task} csrfToken={csrfToken} disabled={editingDisabled || dirty.current} onTaskUpdated={(next) => { if (currentRef.current?.taskId === next.taskId) acceptTask(next); }} />}
 
         {view === "analytics" && (customer ? <AnalyticsWorkbench siteId={siteId} csrfToken={csrfToken} disabled={working} /> : <section className={styles.panel}><h1>Performance</h1><p>Log in to import and compare your advertising results.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "analytics"))}`}>Log in</a></section>)}
-        {view === "chat" && (customer ? <AgentChatWorkbench siteId={siteId} csrfToken={csrfToken} /> : <section className={styles.panel}><h1>AI Assistant</h1><p>Log in to chat with your AI assistant.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "chat"))}`}>Log in</a></section>)}
+        {view === "chat" && (customer ? <AgentChatWorkbench siteId={siteId} basePath={basePath} csrfToken={csrfToken} /> : <section className={styles.panel}><h1>AI Assistant</h1><p>Log in to chat with your AI assistant.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "chat"))}`}>Log in</a></section>)}
         {view === "subtitles" && subtitleNotice && <div className={styles.notice} role="status"><span>{subtitleNotice}</span><button className={styles.iconButton} onClick={() => setSubtitleNotice("")} aria-label="Dismiss message"><X size={15} /></button></div>}
         {view === "subtitles" && (customer ? <SubtitleWorkbench siteId={siteId} csrfToken={csrfToken} activeJob={subtitleJob} onJobStarted={onSubtitleJobStarted} createVideoHref={workspaceViewHref(basePath, "video")} /> : <section className={styles.panel}><h1>Subtitle Studio</h1><p>Log in to add subtitles to your finished videos.</p><a className={styles.button} href={`${basePath}/login?next=${encodeURIComponent(workspaceViewHref(basePath, "subtitles"))}`}>Log in</a></section>)}
 

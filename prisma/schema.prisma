@@ -706,6 +706,8 @@ model AiChatMessage {
   attachments    Json?
   /// JSON cards of website assets referenced by an assistant reply.
   references     Json?
+  /// JSON structured output: selected prompt skill and optimizer result.
+  metadata       Json?
   /// Audit: which gateway provider produced an assistant message.
   providerId     String?
   createdAt      DateTime @default(now()) @db.Timestamptz(6)

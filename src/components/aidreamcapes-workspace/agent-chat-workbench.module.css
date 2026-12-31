@@ -25,12 +25,46 @@
 
 .row { display: flex; }
 .rowUser { justify-content: flex-end; }
-.messageColumn { display: flex; flex-direction: column; gap: 8px; max-width: 78%; min-width: 0; }
-.messageColumnUser { align-items: flex-end; }
+.messageColumn { display: flex; flex-direction: column; gap: 8px; max-width: min(860px, 88%); min-width: 0; }
+.messageColumnUser { align-items: flex-end; max-width: 78%; }
 .bubble { max-width: 100%; border-radius: 13px; padding: 10px 13px; font-size: 13.5px; line-height: 1.55; }
 .bubbleUser { background: var(--purple, #6035ff); color: #fff; border-bottom-right-radius: 4px; }
-.bubbleAssistant { background: #f4f4f6; color: #222638; border-bottom-left-radius: 4px; }
+.bubbleAssistant { background: #f4f4f6; color: #222638; border-bottom-left-radius: 4px; min-width: 0; }
+.bubblePrompt { padding: 0; border: 0; background: transparent; width: 100%; }
 .text { white-space: pre-wrap; word-break: break-word; }
+.userSkillTag { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); padding: 2px 7px; font-size: 10px; font-weight: 600; color: #fff; }
+
+/* Safe lightweight rendering for assistant Markdown; no raw syntax markers. */
+.richText { display: flex; flex-direction: column; gap: 7px; min-width: 0; word-break: break-word; }
+.richParagraph { display: block; white-space: pre-wrap; }
+.richHeading { display: block; font-size: 13.5px; line-height: 1.4; color: #1c2030; }
+.richSubheading { display: block; font-size: 12.5px; font-weight: 700; color: #34394b; }
+.richList { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.richList li { line-height: 1.5; }
+.richQuote { display: block; margin: 0; border-left: 3px solid #b8adff; padding: 6px 10px; background: #f7f6ff; border-radius: 0 8px 8px 0; color: #4b5162; white-space: pre-wrap; }
+.richCode { margin: 0; padding: 10px 12px; border-radius: 8px; background: #171a20; color: #e9ecf2; border: 1px solid #2a2f3a; font-size: 11.5px; line-height: 1.55; overflow: auto; max-height: 260px; white-space: pre; }
+.richRule { display: block; height: 1px; background: #e6e8ef; margin: 2px 0; }
+.inlineCode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; background: #eceef5; border-radius: 4px; padding: 1px 4px; }
+
+/* Structured prompt result card produced by a selected prompt skill. */
+.promptCard { width: 100%; overflow: hidden; border: 1px solid #e2e5ef; border-radius: 13px; background: #fff; }
+.promptCardHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; background: #f7f6ff; border-bottom: 1px solid #e9e6fa; }
+.promptSkillBadge { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 11.5px; font-weight: 700; color: #4a32c8; }
+.promptSkillBadge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.promptCardLabel { flex: none; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #8a8fa0; }
+.promptText { padding: 12px 14px; max-height: 320px; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.6; color: #222638; background: #fff; }
+.suggestionRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px 11px; border-top: 1px solid #eef0f5; background: #fafafc; }
+.suggestionLabel { margin-right: 2px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #8a8fa0; }
+.suggestionChip { border: 1px solid #d9d5f8; border-radius: 999px; background: #fff; color: #4a32c8; padding: 4px 9px; font: inherit; font-size: 10.5px; cursor: pointer; }
+.suggestionChip:hover:not(:disabled) { background: #f1edff; border-color: #b8adff; }
+.suggestionChip:disabled { opacity: .5; cursor: not-allowed; }
+
+.messageActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actionButton { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dfe2eb; border-radius: 8px; background: #fff; padding: 5px 8px; font: inherit; font-size: 10.5px; color: #4b5162; cursor: pointer; }
+.actionButton:hover:not(:disabled) { border-color: #8f95a3; background: #fafafa; }
+.actionButton:disabled { opacity: .5; cursor: not-allowed; }
+.actionPrimary { border-color: #c8bdff; background: #f4f1ff; color: #4a32c8; font-weight: 600; }
+.actionPrimary:hover:not(:disabled) { background: #ebe6ff; border-color: #8f7bff; }
 .streamHint { display: flex; align-items: center; gap: 8px; color: #9aa0ad; font-size: 12px; }
 
 .miniAvatar, .hintAvatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 8px; background: linear-gradient(135deg, #7c5cff, #6035ff 55%, #4f2be0); color: #fff; box-shadow: 0 2px 6px rgba(96, 53, 255, .28); }
@@ -88,24 +122,69 @@
 .uploading { font-size: 10.5px; color: #6035ff; }
 .messageImages { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-bottom: 7px; max-width: 420px; }
 .messageImages img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; background: #fff; }
-.referenceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
-.referenceCard { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e5ef; border-radius: 11px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
-.referenceCard:hover { border-color: #6035ff; transform: translateY(-1px); }
-.referenceMedia { position: relative; aspect-ratio: 4 / 3; background: #eef0f5; overflow: hidden; }
-.referenceMedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.referenceFallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #6035ff; font-size: 22px; font-weight: 700; }
-.referenceBadge { position: absolute; left: 6px; top: 6px; border-radius: 999px; background: rgba(17, 20, 29, .78); color: #fff; padding: 2px 6px; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
-.referenceBody { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px 8px; min-width: 0; }
-.referenceBody strong { font-size: 11.5px; line-height: 1.3; color: #222638; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.referenceBody span { font-size: 10px; line-height: 1.35; color: #73777d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.referenceBody small { font-size: 9.5px; color: #9aa0ad; }
+.skillBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px 0; }
+.skillMenuWrap { position: relative; }
+.skillTrigger { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dfe2eb; border-radius: 999px; background: #fff; padding: 5px 9px; font: inherit; font-size: 11px; color: #4b5162; cursor: pointer; }
+.skillTrigger:hover:not(:disabled) { border-color: #8f95a3; }
+.skillTrigger:disabled { opacity: .55; cursor: not-allowed; }
+.skillTriggerActive { border-color: #c8bdff; background: #f4f1ff; color: #4a32c8; font-weight: 600; }
+.skillMenuPanel { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; width: min(340px, 78vw); max-height: 300px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 3px; border: 1px solid #dfe2eb; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px rgba(17, 20, 29, .14); padding: 6px; }
+.skillOption { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; border: 0; border-radius: 8px; background: transparent; padding: 8px 9px; font: inherit; text-align: left; cursor: pointer; color: #34394b; }
+.skillOption:hover { background: #f4f4f6; }
+.skillOptionActive { background: #f1edff; }
+.skillOptionActive:hover { background: #f1edff; }
+.skillOptionTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: #222638; }
+.skillOptionTitle em { font-style: normal; font-size: 9px; font-weight: 700; border-radius: 999px; padding: 1px 5px; background: #ece8ff; color: #5b3fd6; }
+.skillOption small { font-size: 10px; line-height: 1.35; color: #73777d; }
+.skillClear { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid #dfe2eb; border-radius: 999px; background: #fff; color: #73777d; cursor: pointer; }
+.skillClear:hover:not(:disabled) { border-color: #8f95a3; color: #222638; }
+.skillClear:disabled { opacity: .5; cursor: not-allowed; }
+.skillHint { font-size: 10px; color: #9aa0ad; }
 
+.referenceGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.referenceCard { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e5ef; border-radius: 11px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s ease, transform .15s ease; min-width: 0; }
+.referenceCard:hover { border-color: #6035ff; transform: translateY(-1px); }
+.referenceMedia { position: relative; aspect-ratio: 1 / 1; background: #eef0f5; overflow: hidden; }
+.referenceMedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.referenceFallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #6035ff; font-size: 18px; font-weight: 700; }
+.referenceBadge { position: absolute; left: 5px; top: 5px; border-radius: 999px; background: rgba(17, 20, 29, .78); color: #fff; padding: 1px 5px; font-size: 8px; font-weight: 700; letter-spacing: .02em; }
+.referenceBody { display: flex; flex-direction: column; gap: 2px; padding: 6px 7px 7px; min-width: 0; }
+.referenceBody strong { font-size: 10.5px; line-height: 1.3; color: #222638; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.referenceBody span { font-size: 9.5px; line-height: 1.35; color: #73777d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.referenceBody small { font-size: 9px; color: #9aa0ad; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.modalBackdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 17, 21, .45); }
+.refineModal { width: min(520px, 100%); max-height: min(86vh, 640px); overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; border: 1px solid #e2e5ef; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(17, 20, 29, .24); padding: 16px; }
+.refineHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.refineHead h2 { margin: 0; font-size: 16px; color: #222638; }
+.refineHead p { margin: 4px 0 0; font-size: 12px; color: #73777d; }
+.refineClose { border: 0; border-radius: 7px; background: transparent; color: #8a8f9c; cursor: pointer; padding: 4px; }
+.refineClose:hover { color: #222638; background: #f4f4f6; }
+.refineField { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 600; color: #4b5162; }
+.refineField select, .refineField textarea { width: 100%; border: 1px solid #dfe2eb; border-radius: 9px; padding: 9px 10px; font: inherit; font-size: 12.5px; font-weight: 400; color: #222638; background: #fff; }
+.refineField textarea { resize: vertical; min-height: 86px; }
+.refineField select:focus-visible, .refineField textarea:focus-visible { outline: 2px solid var(--purple, #6035ff); outline-offset: 1px; }
+.refineSuggestions { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: #73777d; }
+.refineSuggestions > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.refineActions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.refineCancel { border: 1px solid #dfe2eb; border-radius: 8px; background: #fff; padding: 7px 12px; font: inherit; font-size: 12px; color: #4b5162; cursor: pointer; }
+.refineCancel:hover { background: #fafafa; border-color: #8f95a3; }
+.spin { animation: agentChatSpin 1s linear infinite; }
+@keyframes agentChatSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 1100px) {
+  .referenceGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 860px) {
   .root { grid-template-columns: 1fr; height: auto; }
   .list { flex: none; max-height: 220px; }
   .stream { max-height: 65vh; }
   .messageColumn { max-width: 94%; }
-  .referenceGrid { grid-template-columns: 1fr; }
+  .messageColumnUser { max-width: 94%; }
+  .referenceGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .referenceGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Dark workspace: chat surfaces, bubbles, and composer follow the shell. */
@@ -141,6 +220,7 @@
   color: var(--ink, #e9ecf2);
   border: 1px solid var(--line, #2a2f3a);
 }
+:global([class*="workspace_dark"]) .bubblePrompt { background: transparent; border: 0; }
 :global([class*="workspace_dark"]) .bubbleUser { background: var(--purple, #a394ff); color: #10131a; }
 :global([class*="workspace_dark"]) .composerArea { border-top-color: var(--line, #2a2f3a); }
 :global([class*="workspace_dark"]) .attachButton { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
@@ -161,3 +241,36 @@
   background: color-mix(in srgb, #f87171 12%, transparent);
   color: #fca5a5;
 }
+:global([class*="workspace_dark"]) .richHeading,
+:global([class*="workspace_dark"]) .richSubheading,
+:global([class*="workspace_dark"]) .promptCardLabel { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .richQuote {
+  border-left-color: var(--purple, #a394ff);
+  background: color-mix(in srgb, var(--purple, #a394ff) 12%, transparent);
+  color: var(--ink, #e9ecf2);
+}
+:global([class*="workspace_dark"]) .richRule { background: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .inlineCode { background: #262b35; color: #e9ecf2; }
+:global([class*="workspace_dark"]) .promptCard { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); }
+:global([class*="workspace_dark"]) .promptCardHead { background: color-mix(in srgb, var(--purple, #a394ff) 12%, var(--canvas, #0f1115)); border-bottom-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .promptSkillBadge { color: var(--purple, #a394ff); }
+:global([class*="workspace_dark"]) .promptText { background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .suggestionRow { background: color-mix(in srgb, var(--ink, #e9ecf2) 4%, transparent); border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .suggestionChip { background: var(--canvas, #0f1115); border-color: color-mix(in srgb, var(--purple, #a394ff) 45%, transparent); color: var(--purple, #a394ff); }
+:global([class*="workspace_dark"]) .actionButton,
+:global([class*="workspace_dark"]) .skillTrigger,
+:global([class*="workspace_dark"]) .skillClear { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .actionPrimary,
+:global([class*="workspace_dark"]) .skillTriggerActive { border-color: color-mix(in srgb, var(--purple, #a394ff) 55%, transparent); background: color-mix(in srgb, var(--purple, #a394ff) 18%, transparent); color: var(--purple, #a394ff); }
+:global([class*="workspace_dark"]) .skillMenuPanel { border-color: var(--line, #2a2f3a); background: var(--surface, #171a20); box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
+:global([class*="workspace_dark"]) .skillOption:hover { background: color-mix(in srgb, var(--ink, #e9ecf2) 7%, transparent); }
+:global([class*="workspace_dark"]) .skillOptionActive { background: color-mix(in srgb, var(--purple, #a394ff) 16%, transparent); }
+:global([class*="workspace_dark"]) .skillOptionTitle { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .skillOption small,
+:global([class*="workspace_dark"]) .skillHint { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .refineModal { border-color: var(--line, #2a2f3a); background: var(--surface, #171a20); }
+:global([class*="workspace_dark"]) .refineHead h2,
+:global([class*="workspace_dark"]) .refineField { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .refineField select,
+:global([class*="workspace_dark"]) .refineField textarea,
+:global([class*="workspace_dark"]) .refineCancel { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }

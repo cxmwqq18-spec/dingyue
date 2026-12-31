@@ -9,7 +9,16 @@ export async function POST(request: NextRequest, { params }: Context) {
   try {
     const { siteId, conversationId } = await params; const auth = await workspaceAuth(request, siteId); if (!auth.ok) return auth.response;
     const body = await jsonBody(request);
-    const stream = await sendMessageStream({ customerId: auth.current.customer.id, conversationId, content: String(body.content ?? ""), attachmentIds: body.attachmentIds, signal: request.signal });
+    const stream = await sendMessageStream({
+      customerId: auth.current.customer.id,
+      conversationId,
+      content: String(body.content ?? ""),
+      attachmentIds: body.attachmentIds,
+      skillSlug: body.skillSlug,
+      previousPrompt: body.previousPrompt,
+      feedback: body.feedback,
+      signal: request.signal
+    });
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",

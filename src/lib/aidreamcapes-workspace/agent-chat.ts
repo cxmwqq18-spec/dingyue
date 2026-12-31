@@ -14,7 +14,11 @@ import { getWorkspaceActors } from "./provider";
 import { actorSearchText } from "./actor-looks";
 import { actorDetailPath } from "./media-detail";
 import { getWorkspaceInspirationPage } from "./inspirations-page.server";
-import type { AgentChatAttachment, AgentChatReference } from "./agent-chat-types";
+import { listActivePromptSkills, resolvePromptSkill } from "@/lib/prompt-skills";
+import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
+import { resolveActivePromptStyleSlug } from "@/lib/prompt-optimization-choice";
+import { optimizeWan30VideoPrompt, WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH } from "@/lib/wan30-video-prompt-optimizer";
+import type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptResult, AgentChatPromptSuggestion, AgentChatReference } from "./agent-chat-types";
 
 export const AGENT_CHAT_SITE_ID = AIVIDEOSUGC_SITE_ID;
 
@@ -25,7 +29,7 @@ const RATE_PER_MINUTE = 10;
 const RATE_PER_DAY = 200;
 const MAX_CONVERSATIONS = 50;
 
-export type { AgentChatAttachment, AgentChatReference } from "./agent-chat-types";
+export type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptResult, AgentChatPromptSuggestion, AgentChatReference } from "./agent-chat-types";
 
 export type AgentChatMessageView = {
   id: string;
@@ -34,6 +38,7 @@ export type AgentChatMessageView = {
   createdAt: string;
   attachments?: AgentChatAttachment[];
   references?: AgentChatReference[];
+  metadata?: AgentChatMessageMetadata;
 };
 
 export type AgentChatConversationView = {
@@ -124,6 +129,86 @@ function parseStoredReferences(value: unknown): AgentChatReference[] | undefined
   return result.length ? result : undefined;
 }
 
+function parseStoredMetadata(value: unknown): AgentChatMessageMetadata | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const metadata: AgentChatMessageMetadata = {};
+  const skillSlug = stringValue(raw.skillSlug);
+  const skillTitle = stringValue(raw.skillTitle);
+  if (skillSlug) metadata.skillSlug = skillSlug;
+  if (skillTitle) metadata.skillTitle = skillTitle;
+  const promptValue = raw.promptResult;
+  if (promptValue && typeof promptValue === "object" && !Array.isArray(promptValue)) {
+    const resultRaw = promptValue as Record<string, unknown>;
+    const prompt = stringValue(resultRaw.prompt);
+    const resultSkillSlug = stringValue(resultRaw.skillSlug);
+    const resultSkillTitle = stringValue(resultRaw.skillTitle);
+    if (prompt && resultSkillSlug && resultSkillTitle) {
+      const suggestions: AgentChatPromptSuggestion[] = [];
+      if (Array.isArray(resultRaw.suggestions)) {
+        for (const item of resultRaw.suggestions) {
+          if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+          const suggestion = item as Record<string, unknown>;
+          const label = stringValue(suggestion.label);
+          const feedback = stringValue(suggestion.feedback);
+          if (label && feedback) suggestions.push({ label, feedback });
+        }
+      }
+      const attachmentIds = Array.isArray(resultRaw.attachmentIds)
+        ? resultRaw.attachmentIds.map((id) => stringValue(id)).filter((id) => /^[a-zA-Z0-9_-]{1,180}$/.test(id)).slice(0, 4)
+        : [];
+      metadata.promptResult = {
+        prompt,
+        skillSlug: resultSkillSlug,
+        skillTitle: resultSkillTitle,
+        ...(suggestions.length ? { suggestions } : {}),
+        ...(attachmentIds.length ? { attachmentIds } : {})
+      };
+    }
+  }
+  return Object.keys(metadata).length ? metadata : undefined;
+}
+
+type ChatSkillPlan = {
+  selected: { slug: string; title: string; kind?: "style" | "operation" };
+  baseSkill: Awaited<ReturnType<typeof resolvePromptSkill>>;
+  operationSkill?: Awaited<ReturnType<typeof resolvePromptSkill>>;
+};
+
+async function resolveChatSkillPlan(siteId: string, requestedSlug: string): Promise<ChatSkillPlan> {
+  const skills = await listActivePromptSkills(siteId);
+  const normalized = normalizePromptStyleSlug(requestedSlug);
+  let selected = normalized ? skills.find((skill) => skill.slug === normalized) : undefined;
+  if (!selected) {
+    if (normalized) throw new WorkspaceError("agent_chat_skill_unavailable", 400);
+    selected = skills.find((skill) => skill.kind === "style" && skill.isDefault)
+      ?? skills.find((skill) => skill.kind === "style")
+      ?? skills[0];
+  }
+  if (!selected) throw new WorkspaceError("agent_chat_skill_unavailable", 400);
+  try {
+    if (selected.kind === "operation") {
+      const baseSlug = resolveActivePromptStyleSlug(skills, "");
+      const [baseSkill, operationSkill] = await Promise.all([
+        resolvePromptSkill(siteId, baseSlug),
+        resolvePromptSkill(siteId, selected.slug)
+      ]);
+      return { selected, baseSkill, operationSkill };
+    }
+    return { selected, baseSkill: await resolvePromptSkill(siteId, selected.slug) };
+  } catch (error) {
+    if (error instanceof WorkspaceError) throw error;
+    throw new WorkspaceError("agent_chat_skill_unavailable", 400);
+  }
+}
+
+function skillErrorCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "wan30_prompt_optimization_prompt_too_long" || message === "agent_chat_message_too_long") return "agent_chat_message_too_long";
+  if (message === "prompt_skill_not_found" || message === "agent_chat_skill_unavailable") return "agent_chat_skill_unavailable";
+  return "agent_chat_skill_failed";
+}
+
 /** Internal system prompt — server-side configuration, never rendered verbatim in the UI. */
 function systemPrompt(context?: { recentTasks?: { title: string; status: string }[]; websiteData?: string }): string {
   const lines = [
@@ -184,7 +269,7 @@ export async function getConversationMessages(customerId: string, conversationId
   const rows = await prisma.aiChatMessage.findMany({
     where: { conversationId, siteId: AGENT_CHAT_SITE_ID, customerId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, role: true, content: true, createdAt: true, attachments: true, references: true }
+    select: { id: true, role: true, content: true, createdAt: true, attachments: true, references: true, metadata: true }
   });
   return rows.map((row) => ({
     id: row.id,
@@ -192,7 +277,8 @@ export async function getConversationMessages(customerId: string, conversationId
     content: row.content,
     createdAt: row.createdAt.toISOString(),
     ...(parseStoredAttachments(row.attachments) ? { attachments: parseStoredAttachments(row.attachments) } : {}),
-    ...(parseStoredReferences(row.references) ? { references: parseStoredReferences(row.references) } : {})
+    ...(parseStoredReferences(row.references) ? { references: parseStoredReferences(row.references) } : {}),
+    ...(parseStoredMetadata(row.metadata) ? { metadata: parseStoredMetadata(row.metadata) } : {})
   }));
 }
 
@@ -493,7 +579,7 @@ async function upstreamMessages(
   return { messages, textOnlyMessages, usedVision: attachments.length > 0 && Array.isArray(latestContent) };
 }
 
-async function persistUserMessage(customerId: string, conversationId: string, content: string, attachments: AgentChatAttachment[]) {
+async function persistUserMessage(customerId: string, conversationId: string, content: string, attachments: AgentChatAttachment[], metadata?: AgentChatMessageMetadata) {
   await prisma.aiChatMessage.create({
     data: {
       id: `msg_${randomUUID()}`,
@@ -502,7 +588,8 @@ async function persistUserMessage(customerId: string, conversationId: string, co
       customerId,
       role: "user",
       content,
-      ...(attachments.length ? { attachments: attachments as unknown as Prisma.InputJsonValue } : {})
+      ...(attachments.length ? { attachments: attachments as unknown as Prisma.InputJsonValue } : {}),
+      ...(metadata ? { metadata: metadata as unknown as Prisma.InputJsonValue } : {})
     }
   });
   await prisma.aiChatConversation.updateMany({
@@ -511,7 +598,7 @@ async function persistUserMessage(customerId: string, conversationId: string, co
   });
 }
 
-async function persistAssistantMessage(customerId: string, conversationId: string, content: string, providerId: string | null, references: AgentChatReference[]) {
+async function persistAssistantMessage(customerId: string, conversationId: string, content: string, providerId: string | null, references: AgentChatReference[], metadata?: AgentChatMessageMetadata) {
   await prisma.aiChatMessage.create({
     data: {
       id: `msg_${randomUUID()}`,
@@ -521,7 +608,8 @@ async function persistAssistantMessage(customerId: string, conversationId: strin
       role: "assistant",
       content,
       providerId,
-      ...(references.length ? { references: references as unknown as Prisma.InputJsonValue } : {})
+      ...(references.length ? { references: references as unknown as Prisma.InputJsonValue } : {}),
+      ...(metadata ? { metadata: metadata as unknown as Prisma.InputJsonValue } : {})
     }
   });
   await prisma.aiChatConversation.updateMany({
@@ -544,21 +632,52 @@ async function firstConversationTitle(customerId: string, conversationId: string
  * user message and the aggregated assistant reply (also on abort/finish).
  * Returns a byte stream of SSE events for the route handler to relay.
  */
-export async function sendMessageStream(args: { customerId: string; conversationId: string; content: string; attachmentIds?: unknown; signal: AbortSignal }): Promise<ReadableStream<Uint8Array>> {
+export async function sendMessageStream(args: {
+  customerId: string;
+  conversationId: string;
+  content: string;
+  attachmentIds?: unknown;
+  skillSlug?: unknown;
+  previousPrompt?: unknown;
+  feedback?: unknown;
+  signal: AbortSignal;
+}): Promise<ReadableStream<Uint8Array>> {
   await requireConversation(args.customerId, args.conversationId);
   const attachments = await resolveChatAttachments(args.customerId, args.attachmentIds);
   const content = args.content.trim() || (attachments.length ? "Please look at the attached image." : "");
   if (!content) throw new WorkspaceError("agent_chat_empty_message", 400);
   if (content.length > MAX_MESSAGE_LENGTH) throw new WorkspaceError("agent_chat_message_too_long", 413);
+  const requestedSkillSlug = stringValue(args.skillSlug).slice(0, 100);
+  const previousPrompt = stringValue(args.previousPrompt);
+  if (previousPrompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH) throw new WorkspaceError("agent_chat_message_too_long", 413);
+  const feedback = stringValue(args.feedback);
+  if (feedback.length > 1500) throw new WorkspaceError("agent_chat_feedback_too_long", 400);
+  const wantsSkill = Boolean(requestedSkillSlug || (previousPrompt && feedback));
+  const skillPlan = wantsSkill ? await resolveChatSkillPlan(AGENT_CHAT_SITE_ID, requestedSkillSlug) : undefined;
+  const skillSourcePrompt = previousPrompt || content;
+  if (skillPlan && skillSourcePrompt.length > WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH) throw new WorkspaceError("agent_chat_message_too_long", 413);
   checkRateLimit(args.customerId);
+
   const useMock = process.env.SMOKE_PROVIDER_MOCK === "1" || process.env.AI_TEXT_PROVIDER_MOCK === "1";
-  const provider = useMock
-    ? ({ id: "mock-text-provider", label: "Mock text provider" } as unknown as PlatformAiProvider)
-    : await requireTextProvider();
-  const context = await retrieveAgentContext(args.customerId, content);
-  const upstream = await upstreamMessages(args.customerId, args.conversationId, content, attachments, context);
+  let provider: PlatformAiProvider | null = null;
+  let upstream: Awaited<ReturnType<typeof upstreamMessages>> | null = null;
+  const context: AgentDataContext = skillPlan
+    ? { references: [], websiteData: "" }
+    : await retrieveAgentContext(args.customerId, content);
+  if (!skillPlan) {
+    provider = useMock
+      ? ({ id: "mock-text-provider", label: "Mock text provider" } as unknown as PlatformAiProvider)
+      : await requireTextProvider();
+    upstream = await upstreamMessages(args.customerId, args.conversationId, content, attachments, context);
+  }
   await firstConversationTitle(args.customerId, args.conversationId, content);
-  await persistUserMessage(args.customerId, args.conversationId, content, attachments.map((item) => item.view));
+  await persistUserMessage(
+    args.customerId,
+    args.conversationId,
+    content,
+    attachments.map((item) => item.view),
+    skillPlan ? { skillSlug: skillPlan.selected.slug, skillTitle: skillPlan.selected.title } : undefined
+  );
 
   const encoder = new TextEncoder();
   let aggregated = "";
@@ -592,19 +711,66 @@ export async function sendMessageStream(args: { customerId: string; conversation
         }
       };
       send({ type: "start" });
+      let assistantMetadata: AgentChatMessageMetadata | undefined;
+      let assistantProviderId: string | null = null;
 
       try {
-        if (useMock) {
+        if (skillPlan) {
+          try {
+            const loadedReferences = (await Promise.all(attachments.map(async (attachment) => {
+              const data = await attachmentImageDataUrl(attachment);
+              return data ? { id: attachment.view.id, data } : null;
+            }))).filter((item): item is { id: string; data: string } => Boolean(item));
+            const result = await optimizeWan30VideoPrompt({
+              sourcePrompt: skillSourcePrompt,
+              videoTypeId: "general_product",
+              durationSeconds: 15,
+              aspectRatio: "9:16",
+              resolution: "720p",
+              referenceImages: loadedReferences.map((item) => item.data),
+              ...(loadedReferences.length ? { referenceRoles: loadedReferences.map(() => "product" as const) } : {}),
+              skill: skillPlan.baseSkill,
+              ...(skillPlan.operationSkill ? { operationSkill: skillPlan.operationSkill } : {}),
+              ...(previousPrompt ? { previousPrompt } : {}),
+              ...(previousPrompt && feedback ? { feedback } : {})
+            }, {
+              onPhase: (phase) => { send({ type: "phase", phase }); }
+            });
+            aggregated = result.optimizedPrompt;
+            const promptResult: AgentChatPromptResult = {
+              prompt: result.optimizedPrompt,
+              skillSlug: skillPlan.selected.slug,
+              skillTitle: skillPlan.selected.title,
+              ...(result.suggestions?.length
+                ? { suggestions: result.suggestions.map((item) => ({ label: item.label, feedback: item.feedback })) }
+                : {}),
+              ...(loadedReferences.length ? { attachmentIds: loadedReferences.map((item) => item.id) } : {})
+            };
+            assistantMetadata = {
+              skillSlug: skillPlan.selected.slug,
+              skillTitle: skillPlan.selected.title,
+              promptResult
+            };
+            send({ type: "delta", text: aggregated });
+          } catch (skillError) {
+            if (args.signal.aborted) throw skillError;
+            const failure = new Error("agent_chat_skill_failed") as Error & { code?: string };
+            failure.code = skillErrorCode(skillError);
+            throw failure;
+          }
+        } else if (useMock) {
           const mockReply = "This is a mock assistant reply used by automated checks.";
           aggregated += mockReply;
           send({ type: "delta", text: mockReply });
         } else {
+          const activeProvider = provider!;
+          const activeUpstream = upstream!;
           let text: string;
-          const tryVision = upstream.usedVision && providerSupportsVision(provider);
+          const tryVision = activeUpstream.usedVision && providerSupportsVision(activeProvider);
           try {
             text = await callPlatformTextProvider({
-              provider,
-              messages: tryVision ? upstream.messages : upstream.textOnlyMessages,
+              provider: activeProvider,
+              messages: tryVision ? activeUpstream.messages : activeUpstream.textOnlyMessages,
               temperature: 0.7,
               idempotencyKey: `agent-chat:${customerId}:${conversationId}:${Date.now()}`,
               timeoutMs: 120_000,
@@ -613,8 +779,8 @@ export async function sendMessageStream(args: { customerId: string; conversation
           } catch (visionError) {
             if (!tryVision || args.signal.aborted) throw visionError;
             text = await callPlatformTextProvider({
-              provider,
-              messages: upstream.textOnlyMessages,
+              provider: activeProvider,
+              messages: activeUpstream.textOnlyMessages,
               temperature: 0.7,
               idempotencyKey: `agent-chat-fallback:${customerId}:${conversationId}:${Date.now()}`,
               timeoutMs: 120_000,
@@ -622,20 +788,27 @@ export async function sendMessageStream(args: { customerId: string; conversation
             });
           }
           aggregated += text;
+          assistantProviderId = activeProvider.id;
           send({ type: "delta", text });
         }
         if (!aggregated.trim()) throw new Error("text_provider_empty_response");
       } catch (error) {
-        const aborted = (error as Error)?.name === "AbortError";
+        const aborted = args.signal.aborted || (error as Error)?.name === "AbortError";
         if (!aborted && !aggregated.trim()) {
-          const code = (error as Error)?.message === "text_provider_empty_response" ? "agent_chat_provider_unavailable" : "agent_chat_provider_failed";
+          const code = (error as Error & { code?: string })?.code
+            || ((error as Error)?.message === "text_provider_empty_response" ? "agent_chat_provider_unavailable" : "agent_chat_provider_failed");
           send({ type: "error", code });
         }
       }
       try {
         if (aggregated.trim()) {
-          await persistAssistantMessage(customerId, conversationId, aggregated, provider.id, context.references);
-          send({ type: "done", saved: true, references: context.references });
+          await persistAssistantMessage(customerId, conversationId, aggregated, assistantProviderId, context.references, assistantMetadata);
+          send({
+            type: "done",
+            saved: true,
+            references: context.references,
+            ...(assistantMetadata ? { metadata: assistantMetadata } : {})
+          });
         }
       } catch (error) {
         console.error("[agent-chat] persist failed", error);

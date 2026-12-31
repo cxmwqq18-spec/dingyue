@@ -20,3 +20,24 @@ export type AgentChatReference = {
   badge?: string;
   meta?: string;
 };
+
+export type AgentChatPromptSuggestion = {
+  label: string;
+  feedback: string;
+};
+
+/** Structured optimizer output stored on an assistant chat message. */
+export type AgentChatPromptResult = {
+  prompt: string;
+  skillSlug: string;
+  skillTitle: string;
+  suggestions?: AgentChatPromptSuggestion[];
+  /** Customer-owned chat images used as optimizer references; imported with the prompt. */
+  attachmentIds?: string[];
+};
+
+export type AgentChatMessageMetadata = {
+  skillSlug?: string;
+  skillTitle?: string;
+  promptResult?: AgentChatPromptResult;
+};
