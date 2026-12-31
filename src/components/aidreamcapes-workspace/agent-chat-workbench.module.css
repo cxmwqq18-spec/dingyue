@@ -703,6 +703,31 @@
 .root .actionPrimary:hover:not(:disabled) { border-color: transparent; background: var(--chat-cta); color: #fff; filter: brightness(1.07); }
 .root .actionActive { border-color: var(--chat-accent-border); background: var(--chat-accent-soft); color: var(--chat-accent); }
 
+/* Guide/chat replies: editable follow-up chips instead of prompt actions. */
+.followUpSection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 2px; }
+.followUpLabel { color: var(--chat-faint); font-size: 10.5px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.followUpRow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.root .followUpChip {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--chat-border);
+  border-radius: 999px;
+  background: var(--chat-surface);
+  color: var(--chat-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease, transform .15s ease;
+}
+.root .followUpChip svg { flex: none; color: var(--chat-accent); }
+.root .followUpChip:hover:not(:disabled) { border-color: var(--chat-accent-border); background: var(--chat-accent-soft); color: var(--chat-text); transform: translateY(-1px); }
+.root .followUpChip:disabled { opacity: .5; cursor: not-allowed; }
+
 .miniAvatar,
 .hintAvatar {
   display: inline-flex;
@@ -1119,6 +1144,8 @@
   .paneHeaderTitle { font-size: 13px; }
   .messageColumnUser { max-width: 90%; }
   .root .actionButton { min-height: 32px; padding: 0 10px; font-size: 11.5px; }
+  .followUpLabel { width: 100%; }
+  .root .followUpChip { min-height: 34px; }
   .root .send,
   .root .stop { height: 38px; padding: 0 14px; }
   .composer { padding: 10px 12px 12px; }

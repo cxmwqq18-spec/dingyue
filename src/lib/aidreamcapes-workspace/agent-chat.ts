@@ -22,6 +22,7 @@ import { normalizePromptStyleSlug } from "@/lib/prompt-style-aliases";
 import { resolveActivePromptStyleSlug } from "@/lib/prompt-optimization-choice";
 import { optimizeWan30VideoPrompt, WAN30_PROMPT_OPTIMIZATION_MAX_PROMPT_LENGTH } from "@/lib/wan30-video-prompt-optimizer";
 import type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptResult, AgentChatPromptSuggestion, AgentChatReference } from "./agent-chat-types";
+import { AGENT_CHAT_FOLLOWUP_MARKER, buildAssistantReplyMetadata, extractFollowUpSuggestions, normalizeFollowUps } from "./agent-chat-reply";
 
 export const AGENT_CHAT_SITE_ID = AIVIDEOSUGC_SITE_ID;
 
@@ -167,8 +168,13 @@ function parseStoredMetadata(value: unknown): AgentChatMessageMetadata | undefin
         ...(suggestions.length ? { suggestions } : {}),
         ...(attachmentIds.length ? { attachmentIds } : {})
       };
+      metadata.replyKind = "prompt";
     }
   }
+  const replyKind = stringValue(raw.replyKind);
+  if (!metadata.promptResult && (replyKind === "prompt" || replyKind === "guide" || replyKind === "chat")) metadata.replyKind = replyKind;
+  const suggestedReplies = normalizeFollowUps(raw.suggestedReplies);
+  if (suggestedReplies.length) metadata.suggestedReplies = suggestedReplies;
   return Object.keys(metadata).length ? metadata : undefined;
 }
 
@@ -336,7 +342,8 @@ function systemPrompt(context?: { recentTasks?: { title: string; status: string 
     "You cannot generate videos or images yourself; when the user wants a finished video, describe the steps in this workspace (Text to Video, AI Video, Library).",
     "You have read-only access to the website's public actor catalog and public inspiration library, and to the signed-in customer's own Library and uploaded chat images, whenever the server supplies them for this request. Never claim you cannot see website data when matching data is supplied; never invent assets, links, prices or policies when data is absent.",
     "When website reference cards are supplied, the interface displays them below your reply automatically. Refer to those items by their exact names or titles, do not output Markdown image syntax or raw image URLs, and do not invent extra IDs or links.",
-    "When the customer attaches images, acknowledge that you received the attachment by name. If the current model cannot inspect image pixels, say the attachment is visible in the chat but ask the customer to describe the visual detail you need instead of pretending to see it."
+    "When the customer attaches images, acknowledge that you received the attachment by name. If the current model cannot inspect image pixels, say the attachment is visible in the chat but ask the customer to describe the visual detail you need instead of pretending to see it.",
+    `For normal conversation, guidance, capability answers, or follow-up questions (anything that is NOT a finished video prompt), append one final hidden line at the very end of your reply: ${AGENT_CHAT_FOLLOWUP_MARKER}[{\"label\":\"...\",\"message\":\"...\"},...] containing 2 to 3 short follow-up suggestions in the user's language. "label" is a short button (2-6 words) that teaches the user what to ask next, for example "写一个提示词" or "我能帮你做什么"; "message" is the natural user message to prefill into their input box. Never mention the marker or these suggestions in the visible reply. Do not include the marker when your reply is a finished, ready-to-use video prompt.`
   ];
   if (context?.recentTasks?.length) {
     lines.push(`The user's recent videos in their Library (title — status): ${context.recentTasks.map((task) => `${task.title} — ${task.status}`).join("; ")}. Reference these only if relevant.`);
@@ -864,7 +871,8 @@ export async function sendMessageStream(args: {
             assistantMetadata = {
               skillSlug: skillPlan.selected.slug,
               skillTitle: skillPlan.selected.title,
-              promptResult
+              promptResult,
+              replyKind: "prompt"
             };
             send({ type: "delta", text: aggregated });
           } catch (skillError) {
@@ -875,7 +883,8 @@ export async function sendMessageStream(args: {
           }
         } else if (useMock) {
           const mockReply = "This is a mock assistant reply used by automated checks.";
-          aggregated += mockReply;
+          aggregated = mockReply;
+          assistantMetadata = buildAssistantReplyMetadata({ content: aggregated, userContent: content });
           send({ type: "delta", text: mockReply });
         } else {
           const activeProvider = provider!;
@@ -902,9 +911,17 @@ export async function sendMessageStream(args: {
               signal: args.signal
             });
           }
-          aggregated += text;
+          const parsed = extractFollowUpSuggestions(text);
+          const visible = parsed.content.trim();
+          if (!visible) throw new Error("text_provider_empty_response");
+          aggregated = visible;
           assistantProviderId = activeProvider.id;
-          send({ type: "delta", text });
+          assistantMetadata = buildAssistantReplyMetadata({
+            content: visible,
+            userContent: content,
+            followUps: parsed.suggestions
+          });
+          send({ type: "delta", text: visible });
         }
         if (!aggregated.trim()) throw new Error("text_provider_empty_response");
       } catch (error) {
@@ -917,6 +934,7 @@ export async function sendMessageStream(args: {
       }
       try {
         if (aggregated.trim()) {
+          if (!assistantMetadata) assistantMetadata = buildAssistantReplyMetadata({ content: aggregated, userContent: content });
           await persistAssistantMessage(customerId, conversationId, aggregated, assistantProviderId, context.references, assistantMetadata);
           send({
             type: "done",
@@ -964,6 +982,14 @@ export async function sendMessageOnce(args: { customerId: string; conversationId
     if (!upstream.usedVision) throw error;
     result = await call(upstream.textOnlyMessages, ":fallback");
   }
-  await persistAssistantMessage(args.customerId, args.conversationId, result.text, result.providerId, context.references);
-  return { content: result.text, providerLabel: result.providerLabel };
+  const parsed = extractFollowUpSuggestions(result.text);
+  const visible = parsed.content.trim();
+  if (!visible) throw new Error("text_provider_empty_response");
+  const metadata = buildAssistantReplyMetadata({
+    content: visible,
+    userContent: trimmed,
+    followUps: parsed.suggestions
+  });
+  await persistAssistantMessage(args.customerId, args.conversationId, visible, result.providerId, context.references, metadata);
+  return { content: visible, providerLabel: result.providerLabel };
 }

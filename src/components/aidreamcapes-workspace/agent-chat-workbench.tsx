@@ -5,6 +5,7 @@ import { Check, ChevronDown, Copy, Film, ImagePlus, Loader2, Menu, MessageSquare
 import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
 import type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptSuggestion, AgentChatReference } from "@/lib/aidreamcapes-workspace/agent-chat-types";
 import { writeAgentChatImport } from "@/lib/aidreamcapes-workspace/agent-chat-import";
+import { followUpPromptLabel, resolveReplyPresentation } from "@/lib/aidreamcapes-workspace/agent-chat-reply";
 import { WORKSPACE_PROMPT_MAX_LENGTH } from "@/lib/aidreamcapes-workspace/types";
 import { importablePromptFromContent, RichMessageContent } from "./agent-chat-message-content";
 import styles from "./agent-chat-workbench.module.css";
@@ -403,6 +404,19 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
     }, 0);
   }
 
+  /** Fill the composer with a guided follow-up so the user can edit it before sending. */
+  function applyFollowUp(message: string) {
+    if (streaming || uploading) return;
+    setInput(message);
+    setError("");
+    window.setTimeout(() => {
+      const textarea = inputRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(message.length, message.length);
+    }, 0);
+  }
+
   async function send(text: string, options?: SendOptions) {
     const activeRefine = options?.previousPrompt ? null : refineTarget;
     const refinePrompt = options?.previousPrompt ?? activeRefine?.prompt;
@@ -634,15 +648,29 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
               const promptResult = message.metadata?.promptResult;
               const hasPromptResult = Boolean(promptResult?.prompt);
               const revealComplete = !isLive || liveChars >= message.content.length;
-              const showActions = message.role === "assistant" && !message.pending && Boolean(message.content.trim()) && (hasPromptResult || revealComplete);
-              const previousUserAttachments = (() => {
+              const previousUser = (() => {
                 if (message.role !== "assistant") return undefined;
                 for (let index = messageIndex - 1; index >= 0; index -= 1) {
                   const candidate = messages[index];
-                  if (candidate.role === "user") return candidate.attachments?.map((attachment) => attachment.id) ?? [];
+                  if (candidate.role === "user") return {
+                    attachments: candidate.attachments?.map((attachment) => attachment.id) ?? [],
+                    content: candidate.content
+                  };
                 }
                 return undefined;
               })();
+              const previousUserAttachments = previousUser?.attachments;
+              const replyPresentation = message.role === "assistant" && !message.pending && Boolean(message.content.trim())
+                ? resolveReplyPresentation(message.content, message.metadata, previousUser?.content)
+                : null;
+              const isPromptReply = replyPresentation?.kind === "prompt";
+              // Prompt-related replies keep the import/refine bar. Guide and chat
+              // replies instead get editable follow-up chips that teach the next
+              // question; the raw "Copy / Import / Refine" buttons are hidden.
+              const showActions = message.role === "assistant" && !message.pending && Boolean(message.content.trim()) && (hasPromptResult || revealComplete) && isPromptReply;
+              const followUps = message.role === "assistant" && !message.pending && revealComplete && replyPresentation && !isPromptReply
+                ? replyPresentation.followUps
+                : [];
               return (
                 <div key={message.id} className={`${styles.row} ${message.role === "user" ? styles.rowUser : styles.rowAssistant}`}>
                   {message.role === "assistant" ? <div className={styles.messageAvatar} aria-hidden="true"><Sparkles size={14} /></div> : null}
@@ -750,6 +778,28 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
                           <WandSparkles size={13} />
                           <span>Refine prompt</span>
                         </button>
+                      </div>
+                    ) : null}
+                    {followUps.length ? (
+                      <div className={styles.followUpSection}>
+                        <span className={styles.followUpLabel}>
+                          {followUpPromptLabel(`${message.content} ${previousUser?.content ?? ""} ${followUps.map((item) => item.label).join(" ")}`)}
+                        </span>
+                        <div className={styles.followUpRow}>
+                          {followUps.map((followUp, followUpIndex) => (
+                            <button
+                              key={`${followUp.label}-${followUpIndex}`}
+                              type="button"
+                              className={styles.followUpChip}
+                              disabled={streaming || uploading}
+                              onClick={() => applyFollowUp(followUp.message)}
+                              title={followUp.message}
+                            >
+                              <Sparkles size={12} aria-hidden="true" />
+                              <span>{followUp.label}</span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ) : null}
                   </div>

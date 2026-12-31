@@ -38,6 +38,7 @@ function transpile(sourceFile, outputName, replacements = []) {
 transpile('src/lib/client-csrf.ts', 'csrf.js');
 transpile('src/lib/aidreamcapes-workspace/types.ts', 'workspace-types.js');
 transpile('src/lib/aidreamcapes-workspace/agent-chat-import.ts', 'agent-chat-import.js', [['./types', './workspace-types.js']]);
+transpile('src/lib/aidreamcapes-workspace/agent-chat-reply.ts', 'agent-chat-reply.js');
 transpile('src/lib/aidreamcapes-workspace/prompt-import-extract.ts', 'prompt-import-extract.js');
 transpile(path.join(root, 'agent-chat-message-content.tsx'), 'agent-chat-message-content.js', [
   ['./agent-chat-workbench.module.css', './chat-styles.js'],
@@ -47,6 +48,7 @@ transpile(path.join(root, 'agent-chat-workbench.tsx'), 'agent-chat-workbench.js'
   ['./agent-chat-workbench.module.css', './chat-styles.js'],
   ['@/lib/client-csrf', './csrf.js'],
   ['@/lib/aidreamcapes-workspace/agent-chat-import', './agent-chat-import.js'],
+  ['@/lib/aidreamcapes-workspace/agent-chat-reply', './agent-chat-reply.js'],
   ['@/lib/aidreamcapes-workspace/types', './workspace-types.js'],
   ['./agent-chat-message-content', './agent-chat-message-content.js']
 ]);
@@ -94,12 +96,42 @@ fs.writeFileSync(path.join(folder, 'fuzz-runner.js'), [
   "const mixed = importablePromptFromContent(['一、合并提示词（直接粘贴）', '', '这是一条中文提示词，只用于解释。', '', '英文版（如果工具对英文更稳）：', '', '30-second vertical 9:16 UGC fashion video. Shot 1 [0-6s]: Lena wears the garment and turns to show the fit.', '', '二、导入顺序', '', '打开 AI Video 粘贴即可'].join('\\n'));",
   "assert.equal(mixed, '30-second vertical 9:16 UGC fashion video. Shot 1 [0-6s]: Lena wears the garment and turns to show the fit.');",
   "assert.equal(mixed.includes('导入顺序'), false);",
+  "const reply = require('./agent-chat-reply.js');",
+  "const capability = '我能帮你做这些：\\n- 视频创意与脚本\\n- 提示词优化\\n不能做的：直接生成视频或图片、上传文件';",
+  "const capView = reply.resolveReplyPresentation(capability, undefined, '你能帮我做什么？');",
+  "assert.equal(capView.kind, 'guide');",
+  "assert.ok(capView.followUps.length >= 2);",
+  "assert.equal(capView.followUps[0].label, '写一个提示词');",
+  "const promptText = '# 视频提示词\\n' + BT.repeat(3) + '\\nHook: close-up of a serum bottle.\\nScene 1: creator applies serum, natural light.\\nCamera: handheld push-in.\\nVoiceover: ...\\nAspect ratio: 9:16, 15 seconds\\n' + BT.repeat(3);",
+  "assert.equal(reply.classifyAgentReply(promptText), 'prompt');",
+  "assert.equal(reply.resolveReplyPresentation(promptText, undefined, '写一个提示词').kind, 'prompt');",
+  "const promptMeta = reply.resolveReplyPresentation('done', { promptResult: { prompt: 'p', skillSlug: 's', skillTitle: 'S' } });",
+  "assert.equal(promptMeta.kind, 'prompt');",
+  "assert.equal(promptMeta.followUps.length, 0);",
+  "const extracted = reply.extractFollowUpSuggestions('Here is help.\\n\\n<<FOLLOWUPS>>[{\\\"label\\\":\\\"Write a prompt\\\",\\\"message\\\":\\\"Help me write a video prompt\\\"}]');",
+  "assert.equal(extracted.content, 'Here is help.');",
+  "assert.equal(extracted.suggestions.length, 1);",
+  "assert.equal(extracted.suggestions[0].label, 'Write a prompt');",
+  "const fencedMarker = reply.extractFollowUpSuggestions('Guide text\\n<<FOLLOWUPS>>\\n' + BT.repeat(3) + 'json\\n[{\\\"label\\\":\\\"What can you do?\\\",\\\"message\\\":\\\"What can you help me with?\\\"}]\\n' + BT.repeat(3));",
+  "assert.equal(fencedMarker.content, 'Guide text');",
+  "assert.equal(fencedMarker.suggestions.length, 1);",
+  "assert.equal(reply.extractFollowUpSuggestions('Hi <<FOLLOWUPS>>not json').content, 'Hi');",
+  "const generatedMeta = reply.buildAssistantReplyMetadata({ content: 'Hello', userContent: 'hi', followUps: extracted.suggestions });",
+  "assert.equal(generatedMeta.replyKind, 'chat');",
+  "assert.equal(generatedMeta.suggestedReplies[0].label, 'Write a prompt');",
+  "const skillMeta = reply.buildAssistantReplyMetadata({ content: 'skill reply', base: { promptResult: { prompt: 'p', skillSlug: 's', skillTitle: 'S' } }, followUps: extracted.suggestions });",
+  "assert.equal(skillMeta.replyKind, 'prompt');",
+  "assert.equal(skillMeta.suggestedReplies, undefined);",
   "console.log('markdown-fuzz-ok');"
 ].join('\n'));
 const workspaceSource = fs.readFileSync('src/components/aidreamcapes-workspace/workspace.tsx', 'utf8');
 const workspaceCss = fs.readFileSync('src/components/aidreamcapes-workspace/workspace.module.css', 'utf8');
 assert.match(workspaceSource, /view === "chat" \? styles\.chatMain/, 'chat view must opt into the full-bleed main layout');
 assert.match(workspaceCss, /\.main\.chatMain \{[^}]*padding: 0;[^}]*height: calc\(100dvh - 64px\)/s, 'chatMain must remove padding and fill the viewport below the toolbar');
+const agentChatSource = fs.readFileSync('src/lib/aidreamcapes-workspace/agent-chat.ts', 'utf8');
+assert.match(agentChatSource, /AGENT_CHAT_FOLLOWUP_MARKER/, 'server prompt must request hidden follow-up suggestions');
+assert.match(agentChatSource, /extractFollowUpSuggestions\(text\)/, 'server must strip the hidden follow-up marker before emitting replies');
+assert.match(agentChatSource, /buildAssistantReplyMetadata\s*\(/, 'server must persist reply kind and follow-ups');
 const fuzz = spawnSync(process.execPath, [path.join(folder, 'fuzz-runner.js')], {
   cwd: process.cwd(),
   env: { ...process.env, NODE_PATH: path.resolve('node_modules') },
@@ -144,6 +176,12 @@ const initialMessages = [
     id: 'm2', role: 'assistant',
     content: '**你好，我是 AIVIDEOSUGC AI Assistant。**\n\n- 支持 **短剧脚本** 和 __分镜规划__\n- 示例：*访问 [帮助中心](/help) 或查看 \`@img1\`*\n\n> 最后 **__确认__** 一下内容。\n\n\`\`\`\ntext\n\`\`\`',
     createdAt: '2026-12-31T06:00:01.000Z'
+  },
+  { id: 'm3', role: 'user', content: '你能帮我做什么？', createdAt: '2026-12-31T06:01:00.000Z' },
+  {
+    id: 'm4', role: 'assistant',
+    content: '我能帮你做这些：\n\n- 视频创意与脚本\n- 产品图方向与拍摄角度建议\n- 提示词优化：加细节、去广告感\n- 推广文案与口播稿\n\n不能做的：直接生成视频或图片、上传文件、查看你的素材库或账户数据。',
+    createdAt: '2026-12-31T06:01:01.000Z'
   }
 ];
 const stressContent = [
@@ -166,6 +204,10 @@ const state = {
     { id: 'conv-stress', title: 'Markdown stress', createdAt: '2026-12-30T06:00:00.000Z', updatedAt: '2026-12-30T06:00:01.000Z', messages: [
       { id: 's1', role: 'user', content: '压力测试', createdAt: '2026-12-30T06:00:00.000Z' },
       { id: 's2', role: 'assistant', content: stressContent, createdAt: '2026-12-30T06:00:01.000Z' }
+    ] },
+    { id: 'conv-prompt', title: 'Prompt sample', createdAt: '2026-12-29T06:00:00.000Z', updatedAt: '2026-12-29T06:00:01.000Z', messages: [
+      { id: 'p1', role: 'user', content: '写一个提示词', createdAt: '2026-12-29T06:00:00.000Z' },
+      { id: 'p2', role: 'assistant', content: '**视频提示词**\n\n\`\`\`text\nHook: close-up of a skincare serum bottle in morning window light.\nScene 1 (0-4s): creator applies two drops, handheld camera pushes in.\nCamera: soft handheld, slow push-in.\nVoiceover: "My skin drinks this up in seconds."\nAspect ratio: 9:16, 15 seconds.\n\`\`\`', createdAt: '2026-12-29T06:00:01.000Z' }
     ] }
   ],
   nextConversation: 1,
@@ -218,6 +260,13 @@ async function streamReply(req, res, conversation, body) {
   let references;
   if (content.includes('实时')) {
     reply = '**实时 __更新__ 成功**\n\n- 对话窗口已同步\n- 引用数据已刷新';
+    metadata = {
+      replyKind: 'guide',
+      suggestedReplies: [
+        { label: '写一个提示词', message: '帮我写一个视频提示词' },
+        { label: '教我写脚本', message: '教我写一个 15 秒视频脚本' }
+      ]
+    };
     references = [
       { id: 'actor:1', type: 'actor', title: 'Maya', subtitle: 'Skincare · Studio', imageUrl: '/fixture-image.png?i=1', href: '/ai-actors/maya', badge: 'AI Actor', meta: 'English' },
       { id: 'inspiration:2', type: 'inspiration', title: 'Bathroom speaker concert', subtitle: 'Video · Tech & electronics', imageUrl: '/fixture-image.png?i=2', href: '/ai-video-generation/bathroom-speaker', badge: 'Inspiration', meta: '30s' },
@@ -242,6 +291,10 @@ async function streamReply(req, res, conversation, body) {
     };
   } else {
     reply = `收到：${content}\n\n**处理 __完成__**`;
+    metadata = {
+      replyKind: 'chat',
+      suggestedReplies: [{ label: '写一个提示词', message: '帮我写一个视频提示词' }]
+    };
   }
   const chunks = [];
   for (let index = 0; index < reply.length; index += 4) chunks.push(reply.slice(index, index + 4));
@@ -396,6 +449,18 @@ try {
   await page.getByText('确认', { exact: true }).waitFor();
   const initialStrong = await page.locator('[class*="bubbleAssistant"] strong').count();
   assert.ok(initialStrong >= 2, 'nested bold/italic history should render without crashing');
+  const input = page.getByLabel('Message the AI assistant');
+  assert.equal(await page.getByRole('button', { name: 'Import to video' }).count(), 0, 'capability Q&A must not show prompt import actions');
+  assert.equal(await page.getByRole('button', { name: 'Refine prompt' }).count(), 0, 'capability Q&A must not show refine action');
+  await page.getByText('你可以这样问', { exact: true }).first().waitFor();
+  const fallbackFollowUp = page.getByRole('button', { name: '写一个提示词', exact: true }).last();
+  await fallbackFollowUp.waitFor();
+  const postsBeforeFollowUp = state.calls.messagePosts.length;
+  await fallbackFollowUp.click();
+  assert.equal(await input.inputValue(), '帮我写一个视频提示词');
+  assert.equal(state.calls.messagePosts.length, postsBeforeFollowUp, 'follow-up chips must fill the input without sending');
+  assert.equal(await input.evaluate((node) => document.activeElement === node), true, 'follow-up fills the focused editor for editing');
+  await input.fill('');
   const shellRect = await page.evaluate(() => {
     const root = document.querySelector('[class*="root"]')?.getBoundingClientRect();
     return { width: root?.width ?? 0, height: root?.height ?? 0, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
@@ -410,11 +475,17 @@ try {
   assert.ok(Date.now() - startedStress < 5000, 'stress history should render quickly');
   assert.ok((await page.locator('[class*="bubbleAssistant"]').last().textContent()).includes('压力测试完成'));
 
+  // A finished prompt reply (even without structured metadata) keeps the
+  // prompt action bar: Copy / Import to video / Refine prompt.
+  await page.getByRole('button', { name: 'Prompt sample', exact: true }).click();
+  await page.getByRole('button', { name: 'Import to video', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Refine prompt', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Copy', exact: true }).waitFor();
+
   // Real-time streaming new chat: user bubble immediately, partial assistant
   // while Stop is still visible, complete rich reply + references + title refresh.
   await page.getByRole('button', { name: 'New chat' }).click();
   await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
-  const input = page.getByLabel('Message the AI assistant');
   await input.fill('测试实时回复');
   await input.press('Enter');
   await page.getByText('测试实时回复', { exact: true }).waitFor();
@@ -435,6 +506,15 @@ try {
   assert.equal(liveHtml.text.includes('__'), false, 'streamed reply must not leave raw underscore markers');
   assert.ok(liveHtml.strongs >= 2, 'streamed nested formatting should render as rich text');
   await page.getByRole('button', { name: '实时对话测试', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Import to video' }).count(), 0, 'general reply must not show import action');
+  assert.equal(await page.getByRole('button', { name: 'Refine prompt' }).count(), 0, 'general reply must not show refine action');
+  await page.getByRole('button', { name: '教我写脚本', exact: true }).waitFor();
+  const serverFollowUp = page.getByRole('button', { name: '写一个提示词', exact: true }).last();
+  const postsBeforeServerFollowUp = state.calls.messagePosts.length;
+  await serverFollowUp.click();
+  assert.equal(await input.inputValue(), '帮我写一个视频提示词');
+  assert.equal(state.calls.messagePosts.length, postsBeforeServerFollowUp, 'server-provided follow-up must only prefill input');
+  await input.fill('');
   const gridMetrics = await page.locator('[class*="referenceGrid"]').evaluate((node) => {
     const columns = getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length;
     const cards = [...node.querySelectorAll('[class*="referenceCard"]')];
@@ -449,7 +529,7 @@ try {
   assert.ok(gridMetrics.cardWidth >= 240, `reference cards should be large (got ${gridMetrics.cardWidth}px)`);
   assert.ok(Math.abs(gridMetrics.mediaRatio - 1) < 0.05, 'reference media must keep its 1:1 aspect ratio');
   if (process.env.SMOKE_SCREENSHOT) {
-    await page.locator('[class*="stream"]').evaluate((node) => { node.scrollTop = 0; });
+    await page.locator('[class*="stream"]').evaluate((node) => { node.scrollTop = node.scrollHeight; });
     await page.waitForTimeout(150);
     await page.screenshot({ path: process.env.SMOKE_SCREENSHOT });
   }

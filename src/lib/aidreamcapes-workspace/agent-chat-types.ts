@@ -36,8 +36,21 @@ export type AgentChatPromptResult = {
   attachmentIds?: string[];
 };
 
+export type AgentChatReplyKind = "prompt" | "guide" | "chat";
+
+export type AgentChatFollowUp = {
+  /** Button label shown under a guide/chat reply. */
+  label: string;
+  /** Message placed into the composer for the user to edit and send. */
+  message: string;
+};
+
 export type AgentChatMessageMetadata = {
   skillSlug?: string;
   skillTitle?: string;
   promptResult?: AgentChatPromptResult;
+  /** How the assistant reply should be presented: prompt actions vs guided chat. */
+  replyKind?: AgentChatReplyKind;
+  /** Agent-generated or fallback follow-up chips for guide/chat replies. */
+  suggestedReplies?: AgentChatFollowUp[];
 };
