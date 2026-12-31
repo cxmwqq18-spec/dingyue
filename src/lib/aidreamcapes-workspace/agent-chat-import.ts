@@ -10,6 +10,8 @@ export type AgentChatImportPayload = {
   createdAt: number;
   prompt: string;
   attachmentIds?: string[];
+  /** Customer-owned assets copied from assistant reference cards. */
+  referenceAssetIds?: string[];
   skillSlug?: string;
 };
 
@@ -19,14 +21,15 @@ export function agentChatImportKey(siteId: string): string {
   return `aidreamcapes:agent-chat-import:${siteId}`;
 }
 
-export function writeAgentChatImport(siteId: string, payload: { prompt: string; attachmentIds?: string[]; skillSlug?: string }): boolean {
+export function writeAgentChatImport(siteId: string, payload: { prompt: string; attachmentIds?: string[]; referenceAssetIds?: string[]; skillSlug?: string }): boolean {
   const prompt = payload.prompt.trim();
   if (!prompt || prompt.length > WORKSPACE_PROMPT_MAX_LENGTH) return false;
   const value: AgentChatImportPayload = {
     version: 1,
     createdAt: Date.now(),
     prompt,
-    ...(payload.attachmentIds?.length ? { attachmentIds: payload.attachmentIds.filter((id) => typeof id === "string" && id.length <= 180).slice(0, 4) } : {}),
+    ...(payload.attachmentIds?.length ? { attachmentIds: payload.attachmentIds.filter((id) => typeof id === "string" && id.length <= 180).slice(0, 12) } : {}),
+    ...(payload.referenceAssetIds?.length ? { referenceAssetIds: payload.referenceAssetIds.filter((id) => typeof id === "string" && id.length <= 180).slice(0, 12) } : {}),
     ...(payload.skillSlug ? { skillSlug: payload.skillSlug.slice(0, 100) } : {})
   };
   try {
@@ -50,7 +53,10 @@ export function readAgentChatImport(siteId: string): AgentChatImportPayload | nu
       createdAt: Number(parsed.createdAt),
       prompt: parsed.prompt.trim().slice(0, WORKSPACE_PROMPT_MAX_LENGTH),
       ...(Array.isArray(parsed.attachmentIds) && parsed.attachmentIds.length
-        ? { attachmentIds: parsed.attachmentIds.filter((id): id is string => typeof id === "string" && id.length <= 180).slice(0, 4) }
+        ? { attachmentIds: parsed.attachmentIds.filter((id): id is string => typeof id === "string" && id.length <= 180).slice(0, 12) }
+        : {}),
+      ...(Array.isArray(parsed.referenceAssetIds) && parsed.referenceAssetIds.length
+        ? { referenceAssetIds: parsed.referenceAssetIds.filter((id): id is string => typeof id === "string" && id.length <= 180).slice(0, 12) }
         : {}),
       ...(typeof parsed.skillSlug === "string" && parsed.skillSlug ? { skillSlug: parsed.skillSlug.slice(0, 100) } : {})
     };

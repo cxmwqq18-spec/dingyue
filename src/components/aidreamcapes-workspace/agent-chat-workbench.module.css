@@ -65,6 +65,7 @@
 .actionButton:disabled { opacity: .5; cursor: not-allowed; }
 .actionPrimary { border-color: #c8bdff; background: #f4f1ff; color: #4a32c8; font-weight: 600; }
 .actionPrimary:hover:not(:disabled) { background: #ebe6ff; border-color: #8f7bff; }
+.actionActive { border-color: #c8bdff; background: #f4f1ff; color: #4a32c8; font-weight: 600; }
 .streamHint { display: flex; align-items: center; gap: 8px; color: #9aa0ad; font-size: 12px; }
 
 .miniAvatar, .hintAvatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 8px; background: linear-gradient(135deg, #7c5cff, #6035ff 55%, #4f2be0); color: #fff; box-shadow: 0 2px 6px rgba(96, 53, 255, .28); }
@@ -102,6 +103,14 @@
 .errorClose { border: 0; background: transparent; color: inherit; font-size: 15px; cursor: pointer; line-height: 1; }
 
 .composerArea { border-top: 1px solid #eceef3; }
+.refinePanel { display: flex; flex-direction: column; gap: 6px; margin: 9px 14px 0; border: 1px solid #d9d5f8; border-radius: 11px; background: #faf9ff; padding: 8px 10px; }
+.refineBanner { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.refineBannerLabel { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 10.5px; font-weight: 700; color: #4a32c8; }
+.refinePreview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: #73777d; }
+.refineCancelButton { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: #8a8f9c; cursor: pointer; }
+.refineCancelButton:hover { background: #eeeafc; color: #4a32c8; }
+.refineSuggestionBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.refineSuggestionLabel { margin-right: 2px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #8a8fa0; }
 .composer { display: flex; align-items: flex-end; gap: 9px; padding: 12px 14px 6px; }
 .input { flex: 1; resize: none; border: 1px solid #dfe2eb; border-radius: 11px; padding: 10px 12px; font: inherit; font-size: 13.5px; color: #222638; background: #fff; }
 .input:focus-visible { outline: 2px solid var(--purple, #6035ff); outline-offset: 1px; }
@@ -274,3 +283,9 @@
 :global([class*="workspace_dark"]) .refineField select,
 :global([class*="workspace_dark"]) .refineField textarea,
 :global([class*="workspace_dark"]) .refineCancel { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .actionActive { border-color: color-mix(in srgb, var(--purple, #a394ff) 55%, transparent); background: color-mix(in srgb, var(--purple, #a394ff) 16%, transparent); color: var(--purple, #a394ff); }
+:global([class*="workspace_dark"]) .refinePanel { border-color: color-mix(in srgb, var(--purple, #a394ff) 45%, var(--line, #2a2f3a)); background: color-mix(in srgb, var(--purple, #a394ff) 8%, var(--canvas, #0f1115)); }
+:global([class*="workspace_dark"]) .refineBannerLabel { color: var(--purple, #a394ff); }
+:global([class*="workspace_dark"]) .refinePreview { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .refineCancelButton { color: var(--muted, #9aa1ad); }
+:global([class*="workspace_dark"]) .refineCancelButton:hover { background: color-mix(in srgb, var(--purple, #a394ff) 16%, transparent); color: var(--purple, #a394ff); }

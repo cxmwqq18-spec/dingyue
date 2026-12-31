@@ -37,8 +37,10 @@ function transpile(sourceFile, outputName, replacements = []) {
 transpile('src/lib/client-csrf.ts', 'csrf.js');
 transpile('src/lib/aidreamcapes-workspace/types.ts', 'workspace-types.js');
 transpile('src/lib/aidreamcapes-workspace/agent-chat-import.ts', 'agent-chat-import.js', [['./types', './workspace-types.js']]);
+transpile('src/lib/aidreamcapes-workspace/prompt-import-extract.ts', 'prompt-import-extract.js');
 transpile(path.join(root, 'agent-chat-message-content.tsx'), 'agent-chat-message-content.js', [
-  ['./agent-chat-workbench.module.css', './chat-styles.js']
+  ['./agent-chat-workbench.module.css', './chat-styles.js'],
+  ['@/lib/aidreamcapes-workspace/prompt-import-extract', './prompt-import-extract.js']
 ]);
 transpile(path.join(root, 'agent-chat-workbench.tsx'), 'agent-chat-workbench.js', [
   ['./agent-chat-workbench.module.css', './chat-styles.js'],
@@ -88,6 +90,9 @@ fs.writeFileSync(path.join(folder, 'fuzz-runner.js'), [
   "}",
   "const imported = importablePromptFromContent('**hello __world__**\\n- item');",
   "assert.equal(imported.includes('**'), false);",
+  "const mixed = importablePromptFromContent(['一、合并提示词（直接粘贴）', '', '这是一条中文提示词，只用于解释。', '', '英文版（如果工具对英文更稳）：', '', '30-second vertical 9:16 UGC fashion video. Shot 1 [0-6s]: Lena wears the garment and turns to show the fit.', '', '二、导入顺序', '', '打开 AI Video 粘贴即可'].join('\\n'));",
+  "assert.equal(mixed, '30-second vertical 9:16 UGC fashion video. Shot 1 [0-6s]: Lena wears the garment and turns to show the fit.');",
+  "assert.equal(mixed.includes('导入顺序'), false);",
   "console.log('markdown-fuzz-ok');"
 ].join('\n'));
 const fuzz = spawnSync(process.execPath, [path.join(folder, 'fuzz-runner.js')], {
@@ -441,14 +446,18 @@ try {
   assert.equal(skillPost.skillSlug, 'ugc-review');
   assert.deepEqual(skillPost.attachmentIds, ['att-1']);
 
-  // Refine opens modal, submits previousPrompt + feedback, and closes cleanly.
+  // Refine shows suggestions in the composer, fills the main input when one is
+  // clicked, then the next Send submits previousPrompt + feedback.
   await page.getByRole('button', { name: 'Refine prompt' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Refine prompt' });
-  await dialog.waitFor();
-  await dialog.locator('textarea').fill('让开头更有冲击力');
+  await page.getByText('Refining prompt', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Stronger hook', exact: true }).click();
+  assert.equal(await input.inputValue(), 'Open with a bold hook');
+  await input.fill('让开头更有冲击力');
   const beforeRefine = state.calls.messagePosts.length;
-  await dialog.getByRole('button', { name: 'Refine prompt' }).click();
-  await page.waitForFunction(() => document.querySelector('[role="dialog"][aria-labelledby="agent-chat-refine-title"]') === null);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  for (let attempt = 0; attempt < 100 && state.calls.messagePosts.length === beforeRefine; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Stop'));
   assert.equal(state.calls.messagePosts.length, beforeRefine + 1);
   const refinePost = state.calls.messagePosts.at(-1);

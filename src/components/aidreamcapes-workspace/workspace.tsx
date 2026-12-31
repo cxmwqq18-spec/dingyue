@@ -1556,8 +1556,12 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           setPromptByTab((current) => ({ ...current, "home:AI Video": imported.prompt }));
           const importedSkill = normalizePromptStyleSlug(imported.skillSlug);
           if (importedSkill && !isPromptStyleOperation(importedSkill)) setComposerSkillSlug(importedSkill);
-          if (imported.attachmentIds?.length && customer?.id) {
-            const importedUrls = imported.attachmentIds.slice(0, 4).map((id) =>
+          const importedAssetIds = Array.from(new Set([
+            ...(imported.attachmentIds ?? []),
+            ...(imported.referenceAssetIds ?? [])
+          ])).slice(0, 12);
+          if (importedAssetIds.length && customer?.id) {
+            const importedUrls = importedAssetIds.map((id) =>
               `/api/sites/${encodeURIComponent(siteId)}/customers/${encodeURIComponent(customer.id)}/assets/${encodeURIComponent(id)}/download?preview=1`
             );
             setVideoReferenceUrls(importedUrls);

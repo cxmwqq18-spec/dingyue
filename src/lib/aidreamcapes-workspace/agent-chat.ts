@@ -7,7 +7,10 @@ import type { AssetUpload, PlatformAiProvider } from "@/lib/types";
 import { callPlatformTextProvider, generatePlatformText, type PlatformTextContentPart, type PlatformTextMessage } from "@/lib/platform-text-provider";
 import { listPlatformAiProvidersRelational } from "@/lib/stores/platform-store";
 import { aiProviderStatus } from "@/lib/ai-provider-config";
-import { readCustomerAssetFileByStorageKey } from "@/lib/stores/asset-store";
+import { createAssetUploadRelational, readCustomerAssetFileByStorageKey } from "@/lib/stores/asset-store";
+import { customerAssetStorageKey, deleteCustomerAssetFileShared, writeCustomerAssetFileShared } from "@/lib/customer-asset-storage";
+import { readSiteReferenceImage } from "@/lib/wan30-prompt-reference-files";
+import { customerAssetIdFromDownloadUrl, customerAssetStorageKeyFromLocalUrl } from "./asset-contracts";
 import { AIVIDEOSUGC_SITE_ID, WorkspaceError } from "./types";
 import { listActors, listTasks } from "./store";
 import { getWorkspaceActors } from "./provider";
@@ -167,6 +170,118 @@ function parseStoredMetadata(value: unknown): AgentChatMessageMetadata | undefin
     }
   }
   return Object.keys(metadata).length ? metadata : undefined;
+}
+
+const MAX_IMPORTED_REFERENCE_IMAGES = 8;
+const REFERENCE_IMAGE_MAX_BYTES = 32 * 1024 * 1024;
+const PUBLIC_REFERENCE_HOSTS = new Set(["www.aivideosugc.com", "aivideosugc.com", "www.aidreamcapes.com", "aidreamcapes.com"]);
+
+function publicReferencePathname(imageUrl: string): string | undefined {
+  const trimmed = imageUrl.trim();
+  if (!trimmed) return undefined;
+  let url: URL;
+  try {
+    url = new URL(trimmed, "https://www.aivideosugc.com");
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+  if (!PUBLIC_REFERENCE_HOSTS.has(url.hostname.toLowerCase())) return undefined;
+  if (!url.pathname.startsWith("/") || url.pathname.includes("..") || url.pathname.includes("\\")) return undefined;
+  return url.pathname;
+}
+
+async function ownedReferenceAssetId(imageUrl: string, customerId: string): Promise<string | undefined> {
+  const owner = { siteId: AGENT_CHAT_SITE_ID, customerId };
+  const downloadId = customerAssetIdFromDownloadUrl(imageUrl, owner);
+  const localStorageKey = customerAssetStorageKeyFromLocalUrl(imageUrl, owner);
+  if (!downloadId && !localStorageKey) return undefined;
+  const row = await prisma.assetUpload.findFirst({
+    where: downloadId
+      ? { id: downloadId, siteId: AGENT_CHAT_SITE_ID, customerId, deletedAt: null }
+      : { siteId: AGENT_CHAT_SITE_ID, customerId, storageKey: localStorageKey, deletedAt: null, role: "input" },
+    select: { id: true, mimeType: true, role: true }
+  });
+  if (!row || !row.mimeType.toLowerCase().startsWith("image/")) return undefined;
+  return row.id;
+}
+
+/**
+ * Copy the public actor/inspiration card images attached to an assistant
+ * message into the customer's own asset library so the video composer can
+ * submit them as owned reference photos. Existing owned assets are reused.
+ */
+export async function importMessageReferenceAssets(args: { customerId: string; messageId: string }): Promise<{ assetIds: string[]; skipped: number }> {
+  const messageId = stringValue(args.messageId);
+  if (!messageId || !/^[a-zA-Z0-9_-]{1,180}$/.test(messageId)) throw new WorkspaceError("agent_chat_message_not_found", 404);
+  const row = await prisma.aiChatMessage.findFirst({
+    where: { id: messageId, siteId: AGENT_CHAT_SITE_ID, customerId: args.customerId, role: "assistant" },
+    select: { references: true }
+  });
+  if (!row) throw new WorkspaceError("agent_chat_message_not_found", 404);
+  const references = parseStoredReferences(row.references) ?? [];
+  const assetIds: string[] = [];
+  const seenUrls = new Set<string>();
+  const seenAssets = new Set<string>();
+  let skipped = 0;
+  for (const reference of references) {
+    if (assetIds.length >= MAX_IMPORTED_REFERENCE_IMAGES) { skipped += 1; continue; }
+    const imageUrl = reference.imageUrl?.trim();
+    if (!imageUrl || seenUrls.has(imageUrl)) continue;
+    seenUrls.add(imageUrl);
+    try {
+      const existingAssetId = await ownedReferenceAssetId(imageUrl, args.customerId);
+      if (existingAssetId) {
+        if (!seenAssets.has(existingAssetId)) { seenAssets.add(existingAssetId); assetIds.push(existingAssetId); }
+        continue;
+      }
+      const pathname = publicReferencePathname(imageUrl);
+      if (!pathname) { skipped += 1; continue; }
+      const file = await readSiteReferenceImage(AGENT_CHAT_SITE_ID, pathname);
+      if (!file) { skipped += 1; continue; }
+      if (file.bytes.length > REFERENCE_IMAGE_MAX_BYTES) { skipped += 1; continue; }
+      let bytes = file.bytes;
+      let mimeType = file.mimeType;
+      let extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+      try {
+        const prepared = await sharp(file.bytes)
+          .rotate()
+          .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 86, mozjpeg: true })
+          .toBuffer();
+        bytes = prepared;
+        mimeType = "image/jpeg";
+        extension = "jpg";
+      } catch {
+        if (!/^image\/(?:jpeg|png|webp)$/i.test(mimeType)) { skipped += 1; continue; }
+      }
+      const storageKey = customerAssetStorageKey({
+        siteId: AGENT_CHAT_SITE_ID,
+        customerId: args.customerId,
+        fileName: `chat-ref-${randomUUID()}.${extension}`
+      });
+      await writeCustomerAssetFileShared({ storageKey, bytes, mimeType, purpose: "input" });
+      try {
+        const { asset } = await createAssetUploadRelational({
+          siteId: AGENT_CHAT_SITE_ID,
+          customerId: args.customerId,
+          label: (reference.title || "Reference image").slice(0, 120),
+          mimeType,
+          role: "input",
+          storageKey,
+          subjectRole: "agent_chat_reference_import"
+        });
+        if (!seenAssets.has(asset.id)) { seenAssets.add(asset.id); assetIds.push(asset.id); }
+      } catch (error) {
+        await deleteCustomerAssetFileShared(storageKey).catch(() => undefined);
+        throw error;
+      }
+    } catch (error) {
+      console.error("[agent-chat] import reference image failed", { referenceId: reference.id, error });
+      skipped += 1;
+    }
+  }
+  return { assetIds, skipped };
 }
 
 type ChatSkillPlan = {

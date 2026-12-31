@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
+import { extractImportPrompt } from "@/lib/aidreamcapes-workspace/prompt-import-extract";
 import styles from "./agent-chat-workbench.module.css";
 
 type MessageBlock =
@@ -144,22 +145,9 @@ export function RichMessageContent({ text }: { text: string }) {
 
 /**
  * Turn an assistant reply into a clean composer prompt. Structured optimizer
- * results use their prompt verbatim; generic replies strip display Markdown.
+ * results bypass this and use their prompt verbatim; generic replies extract
+ * the English prompt block instead of importing explanations or instructions.
  */
 export function importablePromptFromContent(content: string): string {
-  const fenced = Array.from(content.matchAll(/```[^\n]*\n([\s\S]*?)```/g))
-    .map((match) => (match[1] ?? "").trim())
-    .filter(Boolean);
-  if (fenced.length) return fenced.join("\n\n");
-  return content
-    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
-    .replace(/^\s{0,3}>\s?/gm, "")
-    .replace(/^\s{0,3}[-*+]\s+/gm, "")
-    .replace(/^\s{0,3}\d+[.)]\s+/gm, "")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/__([^_]+)__/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/^\s*[-*_]{3,}\s*$/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return extractImportPrompt(content);
 }
