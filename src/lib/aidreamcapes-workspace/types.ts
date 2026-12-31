@@ -60,6 +60,8 @@ export interface TaskInput {
   castActorLookIds?: string[];
   musicUrl?: string;
   modelId?: string;
+  /** Module that created the task, so Library reuse returns to the same flow. */
+  sourceModule?: "ad_clone";
 }
 export type MusicUsage = "ads" | "organic";
 export interface WorkspaceMusicSelection {

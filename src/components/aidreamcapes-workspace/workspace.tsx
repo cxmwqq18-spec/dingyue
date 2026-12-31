@@ -45,6 +45,8 @@ import { PROMPT_SKILL_GUIDES } from "@/lib/prompt-skill-guides";
 import { entryCookieName, readWorkspaceEntry } from "@/lib/aidreamcapes-workspace/entry-transfer";
 import { clearAgentChatImport, readAgentChatImport } from "@/lib/aidreamcapes-workspace/agent-chat-import";
 import { deriveTaskStatus, taskStatusInFlight, type DerivedTaskStatus } from "@/lib/aidreamcapes-workspace/task-status";
+import { videoProviderFailureMessageFromError } from "@/lib/video-provider-policy";
+import { adCloneSnapshotFromTask, isAdCloneTask, type AdClonePrefill } from "@/lib/aidreamcapes-workspace/ad-clone-task";
 const EmbeddedInspirations = dynamic(() => import("./inspirations-embedded").then(module => module.EmbeddedInspirations), { loading: () => <p role="status">Loading inspirations…</p> });
 const WorkspaceHelpDialog = dynamic(() => import("./help-dialog").then(module => module.WorkspaceHelpDialog));
 const WorkspaceAccountPanel = dynamic(() => import("./workspace-account").then(module => module.WorkspaceAccountPanel), { ssr: false, loading: () => <p role="status">Loading account…</p> });
@@ -730,6 +732,13 @@ function taskMedia(task: WorkspaceTask, scene?: SceneSchema): LibraryCardMedia[]
       seen.add(task.video.finalUrl);
     }
   }
+  // Keep the uploaded reference video in the record whether the shot succeeded
+  // or failed; otherwise a failed remix card looks like an image-only task.
+  for (const referenceVideo of task.input.referenceVideos ?? []) {
+    if (!referenceVideo || seen.has(referenceVideo)) continue;
+    seen.add(referenceVideo);
+    media.push({ kind: "video", url: referenceVideo, label: "Reference video" });
+  }
   for (const ref of [...refs, ...fallback]) {
     if (!ref.url || seen.has(ref.url)) continue;
     seen.add(ref.url);
@@ -839,6 +848,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
   // survive view switches; a refresh resumes from sessionStorage for 30 minutes.
   const [subtitleJob, setSubtitleJob] = useState<SubtitleActiveJob | null>(null);
   const [subtitleNotice, setSubtitleNotice] = useState("");
+  const [adClonePrefill, setAdClonePrefill] = useState<AdClonePrefill | null>(null);
   const [subtitleElapsed, setSubtitleElapsed] = useState(0);
   // Library list paging: one page at a time keeps the DOM and the media budget
   // bounded (a scroll-through used to mount every page at once). The page is
@@ -5279,7 +5289,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
             } catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't open your presenter."); }
           })();
         }} />}
-        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} onOpenTask={(taskId) => { void openTask({ taskId }); }} onOpenSubtitles={(taskId) => {
+        {view === "clone" && <AdCloneWorkbench siteId={siteId} customerId={customer?.id} csrfToken={csrfToken} loginHref={loginForCloneView("clone")} prefill={adClonePrefill} onPrefillConsumed={() => setAdClonePrefill(null)} onOpenTask={(taskId) => { void openTask({ taskId }); }} onOpenSubtitles={(taskId) => {
         setSubtitleNotice(taskId ? "Your finished remix is listed below — choose it in Subtitle Studio to add subtitles or on-screen copy." : "Choose a finished video below to add subtitles or on-screen copy.");
         void navigate("subtitles");
       }} onRemakeStructure={(structurePrompt) => {
@@ -5792,6 +5802,23 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       setMessageKind("error");
       return;
     }
+    // Reopen a remix where it was created instead of dropping it into Home.
+    if (isAdCloneTask(item)) {
+      const snapshot = adCloneSnapshotFromTask(item);
+      if (snapshot) {
+        setDetailTaskId(null);
+        setAdClonePrefill({
+          ...snapshot,
+          prompt: snapshot.prompt.slice(0, WORKSPACE_PROMPT_MAX_LENGTH),
+          nonce: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+          notice: operation === "variations"
+            ? "Loaded from Library. Edit the prompt or settings and generate a variation."
+            : "Loaded from Library. Edit the prompt or settings and generate a new opening."
+        });
+        void navigate("clone");
+        return;
+      }
+    }
     const nextPrompt = source.slice(0, WORKSPACE_PROMPT_MAX_LENGTH);
     const baseStyle = resolvePromptStyleForTaskVariation(item.input.options.style, promptSkills);
     setDetailTaskId(null);
@@ -5914,6 +5941,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
       const actorPortrait = taskActor ? resolveActorLookImage(taskActor, item.input.actorLookId) : undefined;
       const referenceThumbs = [
         ...(actorPortrait ? [{ src: actorPortrait, label: "Host" }] : []),
+        ...(item.input.referenceVideos ?? []).slice(0, 1).map((src) => ({ src: videoPosterUrl(src), label: "Reference video" })),
         ...(item.input.images.productImages ?? []).slice(0, 2).map((src) => ({ src, label: "Product" }))
       ];
       const references = [
@@ -6119,6 +6147,8 @@ function humanError(code?: string) {
   if (code === "workspace_render_failed") return "The final assembly didn't finish. Your generated clips are saved — open the task and retry the render.";
   if (code.includes("local_worker_restarted") || code.includes("local_worker_recovered")) return "Generation was interrupted by a server restart. Please try again.";
   if (code === "workspace_clip_retention_expired") return "This clip was deleted after its 15-day retention period ended. Generate the shot again to create a new version.";
+  const providerFailureMessage = videoProviderFailureMessageFromError(code);
+  if (providerFailureMessage) return providerFailureMessage;
   if (code.startsWith("workspace_shot_failed")) {
     const reason = code.replace(/^workspace_shot_failed:?\s*/, "").trim();
     if (reason.includes("provider_rejected_reference")) {

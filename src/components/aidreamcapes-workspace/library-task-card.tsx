@@ -179,7 +179,8 @@ export function LibraryTaskCard({
 
   const imageCount = useMemo(() => media.filter((item) => item.kind === "image").length, [media]);
   const activeItem = media[active];
-  const hasVideo = media.some((item) => item.kind === "video");
+  const outputVideoCount = useMemo(() => media.filter((item) => item.kind === "video" && item.label !== "Reference video").length, [media]);
+  const referenceVideoCount = useMemo(() => media.filter((item) => item.kind === "video" && item.label === "Reference video").length, [media]);
   const backdrop = useMemo(() => {
     if (!activeItem) return undefined;
     if (activeItem.kind === "video") return videoPosterUrl(activeItem.url);
@@ -297,7 +298,8 @@ export function LibraryTaskCard({
         {media.length > 0 && (
           <div className={`${styles.stageChips} ${selectable ? styles.stageChipsShifted : ""}`}>
             {imageCount > 0 && <span className={styles.stageChip}>{imageCount === 1 ? "1 photo" : `${imageCount} photos`}</span>}
-            {hasVideo && <span className={styles.stageChip}>Video</span>}
+            {outputVideoCount > 0 && <span className={styles.stageChip}>{outputVideoCount === 1 ? "Video" : `${outputVideoCount} videos`}</span>}
+            {referenceVideoCount > 0 && <span className={styles.stageChip}>Reference video</span>}
           </div>
         )}
         {countLabel && <span className={styles.stageCounter}>{countLabel}</span>}
@@ -310,7 +312,7 @@ export function LibraryTaskCard({
                 type="button"
                 role="tab"
                 aria-selected={index === active}
-                aria-label={item.kind === "video" ? "Video result" : `${item.label || "Reference"} ${index + 1}`}
+                aria-label={item.kind === "video" ? (item.label === "Reference video" ? "Reference video" : "Video result") : `${item.label || "Reference"} ${index + 1}`}
                 className={`${styles.thumb} ${index === active ? styles.thumbActive : ""}`}
                 onClick={() => setActive(index)}
               >

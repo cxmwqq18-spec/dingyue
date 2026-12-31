@@ -3463,7 +3463,12 @@ async function generateVideoWithProvider(params: {
   }
   const providerApiKey = provider.apiKey;
   const requestedModel = requestedModelOverride(params.payload);
-  const model = normalizeVideoGenerationModel(requestedModel && isVideoGenerationModel(requestedModel) ? requestedModel : provider.modelType);
+  const selectedProviderId = textValue(recordValue(params.payload.providerSelection)?.providerId);
+  // The selected-provider attempt keeps the exact quoted model override; a
+  // same-family fallback channel must use its own modelType, otherwise every
+  // fallback re-sends the failed model name and can never recover.
+  const useRequestedModel = !selectedProviderId || selectedProviderId === provider.id;
+  const model = normalizeVideoGenerationModel(useRequestedModel && requestedModel && isVideoGenerationModel(requestedModel) ? requestedModel : provider.modelType);
   if (provider.providerType !== "video" && !isVideoGenerationModel(model)) {
     throw new Error(`ai_provider_not_video_model_${provider.label || provider.id}_${model}`);
   }

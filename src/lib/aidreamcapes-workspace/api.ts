@@ -148,6 +148,7 @@ export function parseInput(value: unknown): TaskInput {
     input.actorLookId = raw.actorLookId.trim();
   }
   if (raw.musicUrl !== undefined) { if (typeof raw.musicUrl !== "string" || raw.musicUrl.length > 2048) throw new WorkspaceError("invalid_music_url"); input.musicUrl = raw.musicUrl; }
+  if (raw.sourceModule === "ad_clone") input.sourceModule = "ad_clone";
   return input;
 }
 export async function assertOwnedImages(siteId: string, customerId: string, input: TaskInput, actors: ActorAsset[], storyboard?: Storyboard) {

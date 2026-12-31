@@ -12,6 +12,7 @@ export type VideoProviderFailureCode =
   | "frame_url_unreadable"
   | "unsupported_frame_format"
   | "duration_limit_exceeded"
+  | "provider_route_unavailable"
   | "provider_rejected_reference";
 
 export type VideoProviderFailure = {
@@ -34,6 +35,7 @@ const videoProviderFailureCodes = new Set<VideoProviderFailureCode>([
   "frame_url_unreadable",
   "unsupported_frame_format",
   "duration_limit_exceeded",
+  "provider_route_unavailable",
   "provider_rejected_reference"
 ]);
 
@@ -85,7 +87,13 @@ function providerFailureCodeFromMessage(message: string): VideoProviderFailureCo
   if (/最高支持\s*\d+\s*秒|最长(?:支持)?\s*\d+\s*秒|请调短时长|调短时长|max(?:imum)?\s*(?:is\s*)?\d+\s*(?:seconds?|secs?|s)\b|supports? up to\s*\d+\s*(?:seconds?|secs?|s)\b|duration (?:limit|too long)|clip is too long/.test(lower)) {
     return "duration_limit_exceeded";
   }
-  if (/无法读取|读取失败|不可访问|私有|image_url|image url|fetch|read|reachable|public url|private url|could not reach|could not access/.test(lower)) return "frame_url_unreadable";
+  // A relay-side "no usable channel/route for this model" response often arrives
+  // inside a generic fail_to_fetch_task envelope. It is a model availability
+  // problem, not an unreadable reference-image URL.
+  if (/provider_route_unavailable|没有可用线路|无可用线路|没有可用通道|无可用通道|暂无可用线路|换个模型|稍后再来|no available (?:route|channel|line)|model(?: is)? currently unavailable/.test(lower)) {
+    return "provider_route_unavailable";
+  }
+  if (/frame_url_unreadable|无法读取|读取失败|不可访问|私有|image_url|image url|fail(?:ed)? to fetch (?:the )?(?:image|frame|url)|could not (?:read|reach|access) (?:the )?(?:image|frame|url)|could not be read|could not reach|could not access|reachable|public url|private url/.test(lower)) return "frame_url_unreadable";
   if (/格式|解码|文件类型|mime|format|decode|unsupported image|invalid image|svg|gif|webp|heic|heif|bmp|tiff/.test(lower)) return "unsupported_frame_format";
   if (/真实人物|真人|真实人像|real\s*(person|people|human)|recognizable\s*(person|people|human)|actual\s*(person|people|human)|selfie/.test(lower)) return "real_person_reference_unsupported";
   if (/(person|people|human|face|portrait)/.test(lower) && /(not support|unsupported|cannot|can't|rejected|policy|safety)/.test(lower)) return "real_person_reference_unsupported";
@@ -194,6 +202,11 @@ export function videoProviderFailureCustomerMessage(failure: VideoProviderFailur
       ? "Este modelo solo admite un clip mas corto con esta duracion, resolucion y numero de fotos. Elige una duracion mas corta o menos fotos."
       : "This model supports a shorter clip with this duration, resolution, and photo count. Choose a shorter duration or fewer photos.";
   }
+  if (code === "provider_route_unavailable") {
+    return spanish
+      ? "El modelo de video seleccionado no tiene una ruta disponible en este momento. Elige otro modelo o intentalo mas tarde. No se cobraron creditos."
+      : "The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.";
+  }
   if (code === "frame_url_unreadable") {
     return spanish
       ? "No se pudieron leer las imagenes de referencia seleccionadas. Vuelve a subirlas e intentalo de nuevo."
@@ -260,4 +273,24 @@ export function videoProviderFailureFromError(
 ): VideoProviderFailure | undefined {
   const attached = recordValue(error)?.providerFailure;
   return parseVideoProviderFailure(attached) ?? normalizeVideoProviderFailure({ error, ...context });
+}
+
+/** A short customer-facing message for stored shot errors and thrown provider errors. */
+export function videoProviderFailureMessageFromError(value: unknown): string | undefined {
+  const raw = stringFromUnknown(value);
+  if (!raw) return undefined;
+  const marked = /ai_provider_video_failed:\s*([a-z_]+)(?::\s*(.*))?$/i.exec(raw);
+  if (marked) {
+    const code = marked[1] as VideoProviderFailureCode;
+    if (videoProviderFailureCodes.has(code)) {
+      const detail = textValue(marked[2]);
+      return detail || videoProviderFailureCustomerMessage(code);
+    }
+  }
+  const normalized = normalizeVideoProviderFailure({ error: raw });
+  if (!normalized) return undefined;
+  if (normalized.code === "provider_route_unavailable" || normalized.code === "frame_url_unreadable" || normalized.code === "duration_limit_exceeded") {
+    return normalized.customerMessage;
+  }
+  return undefined;
 }

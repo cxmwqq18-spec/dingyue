@@ -149,3 +149,17 @@
   .modalOverlay { padding: 12px; }
   .urlModal > :global([class*="panel"]) { padding: 44px 14px 16px; }
 }
+
+/* Inline failure reason + recent creations on the Ad Clone workbench. */
+.outputError { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:10px; padding:10px 12px; border:1px solid #eecad0; background:#fff7f8; border-radius:10px; color:#9a2b34; font-size:12px; line-height:1.5; }
+.outputError > span { flex:1 1 240px; }
+.recentCard { display:grid; gap:6px; border:1px solid var(--line,#e3e6ec); border-radius:8px; padding:10px; min-width:0; background:var(--surface,#fff); }
+.recentTop { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.recentTitle { font-size:12px; font-weight:600; overflow-wrap:anywhere; }
+.recentStatus { flex:none; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:600; white-space:nowrap; }
+.recentStatusRunning { color:#4b3bd6; background:#efecff; }
+.recentStatusDone { color:#177a52; background:#e9f8f1; }
+.recentStatusFailed { color:#a12a35; background:#fdecee; }
+.recentTime { color:var(--muted,#727782); font-size:10px; }
+.recentVideo { display:block; width:100%; max-height:150px; border-radius:7px; background:#131721; }
+.recentError { margin:0; color:#9a2b34; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }

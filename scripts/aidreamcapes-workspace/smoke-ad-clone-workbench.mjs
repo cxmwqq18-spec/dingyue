@@ -51,6 +51,9 @@ transpile('src/lib/aidreamcapes-workspace/catalogs.ts', 'catalogs.js');
 transpile('src/lib/aidreamcapes-workspace/capabilities.ts', 'capabilities.js', [['@/lib/types', './types.js']]);
 transpile('src/lib/ai-channel-smart-core.ts', 'smart-core.js');
 transpile('src/lib/aidreamcapes-workspace/actor-looks.ts', 'actor-looks.js');
+transpile('src/lib/aidreamcapes-workspace/task-status.ts', 'task-status.js');
+transpile('src/lib/video-provider-policy.ts', 'video-provider-policy.js');
+transpile('src/lib/aidreamcapes-workspace/ad-clone-task.ts', 'ad-clone-task.js');
 const actorImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 transpile('src/lib/aidreamcapes-workspace/families.ts', 'families.js', [
   ['./capabilities', './capabilities.js'],
@@ -64,6 +67,9 @@ transpile(path.join(root, 'ad-clone-workbench.tsx'), 'ad-clone-workbench.js', [
   ['@/lib/aidreamcapes-workspace/actor-looks', './actor-looks.js'],
   ['@/lib/client-image-upload', './client-image-upload.js'],
   ['@/components/model-logo', './model-logo.js'],
+  ['@/lib/aidreamcapes-workspace/task-status', './task-status.js'],
+  ['@/lib/video-provider-policy', './video-provider-policy.js'],
+  ['@/lib/aidreamcapes-workspace/ad-clone-task', './ad-clone-task.js'],
   ['./media-picker', './media-picker-stub.js'],
   ['./mention-prompt', './mention-prompt.js'],
   ['./presenter-picker', './presenter-picker-stub.js'],
@@ -131,7 +137,19 @@ createRoot(document.getElementById('app')).render(React.createElement(AdCloneWor
   csrfToken: 'fixture-csrf',
   loginHref: '/login',
   onOpenTask: (taskId) => { window.openedTask = taskId; },
-  onOpenSubtitles: (taskId) => { window.openedSubtitles = taskId; }
+  onOpenSubtitles: (taskId) => { window.openedSubtitles = taskId; },
+  prefill: window.prefill ? {
+    nonce: 'prefill-smoke',
+    prompt: 'Keep the product color and camera angle.',
+    videoUrl: '/api/sites/site_aidreamcapes/aivideosugc/assets/video-1/download',
+    images: ['/api/local-assets/fixture/product-photo.png'],
+    modelChannelId: 'chan-1',
+    duration: 10,
+    aspect: '16:9',
+    resolution: '720p',
+    notice: 'Loaded from Library. Edit the prompt or settings and generate again.'
+  } : null,
+  onPrefillConsumed: () => { window.prefillConsumed = true; }
 }));
 `);
 await new Promise((resolve, reject) => {
@@ -183,6 +201,7 @@ const catalog = {
 };
 
 let taskState = null;
+let failNextShot = false;
 const calls = { quote: [], taskPost: [], actions: [], consents: [] };
 const unexpected = [];
 const errors = [];
@@ -213,7 +232,7 @@ try {
     if (url.pathname === '/fixture') {
       return route.fulfill({
         contentType: 'text/html',
-        body: `<!doctype html><meta charset="utf-8"><title>Video remix fixture</title><style>*{box-sizing:border-box}body{margin:0;padding:28px;background:#f4f5f8;font-family:Arial,sans-serif}button,input,textarea,select{font:inherit}${css}</style><div id="app"></div><script>window.guest=${url.searchParams.has('guest')};</script><script>${bundle.replaceAll('</script', '<\\/script')}</script>`
+        body: `<!doctype html><meta charset="utf-8"><title>Video remix fixture</title><style>*{box-sizing:border-box}body{margin:0;padding:28px;background:#f4f5f8;font-family:Arial,sans-serif}button,input,textarea,select{font:inherit}${css}</style><div id="app"></div><script>window.guest=${url.searchParams.has('guest')};window.prefill=${url.searchParams.has('prefill')};</script><script>${bundle.replaceAll('</script', '<\\/script')}</script>`
       });
     }
     if (url.pathname === '/result.mp4') return route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from('') });
@@ -268,6 +287,9 @@ try {
       calls.quote.push(body);
       return reply({ quote: { available: true, credits: 120 } });
     }
+    if (suffix === '/tasks' && method === 'GET') {
+      return reply({ tasks: taskState ? [taskState] : [], total: taskState ? 1 : 0 });
+    }
     if (suffix === '/tasks' && method === 'POST') {
       const body = request.postDataJSON();
       calls.taskPost.push(body);
@@ -295,7 +317,14 @@ try {
       } else if (body.action === 'generate_shot') {
         assert.equal(body.shotId, 'shot-1');
         assert.equal(body.quoteToken, 'qt-1');
-        taskState = {
+        taskState = failNextShot ? {
+          ...taskState, revision: taskState.revision + 1, operation: { action: 'generate_shot', state: 'done' },
+          storyboard: { ...taskState.storyboard, shots: taskState.storyboard.shots.map((shot) => ({
+            ...shot, genStatus: 'fail',
+            error: 'ai_provider_video_failed: provider_route_unavailable: The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.',
+            versions: []
+          })) }
+        } : {
           ...taskState, revision: taskState.revision + 1, operation: { action: 'generate_shot', state: 'done' },
           storyboard: { ...taskState.storyboard, shots: taskState.storyboard.shots.map((shot) => ({ ...shot, genStatus: 'done', versions: [{ vid: 'v1', status: 'done', clipUrl: `${prefix}/clip.mp4` }] })) }
         };
@@ -408,6 +437,7 @@ try {
   const posted = calls.taskPost[0];
   assert.equal(posted.sceneId, 'process_demo');
   assert.equal(posted.input.direct, true);
+  assert.equal(posted.input.sourceModule, 'ad_clone');
   assert.equal(posted.input.creativeDirection, composed);
   assert.deepEqual(posted.input.referenceVideos, [`${prefix}/assets/video-1/download`]);
   assert.deepEqual(posted.input.images.productImages, [
@@ -431,7 +461,7 @@ try {
   assert.equal(resultVideo, 'http://localhost/result.mp4');
   await page.getByRole('button', { name: 'Add subtitles & captions' }).click();
   assert.equal(await page.evaluate(() => window.openedSubtitles), 'task-1');
-  await page.getByRole('button', { name: 'Open in Library' }).click();
+  await page.getByRole('button', { name: 'Open in Library' }).first().click();
   assert.equal(await page.evaluate(() => window.openedTask), 'task-1');
   await page.getByRole('heading', { name: 'Recent remixes' }).waitFor();
   const storedHistory = await page.evaluate(() => window.localStorage.getItem('aidreamcapes-video-remix-history:site_aidreamcapes:fixture-customer'));
@@ -440,6 +470,29 @@ try {
   await page.waitForFunction(() => !document.querySelector('section[aria-label="Your remix"]'));
   assert.match(await page.getByRole('textbox', { name: 'Describe the changes' }).textContent(), /Replace the product from 0-5s with the product in @img1(?: · product-photo)?\./);
   assert.equal(await page.getByLabel('Timed change 1 description').inputValue(), 'Show @img1 in a close-up.');
+
+  // A provider route outage must show the real reason inline and as a failed
+  // recent creation, instead of silently resetting the Generate button.
+  failNextShot = true;
+  await page.getByRole('button', { name: /^Generate$/ }).click();
+  const routeFailure = 'The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.';
+  await page.getByText(routeFailure).first().waitFor({ timeout: 15000 });
+  assert.equal(calls.taskPost.length, 2);
+  await page.locator('aside').getByText('Failed', { exact: true }).waitFor();
+  assert.match(await page.locator('aside').innerText(), new RegExp(routeFailure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  await page.locator('aside').getByRole('button', { name: 'Open in Library' }).waitFor();
+
+  // Library reuse in Ad Clone prefills the prompt, reference video/images and
+  // the originating model/settings instead of opening the Home composer.
+  await page.goto('http://localhost/fixture?prefill=1');
+  await page.getByRole('heading', { name: 'Reference video', exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('[role="textbox"][aria-label="Describe the changes"]')?.textContent?.includes('Keep the product color'));
+  await page.getByText('@img1 · Image 1').waitFor();
+  await page.waitForFunction(() => document.querySelector('[role="combobox"][aria-label="Video model"]')?.textContent?.includes('Seedance 2.5'));
+  assert.match(await page.getByRole('combobox', { name: 'Video aspect ratio' }).textContent(), /16:9/);
+  assert.match(await page.getByRole('combobox', { name: 'Video duration in seconds' }).textContent(), /10s/);
+  await page.getByText('Loaded from Library. Edit the prompt or settings and generate again.').waitFor();
+  assert.equal(await page.evaluate(() => window.prefillConsumed), true);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log('video-remix-workbench smoke OK');

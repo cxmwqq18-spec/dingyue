@@ -7,6 +7,9 @@ import { resolveFamilyChannel } from "@/lib/aidreamcapes-workspace/families";
 import { resolveActorLookImage } from "@/lib/aidreamcapes-workspace/actor-looks";
 import { prepareCustomerImageUploadFile } from "@/lib/client-image-upload";
 import { ModelLogo, hasModelMark } from "@/components/model-logo";
+import { deriveTaskStatus, taskStatusInFlight } from "@/lib/aidreamcapes-workspace/task-status";
+import { videoProviderFailureMessageFromError } from "@/lib/video-provider-policy";
+import { adCloneSnapshotFromTask, isAdCloneTask, type AdClonePrefill } from "@/lib/aidreamcapes-workspace/ad-clone-task";
 import type {
   ActorAsset,
   ActorLook,
@@ -34,6 +37,9 @@ export type AdCloneWorkbenchProps = {
   onOpenSubtitles?: (taskId?: string) => void;
   /** Kept for compatibility with existing workspace callers; remix uses its own prompt. */
   onRemakeStructure?: (structurePrompt: string) => void;
+  /** Prefill from a Library task so reuse stays in Ad Clone. */
+  prefill?: AdClonePrefill | null;
+  onPrefillConsumed?: () => void;
 };
 
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -59,6 +65,8 @@ function friendlyError(code: string | undefined, status = 0): string {
   const raw = (code ?? "").trim();
   if (status === 401 || status === 403) return "Your session has expired. Sign in again and retry.";
   if (status === 429) return "Too many requests. Wait a moment and try again.";
+  const providerMessage = videoProviderFailureMessageFromError(raw);
+  if (providerMessage) return providerMessage;
   const map: Record<string, string> = {
     workspace_video_reference_unsupported: "This model can't accept a reference video. Choose another model or a shorter clip.",
     workspace_reference_not_owned: "One of the uploaded files is no longer available. Upload it again.",
@@ -242,7 +250,7 @@ function loadHistory(siteId: string, customerId: string): RemixHistoryEntry[] {
   }
 }
 
-export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onOpenTask, onOpenSubtitles }: AdCloneWorkbenchProps) {
+export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onOpenTask, onOpenSubtitles, prefill, onPrefillConsumed }: AdCloneWorkbenchProps) {
   const id = useId();
   const mounted = useRef(true);
   const runSerial = useRef(0);
@@ -250,6 +258,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const quoteSerial = useRef(0);
   const pendingSnapshot = useRef<RemixSnapshot | null>(null);
   const pickedLabelsRef = useRef<Record<string, string>>({});
+  const prefillAppliedRef = useRef("");
+  const outputErrorRef = useRef<HTMLDivElement | null>(null);
+  const resultRef = useRef<HTMLElement | null>(null);
 
   const [catalog, setCatalog] = useState<WorkspaceCatalog | null>(null);
   const [catalogError, setCatalogError] = useState("");
@@ -277,6 +288,8 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const [result, setResult] = useState<RunResult | null>(null);
   const [latestTaskId, setLatestTaskId] = useState("");
   const [history, setHistory] = useState<RemixHistoryEntry[]>([]);
+  const [recentTasks, setRecentTasks] = useState<WorkspaceTask[]>([]);
+  const [pendingFamilyChannel, setPendingFamilyChannel] = useState("");
 
   useEffect(() => {
     mounted.current = true;
@@ -356,13 +369,86 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   );
   const actors = catalog?.actors ?? [];
 
+  const refreshRecentTasks = useCallback(async () => {
+    if (!customerId) return;
+    try {
+      const response = await api<{ tasks: WorkspaceTask[] }>("/tasks?limit=20");
+      if (!mounted.current) return;
+      setRecentTasks((response.tasks ?? []).filter(isAdCloneTask).slice(0, 3));
+    } catch {
+      // Keep the browser history fallback when the Library endpoint is unavailable.
+    }
+  }, [api, customerId]);
+
+  useEffect(() => {
+    void refreshRecentTasks();
+  }, [refreshRecentTasks]);
+
+  const recentHasActive = recentTasks.some((task) => {
+    const view = deriveTaskStatus(task);
+    return taskStatusInFlight(view) || (task.status === "draft" && task.taskId === latestTaskId);
+  });
+  useEffect(() => {
+    if (!busy && !recentHasActive) return;
+    const timer = window.setInterval(() => { void refreshRecentTasks(); }, 4000);
+    return () => window.clearInterval(timer);
+  }, [busy, recentHasActive, refreshRecentTasks]);
+
+  useEffect(() => {
+    if (!pendingFamilyChannel || !families.length) return;
+    const match = families.find((family) => family.channels.includes(pendingFamilyChannel));
+    if (match) setFamilyKey(match.key);
+    setPendingFamilyChannel("");
+  }, [pendingFamilyChannel, families]);
+
+  // Prefill from a Library task so "Try new openings" / "Make variations"
+  // returns to the Ad Clone workbench instead of the Home composer.
+  useEffect(() => {
+    if (!prefill || prefillAppliedRef.current === prefill.nonce) return;
+    prefillAppliedRef.current = prefill.nonce;
+    runSerial.current += 1;
+    quoteSerial.current += 1;
+    initializedVideo.current = prefill.videoUrl;
+    pendingSnapshot.current = null;
+    setVideo({
+      url: prefill.videoUrl,
+      assetId: "",
+      name: prefill.videoName || "Reference video",
+      mimeType: "video/mp4",
+      duration: 0,
+      width: 0,
+      height: 0
+    });
+    setImages(prefill.images.slice(0, MAX_IMAGES).map((url, index) => ({ url, label: `Image ${index + 1}`, kind: "library" as const })));
+    setPrompt(prefill.prompt.slice(0, 10000));
+    setSegments([]);
+    setRights(false);
+    setResult(null);
+    setError("");
+    setVideoError("");
+    setQuote(null);
+    setLatestTaskId("");
+    setBusy(false);
+    setUploadingVideo(false);
+    setUploadingImage(false);
+    if (typeof prefill.duration === "number" && prefill.duration > 0) setDuration(prefill.duration);
+    else setDuration(0);
+    if (prefill.aspect) setAspect(prefill.aspect);
+    if (prefill.resolution) setResolution(prefill.resolution);
+    if (prefill.modelChannelId) setPendingFamilyChannel(prefill.modelChannelId);
+    setStatus(prefill.notice || "Loaded from Library. Edit the prompt or settings and generate again.");
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    onPrefillConsumed?.();
+  }, [prefill, onPrefillConsumed]);
+
   // Pick a default family once the catalog arrives (prefer the server default).
   useEffect(() => {
     if (!families.length) return;
+    if (pendingFamilyChannel && families.some((family) => family.channels.includes(pendingFamilyChannel))) return;
     if (familyKey && families.some((family) => family.key === familyKey)) return;
     const preferred = catalog?.defaultFamilyKey ? families.find((family) => family.key === catalog.defaultFamilyKey) : undefined;
     setFamilyKey((preferred ?? families[0]).key);
-  }, [catalog, families, familyKey]);
+  }, [catalog, families, familyKey, pendingFamilyChannel]);
 
   // Initialize duration / aspect / resolution from the reference video once.
   useEffect(() => {
@@ -764,6 +850,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       const finalVideoUrl = finalTask.video.finalUrl;
       setResult({ taskId, title: finalTitle, videoUrl: finalVideoUrl });
       setStatus(`Your video “${finalTitle}” is ready.`);
+      setRecentTasks((current) => [finalTask, ...current.filter((task) => task.taskId !== finalTask.taskId)].slice(0, 3));
+      void refreshRecentTasks();
+      window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
       const snapshotForHistory = snapshot ?? pendingSnapshot.current;
       if (snapshotForHistory) {
         const entry: RemixHistoryEntry = {
@@ -791,7 +880,10 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       } else {
         setError(cause instanceof Error ? friendlyError(cause.message) : friendlyError(""));
         setStatus("Generation stopped before the video finished. Check progress or start a new remix.");
+        window.requestAnimationFrame(() => outputErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
       }
+      if (latest) setRecentTasks((current) => [latest, ...current.filter((task) => task.taskId !== latest.taskId)].slice(0, 3));
+      void refreshRecentTasks();
       setBusy(false);
     }
   }
@@ -843,6 +935,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
         direct: true,
         creativeDirection: effectivePrompt,
         referenceVideos: [video.url],
+        sourceModule: "ad_clone",
         ...(channelId ? { modelId: channelId } : {})
       };
       const titleSource = prompt.trim() || segments.find((segment) => segment.instruction.trim())?.instruction.trim() || effectivePrompt;
@@ -853,20 +946,52 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
         body: { sceneId, input, title }
       });
       if (!mounted.current) return;
+      setRecentTasks((current) => [response.task, ...current.filter((task) => task.taskId !== response.task.taskId)].slice(0, 3));
+      void refreshRecentTasks();
       void runRemix(response.task.taskId, response.task.title, snapshot ?? undefined);
     } catch (cause) {
       if (!mounted.current) return;
       setError(cause instanceof Error ? friendlyError(cause.message) : friendlyError(""));
       setStatus("");
       setBusy(false);
+      window.requestAnimationFrame(() => outputErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
     }
   }
 
-  function restoreHistory(entry: RemixHistoryEntry) {
+  function restoreSnapshot(snapshot: RemixSnapshot, title: string, channelId?: string) {
     runSerial.current += 1;
     quoteSerial.current += 1;
-    initializedVideo.current = entry.video.url;
+    initializedVideo.current = snapshot.video.url;
     pendingSnapshot.current = {
+      prompt: snapshot.prompt,
+      segments: snapshot.segments,
+      video: { ...snapshot.video },
+      images: snapshot.images,
+      familyKey: snapshot.familyKey,
+      duration: snapshot.duration,
+      aspect: snapshot.aspect,
+      resolution: snapshot.resolution
+    };
+    setVideo({ ...snapshot.video });
+    setVideoError("");
+    setImages(snapshot.images.map((image) => ({ ...image })));
+    setPrompt(snapshot.prompt);
+    setSegments(snapshot.segments.map((segment, index) => ({ ...segment, id: `history-${Date.now()}-${index}` })));
+    if (snapshot.familyKey && families.some((family) => family.key === snapshot.familyKey)) setFamilyKey(snapshot.familyKey);
+    if (channelId) setPendingFamilyChannel(channelId);
+    if (snapshot.duration) setDuration(snapshot.duration);
+    setAspect(snapshot.aspect);
+    setResolution(snapshot.resolution);
+    setResult(null);
+    setError("");
+    setQuote(null);
+    setLatestTaskId("");
+    setStatus(`Loaded “${title}”. Edit the description or settings and generate again.`);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function restoreHistory(entry: RemixHistoryEntry) {
+    restoreSnapshot({
       prompt: entry.prompt,
       segments: entry.segments,
       video: { ...entry.video },
@@ -875,21 +1000,33 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       duration: entry.duration,
       aspect: entry.aspect,
       resolution: entry.resolution
-    };
-    setVideo({ ...entry.video });
-    setImages(entry.images.map((image) => ({ ...image })));
-    setPrompt(entry.prompt);
-    setSegments(entry.segments.map((segment, index) => ({ ...segment, id: `history-${entry.taskId}-${index}` })));
-    if (entry.familyKey && families.some((family) => family.key === entry.familyKey)) setFamilyKey(entry.familyKey);
-    if (entry.duration) setDuration(entry.duration);
-    setAspect(entry.aspect);
-    setResolution(entry.resolution);
-    setResult(null);
-    setError("");
-    setVideoError("");
-    setQuote(null);
-    setStatus(`Loaded “${entry.title}”. Edit the description or settings and generate again.`);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    }, entry.title);
+  }
+
+  function restoreRecentTask(task: WorkspaceTask) {
+    const snapshot = adCloneSnapshotFromTask(task);
+    if (!snapshot) {
+      setError("This creation has no saved reference video to reuse.");
+      return;
+    }
+    restoreSnapshot({
+      prompt: snapshot.prompt,
+      segments: [],
+      video: {
+        url: snapshot.videoUrl,
+        assetId: "",
+        name: snapshot.videoName || "Reference video",
+        mimeType: "video/mp4",
+        duration: 0,
+        width: 0,
+        height: 0
+      },
+      images: snapshot.images.map((url) => ({ url, kind: "library" as const })),
+      familyKey: "",
+      duration: snapshot.duration || 0,
+      aspect: snapshot.aspect || "9:16",
+      resolution: snapshot.resolution || "720p"
+    }, task.title, snapshot.modelChannelId);
   }
 
   function remixAgain() {
@@ -986,6 +1123,44 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     ? `Estimated ${quote.credits} credits for a ${duration}s clip.`
     : "";
 
+  type RecentDisplayItem = {
+    taskId: string;
+    title: string;
+    createdAt: string;
+    status: "running" | "completed" | "failed" | "draft";
+    statusLabel: string;
+    error?: string;
+    videoUrl?: string;
+    onReuse?: () => void;
+  };
+  const serverRecent: RecentDisplayItem[] = recentTasks.slice(0, 3).map((task) => {
+    const view = deriveTaskStatus(task);
+    const completed = Boolean(task.video?.finalUrl);
+    const failed = !completed && view.status === "failed";
+    const active = !completed && !failed && (taskStatusInFlight(view) || (busy && task.taskId === latestTaskId));
+    const status: RecentDisplayItem["status"] = completed ? "completed" : failed ? "failed" : active ? "running" : "draft";
+    return {
+      taskId: task.taskId,
+      title: task.title || "Video remix",
+      createdAt: task.updatedAt || task.createdAt,
+      status,
+      statusLabel: completed ? "Completed" : failed ? "Failed" : active ? "Generating…" : "Preparing…",
+      error: failed ? friendlyError(view.failureCode || task.error || "workspace_shot_failed") : undefined,
+      videoUrl: completed ? task.video?.finalUrl : undefined,
+      onReuse: () => restoreRecentTask(task)
+    };
+  });
+  const historyRecent: RecentDisplayItem[] = history.slice(0, 3).map((entry) => ({
+    taskId: entry.taskId,
+    title: entry.title,
+    createdAt: entry.createdAt,
+    status: "completed",
+    statusLabel: "Completed",
+    videoUrl: entry.videoUrl,
+    onReuse: () => restoreHistory(entry)
+  }));
+  const recentDisplay = serverRecent.length ? serverRecent : historyRecent;
+
   return (
     <section className={styles.workbench} aria-labelledby={`${id}-heading`}>
       <header className={styles.heading}>
@@ -1010,7 +1185,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       ) : null}
 
       {result ? (
-        <section className={styles.card} aria-label="Your remix">
+        <section ref={resultRef} className={styles.card} aria-label="Your remix">
           <div className={styles.sectionTitle}>
             <span className={styles.number}>✓</span>
             <h2>Your remix</h2>
@@ -1343,6 +1518,16 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
                     </button>
                   </div>
                 </div>
+                {error && !busy ? (
+                  <div ref={outputErrorRef} className={styles.outputError} role="alert">
+                    <span>{error}</span>
+                    <div className={styles.actions}>
+                      {latestTaskId && onOpenTask ? <button type="button" onClick={() => onOpenTask(latestTaskId)}><span>Open in Library</span></button> : null}
+                      {latestTaskId ? <button type="button" onClick={() => void runRemix(latestTaskId, "Video remix", pendingSnapshot.current ?? undefined)}><span>Check progress</span></button> : null}
+                      {video?.url && rights && quote?.available && !busy ? <button type="button" onClick={() => { setError(""); void generate(); }}><span>Try again</span></button> : null}
+                    </div>
+                  </div>
+                ) : null}
                 <div className={styles.secondaryActions}>
                   {busy ? <button type="button" onClick={() => { runSerial.current += 1; setBusy(false); setStatus("Tracking stopped in this tab — the video keeps rendering in your Library."); }}><span>Stop tracking</span></button> : null}
                   {video || prompt || segments.length || images.length || result ? <button type="button" disabled={busy} onClick={resetAll}><span>Start over</span></button> : null}
@@ -1368,25 +1553,34 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
           <p className={styles.privacy}>
             Only upload videos you own or have permission to use. Your reference video and images stay private to your workspace and are sent only to the video model for this generation.
           </p>
-          {history.length ? (
-            <div style={{ marginTop: 22 }}>
-              <div className={styles.libraryHeading}>
-                <h2>Recent remixes</h2>
-              </div>
+          <div style={{ marginTop: 22 }}>
+            <div className={styles.libraryHeading}>
+              <h2>Recent remixes</h2>
+            </div>
+            {recentDisplay.length ? (
               <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
-                {history.map((entry) => (
-                  <div key={entry.taskId} style={{ display: "grid", gap: 6, border: "1px solid var(--line, #e3e6ec)", borderRadius: 8, padding: 10, minWidth: 0 }}>
-                    <strong style={{ fontSize: 12, fontWeight: 600, overflowWrap: "anywhere" }}>{entry.title}</strong>
-                    <small style={{ color: "var(--muted, #727782)", fontSize: 10 }}>{new Date(entry.createdAt).toLocaleString()}</small>
+                {recentDisplay.map((item) => (
+                  <div key={item.taskId} className={styles.recentCard}>
+                    <div className={styles.recentTop}>
+                      <strong className={styles.recentTitle}>{item.title}</strong>
+                      <span className={`${styles.recentStatus} ${item.status === "failed" ? styles.recentStatusFailed : item.status === "completed" ? styles.recentStatusDone : styles.recentStatusRunning}`}>{item.statusLabel}</span>
+                    </div>
+                    <small className={styles.recentTime}>{new Date(item.createdAt).toLocaleString()}</small>
+                    {item.videoUrl && item.status === "completed" ? (
+                      <video className={styles.recentVideo} src={item.videoUrl} controls playsInline preload="metadata" />
+                    ) : null}
+                    {item.error ? <p className={styles.recentError} role="status">{item.error}</p> : null}
                     <div className={styles.actions} style={{ gap: 6 }}>
-                      {onOpenTask ? <button type="button" disabled={busy} onClick={() => onOpenTask(entry.taskId)}><span>Open</span></button> : null}
-                      <button type="button" disabled={busy} onClick={() => restoreHistory(entry)}><span>Reuse</span></button>
+                      {onOpenTask ? <button type="button" disabled={busy} onClick={() => onOpenTask(item.taskId)}><span>Open in Library</span></button> : null}
+                      {item.onReuse ? <button type="button" disabled={busy} onClick={item.onReuse}><span>Reuse</span></button> : null}
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
-          ) : null}
+            ) : (
+              <p className={styles.privacy} style={{ marginTop: 10 }}>Your latest 3 creations will appear here.</p>
+            )}
+          </div>
         </aside>
       </div>
 
