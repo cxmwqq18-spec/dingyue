@@ -21,6 +21,7 @@ webpack.init();
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aidreamcapes-agent-chat-'));
 const root = path.resolve('src/components/aidreamcapes-workspace');
 const css = fs.readFileSync(path.join(root, 'agent-chat-workbench.module.css'), 'utf8');
+const browserCss = css.replace(/:global\(([^)]+)\)/g, '$1');
 const classes = Object.fromEntries([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => [match[1], match[1]]));
 fs.writeFileSync(path.join(folder, 'chat-styles.js'), `module.exports=${JSON.stringify(classes)}`);
 
@@ -212,10 +213,13 @@ async function streamReply(req, res, conversation, body) {
   let references;
   if (content.includes('实时')) {
     reply = '**实时 __更新__ 成功**\n\n- 对话窗口已同步\n- 引用数据已刷新';
-    references = [{
-      id: 'actor:1', type: 'actor', title: 'Maya', subtitle: 'Skincare · Studio',
-      imageUrl: '/fixture-image.png', href: '/ai-actors/maya', badge: 'AI Actor', meta: 'English'
-    }];
+    references = [
+      { id: 'actor:1', type: 'actor', title: 'Maya', subtitle: 'Skincare · Studio', imageUrl: '/fixture-image.png?i=1', href: '/ai-actors/maya', badge: 'AI Actor', meta: 'English' },
+      { id: 'inspiration:2', type: 'inspiration', title: 'Bathroom speaker concert', subtitle: 'Video · Tech & electronics', imageUrl: '/fixture-image.png?i=2', href: '/ai-video-generation/bathroom-speaker', badge: 'Inspiration', meta: '30s' },
+      { id: 'inspiration:3', type: 'inspiration', title: 'Ceramic speaker session', subtitle: 'Video · Tech & electronics', imageUrl: '/fixture-image.png?i=3', href: '/ai-video-generation/ceramic-speaker', badge: 'Inspiration', meta: '30s' },
+      { id: 'inspiration:4', type: 'inspiration', title: 'Notebook desk setup', subtitle: 'Video · Home & living', imageUrl: '/fixture-image.png?i=4', href: '/ai-video-generation/notebook-desk', badge: 'Inspiration', meta: '30s' },
+      { id: 'inspiration:5', type: 'inspiration', title: 'Sunset lamp before & after', subtitle: 'Video · Home & living', imageUrl: '/fixture-image.png?i=5', href: '/ai-video-generation/sunset-lamp', badge: 'Inspiration', meta: '30s' }
+    ];
   } else if (typeof body.previousPrompt === 'string' && body.previousPrompt) {
     reply = '已按方向优化完成：**更强开头 __保留原卖点__**。';
   } else if (skillSlug) {
@@ -257,10 +261,9 @@ async function streamReply(req, res, conversation, body) {
   if (!res.writableEnded) res.end();
 }
 
-const fixtureHtml = `<!doctype html><meta charset="utf-8"><title>Agent chat fixture</title><style>
-*{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f5f8;font-family:Arial,sans-serif}
-:root{--surface:#fff;--ink:#101623;--muted:#727782;--line:#e3e6ec;--purple:#6035ff}
-button,input,textarea,select{font:inherit}${css}</style><div id="app"></div><script>${bundle.replaceAll('</script', '<\\/script')}</script>`;
+const fixtureHtml = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent chat fixture</title><style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#070a0f;font-family:Inter,Arial,sans-serif}
+button,input,textarea,select{font:inherit}${browserCss}</style><div class="workspace_dark"><div id="app"></div></div><script>${bundle.replaceAll('</script', '<\\/script')}</script>`;
 const handoffHtml = `<!doctype html><meta charset="utf-8"><title>Video composer handoff</title><pre id="handoff"></pre><script>document.getElementById('handoff').textContent = sessionStorage.getItem('aidreamcapes:agent-chat-import:site_aidreamcapes') || 'none';</script>`;
 
 const server = http.createServer(async (req, res) => {
@@ -278,8 +281,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (pathname === '/fixture-image.png') {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(pixel);
+      const card = url.searchParams.get('i');
+      if (card) {
+        const palettes = [
+          ['#7c5cff', '#3d2b9e'], ['#53d2c5', '#153f56'], ['#f5b16a', '#7c3d1f'],
+          ['#b7d68a', '#334c36'], ['#ff9c63', '#6f2d4a']
+        ];
+        const [from, to] = palettes[(Number(card) - 1) % palettes.length];
+        const label = ['MAYA', 'SPEAKER', 'CERAMIC', 'DESK', 'SUNSET'][(Number(card) - 1) % 5];
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+        res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="640" fill="url(#g)"/><circle cx="460" cy="170" r="150" fill="rgba(255,255,255,.14)"/><rect x="0" y="440" width="640" height="200" fill="rgba(0,0,0,.18)"/><text x="42" y="552" font-family="Arial" font-size="54" font-weight="700" fill="rgba(255,255,255,.88)">${label}</text></svg>`);
+      } else {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(pixel);
+      }
       return;
     }
     if (pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
@@ -359,7 +374,7 @@ const pageErrors = [];
 const crashes = [];
 const unexpected = [];
 try {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
@@ -409,6 +424,24 @@ try {
   assert.equal(liveHtml.text.includes('__'), false, 'streamed reply must not leave raw underscore markers');
   assert.ok(liveHtml.strongs >= 2, 'streamed nested formatting should render as rich text');
   await page.getByRole('button', { name: '实时对话测试', exact: true }).waitFor();
+  const gridMetrics = await page.locator('[class*="referenceGrid"]').evaluate((node) => {
+    const columns = getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length;
+    const cards = [...node.querySelectorAll('[class*="referenceCard"]')];
+    const first = cards[0];
+    const media = first?.querySelector('[class*="referenceMedia"]');
+    const cardRect = first?.getBoundingClientRect();
+    const mediaRect = media?.getBoundingClientRect();
+    return { columns, count: cards.length, cardWidth: cardRect?.width ?? 0, mediaRatio: mediaRect && mediaRect.height ? mediaRect.width / mediaRect.height : 0 };
+  });
+  assert.equal(gridMetrics.columns, 3, 'desktop reference grid must be three large cards wide');
+  assert.equal(gridMetrics.count, 5, 'reference fixture should render all five cards');
+  assert.ok(gridMetrics.cardWidth >= 240, `reference cards should be large (got ${gridMetrics.cardWidth}px)`);
+  assert.ok(Math.abs(gridMetrics.mediaRatio - 1) < 0.05, 'reference media must keep its 1:1 aspect ratio');
+  if (process.env.SMOKE_SCREENSHOT) {
+    await page.locator('[class*="stream"]').evaluate((node) => { node.scrollTop = 0; });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: process.env.SMOKE_SCREENSHOT });
+  }
 
   // Stop must abort a held stream and return the composer to Send.
   await page.getByRole('button', { name: 'New chat' }).click();
@@ -480,6 +513,61 @@ try {
   const handoff = JSON.parse(await page.locator('#handoff').textContent());
   assert.match(handoff.prompt, /Optimized prompt for a skincare UGC video/);
   assert.equal(handoff.skillSlug, 'ugc-review');
+
+  // Mobile: the conversation list is an overlay drawer scoped to the chat
+  // workbench, and selecting/closing it restores the full-width pane.
+  const mobileErrors = [];
+  const mobileCrashes = [];
+  const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const mobilePage = await mobileContext.newPage();
+  mobilePage.setDefaultTimeout(15_000);
+  mobilePage.on('pageerror', (error) => mobileErrors.push(error.message));
+  mobilePage.on('crash', () => mobileCrashes.push('page-crashed'));
+  await mobilePage.goto(`${baseUrl}/fixture`);
+  await mobilePage.getByRole('button', { name: 'Open conversations' }).waitFor();
+  await mobilePage.getByLabel('Message the AI assistant').waitFor();
+  const sidebar = mobilePage.locator('aside[class*="sidebar"]');
+  const drawerState = () => sidebar.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const rootRect = node.parentElement?.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, rootLeft: rootRect?.left ?? 0 };
+  });
+  const waitDrawerClosed = () => mobilePage.waitForFunction(() => {
+    const node = document.querySelector('aside[class*="sidebar"]');
+    if (!node) return false;
+    const rootRect = node.parentElement?.getBoundingClientRect();
+    return node.getBoundingClientRect().right <= (rootRect?.left ?? 0) + 1;
+  });
+  const waitDrawerOpen = () => mobilePage.waitForFunction(() => {
+    const node = document.querySelector('aside[class*="sidebar"]');
+    if (!node) return false;
+    const rootRect = node.parentElement?.getBoundingClientRect();
+    return node.getBoundingClientRect().left >= (rootRect?.left ?? 0) - 1;
+  });
+  await waitDrawerClosed();
+  const closedState = await drawerState();
+  assert.ok(closedState.right <= closedState.rootLeft + 1, 'mobile sidebar starts off-canvas');
+  await mobilePage.getByRole('button', { name: 'Open conversations' }).click();
+  await waitDrawerOpen();
+  const openState = await drawerState();
+  assert.ok(openState.left >= openState.rootLeft - 1, 'drawer opens inside the chat workbench');
+  if (process.env.SMOKE_MOBILE_SCREENSHOT) await mobilePage.screenshot({ path: process.env.SMOKE_MOBILE_SCREENSHOT });
+  await mobilePage.getByRole('button', { name: 'Markdown stress', exact: true }).click();
+  await mobilePage.getByRole('heading', { name: 'Markdown stress', exact: true }).waitFor();
+  await waitDrawerClosed();
+  await mobilePage.getByRole('button', { name: 'Open conversations' }).click();
+  await waitDrawerOpen();
+  await mobilePage.keyboard.press('Escape');
+  await waitDrawerClosed();
+  await mobilePage.getByRole('button', { name: 'Open conversations' }).click();
+  await waitDrawerOpen();
+  const backdrop = mobilePage.locator('[class*="drawerBackdrop"]');
+  await backdrop.waitFor();
+  await backdrop.click({ position: { x: 330, y: 420 } });
+  await waitDrawerClosed();
+  await mobileContext.close();
+  assert.deepEqual(mobileCrashes, [], 'mobile tab must not crash');
+  assert.deepEqual(mobileErrors, [], 'no mobile page errors');
 
   assert.deepEqual(crashes, [], 'the browser tab must not crash');
   assert.deepEqual(pageErrors, [], 'no uncaught page errors');
