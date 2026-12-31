@@ -17,6 +17,7 @@ import { StoreError } from "@/lib/server-store";
 import { settleGenerationJobRelational } from "@/lib/stores/job-store";
 import { getPlatformAiProviderRelational, listPlatformAiProvidersRelational } from "@/lib/stores/platform-store";
 import { isYinglingApiBaseUrl, videoProviderProtocolForBaseUrl, type VideoProviderProtocol } from "@/lib/video-provider-family";
+import { validateVideoProviderDownload } from "@/lib/video-provider-result-validation";
 import type { PlatformAiProvider } from "@/lib/types";
 
 type VideoStatusResponse = {
@@ -76,11 +77,13 @@ function lk888MediaStatusUrls(baseUrl: string, taskId: string) {
 function normalizeVideoStatusResponse(body: VideoStatusResponse): VideoStatusResponse {
   const data = recordValue(body.data);
   if (!data) return body;
+  const failReason = textValue(data.fail_reason);
+  const inheritedError = recordValue(data.error)?.message ?? data.error;
   return {
     ...body,
     ...data,
-    error: body.error ?? data.error,
-    message: body.message ?? (typeof data.message === "string" ? data.message : undefined)
+    error: body.error ?? inheritedError ?? (failReason || undefined),
+    message: textValue(body.message) || textValue(data.message) || failReason || undefined
   } as VideoStatusResponse;
 }
 
@@ -94,7 +97,7 @@ function videoStatusText(status: VideoStatusResponse) {
 
 function videoStatusFailed(status: VideoStatusResponse) {
   const value = videoStatusText(status);
-  return value === "failed" || value === "cancelled" || value === "canceled";
+  return value === "failed" || value === "failure" || value === "cancelled" || value === "canceled";
 }
 
 function videoStatusComplete(status: VideoStatusResponse) {
@@ -118,7 +121,7 @@ function videoStatusResultUrl(status: VideoStatusResponse) {
   const resultImages = Array.isArray(result?.images) ? result?.images : undefined;
   const firstResultVideo = resultVideos ? recordValue(resultVideos[0]) : undefined;
   const firstResultImage = resultImages ? recordValue(resultImages[0]) : undefined;
-  return textValue(status.result_url) ||
+  const candidate = textValue(status.result_url) ||
     textValue(status.video_url) ||
     textValue(status.videoUrl) ||
     textValue(status.url) ||
@@ -134,15 +137,22 @@ function videoStatusResultUrl(status: VideoStatusResponse) {
     textValue(output?.url) ||
     textValue(output?.result_url) ||
     textValue(output?.video_url);
+  return /^https?:\/\/\S+$/i.test(candidate) || /^\/[^\s]+$/.test(candidate) ? candidate : "";
 }
 
 function resolveProviderUrl(baseUrl: string | undefined, value: string) {
-  if (!value) return "";
+  const raw = value.trim();
+  if (!raw) return "";
+  if (!/^(https?:\/\/|\/)/i.test(raw) || /\s/.test(raw)) return "";
   try {
-    return new URL(value).toString();
+    return new URL(raw).toString();
   } catch {
     if (!baseUrl) return "";
-    return new URL(value, normalizeBaseUrl(baseUrl)).toString();
+    try {
+      return new URL(raw, normalizeBaseUrl(baseUrl)).toString();
+    } catch {
+      return "";
+    }
   }
 }
 
@@ -155,26 +165,6 @@ function sanitizedRecoveryUrl(value: string) {
   } catch {
     return value.slice(0, 240);
   }
-}
-
-function mimeTypeFromUrl(url: string) {
-  const path = (() => {
-    try {
-      return new URL(url).pathname.toLowerCase();
-    } catch {
-      return url.toLowerCase();
-    }
-  })();
-  if (path.endsWith(".webm")) return "video/webm";
-  if (path.endsWith(".mov")) return "video/quicktime";
-  if (path.endsWith(".m4v") || path.endsWith(".mp4")) return "video/mp4";
-  return "";
-}
-
-function normalizedVideoMimeType(value: string, url: string) {
-  const mimeType = value.split(";")[0]?.trim().toLowerCase() || "";
-  if (mimeType.startsWith("video/")) return mimeType;
-  return mimeTypeFromUrl(url) || "video/mp4";
 }
 
 function providerTraceLabel(resultJson: unknown) {
@@ -342,8 +332,16 @@ async function downloadRecoveredVideo(params: {
       }
       const bytes = Buffer.from(await response.arrayBuffer());
       if (!bytes.length) throw new StoreError("video_recovery_download_empty", 502);
-      const mimeType = normalizedVideoMimeType(response.headers.get("content-type") ?? "", params.url);
-      if (!mimeType.startsWith("video/")) throw new StoreError(`video_recovery_download_not_video_${mimeType || "unknown"}`, 502);
+      let mimeType = "";
+      try {
+        mimeType = validateVideoProviderDownload({
+          bytes,
+          contentType: response.headers.get("content-type"),
+          url: params.url
+        });
+      } catch {
+        throw new StoreError("video_recovery_download_not_video", 502);
+      }
       return { bytes, mimeType };
     } catch (error) {
       lastError = error;
@@ -501,10 +499,17 @@ export async function recoverVideoProviderOutput(params: {
         if (!response.ok) throw new StoreError(`video_recovery_download_failed_${response.status}`, response.status || 500);
         const bytes = Buffer.from(await response.arrayBuffer());
         if (!bytes.length) throw new StoreError("video_recovery_download_empty", 502);
-        return {
-          bytes,
-          mimeType: normalizedVideoMimeType(response.headers.get("content-type") ?? "", downloadUrl)
-        };
+        let mimeType = "";
+        try {
+          mimeType = validateVideoProviderDownload({
+            bytes,
+            contentType: response.headers.get("content-type"),
+            url: downloadUrl
+          });
+        } catch {
+          throw new StoreError("video_recovery_download_not_video", 502);
+        }
+        return { bytes, mimeType };
       })()
     : await downloadRecoveredVideo({ url: downloadUrl, provider, protocol, taskId: providerTaskId });
   const storageKey = customerAssetStorageKey({

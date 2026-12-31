@@ -427,7 +427,7 @@ try {
   await page.getByLabel('Timed change 1 start second').fill('6');
   await page.getByLabel('Timed change 1 end second').fill('10');
   await page.getByLabel('Timed change 1 description').fill('Show @img1 in a close-up.');
-  await page.getByRole('checkbox').check();
+  assert.equal(await page.getByRole('checkbox').count(), 0, 'Ad Clone must not require a permission checkbox before generating');
   await page.getByText('Estimated 120 credits for a 12s clip.').waitFor();
   if (process.env.SMOKE_SCREENSHOT) await page.screenshot({ path: process.env.SMOKE_SCREENSHOT, fullPage: true });
   const composed = 'Replace the product from 0-5s with the product in @img1.\nFrom 6s to 10s: Show @img1 in a close-up.';
@@ -464,6 +464,8 @@ try {
   await page.getByRole('button', { name: 'Open in Library' }).first().click();
   assert.equal(await page.evaluate(() => window.openedTask), 'task-1');
   await page.getByRole('heading', { name: 'Recent remixes' }).waitFor();
+  await page.locator('aside[aria-label="Summary"]').getByText('Prompt', { exact: true }).first().waitFor();
+  assert.ok(await page.locator('aside[aria-label="Summary"]').locator('img[alt^="Reference image"]').count() >= 2, 'Completed recent card should show reference images');
   const storedHistory = await page.evaluate(() => window.localStorage.getItem('aidreamcapes-video-remix-history:site_aidreamcapes:fixture-customer'));
   assert.match(storedHistory ?? '', /task-1/);
   await page.getByRole('button', { name: 'Remix again' }).click();
@@ -478,9 +480,13 @@ try {
   const routeFailure = 'The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.';
   await page.getByText(routeFailure).first().waitFor({ timeout: 15000 });
   assert.equal(calls.taskPost.length, 2);
-  await page.locator('aside').getByText('Failed', { exact: true }).waitFor();
-  assert.match(await page.locator('aside').innerText(), new RegExp(routeFailure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  await page.locator('aside').getByRole('button', { name: 'Open in Library' }).waitFor();
+  const aside = page.locator('aside[aria-label="Summary"]');
+  await aside.getByText('Failed', { exact: true }).waitFor();
+  assert.match(await aside.innerText(), new RegExp(routeFailure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  await aside.getByText('Prompt', { exact: true }).first().waitFor();
+  assert.match(await aside.locator('[title="Reference video"]').first().innerText(), /Video/);
+  assert.ok(await aside.locator('img[alt^="Reference image"]').count() >= 2, 'Recent card should show reference image thumbnails');
+  await aside.getByRole('button', { name: 'Open in Library' }).waitFor();
 
   // Library reuse in Ad Clone prefills the prompt, reference video/images and
   // the originating model/settings instead of opening the Home composer.

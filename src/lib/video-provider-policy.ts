@@ -13,6 +13,7 @@ export type VideoProviderFailureCode =
   | "unsupported_frame_format"
   | "duration_limit_exceeded"
   | "provider_route_unavailable"
+  | "provider_output_invalid"
   | "provider_rejected_reference";
 
 export type VideoProviderFailure = {
@@ -36,6 +37,7 @@ const videoProviderFailureCodes = new Set<VideoProviderFailureCode>([
   "unsupported_frame_format",
   "duration_limit_exceeded",
   "provider_route_unavailable",
+  "provider_output_invalid",
   "provider_rejected_reference"
 ]);
 
@@ -75,6 +77,12 @@ export function isVideoProviderUpstreamUnavailableError(value: unknown): boolean
 function providerFailureCodeFromMessage(message: string): VideoProviderFailureCode | undefined {
   const lower = message.toLowerCase();
   if (!message) return undefined;
+  // A relay-side "no usable channel/route for this model" response often arrives
+  // inside a generic fail_to_fetch_task envelope. It is a model availability
+  // problem, not an unreadable reference-image URL.
+  if (/provider_route_unavailable|没有可用线路|无可用线路|没有可用通道|无可用通道|暂无可用线路|没有可用服务|无可用服务|没有可用模型|未开始生成|请核对模型|更换模型|换个模型|稍后再来|no available (?:route|channel|line|service)|model(?: is)? currently unavailable/.test(lower)) {
+    return "provider_route_unavailable";
+  }
   if (isVideoProviderUpstreamUnavailableError(message)) return undefined;
   if (/未成年|儿童|小孩|婴儿|幼儿|minor|underage|child|children|baby|infant/.test(lower)) return "minor_reference_unsupported";
   if (/色情|裸露|裸体|sexual|nudity|nude|nsfw|porn/.test(lower)) return "sexual_content_unsupported";
@@ -87,11 +95,8 @@ function providerFailureCodeFromMessage(message: string): VideoProviderFailureCo
   if (/最高支持\s*\d+\s*秒|最长(?:支持)?\s*\d+\s*秒|请调短时长|调短时长|max(?:imum)?\s*(?:is\s*)?\d+\s*(?:seconds?|secs?|s)\b|supports? up to\s*\d+\s*(?:seconds?|secs?|s)\b|duration (?:limit|too long)|clip is too long/.test(lower)) {
     return "duration_limit_exceeded";
   }
-  // A relay-side "no usable channel/route for this model" response often arrives
-  // inside a generic fail_to_fetch_task envelope. It is a model availability
-  // problem, not an unreadable reference-image URL.
-  if (/provider_route_unavailable|没有可用线路|无可用线路|没有可用通道|无可用通道|暂无可用线路|换个模型|稍后再来|no available (?:route|channel|line)|model(?: is)? currently unavailable/.test(lower)) {
-    return "provider_route_unavailable";
+  if (/provider_output_invalid|download_invalid_media|download_invalid_content_type|invalid video file|not a video file|returned html|invalid media output/.test(lower)) {
+    return "provider_output_invalid";
   }
   if (/frame_url_unreadable|无法读取|读取失败|不可访问|私有|image_url|image url|fail(?:ed)? to fetch (?:the )?(?:image|frame|url)|could not (?:read|reach|access) (?:the )?(?:image|frame|url)|could not be read|could not reach|could not access|reachable|public url|private url/.test(lower)) return "frame_url_unreadable";
   if (/格式|解码|文件类型|mime|format|decode|unsupported image|invalid image|svg|gif|webp|heic|heif|bmp|tiff/.test(lower)) return "unsupported_frame_format";
@@ -207,6 +212,11 @@ export function videoProviderFailureCustomerMessage(failure: VideoProviderFailur
       ? "El modelo de video seleccionado no tiene una ruta disponible en este momento. Elige otro modelo o intentalo mas tarde. No se cobraron creditos."
       : "The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.";
   }
+  if (code === "provider_output_invalid") {
+    return spanish
+      ? "El proveedor de video devolvio un archivo no valido en lugar de un video. No se cobraron creditos. Intentalo de nuevo o elige otro modelo."
+      : "The video provider returned an invalid file instead of a video. No credits were charged. Try again or choose another model.";
+  }
   if (code === "frame_url_unreadable") {
     return spanish
       ? "No se pudieron leer las imagenes de referencia seleccionadas. Vuelve a subirlas e intentalo de nuevo."
@@ -289,7 +299,7 @@ export function videoProviderFailureMessageFromError(value: unknown): string | u
   }
   const normalized = normalizeVideoProviderFailure({ error: raw });
   if (!normalized) return undefined;
-  if (normalized.code === "provider_route_unavailable" || normalized.code === "frame_url_unreadable" || normalized.code === "duration_limit_exceeded") {
+  if (normalized.code === "provider_route_unavailable" || normalized.code === "provider_output_invalid" || normalized.code === "frame_url_unreadable" || normalized.code === "duration_limit_exceeded") {
     return normalized.customerMessage;
   }
   return undefined;

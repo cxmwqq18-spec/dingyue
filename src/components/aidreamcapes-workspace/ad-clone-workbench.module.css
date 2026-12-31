@@ -163,3 +163,36 @@
 .recentTime { color:var(--muted,#727782); font-size:10px; }
 .recentVideo { display:block; width:100%; max-height:150px; border-radius:7px; background:#131721; }
 .recentError { margin:0; color:#9a2b34; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+
+/* Recent remixes: larger, high-contrast cards with reference thumbnails and prompt copy. */
+.recentSection { margin-top: 24px; }
+.recentHeading { padding-bottom: 10px; border-bottom: 2px solid color-mix(in srgb, var(--ad-accent) 55%, var(--line,#e3e6ec)); }
+.recentHeading h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.recentCount { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ad-accent) 14%, var(--surface,#fff)); color: var(--ad-accent); font-size: 11px; font-weight: 700; }
+.recentList { display: grid; gap: 12px; margin-top: 12px; }
+.recentCard { display: grid; gap: 8px; border: 1px solid #ccd2e0; border-left: 4px solid var(--ad-accent); border-radius: 12px; padding: 12px; min-width: 0; background: var(--surface,#fff); box-shadow: 0 8px 22px -18px rgba(16,22,35,.55); }
+.recentCardFailed { border-left-color: #d64552; background: color-mix(in srgb, #fff5f6 75%, var(--surface,#fff)); }
+.recentCardDone { border-left-color: #178a5d; background: color-mix(in srgb, #f2fbf6 70%, var(--surface,#fff)); }
+.recentTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.recentTitle { font-size: 12px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+.recentStatus { flex: none; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.recentStatusRunning { color: #4b3bd6; background: #efecff; }
+.recentStatusDone { color: #177a52; background: #e1f7ec; }
+.recentStatusFailed { color: #a12a35; background: #fde5e8; }
+.recentTime { color: var(--muted,#727782); font-size: 10px; }
+.recentVideo { display: block; width: 100%; max-height: 180px; border-radius: 8px; background: #131721; }
+.recentPosterWrap { position: relative; overflow: hidden; border-radius: 8px; background: #11151d; aspect-ratio: 16 / 10; max-height: 150px; }
+.recentPoster { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recentPosterTag { position: absolute; left: 8px; bottom: 8px; padding: 2px 7px; border-radius: 999px; background: rgba(10,14,24,.72); color: #fff; font-size: 10px; font-weight: 600; }
+.recentRefsWrap { display: grid; gap: 6px; }
+.recentTags { display: flex; flex-wrap: wrap; gap: 5px; }
+.recentTag { padding: 1px 7px; border: 1px solid var(--line,#e3e6ec); border-radius: 999px; background: var(--surface,#fff); color: var(--muted,#727782); font-size: 10px; font-weight: 600; line-height: 1.5; }
+.recentRefs { display: flex; gap: 6px; overflow: hidden; }
+.recentRefThumb { position: relative; display: block; flex: 0 0 42px; width: 42px; height: 42px; overflow: hidden; border: 1px solid var(--line,#e3e6ec); border-radius: 7px; background: #eef1f6; }
+.recentRefThumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recentRefVideo { border-color: color-mix(in srgb, var(--ad-accent) 45%, var(--line,#e3e6ec)); }
+.recentRefBadge { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: 3px; background: rgba(10,14,24,.78); color: #fff; font-size: 8px; font-weight: 700; line-height: 1.45; }
+.recentPromptBlock { display: grid; gap: 2px; padding: 6px 8px; border-left: 2px solid color-mix(in srgb, var(--ad-accent) 40%, var(--line,#e3e6ec)); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--canvas,#f4f4f6) 60%, var(--surface,#fff)); }
+.recentPromptLabel { color: var(--muted,#727782); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.recentPrompt { margin: 0; color: var(--ink,#101623); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.recentError { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(253,229,232,.7); color: #9a2b34; font-size: 11px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }

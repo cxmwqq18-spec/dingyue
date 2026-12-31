@@ -121,17 +121,19 @@ function settledOutputSlots(
   for (const slot of params.outputSlots ?? []) {
     if (!Number.isFinite(slot.index) || slot.index < 1) continue;
     const index = Math.trunc(slot.index);
-    slotsByIndex.set(index, {
+    const merged: WorkerOutputSlot = {
       ...(slotsByIndex.get(index) ?? { index }),
       ...slot,
       index,
       updatedAt: slot.updatedAt ?? params.settledAt
-    });
+    };
+    if (merged.status !== "failed") delete (merged as WorkerOutputSlot & { providerFailure?: unknown }).providerFailure;
+    slotsByIndex.set(index, merged);
   }
   outputs.forEach((output, outputIndex) => {
     const index = outputIndex + 1;
     const previous = slotsByIndex.get(index);
-    slotsByIndex.set(index, {
+    const settled: WorkerOutputSlot = {
       ...(previous ?? { index }),
       index,
       status: "succeeded",
@@ -142,7 +144,9 @@ function settledOutputSlots(
       error: "",
       providerTaskId: params.providerTaskId ?? previous?.providerTaskId,
       updatedAt: params.settledAt
-    });
+    };
+    delete (settled as WorkerOutputSlot & { providerFailure?: unknown }).providerFailure;
+    slotsByIndex.set(index, settled);
   });
   return Array.from(slotsByIndex.values()).sort((left, right) => left.index - right.index);
 }
@@ -382,7 +386,7 @@ function deliveredVideoResultFromActiveJob(job: Pick<Prisma.GenerationJobGetPayl
     if (!Number.isFinite(index) || index < 1) continue;
     if (!storageKey || !mimeType.startsWith("video/")) continue;
     if (!customerAssetFileExists(storageKey) && !hasRemoteCustomerAssetReadSource()) continue;
-    deliveredSlots.push({
+    const delivered: WorkerOutputSlot = {
       ...(slot as unknown as WorkerOutputSlot),
       index: Math.trunc(index),
       status: "succeeded",
@@ -393,7 +397,9 @@ function deliveredVideoResultFromActiveJob(job: Pick<Prisma.GenerationJobGetPayl
       error: "",
       providerTaskId: resultString(slot.providerTaskId) || undefined,
       updatedAt: resultString(slot.updatedAt) || new Date().toISOString()
-    });
+    };
+    delete (delivered as WorkerOutputSlot & { providerFailure?: unknown }).providerFailure;
+    deliveredSlots.push(delivered);
   }
   if (!deliveredSlots.length) return undefined;
   deliveredSlots.sort((left, right) => left.index - right.index);
@@ -1961,11 +1967,13 @@ export async function updateGenerationJobStatusRelational(params: {
     const now = new Date().toISOString();
     for (const slot of params.outputSlots ?? []) {
       if (!Number.isFinite(slot.index)) continue;
-      slotsByIndex.set(slot.index, {
+      const merged: WorkerOutputSlot = {
         ...(slotsByIndex.get(slot.index) ?? {}),
         ...slot,
         updatedAt: slot.updatedAt ?? now
-      });
+      };
+      if (merged.status !== "failed") delete (merged as WorkerOutputSlot & { providerFailure?: unknown }).providerFailure;
+      slotsByIndex.set(slot.index, merged);
     }
     const timing = mergeResultTiming(previousResult, params.timing);
     const resultJson = {

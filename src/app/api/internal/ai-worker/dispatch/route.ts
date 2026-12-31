@@ -65,6 +65,7 @@ import { MAX_MULTI_REFERENCE_VIDEO_FRAME_LIMIT, VIDEO_RESOLUTIONS, normalizeVide
 import { orderAiProviderFallbackCandidates, orderSelectableAiProviderFallbackCandidates, shouldTryNextPaidVideoProvider } from "@/lib/video-provider-fallback";
 import { isTokengoMediaBaseUrl, isYinglingApiBaseUrl, videoProviderMatchesModelPreference, videoProviderModelFamilyForProvider, videoProviderProtocolForBaseUrl, type VideoProviderProtocol } from "@/lib/video-provider-family";
 import { isVideoProviderModel } from "@/lib/video-provider-limits";
+import { validateVideoProviderDownload } from "@/lib/video-provider-result-validation";
 import { PROVIDER_JSON_BODY_MAX_BYTES, PROVIDER_REFERENCE_BODY_MAX_BYTES, PROVIDER_RESULT_BODY_MAX_BYTES, readBodyWithDeadline, readJsonWithDeadline } from "@/lib/provider-body-read";
 import { videoProviderAvailabilityReason } from "@/lib/video-provider-availability";
 import {
@@ -735,7 +736,7 @@ function isRetryableProviderError(error: unknown): boolean {
   const message = errorMessage(error).toLowerCase();
   if (isVideoModelUnavailableError(error) || message.includes("invalid request")) return false;
   if (message.includes("failed_429") || message.includes("failed_500") || message.includes("failed_502") || message.includes("failed_503") || message.includes("failed_504") || message.includes("failed_524")) return true;
-  return message.includes("fetch failed") || message.includes("timeout") || message.includes("socket") || message.includes("econnreset") || message.includes("terminated");
+  return message.includes("fetch failed") || message.includes("timeout") || message.includes("socket") || message.includes("econnreset") || message.includes("terminated") || message.includes("download_invalid_media") || message.includes("download_invalid_content_type");
 }
 
 function shouldTryNextSceneImageProvider(error: unknown): boolean {
@@ -2712,10 +2713,17 @@ function videoStatusResultUrl(status: VideoStatusResponse) {
     textValue(nestedData.result_url);
 }
 
-function normalizedVideoMimeType(value: string) {
-  const mimeType = value.split(";")[0]?.trim().toLowerCase() || "";
-  if (mimeType.startsWith("video/")) return mimeType;
-  return "video/mp4";
+function videoStatusFailureMessage(body: VideoStatusResponse): string {
+  const error = body.error;
+  if (typeof error === "string") return error.trim();
+  const record = recordValue(error);
+  const nested = record ? textValue(record.message) || textValue(record.code) : "";
+  return nested ||
+    textValue(body.message) ||
+    textValue(body.fail_reason) ||
+    textValue(recordValue(body.data)?.fail_reason) ||
+    textValue(body.status) ||
+    "no_result";
 }
 
 type GeneratedVideoOptimizeMode = "async" | "sync" | "off";
@@ -3199,8 +3207,8 @@ async function pollVideoTask(params: {
           updatedAt: new Date().toISOString()
         }, { nonBlocking: true, progressWrite: true, ...(progressTiming ? { timing: progressTiming } : {}) });
         if (body.status === "success" && body.videoUrl) return body;
-        if (body.status === "failed" || body.status === "cancelled" || body.status === "canceled") {
-          const rawFailure = textValue(body.error) || textValue(body.message) || "no_result";
+        if (body.status === "failed" || body.status === "failure" || body.status === "cancelled" || body.status === "canceled") {
+          const rawFailure = videoStatusFailureMessage(body);
           throw attachVideoProviderFailure(
             new Error(`ai_provider_video_failed_${body.status}_${rawFailure}`),
             normalizeVideoProviderFailure({
@@ -3247,7 +3255,7 @@ async function pollVideoTask(params: {
         }, { nonBlocking: true, progressWrite: true, ...(progressTiming ? { timing: progressTiming } : {}) });
         if (body.is_final === true) {
           if (body.state === "success" && videoStatusResultUrl(body)) return body;
-          const rawFailure = textValue(body.error) || textValue(body.message) || textValue(body.status) || "no_result";
+          const rawFailure = videoStatusFailureMessage(body);
           throw attachVideoProviderFailure(
             new Error(`ai_provider_video_failed_${body.state || "unknown"}_${rawFailure}`),
             normalizeVideoProviderFailure({
@@ -3298,7 +3306,7 @@ async function pollVideoTask(params: {
           continue;
         }
         if (body.status === "failed" || body.status === "failure" || body.status === "cancelled" || body.status === "canceled") {
-          const rawFailure = textValue(body.error) || textValue(body.message) || "no_result";
+          const rawFailure = videoStatusFailureMessage(body);
           throw attachVideoProviderFailure(
             new Error(`ai_provider_video_failed_failed_${rawFailure}`),
             normalizeVideoProviderFailure({
@@ -3312,7 +3320,7 @@ async function pollVideoTask(params: {
       }
       if (body.is_final === true) {
         if (body.state === "success" && videoStatusResultUrl(body)) return body;
-        const rawFailure = textValue(body.error) || textValue(body.status) || "no_result";
+        const rawFailure = videoStatusFailureMessage(body);
         throw attachVideoProviderFailure(
           new Error(`ai_provider_video_failed_${body.state || "unknown"}_${rawFailure}`),
           normalizeVideoProviderFailure({
@@ -3387,7 +3395,6 @@ async function downloadVideoResult(params: {
         timeoutMs: Math.min(params.timeoutMs, 120_000)
       });
       if (!response.ok) throw new Error(`ai_provider_video_download_failed_${response.status}`);
-      const mimeType = normalizedVideoMimeType(response.headers.get("content-type") ?? "video/mp4");
       const bytes = await readBodyWithDeadline(response, {
         maxBytes: PROVIDER_RESULT_BODY_MAX_BYTES,
         timeoutMs: Math.min(params.timeoutMs, 300_000),
@@ -3395,6 +3402,11 @@ async function downloadVideoResult(params: {
         signal: params.signal
       });
       if (!bytes.length) throw new Error("ai_provider_video_empty_payload");
+      const mimeType = validateVideoProviderDownload({
+        bytes,
+        contentType: response.headers.get("content-type"),
+        url: params.resultUrl
+      });
       return { bytes, mimeType };
     }, params.signal);
   }
@@ -3428,7 +3440,6 @@ async function downloadVideoResult(params: {
       signal: params.signal
     }, Math.min(params.timeoutMs, 120_000), "ai_provider_video_download_timeout");
     if (!response.ok) throw new Error(`ai_provider_video_download_failed_${response.status}`);
-    const mimeType = normalizedVideoMimeType(response.headers.get("content-type") ?? "video/mp4");
     const bytes = await readBodyWithDeadline(response, {
       maxBytes: PROVIDER_RESULT_BODY_MAX_BYTES,
       timeoutMs: Math.min(params.timeoutMs, 300_000),
@@ -3436,6 +3447,11 @@ async function downloadVideoResult(params: {
       signal: params.signal
     });
     if (!bytes.length) throw new Error("ai_provider_video_empty_payload");
+    const mimeType = validateVideoProviderDownload({
+      bytes,
+      contentType: response.headers.get("content-type"),
+      url: resultUrl
+    });
     return { bytes, mimeType };
   }, params.signal);
 }

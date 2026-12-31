@@ -86,6 +86,7 @@ function friendlyError(code: string | undefined, status = 0): string {
     workspace_resolution_unsupported: "This model doesn't support that resolution.",
     workspace_aspect_unsupported: "This model doesn't support that aspect ratio.",
     workspace_video_provider_unavailable: "No video model is available right now. Try again shortly.",
+    workspace_clip_media_invalid: "The generated video file was invalid or incomplete. Please try again or choose another model.",
     workspace_shot_duration_unsupported: "This model doesn't support that duration. Pick another duration.",
     not_enough_credits: "Not enough credits for this generation. Top up your balance and try again.",
     insufficient_credits: "Not enough credits for this generation. Top up your balance and try again.",
@@ -177,6 +178,9 @@ function durationOptions(family: WorkspaceModelFamily | undefined): number[] {
 
 function formatSeconds(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "");
+}
+function recentVideoPosterUrl(src: string): string {
+  return `${src}${src.includes("?") ? "&" : "?"}poster=1`;
 }
 
 function composePrompt(base: string, segments: RemixSegment[]): string {
@@ -275,7 +279,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const [imagePreview, setImagePreview] = useState<{ src: string; alt: string } | null>(null);
   const [prompt, setPrompt] = useState("");
   const [segments, setSegments] = useState<RemixSegment[]>([]);
-  const [rights, setRights] = useState(false);
   const [familyKey, setFamilyKey] = useState("");
   const [duration, setDuration] = useState(0);
   const [aspect, setAspect] = useState<VideoAspect>("9:16");
@@ -422,7 +425,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     setImages(prefill.images.slice(0, MAX_IMAGES).map((url, index) => ({ url, label: `Image ${index + 1}`, kind: "library" as const })));
     setPrompt(prefill.prompt.slice(0, 10000));
     setSegments([]);
-    setRights(false);
     setResult(null);
     setError("");
     setVideoError("");
@@ -898,10 +900,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       setError(segmentError);
       return;
     }
-    if (!rights) {
-      setError("Confirm you have the right to use this reference video before generating.");
-      return;
-    }
     if (!quote?.available) {
       setError(quote?.reason ? friendlyError(quote.reason) : "Review the estimate before generating.");
       return;
@@ -913,7 +911,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     const snapshot = buildSnapshot();
     pendingSnapshot.current = snapshot;
     try {
-      // Reuse the existing rights consent ledger for the uploaded reference video.
+      // Record the existing rights consent ledger automatically; no manual checkbox gate.
       if (video.assetId) {
         await api<{ consent: { id: string } }>("/clones/consents", {
           method: "POST",
@@ -1047,7 +1045,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     setImages([]);
     setPrompt("");
     setSegments([]);
-    setRights(false);
     setDuration(0);
     setQuote(null);
     setResult(null);
@@ -1084,7 +1081,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
   const aspectChoices: VideoAspect[] = selectedFamily?.aspects.length ? selectedFamily.aspects : ["9:16", "16:9", "1:1"];
   const resolutionChoices = selectedFamily?.resolutions.length ? selectedFamily.resolutions : ["720p"];
   const canGenerate = Boolean(
-    video?.url && !videoError && !videoTooLong && hasChanges && !segmentError && !tooManyImages && rights &&
+    video?.url && !videoError && !videoTooLong && hasChanges && !segmentError && !tooManyImages &&
     quote?.available && channelId && duration && !busy && !uploadingVideo && !uploadingImage
   );
   const busyLabel = busy ? (status || "Working…") : status;
@@ -1110,15 +1107,13 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
             ? segmentError
             : tooManyImages
               ? `Remove extra reference images (${imageLimit} max for this model).`
-              : !rights
-                ? "Step 3 · Confirm you have permission to use this video."
-                : quoting
-                  ? "Checking the estimated cost…"
-                  : quote?.available
-                    ? "Step 4 · Review the cost, then generate."
-                    : quote
-                      ? friendlyError(quote.reason)
-                      : "Add a reference video and describe what should change.";
+              : quoting
+                ? "Checking the estimated cost…"
+                : quote?.available
+                  ? "Step 3 · Review the cost, then generate."
+                  : quote
+                    ? friendlyError(quote.reason)
+                    : "Add a reference video and describe what should change.";
   const outputCost = !busy && quote?.available && quote.credits !== undefined
     ? `Estimated ${quote.credits} credits for a ${duration}s clip.`
     : "";
@@ -1131,6 +1126,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     statusLabel: string;
     error?: string;
     videoUrl?: string;
+    prompt?: string;
+    referenceVideoUrl?: string;
+    imageUrls?: string[];
     onReuse?: () => void;
   };
   const serverRecent: RecentDisplayItem[] = recentTasks.slice(0, 3).map((task) => {
@@ -1139,6 +1137,14 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     const failed = !completed && view.status === "failed";
     const active = !completed && !failed && (taskStatusInFlight(view) || (busy && task.taskId === latestTaskId));
     const status: RecentDisplayItem["status"] = completed ? "completed" : failed ? "failed" : active ? "running" : "draft";
+    const input = task.input;
+    const prompt = [
+      typeof input?.creativeDirection === "string" ? input.creativeDirection : "",
+      typeof input?.fields?.steps === "string" ? input.fields.steps : "",
+      typeof input?.fields?.description === "string" ? input.fields.description : ""
+    ].find((value) => value.trim())?.trim() ?? "";
+    const referenceVideoUrl = (input?.referenceVideos ?? []).find((url) => typeof url === "string" && Boolean(url));
+    const imageUrls = Object.values(input?.images ?? {}).flat().filter((url): url is string => typeof url === "string" && Boolean(url));
     return {
       taskId: task.taskId,
       title: task.title || "Video remix",
@@ -1147,6 +1153,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
       statusLabel: completed ? "Completed" : failed ? "Failed" : active ? "Generating…" : "Preparing…",
       error: failed ? friendlyError(view.failureCode || task.error || "workspace_shot_failed") : undefined,
       videoUrl: completed ? task.video?.finalUrl : undefined,
+      prompt,
+      referenceVideoUrl,
+      imageUrls: imageUrls.slice(0, 5),
       onReuse: () => restoreRecentTask(task)
     };
   });
@@ -1157,6 +1166,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
     status: "completed",
     statusLabel: "Completed",
     videoUrl: entry.videoUrl,
+    prompt: entry.prompt,
+    referenceVideoUrl: entry.video?.url,
+    imageUrls: entry.images.map((image) => image.url).filter(Boolean).slice(0, 5),
     onReuse: () => restoreHistory(entry)
   }));
   const recentDisplay = serverRecent.length ? serverRecent : historyRecent;
@@ -1448,10 +1460,6 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
               <p className={styles.note}>No video model that supports reference videos and audio references is available right now. Try again shortly.</p>
             ) : (
               <>
-                <label className={styles.check}>
-                  <input type="checkbox" checked={rights} disabled={busy} onChange={(event) => setRights(event.target.checked)} />
-                  <span>I own this reference video or have permission to use it, and I confirm the people and content shown may be recreated.</span>
-                </label>
                 <div className={styles.outputFooter}>
                   <div className={styles.outputControls} role="group" aria-label="Output settings">
                     <div className={`${styles.outputPill} ${styles.modelPill}`}>
@@ -1524,7 +1532,7 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
                     <div className={styles.actions}>
                       {latestTaskId && onOpenTask ? <button type="button" onClick={() => onOpenTask(latestTaskId)}><span>Open in Library</span></button> : null}
                       {latestTaskId ? <button type="button" onClick={() => void runRemix(latestTaskId, "Video remix", pendingSnapshot.current ?? undefined)}><span>Check progress</span></button> : null}
-                      {video?.url && rights && quote?.available && !busy ? <button type="button" onClick={() => { setError(""); void generate(); }}><span>Try again</span></button> : null}
+                      {video?.url && quote?.available && !busy ? <button type="button" onClick={() => { setError(""); void generate(); }}><span>Try again</span></button> : null}
                     </div>
                   </div>
                 ) : null}
@@ -1553,23 +1561,57 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
           <p className={styles.privacy}>
             Only upload videos you own or have permission to use. Your reference video and images stay private to your workspace and are sent only to the video model for this generation.
           </p>
-          <div style={{ marginTop: 22 }}>
-            <div className={styles.libraryHeading}>
+          <div className={styles.recentSection}>
+            <div className={`${styles.libraryHeading} ${styles.recentHeading}`}>
               <h2>Recent remixes</h2>
+              <span className={styles.recentCount}>{recentDisplay.length}/3</span>
             </div>
             {recentDisplay.length ? (
-              <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+              <div className={styles.recentList}>
                 {recentDisplay.map((item) => (
-                  <div key={item.taskId} className={styles.recentCard}>
+                  <div key={item.taskId} className={`${styles.recentCard} ${item.status === "failed" ? styles.recentCardFailed : item.status === "completed" ? styles.recentCardDone : ""}`}>
                     <div className={styles.recentTop}>
                       <strong className={styles.recentTitle}>{item.title}</strong>
                       <span className={`${styles.recentStatus} ${item.status === "failed" ? styles.recentStatusFailed : item.status === "completed" ? styles.recentStatusDone : styles.recentStatusRunning}`}>{item.statusLabel}</span>
                     </div>
-                    <small className={styles.recentTime}>{new Date(item.createdAt).toLocaleString()}</small>
+                    {item.status !== "completed" && item.referenceVideoUrl ? (
+                      <div className={styles.recentPosterWrap}>
+                        <img className={styles.recentPoster} src={recentVideoPosterUrl(item.referenceVideoUrl)} alt="" loading="lazy" />
+                        <span className={styles.recentPosterTag}>Reference video</span>
+                      </div>
+                    ) : null}
                     {item.videoUrl && item.status === "completed" ? (
                       <video className={styles.recentVideo} src={item.videoUrl} controls playsInline preload="metadata" />
                     ) : null}
+                    {(item.referenceVideoUrl || (item.imageUrls?.length ?? 0) > 0) ? (
+                      <div className={styles.recentRefsWrap}>
+                        <div className={styles.recentTags}>
+                          {item.referenceVideoUrl ? <span className={styles.recentTag}>1 video</span> : null}
+                          {item.imageUrls?.length ? <span className={styles.recentTag}>{item.imageUrls.length} image{item.imageUrls.length === 1 ? "" : "s"}</span> : null}
+                        </div>
+                        <div className={styles.recentRefs}>
+                          {item.referenceVideoUrl ? (
+                            <span className={`${styles.recentRefThumb} ${styles.recentRefVideo}`} title="Reference video">
+                              <img src={recentVideoPosterUrl(item.referenceVideoUrl)} alt="Reference video" loading="lazy" />
+                              <span className={styles.recentRefBadge}>Video</span>
+                            </span>
+                          ) : null}
+                          {(item.imageUrls ?? []).map((src, index) => (
+                            <span key={`${src}-${index}`} className={styles.recentRefThumb} title={`Reference image ${index + 1}`}>
+                              <img src={src} alt={`Reference image ${index + 1}`} loading="lazy" />
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {item.prompt ? (
+                      <div className={styles.recentPromptBlock}>
+                        <span className={styles.recentPromptLabel}>Prompt</span>
+                        <p className={styles.recentPrompt}>{item.prompt}</p>
+                      </div>
+                    ) : null}
                     {item.error ? <p className={styles.recentError} role="status">{item.error}</p> : null}
+                    <small className={styles.recentTime}>{new Date(item.createdAt).toLocaleString()}</small>
                     <div className={styles.actions} style={{ gap: 6 }}>
                       {onOpenTask ? <button type="button" disabled={busy} onClick={() => onOpenTask(item.taskId)}><span>Open in Library</span></button> : null}
                       {item.onReuse ? <button type="button" disabled={busy} onClick={item.onReuse}><span>Reuse</span></button> : null}
