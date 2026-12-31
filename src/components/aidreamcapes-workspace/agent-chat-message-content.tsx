@@ -18,6 +18,7 @@ const ORDERED_RE = /^\s{0,3}\d+[.)]\s+(.+)$/;
 const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const FENCE_RE = /^\s{0,3}```/;
 const INLINE_RE = /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\*[^*\n]+\*|\[[^\]\n]+\]\((?:https?:\/\/|\/)[^)\s]+\))/g;
+const INLINE_PATTERN_SOURCE = INLINE_RE.source;
 
 function parseBlocks(text: string): MessageBlock[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -88,8 +89,10 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let tokenIndex = 0;
-  INLINE_RE.lastIndex = 0;
-  while ((match = INLINE_RE.exec(text)) !== null) {
+  // Each recursive call owns its own RegExp instance so matching one bold or
+  // italic span can never reset the outer scan's lastIndex into a loop.
+  const inlineRe = new RegExp(INLINE_PATTERN_SOURCE, "g");
+  while ((match = inlineRe.exec(text)) !== null) {
     if (match.index > lastIndex) nodes.push(<Fragment key={`${keyPrefix}-t${tokenIndex++}`}>{text.slice(lastIndex, match.index)}</Fragment>);
     const token = match[0];
     const key = `${keyPrefix}-i${tokenIndex++}`;
