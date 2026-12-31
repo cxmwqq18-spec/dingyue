@@ -96,6 +96,10 @@ fs.writeFileSync(path.join(folder, 'fuzz-runner.js'), [
   "assert.equal(mixed.includes('导入顺序'), false);",
   "console.log('markdown-fuzz-ok');"
 ].join('\n'));
+const workspaceSource = fs.readFileSync('src/components/aidreamcapes-workspace/workspace.tsx', 'utf8');
+const workspaceCss = fs.readFileSync('src/components/aidreamcapes-workspace/workspace.module.css', 'utf8');
+assert.match(workspaceSource, /view === "chat" \? styles\.chatMain/, 'chat view must opt into the full-bleed main layout');
+assert.match(workspaceCss, /\.main\.chatMain \{[^}]*padding: 0;[^}]*height: calc\(100dvh - 64px\)/s, 'chatMain must remove padding and fill the viewport below the toolbar');
 const fuzz = spawnSync(process.execPath, [path.join(folder, 'fuzz-runner.js')], {
   cwd: process.cwd(),
   env: { ...process.env, NODE_PATH: path.resolve('node_modules') },
@@ -191,6 +195,7 @@ async function streamReply(req, res, conversation, body) {
     sendJson(res, 500, { error: 'agent_chat_provider_failed' });
     return;
   }
+  if (content.includes('SLOW_START')) await sleep(900);
   const userMessage = {
     id: `u-${Date.now()}`, role: 'user', content, createdAt: nowIso(),
     ...(attachmentIds.length ? { attachments: attachmentIds.map((id) => ({ id, kind: 'image', name: 'fixture.png', mimeType: 'image/png', url: '/fixture-image.png' })) } : {})
@@ -262,8 +267,8 @@ async function streamReply(req, res, conversation, body) {
 }
 
 const fixtureHtml = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent chat fixture</title><style>
-*{box-sizing:border-box}body{margin:0;padding:20px;background:#070a0f;font-family:Inter,Arial,sans-serif}
-button,input,textarea,select{font:inherit}${browserCss}</style><div class="workspace_dark"><div id="app"></div></div><script>${bundle.replaceAll('</script', '<\\/script')}</script>`;
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#070a0f;font-family:Inter,Arial,sans-serif}#app{height:100dvh;width:100vw}
+button,input,textarea,select{font:inherit}${browserCss}</style><div class="workspace_dark" style="height:100%"><div id="app"></div></div><script>${bundle.replaceAll('</script', '<\\/script')}</script>`;
 const handoffHtml = `<!doctype html><meta charset="utf-8"><title>Video composer handoff</title><pre id="handoff"></pre><script>document.getElementById('handoff').textContent = sessionStorage.getItem('aidreamcapes:agent-chat-import:site_aidreamcapes') || 'none';</script>`;
 
 const server = http.createServer(async (req, res) => {
@@ -391,6 +396,12 @@ try {
   await page.getByText('确认', { exact: true }).waitFor();
   const initialStrong = await page.locator('[class*="bubbleAssistant"] strong').count();
   assert.ok(initialStrong >= 2, 'nested bold/italic history should render without crashing');
+  const shellRect = await page.evaluate(() => {
+    const root = document.querySelector('[class*="root"]')?.getBoundingClientRect();
+    return { width: root?.width ?? 0, height: root?.height ?? 0, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+  });
+  assert.ok(shellRect.width >= shellRect.viewportWidth - 1, 'chat workbench fills the full width');
+  assert.ok(shellRect.height >= shellRect.viewportHeight - 1, 'chat workbench fills the full height');
 
   // Opening the stress conversation must stay responsive and finish rendering.
   const startedStress = Date.now();
@@ -443,6 +454,25 @@ try {
     await page.screenshot({ path: process.env.SMOKE_SCREENSHOT });
   }
 
+  // Waiting for a slow reply shows exactly one loading indicator inside the
+  // pending assistant message (no duplicate floating typing hint).
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+  await input.fill('SLOW_START 测试等待态');
+  await input.press('Enter');
+  await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('[class*="typingRow"]').length === 1);
+  const loadingIndicators = await page.evaluate(() => ({
+    typingRows: document.querySelectorAll('[class*="typingRow"]').length,
+    dotGroups: document.querySelectorAll('[class*="dots"]').length,
+    floatingHints: document.querySelectorAll('[class*="streamHint"]').length,
+    hintAvatars: document.querySelectorAll('[class*="hintAvatar"]').length
+  }));
+  assert.deepEqual(loadingIndicators, { typingRows: 1, dotGroups: 1, floatingHints: 0, hintAvatars: 0 }, 'streaming must show a single loading indicator');
+  if (process.env.SMOKE_LOADING_SCREENSHOT) await page.screenshot({ path: process.env.SMOKE_LOADING_SCREENSHOT });
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+
   // Stop must abort a held stream and return the composer to Send.
   await page.getByRole('button', { name: 'New chat' }).click();
   await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
@@ -486,6 +516,20 @@ try {
   await page.getByRole('button', { name: 'Stronger hook', exact: true }).click();
   assert.equal(await input.inputValue(), 'Open with a bold hook');
   await input.fill('让开头更有冲击力');
+  const composerMetrics = await input.evaluate((node) => {
+    node.focus();
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, borderTopWidth: style.borderTopWidth, height: rect.height };
+  });
+  assert.ok(composerMetrics.outlineStyle === 'none' || parseFloat(composerMetrics.outlineWidth) === 0, 'composer textarea must not draw a native focus box');
+  assert.equal(parseFloat(composerMetrics.borderTopWidth), 0, 'composer textarea must stay borderless');
+  assert.ok(composerMetrics.height >= 60, `refine input should be roomy (got ${composerMetrics.height}px)`);
+  if (process.env.SMOKE_REFINE_SCREENSHOT) {
+    await page.locator('[class*="stream"]').evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: process.env.SMOKE_REFINE_SCREENSHOT });
+  }
   const beforeRefine = state.calls.messagePosts.length;
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   for (let attempt = 0; attempt < 100 && state.calls.messagePosts.length === beforeRefine; attempt += 1) {

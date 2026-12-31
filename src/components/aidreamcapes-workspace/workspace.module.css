@@ -1113,3 +1113,10 @@ textarea.input { resize: vertical; min-height: 100px; }
   .creatorSetting .selectControl > button { min-height: 44px; padding: 8px 10px; font-size: 13px; }
   .creatorActions .button { min-height: 46px; font-size: 14px; }
 }
+
+/* AI Assistant fills the whole workspace content area below the toolbar while
+   the global sidebar and top toolbar stay untouched. Scoped to the chat view. */
+.main.chatMain { padding: 0; max-width: none; margin: 0; height: calc(100dvh - 64px); min-height: 0; overflow: hidden; }
+@media (max-width: 760px) {
+  .main.chatMain { padding: 0; height: calc(100dvh - 56px - 64px - env(safe-area-inset-bottom, 0px)); }
+}

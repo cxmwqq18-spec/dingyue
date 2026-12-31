@@ -4443,7 +4443,7 @@ export function AidreamcapesWorkspace({ siteId, siteSlug = "aivideosugc", basePa
           else window.location.assign(currentLoginHref());
         }}>Log In</a>}</div>
       </header>
-      <main className={`${styles.main} ${view === "home" || view === "agent" || view === "video" || view === "images" ? styles.composerMain : ""} ${view === "actors" && presenterStudioEnabled ? styles.creatorMain : ""} ${view === "subtitles" ? styles.studioMain : ""}`}>
+      <main className={`${styles.main} ${view === "home" || view === "agent" || view === "video" || view === "images" ? styles.composerMain : ""} ${view === "actors" && presenterStudioEnabled ? styles.creatorMain : ""} ${view === "subtitles" ? styles.studioMain : ""} ${view === "chat" ? styles.chatMain : ""}`}>
         {message && <div className={`${styles.notice} ${messageKind === "error" ? styles.error : ""}`} role="alert"><span>{message}</span>{messageAction && <button className={styles.linkButton} onClick={() => { setMessageAction(false); viewLibraryRecord(inlineRun?.taskId ?? tasks[0]?.taskId); }}><span>View in Library </span><ArrowRight size={14} /></button>}{saveStatus.startsWith("Not saved") && <button className={styles.linkButton} onClick={() => void persist().catch(() => {})}>Retry saving</button>}<button className={styles.iconButton} onClick={() => { setMessage(""); setMessageAction(false); }} aria-label="Dismiss message"><X size={15} /></button></div>}
         {inlineRun && <section className={`${styles.panel} ${styles.inlineRun} ${inlineRun.state === "failed" ? styles.inlineRunFailed : ""}`} aria-live="polite">
           <h2>{inlineRun.state === "ready" ? "Your video is ready" : inlineRun.state === "failed" ? "Generation stopped" : "Generating your video"}</h2>

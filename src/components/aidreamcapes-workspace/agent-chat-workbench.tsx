@@ -687,7 +687,10 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
                           ) : null}
                         </div>
                       ) : showTyping ? (
-                        <span className={styles.typingRow}><span className={styles.miniAvatar} aria-hidden="true"><Sparkles size={11} /></span><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span></span>
+                        <span className={styles.typingRow}>
+                          <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
+                          <span key={phraseIndex} className={styles.typingPhrase}>{TYPING_PHRASES[phraseIndex]}</span>
+                        </span>
                       ) : message.role === "assistant" ? (
                         <RichMessageContent text={revealedText} />
                       ) : (
@@ -753,11 +756,6 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
                 </div>
               );
             })}
-            {streaming && <div translate="no" className={`notranslate ${styles.streamHint}`} role="status">
-              <span className={styles.hintAvatar} aria-hidden="true"><Sparkles size={13} /></span>
-              <span key={phraseIndex} className={styles.hintPhrase}>{TYPING_PHRASES[phraseIndex]}</span>
-              <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
-            </div>}
           </div>
           {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={styles.errorClose} onClick={() => setError("")} aria-label="Dismiss message">×</button></div>}
           <div className={styles.composerArea}
@@ -825,7 +823,7 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
               {selectedSkill ? (
                 <button type="button" className={styles.skillClear} onClick={() => { setSelectedSkillSlug(""); setRefineTarget((current) => current ? { ...current, skillSlug: "" } : current); }} disabled={streaming} aria-label={`Clear ${selectedSkill.title}`}><X size={12} /></button>
               ) : null}
-              <span className={styles.skillHint}>{selectedSkill ? "The next message will be optimized with this skill." : "Optional: choose a prompt optimization skill."}</span>
+              {refineTarget ? null : <span className={styles.skillHint}>{selectedSkill ? "The next message will be optimized with this skill." : "Optional: choose a prompt optimization skill."}</span>}
             </div>
             {refineTarget ? (
               <div className={styles.refinePanel}>
