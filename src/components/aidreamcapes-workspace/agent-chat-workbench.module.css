@@ -25,7 +25,9 @@
 
 .row { display: flex; }
 .rowUser { justify-content: flex-end; }
-.bubble { max-width: 78%; border-radius: 13px; padding: 10px 13px; font-size: 13.5px; line-height: 1.55; }
+.messageColumn { display: flex; flex-direction: column; gap: 8px; max-width: 78%; min-width: 0; }
+.messageColumnUser { align-items: flex-end; }
+.bubble { max-width: 100%; border-radius: 13px; padding: 10px 13px; font-size: 13.5px; line-height: 1.55; }
 .bubbleUser { background: var(--purple, #6035ff); color: #fff; border-bottom-right-radius: 4px; }
 .bubbleAssistant { background: #f4f4f6; color: #222638; border-bottom-left-radius: 4px; }
 .text { white-space: pre-wrap; word-break: break-word; }
@@ -65,7 +67,8 @@
 .error { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 18px 8px; border: 1px solid #f0d5d8; border-radius: 10px; background: #fff7f7; color: #a03f4a; padding: 9px 12px; font-size: 12.5px; }
 .errorClose { border: 0; background: transparent; color: inherit; font-size: 15px; cursor: pointer; line-height: 1; }
 
-.composer { display: flex; align-items: flex-end; gap: 9px; padding: 12px 14px; border-top: 1px solid #eceef3; }
+.composerArea { border-top: 1px solid #eceef3; }
+.composer { display: flex; align-items: flex-end; gap: 9px; padding: 12px 14px 6px; }
 .input { flex: 1; resize: none; border: 1px solid #dfe2eb; border-radius: 11px; padding: 10px 12px; font: inherit; font-size: 13.5px; color: #222638; background: #fff; }
 .input:focus-visible { outline: 2px solid var(--purple, #6035ff); outline-offset: 1px; }
 .send, .stop { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 11px; padding: 11px 16px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -73,12 +76,36 @@
 .send:disabled { opacity: .5; cursor: not-allowed; }
 .stop { background: #f4f4f6; color: #34394b; }
 .help { margin: 0; padding: 0 16px 10px; color: #9aa0ad; font-size: 10.5px; text-align: right; }
+.attachButton { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid #dfe2eb; border-radius: 10px; background: #fff; color: #4b5162; cursor: pointer; }
+.attachButton:hover:not(:disabled) { border-color: #8f95a3; background: #fafafa; }
+.attachButton:disabled { opacity: .5; cursor: not-allowed; }
+.attachmentTray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px 0; }
+.attachmentChip { display: inline-flex; align-items: center; gap: 5px; max-width: 210px; border: 1px solid #e2e5ef; border-radius: 8px; background: #fafbff; padding: 3px 5px 3px 3px; font-size: 10.5px; color: #4b5162; }
+.attachmentChip img { width: 30px; height: 30px; border-radius: 5px; object-fit: cover; flex: none; background: #fff; }
+.attachmentChip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachmentChip button { flex: none; display: inline-flex; border: 0; background: transparent; color: #8a8f9c; padding: 2px; cursor: pointer; }
+.attachmentChip button:hover { color: #a03f4a; }
+.uploading { font-size: 10.5px; color: #6035ff; }
+.messageImages { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-bottom: 7px; max-width: 420px; }
+.messageImages img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; background: #fff; }
+.referenceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.referenceCard { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e2e5ef; border-radius: 11px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.referenceCard:hover { border-color: #6035ff; transform: translateY(-1px); }
+.referenceMedia { position: relative; aspect-ratio: 4 / 3; background: #eef0f5; overflow: hidden; }
+.referenceMedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.referenceFallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #6035ff; font-size: 22px; font-weight: 700; }
+.referenceBadge { position: absolute; left: 6px; top: 6px; border-radius: 999px; background: rgba(17, 20, 29, .78); color: #fff; padding: 2px 6px; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+.referenceBody { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px 8px; min-width: 0; }
+.referenceBody strong { font-size: 11.5px; line-height: 1.3; color: #222638; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.referenceBody span { font-size: 10px; line-height: 1.35; color: #73777d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.referenceBody small { font-size: 9.5px; color: #9aa0ad; }
 
 @media (max-width: 860px) {
   .root { grid-template-columns: 1fr; height: auto; }
   .list { flex: none; max-height: 220px; }
   .stream { max-height: 65vh; }
-  .bubble { max-width: 92%; }
+  .messageColumn { max-width: 94%; }
+  .referenceGrid { grid-template-columns: 1fr; }
 }
 
 /* Dark workspace: chat surfaces, bubbles, and composer follow the shell. */
@@ -115,7 +142,13 @@
   border: 1px solid var(--line, #2a2f3a);
 }
 :global([class*="workspace_dark"]) .bubbleUser { background: var(--purple, #a394ff); color: #10131a; }
-:global([class*="workspace_dark"]) .composer { border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .composerArea { border-top-color: var(--line, #2a2f3a); }
+:global([class*="workspace_dark"]) .attachButton { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .attachmentChip { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .referenceCard { border-color: var(--line, #2a2f3a); background: var(--canvas, #0f1115); color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .referenceMedia { background: #1b1f27; }
+:global([class*="workspace_dark"]) .referenceBody strong { color: var(--ink, #e9ecf2); }
+:global([class*="workspace_dark"]) .referenceBody span { color: var(--muted, #9aa1ad); }
 :global([class*="workspace_dark"]) .input {
   border-color: var(--line, #2a2f3a);
   background: var(--canvas, #0f1115);

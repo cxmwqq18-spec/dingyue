@@ -702,6 +702,10 @@ model AiChatMessage {
   /// user | assistant
   role           String
   content        String
+  /// JSON snapshot of uploaded chat attachments (image name/url/mime).
+  attachments    Json?
+  /// JSON cards of website assets referenced by an assistant reply.
+  references     Json?
   /// Audit: which gateway provider produced an assistant message.
   providerId     String?
   createdAt      DateTime @default(now()) @db.Timestamptz(6)

@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageSquare, Plus, Send, Sparkles, Square, Trash2 } from "lucide-react";
+import { ImagePlus, MessageSquare, Plus, Send, Sparkles, Square, Trash2, X } from "lucide-react";
 import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
+import type { AgentChatAttachment, AgentChatReference } from "@/lib/aidreamcapes-workspace/agent-chat-types";
 import styles from "./agent-chat-workbench.module.css";
 
 type ConversationView = { id: string; title: string; createdAt: string; updatedAt: string };
-type MessageView = { id: string; role: "user" | "assistant"; content: string; createdAt: string; pending?: boolean };
+type MessageView = { id: string; role: "user" | "assistant"; content: string; createdAt: string; pending?: boolean; attachments?: AgentChatAttachment[]; references?: AgentChatReference[] };
 
 const SUGGESTIONS = [
+  "Find actors that fit a skincare UGC video.",
+  "Show me inspiration references for a product video.",
   "Help me write a 15-second product video script that ends with a clear call to action.",
-  "Give me three shot ideas that show my product's material and build quality.",
-  "Turn my product's key features into a short UGC-style voiceover script.",
   "What should I show in the first 3 seconds to stop people from scrolling?"
 ];
 
@@ -32,6 +33,11 @@ function humanError(code: string): string {
   if (code === "agent_chat_conversation_not_found") return "This conversation no longer exists.";
   if (code === "agent_chat_message_too_long") return "This message is too long. Please shorten it and try again.";
   if (code === "agent_chat_empty_message") return "Type a message before sending.";
+  if (code === "agent_chat_attachment_type_unsupported") return "Only PNG, JPG or WebP images can be attached.";
+  if (code === "agent_chat_attachment_too_large") return "That image is too large. Please use an image under 8MB.";
+  if (code === "agent_chat_attachment_not_found") return "That image is no longer available. Please attach it again.";
+  if (code === "agent_chat_attachments_invalid") return "You can attach up to 4 images to one message.";
+  if (code === "agent_chat_attachment_required" || code === "agent_chat_attachment_invalid") return "That image could not be uploaded. Please try another file.";
   return "This request couldn't be completed. Please try again.";
 }
 
@@ -41,6 +47,8 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
   const [activeId, setActiveId] = useState("");
   const [messages, setMessages] = useState<MessageView[]>([]);
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<AgentChatAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,6 +59,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
   const liveTargetRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const streamScrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const headers = useCallback(() => ({ ...customerJsonHeaders(siteId), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) }), [siteId, csrfToken]);
 
@@ -149,10 +158,59 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
     finally { setBusy(false); }
   }
 
+  async function uploadFiles(files: FileList | File[] | null) {
+    if (!files) return;
+    const list = Array.from(files).filter((file) => file.type.startsWith("image/"));
+    if (!list.length) {
+      setError("Only PNG, JPG or WebP images can be attached.");
+      return;
+    }
+    if (attachments.length + list.length > 4) {
+      setError("You can attach up to 4 images to one message.");
+      return;
+    }
+    setUploading(true); setError("");
+    try {
+      const next = [...attachments];
+      for (const file of list) {
+        const form = new FormData();
+        form.append("file", file);
+        const response = await customerFetch(siteId, `${requestRoot}/attachments`, {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: csrfToken ? { "x-csrf-token": csrfToken } : undefined,
+          body: form
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(String(payload.error || `http_${response.status}`));
+        if (payload.attachment) next.push(payload.attachment as AgentChatAttachment);
+      }
+      setAttachments(next);
+    } catch (caught) {
+      setError(humanError(caught instanceof Error ? caught.message : "agent_chat_attachment_invalid"));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    if (!files.length) return;
+    event.preventDefault();
+    void uploadFiles(files);
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((current) => current.filter((item) => item.id !== id));
+  }
+
   async function send(text: string) {
-    const content = text.trim();
-    if (!content || streaming) return;
-    setError(""); setInput("");
+    const pendingAttachments = attachments;
+    const content = text.trim() || (pendingAttachments.length ? "Please look at the attached image." : "");
+    if (!content || streaming || uploading) return;
+    setError(""); setInput(""); setAttachments([]);
     let conversationId = activeId;
     // A dead connection between the browser and the origin can leave the
     // reader hanging forever without a `done` frame, so a read watchdog
@@ -202,7 +260,7 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
       const placeholderId = `pending-${Date.now()}`;
       replyId = `${placeholderId}-a`;
       watchedId = conversationId;
-      setMessages((current) => [...current, { id: placeholderId, role: "user", content, createdAt: new Date().toISOString() }, { id: replyId, role: "assistant", content: "", createdAt: new Date().toISOString(), pending: true }]);
+      setMessages((current) => [...current, { id: placeholderId, role: "user", content, createdAt: new Date().toISOString(), ...(pendingAttachments.length ? { attachments: pendingAttachments } : {}) }, { id: replyId, role: "assistant", content: "", createdAt: new Date().toISOString(), pending: true }]);
       liveTargetRef.current = 0;
       setLiveChars(0);
       setLiveMessageId(replyId);
@@ -212,7 +270,9 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
       watchdog = window.setInterval(() => {
         if (Date.now() - lastActivity.current > 20_000) { stalled = true; controller.abort(); }
       }, 5_000);      const response = await customerFetch(siteId, `${requestRoot}/conversations/${encodeURIComponent(conversationId)}/messages`, {
-        method: "POST", credentials: "same-origin", headers: headers(), body: JSON.stringify({ content }), signal: controller.signal
+        method: "POST", credentials: "same-origin", headers: headers(),
+        body: JSON.stringify({ content, ...(pendingAttachments.length ? { attachmentIds: pendingAttachments.map((item) => item.id) } : {}) }),
+        signal: controller.signal
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => ({}));
@@ -232,11 +292,13 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
         for (const line of lines) {
           if (!line.startsWith("data:")) continue;
           try {
-            const event = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; code?: string };
+            const event = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; code?: string; references?: AgentChatReference[] };
             if (event.type === "delta" && event.text) {
               reply += event.text;
               liveTargetRef.current = reply.length;
               setMessages((current) => current.map((item) => item.id === replyId ? { ...item, content: reply, pending: false } : item));
+            } else if (event.type === "done" && Array.isArray(event.references) && event.references.length) {
+              setMessages((current) => current.map((item) => item.id === replyId ? { ...item, references: event.references } : item));
             } else if (event.type === "error" && event.code) {
               failed = event.code;
             }
@@ -301,13 +363,44 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
             const showTyping = (message.pending && !message.content) || (isLive && message.content.length > 0 && liveChars === 0);
             return (
               <div key={message.id} className={`${styles.row} ${message.role === "user" ? styles.rowUser : ""}`}>
-                {/* translate="no": browser page-translation rewrites these nodes
-                    mid-typewriter, so the reveal freezes after its first frame
-                    (a bubble stuck at two characters) until a full reload. */}
-                <div translate="no" className={`notranslate ${styles.bubble} ${message.role === "user" ? styles.bubbleUser : styles.bubbleAssistant}`}>
-                  {showTyping
-                    ? <span className={styles.typingRow}><span className={styles.miniAvatar} aria-hidden="true"><Sparkles size={11} /></span><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span></span>
-                    : <span className={styles.text}>{revealedText}{isLive && liveChars < message.content.length ? <span className={styles.caret} aria-hidden="true" /> : null}</span>}
+                <div className={`${styles.messageColumn} ${message.role === "user" ? styles.messageColumnUser : ""}`}>
+                  {/* translate="no": browser page-translation rewrites these nodes
+                      mid-typewriter, so the reveal freezes after its first frame
+                      (a bubble stuck at two characters) until a full reload. */}
+                  <div translate="no" className={`notranslate ${styles.bubble} ${message.role === "user" ? styles.bubbleUser : styles.bubbleAssistant}`}>
+                    {message.attachments?.length ? (
+                      <div className={styles.messageImages}>
+                        {message.attachments.map((attachment) => (
+                          <img key={attachment.id} src={attachment.url} alt={attachment.name} loading="lazy" />
+                        ))}
+                      </div>
+                    ) : null}
+                    {showTyping
+                      ? <span className={styles.typingRow}><span className={styles.miniAvatar} aria-hidden="true"><Sparkles size={11} /></span><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span></span>
+                      : <span className={styles.text}>{revealedText}{isLive && liveChars < message.content.length ? <span className={styles.caret} aria-hidden="true" /> : null}</span>}
+                  </div>
+                  {message.role === "assistant" && message.references?.length ? (
+                    <div className={styles.referenceGrid} aria-label="Website references">
+                      {message.references.map((reference) => {
+                        const body = (
+                          <>
+                            <div className={styles.referenceMedia}>
+                              {reference.imageUrl ? <img src={reference.imageUrl} alt={reference.title} loading="lazy" /> : <span className={styles.referenceFallback}>{reference.badge?.slice(0, 1) || "AI"}</span>}
+                              <span className={styles.referenceBadge}>{reference.badge || reference.type}</span>
+                            </div>
+                            <div className={styles.referenceBody}>
+                              <strong>{reference.title}</strong>
+                              {reference.subtitle ? <span>{reference.subtitle}</span> : null}
+                              {reference.meta ? <small>{reference.meta}</small> : null}
+                            </div>
+                          </>
+                        );
+                        return reference.href
+                          ? <a key={reference.id} className={styles.referenceCard} href={reference.href} target="_blank" rel="noreferrer">{body}</a>
+                          : <div key={reference.id} className={styles.referenceCard}>{body}</div>;
+                      })}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -319,19 +412,38 @@ export function AgentChatWorkbench({ siteId, csrfToken }: { siteId: string; csrf
           </div>}
         </div>
         {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={styles.errorClose} onClick={() => setError("")} aria-label="Dismiss message">×</button></div>}
-        <div className={styles.composer}>
-          <textarea
-            className={styles.input} aria-label="Message the AI assistant" rows={2}
-            placeholder="Ask for ideas, scripts, or advice…"
-            maxLength={8000} value={input} disabled={streaming}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(input); } }}
-          />
-          {streaming
-            ? <button type="button" className={styles.stop} onClick={stop}><Square size={14} /><span>Stop</span></button>
-            : <button type="button" className={styles.send} onClick={() => void send(input)} disabled={!input.trim() || busy}><Send size={15} /><span>Send</span></button>}
+        <div className={styles.composerArea}
+          onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+          onDrop={(event) => { if (event.dataTransfer.files?.length) { event.preventDefault(); void uploadFiles(event.dataTransfer.files); } }}>
+          {attachments.length > 0 || uploading ? (
+            <div className={styles.attachmentTray} aria-label="Attached images">
+              {attachments.map((attachment) => (
+                <div key={attachment.id} className={styles.attachmentChip}>
+                  <img src={attachment.url} alt={attachment.name} />
+                  <span title={attachment.name}>{attachment.name}</span>
+                  <button type="button" onClick={() => removeAttachment(attachment.id)} aria-label={`Remove ${attachment.name}`} disabled={streaming}><X size={12} /></button>
+                </div>
+              ))}
+              {uploading ? <span className={styles.uploading}>Uploading image…</span> : null}
+            </div>
+          ) : null}
+          <div className={styles.composer}>
+            <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(event) => void uploadFiles(event.target.files)} />
+            <button type="button" className={styles.attachButton} onClick={() => fileInputRef.current?.click()} disabled={streaming || uploading} aria-label="Attach image" title="Attach image"><ImagePlus size={17} /></button>
+            <textarea
+              className={styles.input} aria-label="Message the AI assistant" rows={2}
+              placeholder="Ask for ideas, scripts, or attach an image…"
+              maxLength={8000} value={input} disabled={streaming}
+              onChange={(event) => setInput(event.target.value)}
+              onPaste={handlePaste}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(input); } }}
+            />
+            {streaming
+              ? <button type="button" className={styles.stop} onClick={stop}><Square size={14} /><span>Stop</span></button>
+              : <button type="button" className={styles.send} onClick={() => void send(input)} disabled={(!input.trim() && !attachments.length) || busy || uploading}><Send size={15} /><span>Send</span></button>}
+          </div>
+          <p className={styles.help}>Enter to send · Shift+Enter for a new line · Paste or upload images</p>
         </div>
-        <p className={styles.help}>Enter to send · Shift+Enter for a new line</p>
       </section>
     </div>
   );
