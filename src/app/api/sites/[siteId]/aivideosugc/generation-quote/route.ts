@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       duration,
       aspect: typeof body.aspect === "string" ? body.aspect : "9:16",
       resolution: typeof body.resolution === "string" ? body.resolution : undefined,
-      imageInputCount: Number.isSafeInteger(body.imageInputCount) ? Math.max(0, Math.min(8, body.imageInputCount!)) : 0,
+      imageInputCount: Number.isSafeInteger(body.imageInputCount) ? Math.max(0, Math.min(12, body.imageInputCount!)) : 0,
       videoInputCount: Number.isSafeInteger(body.videoInputCount) ? Math.max(0, Math.min(8, body.videoInputCount!)) : 0,
       audioInputCount: Number.isSafeInteger(body.audioInputCount) ? Math.max(0, Math.min(4, body.audioInputCount!)) : 0
     });

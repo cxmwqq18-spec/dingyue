@@ -18,6 +18,12 @@ const root = path.resolve('src/components/aidreamcapes-workspace');
 const css = fs.readFileSync(path.join(root, 'ad-clone-workbench.module.css'), 'utf8');
 const classes = Object.fromEntries([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => [match[1], match[1]]));
 fs.writeFileSync(path.join(folder, 'styles.js'), `module.exports=${JSON.stringify(classes)}`);
+const mentionCss = fs.readFileSync(path.join(root, 'mention-prompt.module.css'), 'utf8');
+const mentionClasses = Object.fromEntries([...mentionCss.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => [match[1], match[1]]));
+fs.writeFileSync(path.join(folder, 'mention-styles.js'), `module.exports=${JSON.stringify(mentionClasses)}`);
+const selectCss = fs.readFileSync(path.join(root, 'workspace-select.module.css'), 'utf8');
+const selectClasses = Object.fromEntries([...selectCss.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => [match[1], match[1]]));
+fs.writeFileSync(path.join(folder, 'select-styles.js'), `module.exports=${JSON.stringify(selectClasses)}`);
 
 function transpile(sourceFile, outputName, replacements = []) {
   const source = fs.readFileSync(sourceFile, 'utf8');
@@ -30,6 +36,16 @@ function transpile(sourceFile, outputName, replacements = []) {
 }
 
 transpile('src/lib/client-csrf.ts', 'csrf.js');
+transpile('src/lib/client-image-upload.ts', 'client-image-upload.js');
+transpile('src/lib/mention-label.ts', 'mention-label.js');
+transpile(path.join(root, 'mention-prompt.tsx'), 'mention-prompt.js', [
+  ['./mention-prompt.module.css', './mention-styles.js'],
+  ['@/lib/mention-label', './mention-label.js']
+]);
+transpile(path.join(root, 'workspace-select.tsx'), 'workspace-select.js', [
+  ['./workspace-select.module.css', './select-styles.js']
+]);
+transpile('src/components/model-logo.tsx', 'model-logo.js');
 transpile('src/lib/aidreamcapes-workspace/types.ts', 'types.js');
 transpile('src/lib/aidreamcapes-workspace/catalogs.ts', 'catalogs.js');
 transpile('src/lib/aidreamcapes-workspace/capabilities.ts', 'capabilities.js', [['@/lib/types', './types.js']]);
@@ -45,8 +61,65 @@ transpile(path.join(root, 'ad-clone-workbench.tsx'), 'ad-clone-workbench.js', [
   ['./ad-clone-workbench.module.css', './styles.js'],
   ['@/lib/client-csrf', './csrf.js'],
   ['@/lib/aidreamcapes-workspace/families', './families.js'],
-  ['@/lib/aidreamcapes-workspace/actor-looks', './actor-looks.js']
+  ['@/lib/aidreamcapes-workspace/actor-looks', './actor-looks.js'],
+  ['@/lib/client-image-upload', './client-image-upload.js'],
+  ['@/components/model-logo', './model-logo.js'],
+  ['./media-picker', './media-picker-stub.js'],
+  ['./mention-prompt', './mention-prompt.js'],
+  ['./presenter-picker', './presenter-picker-stub.js'],
+  ['./product-url-import', './product-url-import-stub.js'],
+  ['./workspace-select', './workspace-select.js']
 ]);
+
+// Lightweight fixture stand-ins for the three dialogs whose own modules pull in
+// the full customer asset store. The real Ad Clone wiring (tiles, labels,
+// @mentions and submit payload) is what this smoke exercises.
+fs.writeFileSync(path.join(folder, 'media-picker-stub.js'), `
+const React = require('react');
+function MediaPicker({ open, onClose, onUploadFiles, onPickUrls, onPickLabels }) {
+  if (!open) return null;
+  return React.createElement('section', { role: 'dialog', 'aria-label': 'Add reference media' },
+    React.createElement('h2', null, 'Add media'),
+    React.createElement('button', { type: 'button', onClick: () => {
+      const file = new File(['image-bytes'], 'product-photo.png', { type: 'image/png' });
+      onUploadFiles([file]);
+      onClose();
+    } }, 'Choose files'),
+    React.createElement('button', { type: 'button', onClick: () => {
+      onPickLabels?.({ '/api/local-assets/fixture/library-photo.png': 'Library bottle' });
+      onPickUrls(['/api/local-assets/fixture/library-photo.png']);
+      onClose();
+    } }, 'Pick library photo')
+  );
+}
+module.exports = { MediaPicker };
+`);
+fs.writeFileSync(path.join(folder, 'presenter-picker-stub.js'), `
+const React = require('react');
+function PresenterPicker({ open, actors = [], onClose, onSelect }) {
+  if (!open) return null;
+  return React.createElement('section', { role: 'dialog', 'aria-label': 'Choose AI actor' },
+    React.createElement('h2', null, 'Choose AI actor'),
+    React.createElement('button', { type: 'button', onClick: () => {
+      onSelect(actors[0], undefined);
+      onClose();
+    } }, 'Choose Maya')
+  );
+}
+module.exports = { PresenterPicker };
+`);
+fs.writeFileSync(path.join(folder, 'product-url-import-stub.js'), `
+const React = require('react');
+function ProductUrlImport({ onImportedMany }) {
+  return React.createElement('section', { 'aria-label': 'Product URL import' },
+    React.createElement('h2', null, 'Import from a product page'),
+    React.createElement('button', { type: 'button', onClick: () => {
+      onImportedMany([{ id: 'product-1', previewUrl: '/api/local-assets/fixture/imported-product.png', label: 'Fixture serum' }]);
+    } }, 'Import fixture product')
+  );
+}
+module.exports = { ProductUrlImport };
+`);
 
 fs.writeFileSync(path.join(folder, 'entry.js'), `
 const React = require('react');
@@ -76,14 +149,23 @@ const channel = {
   id: 'chan-1', label: 'Seedance 2.5', model: 'seedance-2-5', available: true,
   durations: [5, 10, 15, 30], durationMode: 'range', minDuration: 4, maxDuration: 30,
   billingMode: 'per_second', aspects: ['9:16', '16:9', '1:1'], resolutions: ['480p', '720p'],
-  nativeSpeech: false, audioReference: false, referenceImageMax: 4, videoReferenceMax: 10, audioReferenceMax: 0,
+  nativeSpeech: false, audioReference: true, referenceImageMax: 12, videoReferenceMax: 10, audioReferenceMax: 3,
   firstFrame: false, lastFrame: false, multiReference: true, features: { output4k: false, videoExtension: false, actorReplacement: false, advancedShotTools: false }
 };
 const family = {
   key: 'seedance-2-5', displayName: 'Seedance 2.5', available: true,
   durations: channel.durations, durationMode: channel.durationMode, minDuration: 4, maxDuration: 30,
   aspects: channel.aspects, resolutions: channel.resolutions, nativeSpeech: false,
-  referenceImageMax: 4, videoReferenceMax: 10, audioReferenceMax: 0, channels: ['chan-1']
+  referenceImageMax: 12, videoReferenceMax: 10, audioReferenceMax: 3, channels: ['chan-1']
+};
+// A video-capable family without audio-reference support. Ad Clone must never
+// list it, even when the catalog's default points at it.
+const silentChannel = {
+  ...channel, id: 'silent-1', label: 'Silent Model', model: 'silent-model',
+  audioReference: false, audioReferenceMax: 0, referenceImageMax: 4, videoReferenceMax: 5
+};
+const silentFamily = {
+  ...family, key: 'silent-model', displayName: 'Silent Model', audioReferenceMax: 0, channels: ['silent-1']
 };
 const catalog = {
   scenes: [
@@ -94,7 +176,7 @@ const catalog = {
     actorId: 'actor-1', name: 'Maya', imageUrl: actorImage, gender: 'female', ageRange: '25-30',
     identityPrompt: 'Maya, natural presenter', scene: 'Kitchen',
     voice: { voiceId: 'v1', gender: 'female', timbre: 'warm', language: 'en', vocalProfile: 'warm', refAudio: '', speed: 1, pitch: 1 }
-  }], models: [channel], families: [family], familyPickerEnabled: true, defaultFamilyKey: 'seedance-2-5',
+  }], models: [channel, silentChannel], families: [family, silentFamily], familyPickerEnabled: true, defaultFamilyKey: 'silent-model',
   languages: [{ value: 'en', label: 'English' }], aspects: ['9:16', '1:1', '16:9'],
   durations: [{ value: 10, label: '10s', credits: 120, generationAvailable: true }],
   limitations: [], imageReferenceMax: 4
@@ -135,6 +217,22 @@ try {
       });
     }
     if (url.pathname === '/result.mp4') return route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from('') });
+    if (url.pathname.startsWith('/assets/model-logos/')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+    if (url.pathname.startsWith('/api/local-assets/')) {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64') });
+    }
+    const customerAssetsPath = '/api/sites/site_aidreamcapes/customers/fixture-customer/assets';
+    if (url.pathname === customerAssetsPath && request.method() === 'POST') {
+      assert.equal(request.headers()['x-csrf-token'], 'fixture-csrf');
+      const text = request.postData() ?? '';
+      assert.match(text, /name="role"\r?\n\r?\ninput/);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ok: true, asset: {
+        id: 'image-1', previewUrl: '/api/local-assets/fixture/product-photo.png', label: 'product-photo', mimeType: 'image/png', role: 'input'
+      } }) });
+    }
+    if (url.pathname.startsWith('/fixture/') && /\.(png|jpg|webp)$/.test(url.pathname)) {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64') });
+    }
     if (!url.pathname.startsWith(prefix)) { unexpected.push(request.url()); return route.abort(); }
     const suffix = url.pathname.slice(prefix.length);
     const method = request.method();
@@ -217,24 +315,59 @@ try {
   // Signed-in flow
   await page.goto('http://localhost/fixture');
   await page.getByRole('heading', { name: 'Reference video', exact: true }).waitFor();
+
+  // Only audio-reference-capable models are listed; the silent family is hidden
+  // even though it is the catalog default.
+  const modelSelect = page.getByRole('combobox', { name: 'Video model' });
+  await page.waitForFunction(() => document.querySelector('[role="combobox"][aria-label="Video model"]')?.textContent?.includes('Seedance 2.5'));
+  assert.match(await modelSelect.textContent(), /Seedance 2\.5/);
+  await modelSelect.click();
+  await page.getByRole('option', { name: /Seedance 2\.5/ }).waitFor();
+  assert.equal(await page.getByRole('option', { name: /Silent Model/ }).count(), 0);
+  await page.keyboard.press('Escape');
+
   const videoInput = page.locator('input[type=file][accept*="video"]');
   await videoInput.setInputFiles({ name: 'reference.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fixture') });
   await page.locator('video').first().waitFor();
   await page.evaluate(() => { document.querySelector('video')?.dispatchEvent(new Event('loadedmetadata')); });
   await page.waitForFunction(() => document.body.innerText.includes('12.4s'));
-  await page.getByLabel('Describe the changes').fill('Replace the product from 0-5s with the product in @img1.');
+
+  // The prompt is the shared @mention editor, not a plain textarea.
+  const promptEditor = page.getByRole('textbox', { name: 'Describe the changes' });
+  await promptEditor.fill('Replace the product from 0-5s with the product in @img1.');
+  assert.match(await promptEditor.textContent(), /@img1/);
+
+  // Reused Home reference controls: Add media (upload), Add media (library),
+  // Choose AI actor, and Import URL all append labeled @imgN references.
+  await page.getByRole('button', { name: 'Add media' }).click();
+  await page.getByRole('dialog', { name: 'Add reference media' }).waitFor();
+  await page.getByRole('button', { name: 'Choose files' }).click();
+  await page.getByText('@img1 · product-photo').first().waitFor();
+  await page.getByRole('button', { name: 'Add media' }).click();
+  await page.getByRole('button', { name: 'Pick library photo' }).click();
+  await page.getByText('@img2 · Library bottle').first().waitFor();
+  await page.getByRole('button', { name: 'Choose AI actor' }).click();
+  await page.getByRole('dialog', { name: 'Choose AI actor' }).waitFor();
+  await page.getByRole('button', { name: 'Choose Maya' }).click();
+  await page.getByText('@img3 · Maya').first().waitFor();
+  await page.getByRole('button', { name: 'Import URL' }).click();
+  await page.getByRole('dialog', { name: 'Import URL' }).waitFor();
+  await page.getByRole('button', { name: 'Import fixture product' }).click();
+  await page.getByText('@img4 · Fixture serum').first().waitFor();
+  await page.waitForFunction(() => !document.querySelector('[role="dialog"][aria-label="Import URL"]'));
+  // The inserted @img1 token now renders as a labeled chip with the short name.
+  await page.waitForFunction(() => document.querySelector('[role="textbox"][aria-label="Describe the changes"]')?.textContent?.includes('product-photo'));
+
   // Timed editor: only the valid composed prompt reaches quote/task.
   await page.getByRole('button', { name: '+ Add timed change' }).click();
   await page.getByLabel('Timed change 1 start second').fill('6');
   await page.getByLabel('Timed change 1 end second').fill('10');
   await page.getByLabel('Timed change 1 description').fill('Show @img1 in a close-up.');
-  // Presenter library picker adds the actor portrait as @img1.
-  await page.getByLabel(/Or add a presenter from the library/).selectOption('actor-1');
-  await page.getByText('@img1 · Maya').waitFor();
   await page.getByRole('checkbox').check();
-  await page.getByText('Estimated cost: 120 credits').waitFor();
+  await page.getByText('Estimated 120 credits for a 12s clip.').waitFor();
+  if (process.env.SMOKE_SCREENSHOT) await page.screenshot({ path: process.env.SMOKE_SCREENSHOT, fullPage: true });
   const composed = 'Replace the product from 0-5s with the product in @img1.\nFrom 6s to 10s: Show @img1 in a close-up.';
-  await page.getByRole('button', { name: /Generate remix/ }).click();
+  await page.getByRole('button', { name: /^Generate$/ }).click();
   await page.getByRole('heading', { name: 'Your remix' }).waitFor();
   assert.equal(calls.taskPost.length, 1);
   const posted = calls.taskPost[0];
@@ -242,7 +375,12 @@ try {
   assert.equal(posted.input.direct, true);
   assert.equal(posted.input.creativeDirection, composed);
   assert.deepEqual(posted.input.referenceVideos, [`${prefix}/assets/video-1/download`]);
-  assert.deepEqual(posted.input.images.productImages, [actorImage]);
+  assert.deepEqual(posted.input.images.productImages, [
+    '/api/local-assets/fixture/product-photo.png',
+    '/api/local-assets/fixture/library-photo.png',
+    actorImage,
+    '/api/local-assets/fixture/imported-product.png'
+  ]);
   assert.equal(posted.input.modelId, 'chan-1');
   assert.equal(posted.input.options.duration, 12);
   assert.equal(posted.input.options.aspect, '9:16');
@@ -252,7 +390,7 @@ try {
   assert.equal(calls.consents[0].sourceAssetId, 'video-1');
   assert.deepEqual(calls.actions.map((action) => action.action), ['storyboard', 'generate_shot', 'render']);
   assert.equal(calls.quote.at(-1).videoInputCount, 1);
-  assert.equal(calls.quote.at(-1).imageInputCount, 1);
+  assert.equal(calls.quote.at(-1).imageInputCount, 4);
   assert.equal(calls.quote.at(-1).direct, true);
   const resultVideo = await page.locator('section[aria-label="Your remix"] video').getAttribute('src');
   assert.equal(resultVideo, 'http://localhost/result.mp4');
@@ -265,7 +403,7 @@ try {
   assert.match(storedHistory ?? '', /task-1/);
   await page.getByRole('button', { name: 'Remix again' }).click();
   await page.waitForFunction(() => !document.querySelector('section[aria-label="Your remix"]'));
-  assert.equal(await page.getByLabel('Describe the changes').inputValue(), 'Replace the product from 0-5s with the product in @img1.');
+  assert.match(await page.getByRole('textbox', { name: 'Describe the changes' }).textContent(), /Replace the product from 0-5s with the product in @img1(?: · product-photo)?\./);
   assert.equal(await page.getByLabel('Timed change 1 description').inputValue(), 'Show @img1 in a close-up.');
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
