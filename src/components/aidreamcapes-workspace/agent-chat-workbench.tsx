@@ -370,7 +370,9 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
     const isRefine = Boolean(options?.previousPrompt);
     const pendingAttachments = isRefine ? [] : attachments;
     const content = text.trim() || (pendingAttachments.length ? "Please look at the attached image." : "");
-    if (!content || streaming || uploading) return;
+    // New-chat/delete requests also set busy; never send while one is in flight
+    // or its response can replace the optimistic message that was just added.
+    if (!content || streaming || uploading || busy) return;
     const effectiveSkillSlug = options?.skillSlug ?? selectedSkillSlug;
     const effectiveSkill = skills.find((skill) => skill.slug === effectiveSkillSlug);
     setError("");

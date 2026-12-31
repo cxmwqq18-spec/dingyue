@@ -1,0 +1,482 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+import { chromium } from 'playwright';
+
+// Deep regression for the AI Assistant workbench:
+// 1. Markdown renderer fuzzing in an isolated child process (a regression in
+//    nested inline parsing used to spin forever and crash the browser tab).
+// 2. Real browser fixture covering loading rich history, streaming replies,
+//    live typewriter updates, conversation title refresh, references, stop,
+//    error handling, attachments, prompt skill/refine/copy and import handoff.
+
+const require = createRequire(import.meta.url);
+const webpack = require('next/dist/compiled/webpack/webpack');
+webpack.init();
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aidreamcapes-agent-chat-'));
+const root = path.resolve('src/components/aidreamcapes-workspace');
+const css = fs.readFileSync(path.join(root, 'agent-chat-workbench.module.css'), 'utf8');
+const classes = Object.fromEntries([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => [match[1], match[1]]));
+fs.writeFileSync(path.join(folder, 'chat-styles.js'), `module.exports=${JSON.stringify(classes)}`);
+
+function transpile(sourceFile, outputName, replacements = []) {
+  const source = fs.readFileSync(sourceFile, 'utf8');
+  const js = ts.transpileModule(source, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
+  }).outputText;
+  let patched = js;
+  for (const [from, to] of replacements) patched = patched.replaceAll(from, to);
+  fs.writeFileSync(path.join(folder, outputName), patched);
+}
+
+transpile('src/lib/client-csrf.ts', 'csrf.js');
+transpile('src/lib/aidreamcapes-workspace/types.ts', 'workspace-types.js');
+transpile('src/lib/aidreamcapes-workspace/agent-chat-import.ts', 'agent-chat-import.js', [['./types', './workspace-types.js']]);
+transpile(path.join(root, 'agent-chat-message-content.tsx'), 'agent-chat-message-content.js', [
+  ['./agent-chat-workbench.module.css', './chat-styles.js']
+]);
+transpile(path.join(root, 'agent-chat-workbench.tsx'), 'agent-chat-workbench.js', [
+  ['./agent-chat-workbench.module.css', './chat-styles.js'],
+  ['@/lib/client-csrf', './csrf.js'],
+  ['@/lib/aidreamcapes-workspace/agent-chat-import', './agent-chat-import.js'],
+  ['@/lib/aidreamcapes-workspace/types', './workspace-types.js'],
+  ['./agent-chat-message-content', './agent-chat-message-content.js']
+]);
+
+// ---------------------------------------------------------------------------
+// 1) Isolated markdown fuzz / regression check with a hard timeout.
+// ---------------------------------------------------------------------------
+fs.writeFileSync(path.join(folder, 'fuzz-runner.js'), [
+  "const assert = require('node:assert/strict');",
+  "const React = require('react');",
+  "const { renderToStaticMarkup } = require('react-dom/server');",
+  "const { RichMessageContent, importablePromptFromContent } = require('./agent-chat-message-content.js');",
+  "const BT = String.fromCharCode(96);",
+  "const render = (text) => renderToStaticMarkup(React.createElement(RichMessageContent, { text }));",
+  "const cases = [",
+  "  '**你好，我是 __AIVIDEOSUGC AI Assistant__。**',",
+  "  '**bold __nested__ bold** and *italic **strong** italic*',",
+  "  '***both*** __**both2**__',",
+  "  '**unclosed __nested__ still bold',",
+  "  '# Heading\\n> quote **bold __x__**\\n- item *a __b__ c*\\n' + BT.repeat(3) + '\\ncode\\n' + BT.repeat(3) + '\\n---',",
+  "  '[link](https://example.com) and ' + BT + 'code **not bold**' + BT,",
+  "  '*'.repeat(3000),",
+  "  '_'.repeat(3000),",
+  "  '**'.repeat(1500),",
+  "  '__'.repeat(1500),",
+  "  BT.repeat(1500),",
+  "  'a**b__c*d' + BT + 'e[f](https://x)',",
+  "  '**a** __b__ *c* ' + BT + 'd' + BT + ' [e](https://f)',",
+  "  '> **__stress__**\\n1. **one __two__**\\n2. *three **four** five*',",
+  "  '[' + 'x'.repeat(5000) + '](https://example.com)'",
+  "];",
+  "for (const text of cases) { const html = render(text); assert.equal(typeof html, 'string'); assert.ok(html.length > 0); }",
+  "const chars = '*_' + BT + '[]()#>!- \\nabcxyz你好世界';",
+  "let seed = 0x5eed1234;",
+  "const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };",
+  "for (let index = 0; index < 2500; index += 1) {",
+  "  const length = 1 + Math.floor(random() * 600);",
+  "  let text = '';",
+  "  for (let charIndex = 0; charIndex < length; charIndex += 1) text += chars[Math.floor(random() * chars.length)];",
+  "  const html = render(text);",
+  "  assert.equal(typeof html, 'string');",
+  "}",
+  "const imported = importablePromptFromContent('**hello __world__**\\n- item');",
+  "assert.equal(imported.includes('**'), false);",
+  "console.log('markdown-fuzz-ok');"
+].join('\n'));
+const fuzz = spawnSync(process.execPath, [path.join(folder, 'fuzz-runner.js')], {
+  cwd: process.cwd(),
+  env: { ...process.env, NODE_PATH: path.resolve('node_modules') },
+  encoding: 'utf8',
+  timeout: 45_000,
+  maxBuffer: 16 * 1024 * 1024
+});
+assert.equal(fuzz.signal, null, `markdown fuzz timed out or crashed: signal=${fuzz.signal} stderr=${fuzz.stderr}`);
+assert.equal(fuzz.status, 0, `markdown fuzz failed: ${fuzz.stderr || fuzz.stdout}`);
+assert.match(fuzz.stdout, /markdown-fuzz-ok/);
+
+// ---------------------------------------------------------------------------
+// 2) Browser bundle + local fixture server.
+// ---------------------------------------------------------------------------
+fs.writeFileSync(path.join(folder, 'entry.js'), `
+const React = require('react');
+const { createRoot } = require('react-dom/client');
+const { AgentChatWorkbench } = require('./agent-chat-workbench');
+createRoot(document.getElementById('app')).render(React.createElement(AgentChatWorkbench, {
+  siteId: 'site_aidreamcapes',
+  basePath: '',
+  csrfToken: 'fixture-csrf'
+}));
+`);
+await new Promise((resolve, reject) => {
+  webpack.webpack({
+    mode: 'production', target: 'web', entry: path.join(folder, 'entry.js'),
+    output: { path: folder, filename: 'bundle.js' },
+    resolve: { modules: [path.resolve('node_modules')] },
+    optimization: { minimize: false }
+  }, (error, stats) => (error || stats.hasErrors() ? reject(error || new Error(stats.toString({ all: false, errors: true }))) : resolve()));
+});
+const bundle = fs.readFileSync(path.join(folder, 'bundle.js'), 'utf8');
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+
+const nowIso = () => new Date().toISOString();
+const initialMessages = [
+  {
+    id: 'm1', role: 'user', content: '你好，你是什么模型？', createdAt: '2026-12-31T06:00:00.000Z'
+  },
+  {
+    id: 'm2', role: 'assistant',
+    content: '**你好，我是 AIVIDEOSUGC AI Assistant。**\n\n- 支持 **短剧脚本** 和 __分镜规划__\n- 示例：*访问 [帮助中心](/help) 或查看 \`@img1\`*\n\n> 最后 **__确认__** 一下内容。\n\n\`\`\`\ntext\n\`\`\`',
+    createdAt: '2026-12-31T06:00:01.000Z'
+  }
+];
+const stressContent = [
+  '# 压力测试',
+  '**bold __nested__ bold** and *italic **strong** italic*',
+  '__under **bold** under__',
+  '***both*** __**both2**__ **unclosed __nested__',
+  '> quote **bold __x__**',
+  '- item *a __b__ c*',
+  '- [link](https://example.com) and `code **not bold**`',
+  '```',
+  'const x = "**not markdown __inside__**";',
+  '```',
+  '---',
+  '压力测试完成'
+].join('\n');
+const state = {
+  conversations: [
+    { id: 'conv-1', title: '你好，你是什么模型？', createdAt: '2026-12-31T06:00:00.000Z', updatedAt: '2026-12-31T06:00:01.000Z', messages: initialMessages },
+    { id: 'conv-stress', title: 'Markdown stress', createdAt: '2026-12-30T06:00:00.000Z', updatedAt: '2026-12-30T06:00:01.000Z', messages: [
+      { id: 's1', role: 'user', content: '压力测试', createdAt: '2026-12-30T06:00:00.000Z' },
+      { id: 's2', role: 'assistant', content: stressContent, createdAt: '2026-12-30T06:00:01.000Z' }
+    ] }
+  ],
+  nextConversation: 1,
+  calls: { messagePosts: [], attachments: 0, created: 0, deleted: [] }
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const findConversation = (id) => state.conversations.find((item) => item.id === id);
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+  });
+}
+
+function sendJson(res, status, payload) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(payload));
+}
+
+async function streamReply(req, res, conversation, body) {
+  const content = String(body.content ?? '').trim();
+  const skillSlug = typeof body.skillSlug === 'string' ? body.skillSlug : '';
+  const attachmentIds = Array.isArray(body.attachmentIds) ? body.attachmentIds.filter((id) => typeof id === 'string') : [];
+  if (content.includes('TRIGGER_ERROR')) {
+    sendJson(res, 500, { error: 'agent_chat_provider_failed' });
+    return;
+  }
+  const userMessage = {
+    id: `u-${Date.now()}`, role: 'user', content, createdAt: nowIso(),
+    ...(attachmentIds.length ? { attachments: attachmentIds.map((id) => ({ id, kind: 'image', name: 'fixture.png', mimeType: 'image/png', url: '/fixture-image.png' })) } : {})
+  };
+  conversation.messages.push(userMessage);
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  const send = (event) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`); };
+  if (content.includes('STREAM_HOLD')) {
+    send({ type: 'delta', text: '**正在' });
+    res.on('close', () => { if (!res.writableEnded) res.end(); });
+    return;
+  }
+  let reply = '';
+  let metadata;
+  let references;
+  if (content.includes('实时')) {
+    reply = '**实时 __更新__ 成功**\n\n- 对话窗口已同步\n- 引用数据已刷新';
+    references = [{
+      id: 'actor:1', type: 'actor', title: 'Maya', subtitle: 'Skincare · Studio',
+      imageUrl: '/fixture-image.png', href: '/ai-actors/maya', badge: 'AI Actor', meta: 'English'
+    }];
+  } else if (typeof body.previousPrompt === 'string' && body.previousPrompt) {
+    reply = '已按方向优化完成：**更强开头 __保留原卖点__**。';
+  } else if (skillSlug) {
+    reply = `已根据 **${skillSlug}** 优化，下面是可以直接使用的提示词。`;
+    metadata = {
+      skillSlug,
+      skillTitle: 'UGC Review',
+      promptResult: {
+        prompt: 'Optimized prompt for a skincare UGC video with a clear opening hook and CTA.',
+        skillSlug,
+        skillTitle: 'UGC Review',
+        suggestions: [{ label: 'Stronger hook', feedback: 'Open with a bold hook' }],
+        ...(attachmentIds.length ? { attachmentIds } : {})
+      }
+    };
+  } else {
+    reply = `收到：${content}\n\n**处理 __完成__**`;
+  }
+  const chunks = [];
+  for (let index = 0; index < reply.length; index += 4) chunks.push(reply.slice(index, index + 4));
+  for (const chunk of chunks) {
+    send({ type: 'delta', text: chunk });
+    await sleep(70);
+  }
+  const assistantMessage = {
+    id: `a-${Date.now()}`, role: 'assistant', content: reply, createdAt: nowIso(),
+    ...(references ? { references } : {}),
+    ...(metadata ? { metadata } : {})
+  };
+  conversation.messages.push(assistantMessage);
+  if (conversation.title === 'New conversation') {
+    if (content.includes('实时')) conversation.title = '实时对话测试';
+    else if (content.includes('护肤')) conversation.title = '护肤品脚本';
+    else if (content.includes('STREAM_HOLD')) conversation.title = '停止测试';
+    else conversation.title = `对话 · ${content.slice(0, 12)}`;
+  }
+  conversation.updatedAt = nowIso();
+  send({ type: 'done', ...(references ? { references } : {}), ...(metadata ? { metadata } : {}) });
+  if (!res.writableEnded) res.end();
+}
+
+const fixtureHtml = `<!doctype html><meta charset="utf-8"><title>Agent chat fixture</title><style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f5f8;font-family:Arial,sans-serif}
+:root{--surface:#fff;--ink:#101623;--muted:#727782;--line:#e3e6ec;--purple:#6035ff}
+button,input,textarea,select{font:inherit}${css}</style><div id="app"></div><script>${bundle.replaceAll('</script', '<\\/script')}</script>`;
+const handoffHtml = `<!doctype html><meta charset="utf-8"><title>Video composer handoff</title><pre id="handoff"></pre><script>document.getElementById('handoff').textContent = sessionStorage.getItem('aidreamcapes:agent-chat-import:site_aidreamcapes') || 'none';</script>`;
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  const pathname = url.pathname;
+  try {
+    if (pathname === '/fixture') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(fixtureHtml);
+      return;
+    }
+    if (pathname === '/app/create/home') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(handoffHtml);
+      return;
+    }
+    if (pathname === '/fixture-image.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      res.end(pixel);
+      return;
+    }
+    if (pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
+    const prefix = '/api/sites/site_aidreamcapes/aivideosugc';
+    if (pathname === `${prefix}/prompt-skills`) {
+      sendJson(res, 200, { skills: [
+        { slug: 'ugc-review', title: 'UGC Review', summary: 'Review and improve a UGC video prompt.', isDefault: true, kind: 'style' },
+        { slug: 'stronger-hook', title: 'Stronger Hook', summary: 'Make the opening hook stronger.', kind: 'operation' }
+      ] });
+      return;
+    }
+    if (pathname === `${prefix}/chat/attachments` && req.method === 'POST') {
+      await readBody(req);
+      state.calls.attachments += 1;
+      sendJson(res, 201, { attachment: { id: 'att-1', kind: 'image', name: 'fixture.png', mimeType: 'image/png', url: '/fixture-image.png' } });
+      return;
+    }
+    if (pathname === `${prefix}/chat/conversations`) {
+      if (req.method === 'GET') {
+        const list = [...state.conversations]
+          .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+          .map(({ messages: _messages, ...item }) => item);
+        sendJson(res, 200, { conversations: list });
+        return;
+      }
+      if (req.method === 'POST') {
+        await readBody(req);
+        state.calls.created += 1;
+        const conversation = { id: `conv-new-${state.nextConversation++}`, title: 'New conversation', createdAt: nowIso(), updatedAt: nowIso(), messages: [] };
+        state.conversations.push(conversation);
+        const { messages: _messages, ...view } = conversation;
+        sendJson(res, 201, { conversation: view });
+        return;
+      }
+    }
+    const conversationMatch = pathname.match(new RegExp(`^${prefix}/chat/conversations/([^/]+)$`));
+    if (conversationMatch) {
+      const conversation = findConversation(decodeURIComponent(conversationMatch[1]));
+      if (!conversation) { sendJson(res, 404, { error: 'agent_chat_conversation_not_found' }); return; }
+      if (req.method === 'GET') {
+        const { messages: _messages, ...view } = conversation;
+        sendJson(res, 200, { conversation: view, messages: conversation.messages });
+        return;
+      }
+      if (req.method === 'DELETE') {
+        state.calls.deleted.push(conversation.id);
+        state.conversations = state.conversations.filter((item) => item.id !== conversation.id);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+    }
+    const messageMatch = pathname.match(new RegExp(`^${prefix}/chat/conversations/([^/]+)/messages$`));
+    if (messageMatch && req.method === 'POST') {
+      const conversation = findConversation(decodeURIComponent(messageMatch[1]));
+      if (!conversation) { sendJson(res, 404, { error: 'agent_chat_conversation_not_found' }); return; }
+      const raw = await readBody(req);
+      const body = JSON.parse(raw);
+      state.calls.messagePosts.push(body);
+      await streamReply(req, res, conversation, body);
+      return;
+    }
+    sendJson(res, 404, { error: 'fixture_not_found', path: pathname });
+  } catch (error) {
+    if (!res.headersSent) sendJson(res, 500, { error: String(error?.message ?? error) });
+    else if (!res.writableEnded) res.end();
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const address = server.address();
+const baseUrl = `http://127.0.0.1:${address.port}`;
+
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {})
+});
+const pageErrors = [];
+const crashes = [];
+const unexpected = [];
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('crash', () => crashes.push('page-crashed'));
+  page.on('requestfailed', (request) => {
+    const failure = request.failure()?.errorText ?? '';
+    if (!failure.includes('ERR_ABORTED')) unexpected.push(`${request.method()} ${request.url()} ${failure}`);
+  });
+
+  // Initial conversation with nested Markdown that used to crash the tab.
+  await page.goto(`${baseUrl}/fixture`);
+  await page.getByRole('button', { name: 'New chat' }).waitFor();
+  await page.getByText('确认', { exact: true }).waitFor();
+  const initialStrong = await page.locator('[class*="bubbleAssistant"] strong').count();
+  assert.ok(initialStrong >= 2, 'nested bold/italic history should render without crashing');
+
+  // Opening the stress conversation must stay responsive and finish rendering.
+  const startedStress = Date.now();
+  await page.getByRole('button', { name: 'Markdown stress', exact: true }).click();
+  await page.getByText('压力测试完成').waitFor();
+  assert.ok(Date.now() - startedStress < 5000, 'stress history should render quickly');
+  assert.ok((await page.locator('[class*="bubbleAssistant"]').last().textContent()).includes('压力测试完成'));
+
+  // Real-time streaming new chat: user bubble immediately, partial assistant
+  // while Stop is still visible, complete rich reply + references + title refresh.
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
+  const input = page.getByLabel('Message the AI assistant');
+  await input.fill('测试实时回复');
+  await input.press('Enter');
+  await page.getByText('测试实时回复', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+  await page.waitForFunction(() => {
+    const bubbles = [...document.querySelectorAll('[class*="bubbleAssistant"]')];
+    const last = bubbles[bubbles.length - 1];
+    const stopVisible = [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Stop');
+    return Boolean(last && last.textContent?.includes('实时') && !last.textContent?.includes('引用数据已刷新') && stopVisible);
+  });
+  await page.getByText('引用数据已刷新').waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+  await page.getByText('Maya', { exact: true }).waitFor();
+  const liveBubble = page.locator('[class*="bubbleAssistant"]').last();
+  const liveHtml = await liveBubble.evaluate((node) => ({ text: node.textContent ?? '', strongs: node.querySelectorAll('strong').length }));
+  assert.ok(liveHtml.text.includes('实时') && liveHtml.text.includes('更新'), 'streamed nested markdown should finish rendering');
+  assert.equal(liveHtml.text.includes('**'), false, 'streamed reply must not leave raw bold markers');
+  assert.equal(liveHtml.text.includes('__'), false, 'streamed reply must not leave raw underscore markers');
+  assert.ok(liveHtml.strongs >= 2, 'streamed nested formatting should render as rich text');
+  await page.getByRole('button', { name: '实时对话测试', exact: true }).waitFor();
+
+  // Stop must abort a held stream and return the composer to Send.
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+  await input.fill('STREAM_HOLD');
+  await input.press('Enter');
+  await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+  await page.getByText('正在', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+
+  // Provider failure must surface an error banner and keep the UI usable.
+  await input.fill('TRIGGER_ERROR');
+  await input.press('Enter');
+  await page.getByRole('alert').filter({ hasText: "assistant couldn't finish this reply" }).waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+
+  // Attachment upload + skill selection + prompt card + refine + copy + import.
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('heading', { name: 'AI Assistant' }).waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+  await page.locator('input[type=file][accept*="image"]').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: pixel });
+  await page.getByText('fixture.png', { exact: true }).first().waitFor();
+  assert.equal(state.calls.attachments, 1);
+  await page.getByRole('button', { name: 'Select skill' }).click();
+  await page.getByRole('option', { name: /UGC Review/ }).click();
+  assert.match(await page.getByRole('button', { name: 'UGC Review', exact: true }).textContent(), /UGC Review/);
+  await input.fill('做一条护肤品广告');
+  await input.press('Enter');
+  await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+  await page.getByText('Optimized prompt', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Send', exact: true }).waitFor();
+  const skillPost = state.calls.messagePosts.at(-1);
+  assert.equal(skillPost.skillSlug, 'ugc-review');
+  assert.deepEqual(skillPost.attachmentIds, ['att-1']);
+
+  // Refine opens modal, submits previousPrompt + feedback, and closes cleanly.
+  await page.getByRole('button', { name: 'Refine prompt' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Refine prompt' });
+  await dialog.waitFor();
+  await dialog.locator('textarea').fill('让开头更有冲击力');
+  const beforeRefine = state.calls.messagePosts.length;
+  await dialog.getByRole('button', { name: 'Refine prompt' }).click();
+  await page.waitForFunction(() => document.querySelector('[role="dialog"][aria-labelledby="agent-chat-refine-title"]') === null);
+  await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Stop'));
+  assert.equal(state.calls.messagePosts.length, beforeRefine + 1);
+  const refinePost = state.calls.messagePosts.at(-1);
+  assert.equal(refinePost.feedback, '让开头更有冲击力');
+  assert.match(refinePost.previousPrompt, /Optimized prompt for a skincare UGC video/);
+  assert.equal(refinePost.skillSlug, 'ugc-review');
+  await page.getByText(/更强开头/).waitFor();
+
+  // Copy returns the full optimized prompt.
+  const promptCard = page.locator('[class*="promptCard"]').first();
+  await promptCard.waitFor();
+  await promptCard.locator('../..').getByRole('button', { name: /^Copy$/ }).click();
+  await page.getByRole('button', { name: 'Copied' }).first().waitFor();
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(clipboard, /Optimized prompt for a skincare UGC video/);
+
+  // Import to video writes the handoff and navigates to the composer.
+  await promptCard.locator('../..').getByRole('button', { name: 'Import to video' }).click();
+  await page.waitForURL('**/app/create/home');
+  const handoff = JSON.parse(await page.locator('#handoff').textContent());
+  assert.match(handoff.prompt, /Optimized prompt for a skincare UGC video/);
+  assert.equal(handoff.skillSlug, 'ugc-review');
+
+  assert.deepEqual(crashes, [], 'the browser tab must not crash');
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors');
+  assert.deepEqual(unexpected, [], 'no unexpected request failures');
+  console.log('agent-chat-workbench smoke OK');
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}
