@@ -355,7 +355,24 @@ try {
   await page.getByRole('button', { name: 'Import fixture product' }).click();
   await page.getByText('@img4 · Fixture serum').first().waitFor();
   await page.waitForFunction(() => !document.querySelector('[role="dialog"][aria-label="Import URL"]'));
-  // The inserted @img1 token now renders as a labeled chip with the short name.
+  // Typing "@" opens the reference menu for both insertText/IME-style input
+  // and fast typing, where the browser can settle the caret after `input`.
+  await promptEditor.fill('');
+  await promptEditor.click();
+  await page.keyboard.insertText('@');
+  await page.getByRole('option', { name: /@img1/ }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await promptEditor.fill('');
+  await promptEditor.click();
+  await page.keyboard.type('hello @');
+  await page.getByRole('option', { name: /@img1/ }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  // Choose a real mention from the menu and confirm it becomes a labeled chip.
+  await promptEditor.fill('Replace the product from 0-5s with the product in ');
+  await promptEditor.click();
+  await page.keyboard.type('@img1');
+  await page.getByRole('option', { name: /@img1/ }).click();
+  await page.keyboard.type('.');
   await page.waitForFunction(() => document.querySelector('[role="textbox"][aria-label="Describe the changes"]')?.textContent?.includes('product-photo'));
 
   // Timed editor: only the valid composed prompt reaches quote/task.

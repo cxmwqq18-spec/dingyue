@@ -584,6 +584,12 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     if (!editor) return;
     syncFromDom();
     openMenuForCaret();
+    // Some input paths (IME / insertText / fast typing) move the selection
+    // just after dispatching `input`; re-check once the caret has settled so
+    // typing "@" reliably opens the reference menu.
+    window.requestAnimationFrame(() => {
+      if (editorRef.current === editor && document.activeElement === editor) openMenuForCaret();
+    });
   }, [openMenuForCaret, syncFromDom]);
 
   const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
@@ -657,7 +663,10 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
       selection.addRange(after);
     }
     syncFromDom();
-  }, [onPasteFiles, references, syncFromDom]);
+    window.requestAnimationFrame(() => {
+      if (editorRef.current && document.activeElement === editorRef.current) openMenuForCaret();
+    });
+  }, [onPasteFiles, openMenuForCaret, references, syncFromDom]);
 
   const isEmpty = value.length === 0;
 
