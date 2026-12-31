@@ -431,15 +431,36 @@ function placeCaretAtEnd(root: HTMLElement) {
   selection?.addRange(range);
 }
 
-/** Text between the last `@` and the caret in the current text node, if any. */
-function mentionQueryAtCaret(root: HTMLElement): string | null {
+/** Text from the start of the editor up to the current caret, across nodes/chips. */
+function textBeforeCaret(root: HTMLElement): string | null {
   const selection = window.getSelection();
   if (!selection?.rangeCount) return null;
-  const { startContainer, startOffset } = selection.getRangeAt(0);
-  if (!root.contains(startContainer) || startContainer.nodeType !== Node.TEXT_NODE) return null;
-  const before = (startContainer.textContent ?? "").slice(0, startOffset);
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.startContainer)) return null;
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  try {
+    before.setEnd(range.startContainer, range.startOffset);
+  } catch {
+    return null;
+  }
+  return before.toString();
+}
+
+/** Text between the last `@` and the caret, if any. */
+function mentionQueryAtCaret(root: HTMLElement): string | null {
+  const before = textBeforeCaret(root);
+  if (before === null) return null;
   const match = before.match(/@([^\s@]{0,24})$/);
   return match ? match[1] : null;
+}
+
+function mentionMenuAnchor(rect: Pick<DOMRect, "left" | "bottom">): { left: number; top: number } {
+  const width = Math.min(window.innerWidth <= 760 ? 320 : 288, window.innerWidth - 16);
+  return {
+    left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+    top: Math.min(rect.bottom + 8, window.innerHeight - 72)
+  };
 }
 
 export function MentionPrompt({ value, onChange, references, placeholder, ariaLabel, maxLength, disabled = false, tall = false, onPasteFiles, onRequestUpload, mentionEnabled = true, scopeKey }: MentionPromptProps) {
@@ -482,24 +503,25 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
     // explain that photos have to be added before they can be referenced.
     // Keep the panel inside the viewport and inside the composer: clamping
     // prevents the panel from being pushed off-screen on narrow layouts.
-    const anchorFor = (rect: DOMRect) => {
-      const width = Math.min(window.innerWidth <= 760 ? 320 : 288, window.innerWidth - 16);
-      return {
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-        top: Math.min(rect.bottom + 8, window.innerHeight - 72)
-      };
-    };
-    const rect = caretRect();
     setQuery(nextQuery);
     setActiveIndex(0);
-    if (rect) setAnchor(anchorFor(rect));
+    const rect = caretRect() ?? editor.getBoundingClientRect();
+    setAnchor(mentionMenuAnchor(rect));
     // Chrome can report the previous line box for a click below the last line
     // (the caret is re-seated by the input); re-measure once it has settled.
     window.requestAnimationFrame(() => {
-      const settled = caretRect();
-      if (settled) setAnchor(anchorFor(settled));
+      if (!editorRef.current) return;
+      const settled = caretRect() ?? editor.getBoundingClientRect();
+      setAnchor(mentionMenuAnchor(settled));
     });
   }, [closeMenu, mentionEnabled]);
+
+  const repositionMenu = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const rect = caretRect() ?? editor.getBoundingClientRect();
+    setAnchor(mentionMenuAnchor(rect));
+  }, []);
 
   /** Insert a chip for `reference`, replacing the `@query` text that triggered the menu. */
   const insertReference = useCallback((reference: MentionReference) => {
@@ -572,11 +594,20 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
 
   useEffect(() => {
     if (!anchor) return;
-    const onScroll = () => closeMenu();
+    const onResize = () => closeMenu();
+    const onScroll = () => {
+      const editor = editorRef.current;
+      // Keep the menu attached to the caret when the page or editor scrolls
+      // (including the browser scrolling a just-typed caret into view) instead
+      // of dismissing it while the user is still typing.
+      window.requestAnimationFrame(() => {
+        if (editorRef.current && document.activeElement === editorRef.current) repositionMenu();
+      });
+    };
     window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", onScroll);
-    return () => { window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", onScroll); };
-  }, [anchor, closeMenu]);
+    window.addEventListener("resize", onResize);
+    return () => { window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", onResize); };
+  }, [anchor, closeMenu, repositionMenu]);
 
   const handleInput = useCallback(() => {
     if (composingRef.current) return;
@@ -690,6 +721,14 @@ export function MentionPrompt({ value, onChange, references, placeholder, ariaLa
         translate="no"
         onInput={handleInput}
         onKeyDown={handleKeyDown}
+        onKeyUp={(event) => {
+          if (event.key === "Escape") return;
+          if (event.key === "@" || event.key === "2" || event.key === "Process") {
+            window.requestAnimationFrame(() => {
+              if (editorRef.current && document.activeElement === editorRef.current) openMenuForCaret();
+            });
+          }
+        }}
         onCopy={handleCopy}
         onCut={handleCut}
         onPaste={handlePaste}

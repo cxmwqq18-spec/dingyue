@@ -367,6 +367,24 @@ try {
   await page.keyboard.type('hello @');
   await page.getByRole('option', { name: /@img1/ }).waitFor({ timeout: 5000 });
   await page.keyboard.press('Escape');
+  // After a chip + Chinese text + IME composition, @ still opens and scrolling
+  // the page repositions the menu instead of dismissing it.
+  await promptEditor.fill('');
+  await promptEditor.click();
+  await page.keyboard.insertText('将产品替换成');
+  await page.keyboard.type('@');
+  await page.getByRole('option', { name: /@img2/ }).click();
+  await promptEditor.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '，然后' }));
+    document.execCommand('insertText', false, '，然后产品信息替换成');
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '，然后产品信息替换成' }));
+  });
+  await page.keyboard.insertText('@');
+  await page.getByRole('option', { name: /@img1/ }).waitFor({ timeout: 5000 });
+  await page.evaluate(() => window.scrollBy(0, 24));
+  await page.waitForTimeout(120);
+  await page.getByRole('option', { name: /@img1/ }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
   // Choose a real mention from the menu and confirm it becomes a labeled chip.
   await promptEditor.fill('Replace the product from 0-5s with the product in ');
   await promptEditor.click();
