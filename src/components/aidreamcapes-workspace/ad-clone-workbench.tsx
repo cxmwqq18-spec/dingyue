@@ -1239,15 +1239,17 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
               </label>
             ) : (
               <>
-                <video
-                  className={styles.preview}
-                  src={video.url}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  onLoadedMetadata={(event) => applyVideoMeta(video.url, event.currentTarget)}
-                  onDurationChange={(event) => applyVideoMeta(video.url, event.currentTarget)}
-                />
+                <div className={styles.referenceVideoCard}>
+                  <video
+                    className={styles.referenceVideo}
+                    src={video.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onLoadedMetadata={(event) => applyVideoMeta(video.url, event.currentTarget)}
+                    onDurationChange={(event) => applyVideoMeta(video.url, event.currentTarget)}
+                  />
+                </div>
                 <div className={styles.actions}>
                   <span className={styles.note}>
                     {video.name}
