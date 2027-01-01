@@ -223,3 +223,10 @@
 @media (max-width: 680px) {
   .recentList { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep the reference video / finished video in its native vertical 9:16 frame without cropping. */
+.recentPosterWrap { width: min(100%, 180px); height: auto; min-height: 0; max-height: none; aspect-ratio: 9 / 16; margin: 0 auto; background: #0d1118; }
+.recentPoster { width: 100%; height: 100%; object-fit: contain; object-position: center; background: #0d1118; }
+.recentVideoWrap { display: flex; align-items: center; justify-content: center; width: min(100%, 180px); aspect-ratio: 9 / 16; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #0d1118; }
+.recentVideo { display: block; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: contain; background: #0d1118; }
+.recentPosterTag { left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; }

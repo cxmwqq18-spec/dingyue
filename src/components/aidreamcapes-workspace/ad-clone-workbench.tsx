@@ -1583,7 +1583,9 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
                       </div>
                     ) : null}
                     {item.videoUrl && item.status === "completed" ? (
-                      <video className={styles.recentVideo} src={item.videoUrl} controls playsInline preload="metadata" />
+                      <div className={styles.recentVideoWrap}>
+                        <video className={styles.recentVideo} src={item.videoUrl} controls playsInline preload="metadata" />
+                      </div>
                     ) : null}
                     {(item.referenceVideoUrl || (item.imageUrls?.length ?? 0) > 0) ? (
                       <div className={styles.recentRefsWrap}>
