@@ -13,6 +13,7 @@ export type VideoProviderFailureCode =
   | "unsupported_frame_format"
   | "duration_limit_exceeded"
   | "provider_route_unavailable"
+  | "provider_account_quota_unavailable"
   | "provider_output_invalid"
   | "provider_rejected_reference";
 
@@ -37,6 +38,7 @@ const videoProviderFailureCodes = new Set<VideoProviderFailureCode>([
   "unsupported_frame_format",
   "duration_limit_exceeded",
   "provider_route_unavailable",
+  "provider_account_quota_unavailable",
   "provider_output_invalid",
   "provider_rejected_reference"
 ]);
@@ -75,13 +77,23 @@ export function isVideoProviderUpstreamUnavailableError(value: unknown): boolean
 }
 
 function providerFailureCodeFromMessage(message: string): VideoProviderFailureCode | undefined {
-  const lower = message.toLowerCase();
   if (!message) return undefined;
+  // Strip our own wrapper markers before classifying. Otherwise every
+  // create failure contains "multi_frame_payload_rejected" and would be
+  // mistaken for reference-image content rejection.
+  const classificationText = message
+    .replace(/ai_provider_video_(?:create_failed|failed)(?:_multi_frame_payload_rejected)?_?\d*_?/gi, " ")
+    .replace(/multi_frame_payload_rejected/gi, " ")
+    .replace(/_request_\{[\s\S]*$/i, " ");
+  const lower = classificationText.toLowerCase();
   // A relay-side "no usable channel/route for this model" response often arrives
   // inside a generic fail_to_fetch_task envelope. It is a model availability
   // problem, not an unreadable reference-image URL.
-  if (/provider_route_unavailable|没有可用线路|无可用线路|没有可用通道|无可用通道|暂无可用线路|没有可用服务|无可用服务|没有可用模型|未开始生成|请核对模型|更换模型|换个模型|稍后再来|no available (?:route|channel|line|service)|model(?: is)? currently unavailable/.test(lower)) {
+  if (/provider_route_unavailable|没有可用线路|无可用线路|没有可用通道|无可用通道|暂无可用线路|没有可用服务|无可用服务|没有可用模型|未开始生成|请核对模型|更换模型|换个模型|稍后再来|model_not_found|不支持或已下线的视频模型|模型不存在|模型已下线|no available (?:route|channel|line|service)|model(?: is)? currently unavailable/.test(lower)) {
     return "provider_route_unavailable";
+  }
+  if (/provider_account_quota_unavailable|insufficient_user_quota_ban|insufficient_user_quota|insufficient_quota|quota_ban|余额不足|账户余额不足|请充值|充值后自动解除|已被临时禁用|insufficient account balance|billing hard limit/.test(lower)) {
+    return "provider_account_quota_unavailable";
   }
   if (isVideoProviderUpstreamUnavailableError(message)) return undefined;
   if (/未成年|儿童|小孩|婴儿|幼儿|minor|underage|child|children|baby|infant/.test(lower)) return "minor_reference_unsupported";
@@ -102,7 +114,7 @@ function providerFailureCodeFromMessage(message: string): VideoProviderFailureCo
   if (/格式|解码|文件类型|mime|format|decode|unsupported image|invalid image|svg|gif|webp|heic|heif|bmp|tiff/.test(lower)) return "unsupported_frame_format";
   if (/真实人物|真人|真实人像|real\s*(person|people|human)|recognizable\s*(person|people|human)|actual\s*(person|people|human)|selfie/.test(lower)) return "real_person_reference_unsupported";
   if (/(person|people|human|face|portrait)/.test(lower) && /(not support|unsupported|cannot|can't|rejected|policy|safety)/.test(lower)) return "real_person_reference_unsupported";
-  if (/ai_provider_video_failed|content policy|safety|policy|reject|rejected|unsupported|not support|cannot use|can't use|不支持|拒绝|违规|安全/.test(lower)) return "provider_rejected_reference";
+  if (/content policy|safety|moderation|flagged|inappropriate|prohibited|content review|policy violation|违规|审核未通过|安全|(?:image|picture|photo|reference|content)[^.]{0,40}(?:rejected|unsupported|not allowed|blocked)|(?:rejected|unsupported|not allowed|blocked)[^.]{0,40}(?:image|picture|photo|reference|content)/.test(lower)) return "provider_rejected_reference";
   return undefined;
 }
 
@@ -212,6 +224,11 @@ export function videoProviderFailureCustomerMessage(failure: VideoProviderFailur
       ? "El modelo de video seleccionado no tiene una ruta disponible en este momento. Elige otro modelo o intentalo mas tarde. No se cobraron creditos."
       : "The selected video model is temporarily unavailable. Choose another model or try again later. No credits were charged.";
   }
+  if (code === "provider_account_quota_unavailable") {
+    return spanish
+      ? "El modelo de video seleccionado no esta disponible temporalmente porque la cuenta del proveedor alcanzo su limite de cuota. No se cobraron creditos. Elige otro modelo o intentalo mas tarde."
+      : "The selected video model is temporarily unavailable because the provider account has reached its quota limit. No credits were charged. Choose another model or try again later.";
+  }
   if (code === "provider_output_invalid") {
     return spanish
       ? "El proveedor de video devolvio un archivo no valido en lugar de un video. No se cobraron creditos. Intentalo de nuevo o elige otro modelo."
@@ -299,7 +316,7 @@ export function videoProviderFailureMessageFromError(value: unknown): string | u
   }
   const normalized = normalizeVideoProviderFailure({ error: raw });
   if (!normalized) return undefined;
-  if (normalized.code === "provider_route_unavailable" || normalized.code === "provider_output_invalid" || normalized.code === "frame_url_unreadable" || normalized.code === "duration_limit_exceeded") {
+  if (normalized.code === "provider_route_unavailable" || normalized.code === "provider_account_quota_unavailable" || normalized.code === "provider_output_invalid" || normalized.code === "frame_url_unreadable" || normalized.code === "duration_limit_exceeded") {
     return normalized.customerMessage;
   }
   return undefined;

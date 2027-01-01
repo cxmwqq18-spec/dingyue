@@ -196,3 +196,30 @@
 .recentPromptLabel { color: var(--muted,#727782); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .recentPrompt { margin: 0; color: var(--ink,#101623); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .recentError { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(253,229,232,.7); color: #9a2b34; font-size: 11px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* Vertical Ad Clone layout: full-width main cards, bottom summary, then a single row of recent cards. */
+.layout { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
+.main { width: 100%; min-width: 0; }
+.library { position: static; top: auto; width: 100%; min-width: 0; display: grid; gap: 18px; }
+.summaryCard { padding: 18px 20px; border: 1px solid var(--line,#e3e6ec); border-radius: 14px; background: var(--surface,#fff); }
+.summaryCard .libraryHeading { padding-bottom: 10px; }
+.summaryCard .privacy { padding: 0; font-size: 12px; line-height: 1.75; }
+.summaryCard .privacy + .privacy { margin-top: 8px; }
+.recentSection { margin-top: 0; width: 100%; }
+.recentList { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.recentCard { display: flex; flex-direction: column; gap: 9px; padding: 14px; min-height: 100%; }
+.recentTitle { font-size: 13px; line-height: 1.5; }
+.recentPosterWrap { aspect-ratio: 16 / 9; max-height: none; min-height: 150px; }
+.recentPoster { height: 100%; }
+.recentVideo { max-height: none; aspect-ratio: 16 / 9; object-fit: cover; }
+.recentRefThumb { flex-basis: 44px; width: 44px; height: 44px; }
+.recentRefs { flex-wrap: nowrap; overflow: hidden; }
+.recentPrompt { -webkit-line-clamp: 4; font-size: 12px; line-height: 1.55; }
+.recentError { font-size: 12px; line-height: 1.5; }
+.recentCard > .actions { margin-top: auto; padding-top: 2px; }
+@media (max-width: 980px) {
+  .recentList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .recentList { grid-template-columns: minmax(0, 1fr); }
+}

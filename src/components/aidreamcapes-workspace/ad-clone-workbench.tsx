@@ -1546,21 +1546,23 @@ export function AdCloneWorkbench({ siteId, customerId, csrfToken, loginHref, onO
         </div>
 
         <aside className={styles.library} aria-label="Summary">
-          <div className={styles.libraryHeading}>
-            <h2>Summary</h2>
+          <div className={styles.summaryCard}>
+            <div className={styles.libraryHeading}>
+              <h2>Summary</h2>
+            </div>
+            <p className={styles.privacy}>
+              {video ? `Reference: ${video.name}${videoDuration > 0 ? ` (${videoDuration.toFixed(1)}s)` : ""}` : "Reference video: not uploaded yet."}
+              <br />
+              {selectedFamily ? `Model: ${selectedFamily.displayName}` : "Model: —"}
+              <br />
+              {images.length ? `${images.length} reference image${images.length === 1 ? "" : "s"}` : "No reference images"}
+              <br />
+              {duration ? `Output: ${duration}s · ${aspect} · ${resolution}` : ""}
+            </p>
+            <p className={styles.privacy}>
+              Only upload videos you own or have permission to use. Your reference video and images stay private to your workspace and are sent only to the video model for this generation.
+            </p>
           </div>
-          <p className={styles.privacy}>
-            {video ? `Reference: ${video.name}${videoDuration > 0 ? ` (${videoDuration.toFixed(1)}s)` : ""}` : "Reference video: not uploaded yet."}
-            <br />
-            {selectedFamily ? `Model: ${selectedFamily.displayName}` : "Model: —"}
-            <br />
-            {images.length ? `${images.length} reference image${images.length === 1 ? "" : "s"}` : "No reference images"}
-            <br />
-            {duration ? `Output: ${duration}s · ${aspect} · ${resolution}` : ""}
-          </p>
-          <p className={styles.privacy}>
-            Only upload videos you own or have permission to use. Your reference video and images stay private to your workspace and are sent only to the video model for this generation.
-          </p>
           <div className={styles.recentSection}>
             <div className={`${styles.libraryHeading} ${styles.recentHeading}`}>
               <h2>Recent remixes</h2>
