@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, Film, ImagePlus, Loader2, Menu, MessageSquare, Plus, Send, Sparkles, Square, Trash2, WandSparkles, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Film, ImagePlus, Loader2, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Send, Sparkles, Square, Trash2, WandSparkles, X } from "lucide-react";
 import { customerJsonHeaders, customerFetch } from "@/lib/client-csrf";
 import type { AgentChatAttachment, AgentChatMessageMetadata, AgentChatPromptSuggestion, AgentChatReference } from "@/lib/aidreamcapes-workspace/agent-chat-types";
 import { writeAgentChatImport } from "@/lib/aidreamcapes-workspace/agent-chat-import";
@@ -106,6 +106,7 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
   const [selectedSkillSlug, setSelectedSkillSlug] = useState("");
   const [skillMenuOpen, setSkillMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [importingMessageId, setImportingMessageId] = useState("");
   const [refineTarget, setRefineTarget] = useState<RefineTarget | null>(null);
@@ -198,6 +199,23 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [navOpen]);
+
+  // Remember the desktop sidebar collapse choice per site; the mobile drawer
+  // is controlled independently and is unaffected by this preference.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(`aidreamcapes:agent-chat-sidebar-collapsed:${siteId}`) === "1") {
+        setSidebarCollapsed(true);
+      }
+    } catch { /* storage unavailable */ }
+  }, [siteId]);
+
+  function updateSidebarCollapsed(next: boolean) {
+    setSidebarCollapsed(next);
+    try {
+      window.localStorage.setItem(`aidreamcapes:agent-chat-sidebar-collapsed:${siteId}`, next ? "1" : "0");
+    } catch { /* storage unavailable */ }
+  }
 
   useEffect(() => {
     if (!skillMenuOpen) return;
@@ -608,7 +626,7 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
   function stop() { abortRef.current?.abort(); }
 
   return (
-    <div className={styles.root}>
+    <div className={`${styles.root} ${sidebarCollapsed ? styles.rootSidebarCollapsed : ""}`}>
       {navOpen ? <button type="button" className={styles.drawerBackdrop} aria-label="Close conversations" onClick={() => setNavOpen(false)} /> : null}
       <aside id={conversationListId} className={`${styles.sidebar} ${navOpen ? styles.sidebarOpen : ""}`} aria-label="Conversations">
         <div className={styles.sidebarHead}>
@@ -616,7 +634,20 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
             <span className={styles.brandMark} aria-hidden="true"><Sparkles size={14} /></span>
             <span className={styles.brandName}>AI Assistant</span>
           </div>
-          <button type="button" className={styles.drawerClose} onClick={() => setNavOpen(false)} aria-label="Close conversations"><X size={17} /></button>
+          <div className={styles.sidebarHeadActions}>
+            <button
+              type="button"
+              className={styles.collapseButton}
+              onClick={() => updateSidebarCollapsed(true)}
+              aria-label="Collapse conversations"
+              title="Collapse conversations"
+              aria-controls={conversationListId}
+              aria-expanded={!sidebarCollapsed}
+            >
+              <PanelLeftClose size={17} />
+            </button>
+            <button type="button" className={styles.drawerClose} onClick={() => setNavOpen(false)} aria-label="Close conversations"><X size={17} /></button>
+          </div>
         </div>
         <button type="button" className={styles.newButton} onClick={() => void newConversation()} disabled={busy || streaming}><Plus size={15} /><span>New chat</span></button>
         <span className={styles.listLabel}>Recent chats</span>
@@ -631,6 +662,17 @@ export function AgentChatWorkbench({ siteId, basePath = "", csrfToken }: { siteI
       <section className={styles.pane}>
         <header className={styles.paneHeader}>
           <button type="button" className={styles.mobileMenuButton} onClick={() => setNavOpen(true)} aria-label="Open conversations" aria-controls={conversationListId} aria-expanded={navOpen}><Menu size={18} /></button>
+          <button
+            type="button"
+            className={styles.paneHeaderExpandButton}
+            onClick={() => updateSidebarCollapsed(false)}
+            aria-label="Expand conversations"
+            title="Expand conversations"
+            aria-controls={conversationListId}
+            aria-expanded={!sidebarCollapsed}
+          >
+            <PanelLeftOpen size={18} />
+          </button>
           <h2 className={styles.paneHeaderTitle}>{activeConversation?.title || "AI Assistant"}</h2>
           <span className={styles.paneStatus}><span className={styles.statusDot} aria-hidden="true" /><span>AI Assistant</span></span>
         </header>

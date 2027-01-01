@@ -468,6 +468,42 @@ try {
   assert.ok(shellRect.width >= shellRect.viewportWidth - 1, 'chat workbench fills the full width');
   assert.ok(shellRect.height >= shellRect.viewportHeight - 1, 'chat workbench fills the full height');
 
+  // Desktop sidebar collapse/expand: hides the conversation list, exposes an
+  // expand control in the chat header, widens the pane, and remembers the choice.
+  const collapseButton = page.getByRole('button', { name: 'Collapse conversations' });
+  await collapseButton.waitFor();
+  await collapseButton.click();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('aside[class*="sidebar"]');
+    return !node || getComputedStyle(node).display === 'none';
+  });
+  const expandButton = page.getByRole('button', { name: 'Expand conversations' });
+  await expandButton.waitFor();
+  assert.equal(await collapseButton.isVisible(), false, 'collapse control hides with the sidebar');
+  assert.equal(await page.evaluate(() => localStorage.getItem('aidreamcapes:agent-chat-sidebar-collapsed:site_aidreamcapes')), '1', 'collapsed state is stored');
+  const collapsedMetrics = await page.evaluate(() => {
+    const root = document.querySelector('[class*="root"]')?.getBoundingClientRect();
+    const pane = document.querySelector('section[class*="pane"]')?.getBoundingClientRect();
+    return { rootWidth: root?.width ?? 0, paneWidth: pane?.width ?? 0 };
+  });
+  assert.ok(collapsedMetrics.paneWidth >= collapsedMetrics.rootWidth - 1, 'collapsed sidebar gives the full width to the conversation pane');
+  if (process.env.SMOKE_COLLAPSED_SCREENSHOT) await page.screenshot({ path: process.env.SMOKE_COLLAPSED_SCREENSHOT });
+  await page.reload();
+  await page.getByRole('button', { name: 'Expand conversations' }).waitFor();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('aside[class*="sidebar"]');
+    return !node || getComputedStyle(node).display === 'none';
+  });
+  await page.getByRole('button', { name: 'Expand conversations' }).click();
+  await collapseButton.waitFor();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('aside[class*="sidebar"]');
+    return node && getComputedStyle(node).display !== 'none';
+  });
+  assert.equal(await expandButton.isVisible(), false, 'expand control hides after expanding');
+  assert.equal(await page.evaluate(() => localStorage.getItem('aidreamcapes:agent-chat-sidebar-collapsed:site_aidreamcapes')), '0', 'expanded state is stored');
+  await page.getByText('确认', { exact: true }).waitFor();
+
   // Opening the stress conversation must stay responsive and finish rendering.
   const startedStress = Date.now();
   await page.getByRole('button', { name: 'Markdown stress', exact: true }).click();
@@ -650,6 +686,7 @@ try {
   await mobilePage.goto(`${baseUrl}/fixture`);
   await mobilePage.getByRole('button', { name: 'Open conversations' }).waitFor();
   await mobilePage.getByLabel('Message the AI assistant').waitFor();
+  assert.equal(await mobilePage.getByRole('button', { name: 'Collapse conversations' }).isVisible(), false, 'desktop collapse control is hidden on mobile');
   const sidebar = mobilePage.locator('aside[class*="sidebar"]');
   const drawerState = () => sidebar.evaluate((node) => {
     const rect = node.getBoundingClientRect();

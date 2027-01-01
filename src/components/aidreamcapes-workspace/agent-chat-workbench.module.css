@@ -116,6 +116,22 @@
   white-space: nowrap;
 }
 
+.sidebarHeadActions { display: flex; flex: none; align-items: center; gap: 6px; }
+.root .collapseButton {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--chat-border);
+  border-radius: 9px;
+  background: var(--chat-raised);
+  color: var(--chat-muted);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.root .collapseButton:hover { border-color: var(--chat-border-strong); background: var(--chat-surface-hover); color: var(--chat-text); }
 .root .drawerClose,
 .drawerBackdrop { display: none; }
 
@@ -313,7 +329,31 @@
   background: #3ddc97;
   box-shadow: 0 0 0 3px rgba(61, 220, 151, .12);
 }
-.mobileMenuButton { display: none; }
+.mobileMenuButton,
+.paneHeaderExpandButton { display: none; }
+
+/* Desktop: collapsing hides the conversation sidebar and surfaces an expand
+   button in the chat header, giving the message area the full width. */
+@media (min-width: 861px) {
+  .rootSidebarCollapsed { grid-template-columns: minmax(0, 1fr); }
+  .rootSidebarCollapsed .sidebar { display: none; }
+  .rootSidebarCollapsed .paneHeaderExpandButton {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--chat-border);
+    border-radius: 10px;
+    background: var(--chat-raised);
+    color: var(--chat-text);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+  }
+  .rootSidebarCollapsed .paneHeaderExpandButton:hover { border-color: var(--chat-border-strong); background: var(--chat-surface-hover); transform: translateY(-1px); }
+}
 
 .stream {
   display: flex;
@@ -1092,6 +1132,8 @@
     backdrop-filter: blur(2px);
     cursor: pointer;
   }
+  .root .collapseButton,
+  .paneHeaderExpandButton { display: none !important; }
   .root .drawerClose {
     display: inline-flex;
     width: 32px;
